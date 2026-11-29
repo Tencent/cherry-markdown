@@ -283,9 +283,10 @@ test('a long mixed document supports real editing, selection, formatting, deleti
   const diagrams = page.locator('.cherry-embed[data-type="mermaid"]');
   await expect(diagrams).toHaveCount(6);
   // Mermaid is lazy: include the viewport traversal needed to render every diagram.
-  for (const diagram of await diagrams.all()) {
-    await diagram.scrollIntoViewIfNeeded();
-    await expect(diagram.locator('svg')).toBeVisible();
+  for (let index = 0; index < 6; index += 1) {
+    // Unrendered figures have zero height; scroll via their following heading.
+    await page.locator('.ProseMirror h2').nth(index * 50 + 1).scrollIntoViewIfNeeded();
+    await expect(diagrams.nth(index).locator('svg')).toBeVisible();
   }
   await expect(page.locator('.cherry-embed[data-type="mermaid"] svg')).toHaveCount(6);
   const renderedMs = Date.now() - started;
