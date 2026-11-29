@@ -280,6 +280,13 @@ test('a long mixed document supports real editing, selection, formatting, deleti
   const started = Date.now();
   await setMarkdown(page, value);
   await expect(page.locator('.cherry-table-chart--derived svg')).toHaveCount(6);
+  const diagrams = page.locator('.cherry-embed[data-type="mermaid"]');
+  await expect(diagrams).toHaveCount(6);
+  // Mermaid is lazy: include the viewport traversal needed to render every diagram.
+  for (const diagram of await diagrams.all()) {
+    await diagram.scrollIntoViewIfNeeded();
+    await expect(diagram.locator('svg')).toBeVisible();
+  }
   await expect(page.locator('.cherry-embed[data-type="mermaid"] svg')).toHaveCount(6);
   const renderedMs = Date.now() - started;
   const heading = page.locator('.ProseMirror h2').filter({ hasText: 'Section 250' });
