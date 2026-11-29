@@ -2,6 +2,7 @@ import EChartsTableEngine from 'cherry-markdown/dist/addons/advance/cherry-table
 import type { EChartsOption } from 'echarts';
 import { cherryChartLocale } from './cherry-chart-locale.js';
 import { createMapOptions } from './cherry-map.js';
+import { reportRendererError } from './wysiwyg/renderer-cleanup.js';
 
 type TableEngine = InstanceType<typeof EChartsTableEngine>;
 type TableData = Parameters<TableEngine['$generateChartOptions']>[1];
@@ -15,6 +16,7 @@ interface ChartMountOptions {
   table?: TableData;
   signal?: AbortSignal;
   transformOption?: (option: EChartsOption) => EChartsOption | void;
+  onError?: (error: unknown) => void;
 }
 
 interface ChartEngineScope {
@@ -69,7 +71,7 @@ function acquireChartEngine(root: HTMLElement, echarts: ChartMountOptions['echar
  */
 export function mountCherryChart(
   container: HTMLElement,
-  { echarts, type, options, table, signal, transformOption }: ChartMountOptions,
+  { echarts, type, options, table, signal, transformOption, onError }: ChartMountOptions,
 ): () => void {
   if (signal?.aborted) return () => {};
 
@@ -94,7 +96,10 @@ export function mountCherryChart(
       return lastOption;
     } catch (error) {
       // A rebuild must not erase the last valid chart or stop its siblings.
-      if (lastOption) return lastOption;
+      if (lastOption) {
+        reportRendererError(error, onError);
+        return lastOption;
+      }
       throw error;
     }
   };

@@ -13,9 +13,15 @@ MILKDOWN_E2E_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --wo
 
 结果位于 `packages/milkdown/playwright-report/index.html`。要求无失败、无重试；公共 fixture 同时检查未捕获异常、console error 和遗留的渲染错误。剪贴板是系统共享资源，验收采用单 worker，执行期间不要同时操作其他复制粘贴任务。
 
+CI 保留一次重试用于收集诊断，同时启用 `failOnFlakyTests`：只在重试后通过的用例仍使检查失败。`test/ci-policy.spec.ts` 用不启动浏览器的探针验证此退出行为。
+
 覆盖：选区、Bubble、链接、行内代码、高亮与清除格式、撤销重做、输入法协议事件、真实剪贴板、表格编辑、源码编辑、图表数据变换与重绘、CSS 变量和 `::part`、Cherry 同页样式隔离、长文档、图片与公式、错误恢复和销毁。
 
 新增压力用例连续执行 60 次外部文档更新和 12 次主题切换，同时触发重绘；检查最新数据、原始 Markdown、图表数量及后续真实键盘编辑。另检查有未完成渲染时的重复销毁及销毁后的全局事件。这些有限次回归不能证明长时间运行没有内存增长。
+
+长文档用例在 300 节正文、6 个表格图表和 6 个 Mermaid 全部就绪后记录渲染及编辑耗时，并采样 Chromium 的堆内存和 DOM 指标。结果附在 `long-document-baseline`，同时写入 CI 日志；用于同条件对比，不以一次堆快照证明不存在内存泄漏。
+
+升级 Cherry 时运行独立 npm 接入流程，核验工作区版本和已发布最低支持版本；图表内部方法的适配集中在 `src/cherry-echarts.ts`，不向其他模块扩散，也不修改 Cherry 源码。
 
 ## 可见 Chrome 与重复验证
 

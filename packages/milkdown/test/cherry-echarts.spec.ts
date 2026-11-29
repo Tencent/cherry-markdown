@@ -225,6 +225,63 @@ describe('Cherry chart mounting boundary', () => {
     },
   );
 
+  it.each(['table', 'codeblock'])(
+    'reports a failed %s transform while retaining the last option and source',
+    (kind) => {
+      const { container, mount, registry } = fixture();
+      const error = new Error('Business data unavailable');
+      let fail = false;
+      const source = { title: { text: 'Kept' }, series: [{ type: 'line', data: [1] }] };
+      const onError = vi.fn(() => {
+        throw new Error('Reporter failed');
+      });
+      const cleanup = mount({
+        ...(kind === 'codeblock' ? { type: 'codeblock', options: source, table: undefined } : {}),
+        onError,
+        transformOption: (options) => {
+          if (fail) throw error;
+          const series = Array.isArray(options.series) ? options.series[0] : options.series;
+          if (series?.type === 'line') series.data = [17];
+        },
+      });
+      const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+      const originalDataset = element.dataset.tableData;
+      registry.get(element)!.setOption.mockClear();
+      fail = true;
+      window.dispatchEvent(new Event('cherry:export:done'));
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+      expect(registry.get(element)!.setOption).toHaveBeenCalledWith(
+        expect.objectContaining({
+          series: [expect.objectContaining({ data: [17] })],
+        }),
+        true,
+      );
+      expect(source.series[0].data).toEqual([1]);
+      expect(element.dataset.tableData).toBe(originalDataset);
+      cleanup();
+      window.dispatchEvent(new Event('cherry:export:done'));
+      expect(onError).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('lets the initial transform failure reach the renderer boundary exactly once', () => {
+    const { mount, container, sibling, registry } = fixture();
+    const error = new Error('Initial transform failed');
+    const onError = vi.fn();
+    expect(() =>
+      mount({
+        transformOption: () => {
+          throw error;
+        },
+        onError,
+      }),
+    ).toThrow(error);
+    expect(onError).not.toHaveBeenCalled();
+    expect(registry.size).toBe(0);
+    expect(container.children).toHaveLength(1);
+    expect(container.firstElementChild).toBe(sibling);
+  });
+
   it('cleans an instance whose initial setOption fails before Cherry tracks it', () => {
     const { mount, library, charts, registry, container, sibling } = fixture();
     const init = library.init.getMockImplementation()!;

@@ -1,6 +1,7 @@
 import type { CherryMilkdownOptions, CherryMilkdownTheme } from './types.js';
+import { CHERRY_THEMES, OPTION_KEYS } from './option-contract.js';
 
-export const CHERRY_THEMES = ['default', 'dark', 'abyss', 'green', 'red', 'gray', 'violet', 'blue'] as const;
+export { CHERRY_THEMES } from './option-contract.js';
 
 function invalid(path: string, reason: string): never {
   throw new TypeError(
@@ -32,26 +33,7 @@ export function validateTheme(theme: unknown): asserts theme is CherryMilkdownTh
 
 export function validateOptions(input: CherryMilkdownOptions) {
   const options = configurationObject(input, 'options');
-  supportedKeys(
-    options,
-    [
-      'root',
-      'value',
-      'engine',
-      'engineOptions',
-      'bubble',
-      'readonly',
-      'theme',
-      'debounce',
-      'mathlive',
-      'fileUpload',
-      'plugins',
-      'renderers',
-      'onChange',
-      'onError',
-    ],
-    'options',
-  );
+  supportedKeys(options, OPTION_KEYS, 'options');
   if (typeof options.root !== 'string' && !(options.root instanceof HTMLElement))
     invalid('root', 'expected a selector or HTMLElement');
   if (options.value !== undefined && typeof options.value !== 'string')

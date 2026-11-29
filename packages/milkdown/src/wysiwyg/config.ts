@@ -1,4 +1,5 @@
 import { $ctx } from '@milkdown/kit/utils';
+import { OPTION_DEFAULTS } from '../option-contract.js';
 import type {
   CherryEngineLike,
   CherryMilkdownErrorPhase,
@@ -22,9 +23,9 @@ export interface CherryWysiwygConfig {
 
 const fallbackConfig: CherryWysiwygConfig = {
   engine: { makeHtml: (markdown) => markdown },
-  readonly: false,
-  bubble: true,
-  debounce: 30,
+  readonly: OPTION_DEFAULTS.readonly,
+  bubble: OPTION_DEFAULTS.bubble,
+  debounce: OPTION_DEFAULTS.debounce,
 };
 
 export const cherryWysiwygConfigCtx = $ctx<CherryWysiwygConfig, 'cherryWysiwygConfig'>(

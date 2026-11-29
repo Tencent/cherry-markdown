@@ -9,7 +9,7 @@ import { readMermaidLayout } from '../../native-layout.js';
 import { sanitizedEngineFragment } from '../html-sanitizer.js';
 import { createNodeAction, readEditableSource, selectEditableSource } from '../node-view-utils.js';
 import { readTableChartDescriptor, tableChartDescriptorSource } from '../table-chart-render-engine.js';
-import { reportRendererError } from '../renderer-cleanup.js';
+import { createRenderErrorReporter, reportRendererError } from '../renderer-cleanup.js';
 import { createRenderLifecycle, type RenderRevision } from '../render-lifecycle.js';
 import { CHERRY_THEME_CHANGE } from '../theme.js';
 import {
@@ -354,6 +354,7 @@ class EmbedView implements NodeView {
           syntax: diagramType,
           source,
           signal: revision.signal,
+          onError: createRenderErrorReporter(revision.signal, (error) => this.config.onError?.(error, 'render')),
         });
       }),
       {
@@ -431,6 +432,7 @@ class EmbedView implements NodeView {
         source: tableChartDescriptorSource(descriptor),
         syntax: descriptor.type,
         signal: revision.signal,
+        onError: createRenderErrorReporter(revision.signal, (error) => this.config.onError?.(error, 'render')),
       });
       if (typeof result === 'string' && !revision.signal.aborted) {
         mount.replaceChildren(sanitizedEngineFragment(result));

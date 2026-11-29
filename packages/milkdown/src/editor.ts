@@ -22,6 +22,7 @@ import { $prose, getMarkdown } from '@milkdown/kit/utils';
 import CherryEngine from './cherry-engine.js';
 import { reconcileSerializedMarkdown } from './markdown-reconcile.js';
 import { CHERRY_THEMES, validateOptions, validateTheme } from './options.js';
+import { OPTION_DEFAULTS } from './option-contract.js';
 import { createShadowHost } from './shadow-host.js';
 import type {
   CherryEngineInput,
@@ -34,7 +35,7 @@ import { TableChartDescriptorEngine } from './wysiwyg/table-chart-render-engine.
 import { cherryTableFocusPlugin } from './wysiwyg/table-focus.js';
 import { CHERRY_THEME_CHANGE } from './wysiwyg/theme.js';
 import { createCompositionGate } from './composition-gate.js';
-import { cherryClipboardSelection, syncNativeTextSelection } from './wysiwyg/clipboard-selection.js';
+import { cherryClipboardSelection, syncNativeTextSelection } from './wysiwyg/native-selection.js';
 import {
   createDocumentUpdate,
   createEditableTail,
@@ -43,7 +44,6 @@ import {
   withEditableTail,
 } from './document-update.js';
 
-const DEFAULT_DEBOUNCE = 30;
 const CHERRY_THEME_CLASSES = CHERRY_THEMES.map((theme) => `theme__${theme}`);
 const internalEditors = new WeakMap<CherryMilkdownInstance, Editor>();
 
@@ -76,7 +76,9 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     if (typeof options?.onError === 'function') options.onError(error, 'create');
     throw error;
   }
-  let currentTheme = options.theme ?? 'default';
+  let currentTheme = options.theme ?? OPTION_DEFAULTS.theme;
+  const readonly = options.readonly ?? OPTION_DEFAULTS.readonly;
+  const bubble = options.bubble ?? OPTION_DEFAULTS.bubble;
   // Build away from the live host, then swap the editor DOM in atomically.
   const mountRoot = root.ownerDocument.createElement('div');
   // Cherry's published Bubble and Markdown tokens are scoped by a theme
@@ -87,7 +89,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
   // native `--full` modifier below makes this standalone editor occupy the
   // complete host without introducing a Milkdown-only width override.
   mountRoot.classList.add('cherry', 'cherry--no-toolbar', `theme__${currentTheme}`, 'cherry-milkdown');
-  const debounce = Math.max(0, options.debounce ?? DEFAULT_DEBOUNCE);
+  const debounce = options.debounce ?? OPTION_DEFAULTS.debounce;
   let notificationTimer: ReturnType<typeof setTimeout> | undefined;
   let changeMicrotaskQueued = false;
   let destroyed = false;
@@ -96,7 +98,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
   let documentRevision = 0;
   let engine: CherryEngineLike;
   let nativeEngine: CherryEngineLike | undefined;
-  let currentMarkdown = options.value ?? '';
+  let currentMarkdown = options.value ?? OPTION_DEFAULTS.value;
   let serializedBaseline = '';
 
   let tableBlockComponent: typeof import('@milkdown/kit/component/table-block');
@@ -207,8 +209,8 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
       ctx.set(cherryWysiwygConfigCtx.key, {
         engine,
         nativeEngine,
-        readonly: Boolean(options.readonly),
-        bubble: options.bubble !== false,
+        readonly,
+        bubble,
         debounce,
         mathlive: options.mathlive,
         fileUpload: options.fileUpload,
@@ -233,7 +235,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
       });
       ctx.update(editorViewOptionsCtx, (previous) => ({
         ...previous,
-        editable: () => !options.readonly,
+        editable: () => !readonly,
         attributes: {
           class: `cherry-previewer cherry-previewer--full cherry-markdown theme__${currentTheme} cherry-milkdown__editor`,
           part: 'content',

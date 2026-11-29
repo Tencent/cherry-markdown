@@ -30,7 +30,7 @@ export function createEChartsRenderers(options: EChartsRendererOptions = {}): {
     throw new TypeError('Invalid Milkdown configuration "echarts.transformOption": expected a synchronous function.');
   }
   return {
-    async echarts({ container, source, signal }) {
+    async echarts({ container, source, signal, onError }) {
       const library = await import('echarts');
       if (signal?.aborted) return;
       // Use Cherry's data-only JSON5 parser for fenced source.
@@ -40,11 +40,12 @@ export function createEChartsRenderers(options: EChartsRendererOptions = {}): {
         type: 'codeblock',
         options: option,
         signal,
+        onError,
         transformOption:
           transformOption && ((value) => transformOption(value, { kind: 'codeblock', type: 'codeblock', source })),
       });
     },
-    async tableChart({ container, source, signal }) {
+    async tableChart({ container, source, signal, onError }) {
       const parsed = parseTableChart(source);
       if (!parsed) throw new TypeError('Invalid Cherry table-chart Markdown.');
       const library = await import('echarts');
@@ -55,6 +56,7 @@ export function createEChartsRenderers(options: EChartsRendererOptions = {}): {
         options: parsed.options,
         table: parsed.table,
         signal,
+        onError,
         transformOption:
           transformOption && ((value) => transformOption(value, { kind: 'table', type: parsed.type, source })),
       });

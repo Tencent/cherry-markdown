@@ -5,7 +5,7 @@ import { $prose } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx } from './config.js';
 import { openSelectionLinkEditor } from './link-editor.js';
 import { activeElementFor, editorSelectionRange } from './editor-dom.js';
-import { syncNativeTextSelection } from './clipboard-selection.js';
+import { syncNativeTextSelection } from './native-selection.js';
 import {
   createContextBubble,
   createContextButton,

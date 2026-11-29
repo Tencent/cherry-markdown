@@ -3,6 +3,7 @@ import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { DOMParser, DOMSerializer } from '@milkdown/kit/prose/model';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { CherryVisualRenderer } from '../src/types';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import {
   editorShadow,
@@ -461,6 +462,33 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(renderer).toHaveBeenCalledWith(
       expect.objectContaining({ syntax: 'echarts', source: expect.stringContaining('"series"') }),
     );
+  });
+
+  it.each([
+    ['echarts', '```echarts\n{"series": []}\n```'],
+    ['tableChart', '| :line: | Jan |\n| --- | --- |\n| Sales | 1 |'],
+    ['tableChart', '::: cols\n| :line: | Jan |\n| --- | --- |\n| Sales | 1 |\n::\nOther\n:::'],
+  ])('forwards recoverable %s errors and ignores callbacks after destroy', async (syntax, value) => {
+    const element = root();
+    const error = new Error('Deferred renderer error');
+    const onError = vi.fn(() => {
+      throw new Error('Consumer reporter failed');
+    });
+    let report: ((error: unknown) => void) | undefined;
+    const renderer: CherryVisualRenderer = vi.fn((context) => {
+      report = context.onError;
+      context.container.textContent = 'Valid preview';
+      return () => {};
+    });
+    const instance = await cherryMilkdown({ el: element, value, renderers: { [syntax]: renderer }, onError });
+    instances.push(instance);
+    await vi.waitFor(() => expect(report).toBeTypeOf('function'));
+    expect(() => report!(error)).not.toThrow();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error, 'render');
+    expect(editorShadow(element).querySelector('[role="alert"]')).toBeNull();
+    await instance.destroy();
+    report!(error);
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it('edits panel content directly without opening a source editor', async () => {

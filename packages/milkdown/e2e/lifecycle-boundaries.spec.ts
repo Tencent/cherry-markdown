@@ -266,7 +266,10 @@ test('external prepend preserves the live paragraph when charts and a trailing M
   await expect(page.locator('.cherry-embed[data-type="mermaid"] svg')).toBeVisible();
 });
 
-test('a long mixed document supports real editing, selection, formatting, deletion and undo', async ({ page }) => {
+test('a long mixed document supports real editing, selection, formatting, deletion and undo', async ({
+  page,
+  browserName,
+}, info) => {
   const sections = Array.from(
     { length: 300 },
     (_, index) =>
@@ -274,7 +277,11 @@ test('a long mixed document supports real editing, selection, formatting, deleti
   ).join('\n\n');
   const value = `# Long document\n\n${sections}`;
   expect(value.length).toBeGreaterThan(35_000);
+  const started = Date.now();
   await setMarkdown(page, value);
+  await expect(page.locator('.cherry-table-chart--derived svg')).toHaveCount(6);
+  await expect(page.locator('.cherry-embed[data-type="mermaid"] svg')).toHaveCount(6);
+  const renderedMs = Date.now() - started;
   const heading = page.locator('.ProseMirror h2').filter({ hasText: 'Section 250' });
   await heading.scrollIntoViewIfNeeded();
   await heading.click({ clickCount: 3 });
@@ -288,9 +295,38 @@ test('a long mixed document supports real editing, selection, formatting, deleti
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => markdown(page)).toContain('Changed 250');
   expect(await page.locator('.ProseMirror h2').count()).toBe(300);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-    false,
-  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth),
+  ).toBe(false);
+  const baseline: Record<string, unknown> = {
+    characters: value.length,
+    sections: 300,
+    tableCharts: 6,
+    diagrams: 6,
+    renderedMs,
+    editingAndRenderMs: Date.now() - started,
+  };
+  if (browserName === 'chromium') {
+    const inspector = await page.context().newCDPSession(page);
+    try {
+      await inspector.send('Performance.enable');
+      const result = (await inspector.send('Performance.getMetrics')) as {
+        metrics: Array<{ name: string; value: number }>;
+      };
+      baseline.metrics = Object.fromEntries(
+        result.metrics
+          .filter(({ name }) => ['JSHeapUsedSize', 'JSHeapTotalSize', 'Nodes', 'Documents'].includes(name))
+          .map(({ name, value }) => [name, value]),
+      );
+    } finally {
+      await inspector.detach();
+    }
+  }
+  await info.attach('long-document-baseline', {
+    body: JSON.stringify(baseline),
+    contentType: 'application/json',
+  });
+  console.info('Milkdown long-document baseline:', JSON.stringify(baseline));
 });
 
 test('controlled-value echoes never replay the intermediate composition over committed Chinese', async ({

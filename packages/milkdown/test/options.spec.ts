@@ -2,8 +2,36 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { cherryMilkdown, type CherryMilkdownOptions } from '../src';
 import { validateOptions } from '../src/options';
 import { createEChartsRenderers } from '../src/renderers/echarts';
+import { OPTION_DEFAULTS } from '../src/option-contract';
+import { cherryWysiwygConfigCtx } from '../src/wysiwyg/config';
+import { editorViewCtx } from '@milkdown/kit/core';
+import { createTestEditor } from './helpers/create-editor';
 
 describe('public configuration boundary', () => {
+  it.each([
+    [{}, OPTION_DEFAULTS],
+    [{ value: 'Configured', theme: 'dark' as const, bubble: false, readonly: true, debounce: 0 },
+      { value: 'Configured', theme: 'dark', bubble: false, readonly: true, debounce: 0 }],
+  ])('uses shared defaults while preserving explicit overrides: %s', async (options, expected) => {
+    const root = document.body.appendChild(document.createElement('div'));
+    const instance = await createTestEditor({ el: root, ...options });
+    try {
+      expect(instance.getMarkdown()).toBe(expected.value);
+      instance.editor.action((ctx) => {
+        const config = ctx.get(cherryWysiwygConfigCtx.key);
+        expect({ readonly: config.readonly, bubble: config.bubble, debounce: config.debounce }).toEqual({
+          readonly: expected.readonly, bubble: expected.bubble, debounce: expected.debounce,
+        });
+        const view = ctx.get(editorViewCtx);
+        expect(view.editable).toBe(!expected.readonly);
+        expect(view.dom.classList.contains(`theme__${expected.theme}`)).toBe(true);
+      });
+    } finally {
+      await instance.destroy();
+      root.remove();
+    }
+  });
+
   it.each([
     [{ toolbar: {} }, 'options.toolbar'],
     [{ bubble: {} }, 'bubble'],
