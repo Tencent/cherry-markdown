@@ -389,6 +389,11 @@ export const cherryLinkEditor = $prose((ctx) => {
       const onFocusLinkActions = () => {
         dismissedSelection = undefined;
         showForSelection();
+        // A closed native popover cannot receive focus. Reveal and position
+        // synchronously when keyboard navigation explicitly enters the toolbar.
+        if (inspector.hidden) return;
+        inspectorFrame.cancel();
+        placeInspector();
         if (!inspector.hidden) hrefPreview.focus({ preventScroll: true });
       };
       const onOutsidePointer = (event: PointerEvent) => {
