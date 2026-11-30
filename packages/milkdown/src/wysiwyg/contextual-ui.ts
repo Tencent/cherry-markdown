@@ -19,6 +19,7 @@ export function placeContextBubble(
   rect: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'>,
   { gap = 8, bounds = 'none', arrow }: ContextPlacementOptions = {},
 ) {
+  revealContextLayer(bubble);
   const viewport = bubble.ownerDocument.documentElement;
   const width = bubble.offsetWidth;
   const height = bubble.offsetHeight;
@@ -40,29 +41,103 @@ export function preserveContextSelection(event: Event) {
   event.preventDefault();
 }
 
-/** One viewport subscription contract, disposed by its owning editor plugin. */
-export function watchContextViewport(host: Element, scroll: () => void, resize: () => void = scroll) {
-  const window = host.ownerDocument.defaultView;
+interface ContextScope {
+  layer: HTMLDivElement;
+  subscribe(scroll: () => void, layout: () => void): () => void;
+}
+
+const contextScopes = new WeakMap<Element, ContextScope>();
+
+/** One top-layer container and one layout subscription per editor, owned by its controls. */
+function contextScope(host: Element): ContextScope {
+  const existing = contextScopes.get(host);
+  if (existing) return existing;
+  const document = host.ownerDocument;
+  const window = document.defaultView!;
+  const layer = document.createElement('div');
+  layer.className = 'cherry-milkdown-context-layer';
+  layer.setAttribute('popover', 'manual');
+  host.append(layer);
+  const subscribers = new Set<{ scroll(): void; layout(): void }>();
+  let frame: number | undefined;
+  let geometry: string | undefined;
+  const visible = () =>
+    Array.from(layer.children).some((child) => child instanceof window.HTMLElement && !child.hidden);
+  const notify = (kind: 'scroll' | 'layout') => [...subscribers].forEach((listener) => listener[kind]());
+  const tick = () => {
+    frame = undefined;
+    if (!host.isConnected || !visible()) {
+      geometry = undefined;
+      if (layer.isConnected) layer.togglePopover(false);
+      return;
+    }
+    const rect = host.getBoundingClientRect();
+    const next = [rect.x, rect.y, rect.width, rect.height].join(',');
+    if (next !== geometry) {
+      geometry = next;
+      notify('layout');
+    }
+    if (subscribers.size) frame = window.requestAnimationFrame(tick);
+  };
+  const schedule = () => {
+    if (frame === undefined && subscribers.size) frame = window.requestAnimationFrame(tick);
+  };
+  const observer = new window.MutationObserver(schedule);
+  observer.observe(layer, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
   const onScroll = (event: Event) => {
     const target = event.target as Element | null;
-    // Long URLs scroll their own input while typing. That does not move the
-    // document anchor and must not dismiss the editor-owned form.
     if (target?.nodeType === 1 && target.closest('.cherry-milkdown-context-form')) return;
-    scroll();
+    notify('scroll');
   };
-  // A scroll inside the shadow tree does not reach the document. Listening
-  // on the editor host also works when the editor is created off-document.
   const onWindowScroll = (event: Event) => {
     if (!event.composedPath().includes(host)) onScroll(event);
   };
-  host.addEventListener('scroll', onScroll, true);
-  window?.addEventListener('scroll', onWindowScroll, true);
-  window?.addEventListener('resize', resize);
-  return () => {
-    host.removeEventListener('scroll', onScroll, true);
-    window?.removeEventListener('scroll', onWindowScroll, true);
-    window?.removeEventListener('resize', resize);
+  const onResize = () => {
+    notify('layout');
+    schedule();
   };
+  host.addEventListener('scroll', onScroll, true);
+  window.addEventListener('scroll', onWindowScroll, true);
+  window.addEventListener('resize', onResize);
+  const scope: ContextScope = {
+    layer,
+    subscribe(scroll, layout) {
+      const listener = { scroll, layout };
+      subscribers.add(listener);
+      schedule();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        subscribers.delete(listener);
+        if (subscribers.size) return;
+        observer.disconnect();
+        if (frame !== undefined) window.cancelAnimationFrame(frame);
+        host.removeEventListener('scroll', onScroll, true);
+        window.removeEventListener('scroll', onWindowScroll, true);
+        window.removeEventListener('resize', onResize);
+        layer.remove();
+        contextScopes.delete(host);
+      };
+    },
+  };
+  contextScopes.set(host, scope);
+  return scope;
+}
+
+/** Controls remain descendants of the editor's Shadow Root, preserving CSS, parts and events. */
+export function contextOverlayHost(host: Element): HTMLElement {
+  return contextScope(host).layer;
+}
+
+export function revealContextLayer(control: HTMLElement) {
+  const layer = control.closest<HTMLElement>('.cherry-milkdown-context-layer');
+  if (layer?.isConnected) layer.togglePopover(true);
+}
+
+/** Shared scroll policies; live geometry is sampled only while an editor overlay is visible. */
+export function watchContextViewport(host: Element, scroll: () => void, resize: () => void = scroll) {
+  return contextScope(host).subscribe(scroll, resize);
 }
 
 /** Coalesce positioning work without sharing state between controls or editors. */

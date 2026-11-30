@@ -86,6 +86,7 @@ export function mountCherryChart(
   let releaseEngine: (() => void) | undefined;
   let releaseGenerator: (() => void) | undefined;
   let observer: ResizeObserver | undefined;
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   let lastOption: EChartsOption | undefined;
   const transform = (base: EChartsOption) => {
@@ -121,6 +122,7 @@ export function mountCherryChart(
     controller.abort();
     releaseGenerator?.();
     observer?.disconnect();
+    if (resizeTimer !== undefined) clearTimeout(resizeTimer);
     try {
       // Export/locale rebuilds may have replaced the first chart instance.
       // Resolve the current one by its owned mount, then release the engine.
@@ -164,7 +166,14 @@ export function mountCherryChart(
     }
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => {
-        if (!disposed) echarts.getInstanceByDom(mount)?.resize();
+        if (disposed) return;
+        if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+        // Size transitions produce an observer event every frame. Resize only
+        // after a short quiet period, using the current (possibly rebuilt) chart.
+        resizeTimer = setTimeout(() => {
+          resizeTimer = undefined;
+          if (!disposed) echarts.getInstanceByDom(mount)?.resize();
+        }, 100);
       });
       observer.observe(mount);
     }

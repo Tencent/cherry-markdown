@@ -14,6 +14,7 @@ const rootApis = new Set([
   'caretRangeFromPoint',
   'caretPositionFromPoint',
 ]);
+const overlayApis = new Set(['showPopover', 'hidePopover', 'togglePopover']);
 const shadowApis = new Set(['attachShadow', 'adoptedStyleSheets']);
 
 function violations(file: string, source: string): string[] {
@@ -28,13 +29,10 @@ function violations(file: string, source: string): string[] {
       const property = node.propertyName ?? node.name;
       if (ts.isIdentifier(property) || ts.isStringLiteralLike(property)) name = property.text;
     }
-    const owner =
-      name &&
-      (rootApis.has(name)
-        ? 'src/wysiwyg/editor-dom.ts'
-        : shadowApis.has(name)
-          ? 'src/shadow-host.ts'
-          : undefined);
+    let owner: string | undefined;
+    if (name && rootApis.has(name)) owner = 'src/wysiwyg/editor-dom.ts';
+    else if (name && shadowApis.has(name)) owner = 'src/shadow-host.ts';
+    else if (name && overlayApis.has(name)) owner = 'src/wysiwyg/contextual-ui.ts';
     if (owner && file !== owner) {
       const position = ast.getLineAndCharacterOfPosition(node.getStart(ast));
       found.push(`${file}:${position.line + 1}:${position.character + 1}: ${name} belongs in ${owner}`);
@@ -48,18 +46,18 @@ function violations(file: string, source: string): string[] {
 it('rejects direct, optional, bracket and destructured root-sensitive API access', () => {
   const code = `document.getSelection(); window?.getSelection?.(); root['activeElement']; const {getSelection: read, activeElement} = document;`;
   expect(violations('src/feature.ts', code)).toHaveLength(5);
-  expect(
-    violations('src/feature.ts', 'host.attachShadow({mode: "open"}); root.adoptedStyleSheets = [];'),
-  ).toHaveLength(2);
+  expect(violations('src/feature.ts', 'host.attachShadow({mode: "open"}); root.adoptedStyleSheets = [];')).toHaveLength(
+    2,
+  );
 });
 
 it('allows the owning modules and ordinary DOM or ProseMirror operations', () => {
-  expect(violations('src/wysiwyg/editor-dom.ts', 'document.getSelection(); surface.getRootNode();')).toEqual(
+  expect(violations('src/feature.ts', 'node.togglePopover(true);')).toHaveLength(1);
+  expect(violations('src/wysiwyg/contextual-ui.ts', 'node.togglePopover(true);')).toEqual([]);
+  expect(violations('src/wysiwyg/editor-dom.ts', 'document.getSelection(); surface.getRootNode();')).toEqual([]);
+  expect(violations('src/shadow-host.ts', 'host.attachShadow({mode: "open"}); root.adoptedStyleSheets = [];')).toEqual(
     [],
   );
-  expect(
-    violations('src/shadow-host.ts', 'host.attachShadow({mode: "open"}); root.adoptedStyleSheets = [];'),
-  ).toEqual([]);
   expect(
     violations(
       'src/feature.ts',
@@ -77,10 +75,9 @@ it('keeps every handwritten runtime module behind the DOM ownership boundary', (
       return entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') ? [path] : [];
     });
   const found = files(resolve(packageRoot, 'src')).flatMap((path) =>
-      violations(relative(packageRoot, path).split('\\').join('/'), readFileSync(path, 'utf8')),
+    violations(relative(packageRoot, path).split('\\').join('/'), readFileSync(path, 'utf8')),
   );
-  expect(
-    found,
-    'Use editor-dom.ts for root-sensitive operations; shadow-host.ts owns attachment and styles.',
-  ).toEqual([]);
+  expect(found, 'Use editor-dom.ts for root-sensitive operations; shadow-host.ts owns attachment and styles.').toEqual(
+    [],
+  );
 });

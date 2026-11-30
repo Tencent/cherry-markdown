@@ -7,6 +7,8 @@ import {
   createContextButton,
   createContextFrame,
   placeContextBubble,
+  contextOverlayHost,
+  revealContextLayer,
   preserveContextSelection,
   setupContextBubble,
   watchContextViewport,
@@ -152,7 +154,7 @@ export const cherryImageControls = $prose((ctx) => {
       save.textContent = '保存';
       formActions.append(cancel, save);
       form.append(altLabel, sourceLabel, uploadStatus, formActions, file);
-      host.append(frame, toolbar, form);
+      contextOverlayHost(host).append(frame, toolbar, form);
 
       let activePosition = -1;
       let activeTarget: HTMLImageElement | undefined;
@@ -219,12 +221,14 @@ export const cherryImageControls = $prose((ctx) => {
         syncActions();
       };
       const place = () => {
-        if (!activeTarget?.isConnected || sourceOpen || layoutTransitionPending) return;
+        if (!activeTarget?.isConnected || layoutTransitionPending) return;
+        if (sourceOpen) return placeForm();
         if (!resize && activeTarget.getAnimations().some((animation) => animation.playState === 'running')) {
           frame.hidden = true;
           toolbar.hidden = true;
           return;
         }
+        revealContextLayer(frame);
         const rect = activeTarget.getBoundingClientRect();
         const viewportWidth = document.documentElement.clientWidth;
         const viewportHeight = document.documentElement.clientHeight;
@@ -303,6 +307,15 @@ export const cherryImageControls = $prose((ctx) => {
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, activePosition)));
         view.focus();
       };
+      function placeForm() {
+        if (!activeTarget) return;
+        revealContextLayer(form);
+        const rect = activeTarget.getBoundingClientRect();
+        const width = Math.min(480, document.documentElement.clientWidth - 16);
+        form.style.width = `${width}px`;
+        form.style.left = `${Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - width - 8))}px`;
+        form.style.top = `${Math.min(document.documentElement.clientHeight - form.offsetHeight - 8, rect.bottom + 8)}px`;
+      }
       const openSource = () => {
         const node = activeNode();
         if (!node || !activeTarget) return;
@@ -317,11 +330,7 @@ export const cherryImageControls = $prose((ctx) => {
         choose.disabled = false;
         save.disabled = false;
         form.hidden = false;
-        const rect = activeTarget.getBoundingClientRect();
-        const width = Math.min(480, document.documentElement.clientWidth - 16);
-        form.style.width = `${width}px`;
-        form.style.left = `${Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - width - 8))}px`;
-        form.style.top = `${Math.min(document.documentElement.clientHeight - form.offsetHeight - 8, rect.bottom + 8)}px`;
+        placeForm();
         syncActions();
         source.focus({ preventScroll: true });
       };
@@ -506,7 +515,7 @@ export const cherryImageControls = $prose((ctx) => {
       document.addEventListener('pointerup', finishResize, true);
       document.addEventListener('pointerdown', onOutside, true);
       document.addEventListener('keydown', onKeyDown, true);
-      const releaseViewport = watchContextViewport(host, onViewportChange);
+      const releaseViewport = watchContextViewport(host, onViewportChange, schedulePlace);
       form.addEventListener('submit', onSubmit);
       cancel.addEventListener('click', onCancel);
       choose.addEventListener('click', chooseImage);

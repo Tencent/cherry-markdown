@@ -8,6 +8,7 @@ import { activeElementFor, editorSelectionRange } from './editor-dom.js';
 import { syncNativeTextSelection } from './native-selection.js';
 import {
   createContextBubble,
+  contextOverlayHost,
   createContextButton,
   createContextFrame,
   placeContextBubble,
@@ -101,7 +102,7 @@ export const cherryTextBubble = $prose((ctx) => {
       };
 
       const host = view.dom.closest('.cherry-milkdown') ?? document.body;
-      host.append(bubble);
+      contextOverlayHost(host).append(bubble);
       let linkUiOpen = false;
       let dismissedSelection: { from: number; to: number } | undefined;
 
@@ -217,7 +218,7 @@ export const cherryTextBubble = $prose((ctx) => {
       document.addEventListener('pointerdown', onOutsidePointer, true);
       actions.forEach(({ button }) => button.addEventListener('click', onClick));
       view.dom.addEventListener('cherry-milkdown:link-ui-change', onLinkUi);
-      const releaseViewport = watchContextViewport(host, onScroll, hide);
+      const releaseViewport = watchContextViewport(host, onScroll, update);
 
       return {
         update,

@@ -11,6 +11,8 @@ import {
   createContextButton,
   createContextFrame,
   placeContextBubble,
+  contextOverlayHost,
+  revealContextLayer,
   preserveContextSelection,
   watchContextViewport,
 } from './contextual-ui.js';
@@ -190,7 +192,8 @@ export const cherryLinkEditor = $prose((ctx) => {
       // the hidden link form as a document rendering error.
       error.setAttribute('role', 'status');
       error.setAttribute('aria-live', 'polite');
-      error.id = `cherry-milkdown-link-editor-error-${++linkEditorId}`;
+      linkEditorId += 1;
+      error.id = `cherry-milkdown-link-editor-error-${linkEditorId}`;
       hrefInput.setAttribute('aria-describedby', error.id);
 
       const targetLabel = document.createElement('label');
@@ -228,7 +231,7 @@ export const cherryLinkEditor = $prose((ctx) => {
       // These are UI overlays owned by this plugin, not editor content. Keep
       // them below Cherry's root so theme variables continue to cascade.
       const overlayHost = view.dom.closest('.cherry-milkdown') ?? document.body;
-      overlayHost.append(inspector, form);
+      contextOverlayHost(overlayHost).append(inspector, form);
 
       let active: LinkRange | undefined;
       let editorOpen = false;
@@ -271,6 +274,7 @@ export const cherryLinkEditor = $prose((ctx) => {
         placeContextBubble(inspector, rect, { bounds: 'bottom', arrow });
       };
       const placeForm = () => {
+        revealContextLayer(form);
         const anchor = active && anchorForRange(active);
         const rect = anchor ? lastClientRect(anchor) : view.coordsAtPos(active?.from ?? view.state.selection.from);
         const width = Math.min(440, document.documentElement.clientWidth - 16);
@@ -507,7 +511,7 @@ export const cherryLinkEditor = $prose((ctx) => {
       // Keep unsaved fields and focus while their document anchor moves.
       const viewportFrame = createContextFrame(() => {
         if (editorOpen) placeForm();
-        else hideInspector();
+        else if (!inspector.hidden) placeInspector();
       });
 
       view.dom.addEventListener('cherry-milkdown:edit-link', onEditRequest);
@@ -522,7 +526,11 @@ export const cherryLinkEditor = $prose((ctx) => {
       unlink.addEventListener('click', removeLink);
       inspector.addEventListener('keydown', onInspectorKeyDown);
       document.addEventListener('pointerdown', onOutsidePointer, true);
-      const releaseViewport = watchContextViewport(overlayHost, viewportFrame.schedule);
+      const onViewportScroll = () => {
+        if (editorOpen) viewportFrame.schedule();
+        else hideInspector();
+      };
+      const releaseViewport = watchContextViewport(overlayHost, onViewportScroll, viewportFrame.schedule);
       form.addEventListener('submit', onSubmit);
       textInput.addEventListener('input', () => {
         error.hidden = true;

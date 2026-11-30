@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   createContextFrame,
+  contextOverlayHost,
   placeContextBubble,
   preserveContextSelection,
   watchContextViewport,
@@ -116,6 +117,78 @@ describe('contextual control behavior contract', () => {
     iframe.contentWindow!.dispatchEvent(new Event('resize'));
     expect(callback).toHaveBeenCalledOnce();
     release();
+  });
+
+  it('shares a visible-only geometry loop and releases it with the last control', async () => {
+    vi.useFakeTimers();
+    const host = document.body.appendChild(document.createElement('div'));
+    let width = 800;
+    const rect = vi.spyOn(host, 'getBoundingClientRect').mockImplementation(() => ({
+      x: 20,
+      y: 30,
+      width,
+      height: 400,
+      left: 20,
+      top: 30,
+      right: 20 + width,
+      bottom: 430,
+      toJSON: () => ({}),
+    }));
+    const layer = contextOverlayHost(host);
+    expect(contextOverlayHost(host)).toBe(layer);
+    const bubble = layer.appendChild(document.createElement('div'));
+    bubble.hidden = true;
+    const first = vi.fn();
+    const second = vi.fn();
+    const releaseFirst = watchContextViewport(host, vi.fn(), first);
+    const releaseSecond = watchContextViewport(host, vi.fn(), second);
+    vi.advanceTimersByTime(32);
+    expect(rect).not.toHaveBeenCalled();
+    bubble.hidden = false;
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(32);
+    expect(first).toHaveBeenCalledOnce();
+    width = 600;
+    vi.advanceTimersByTime(16);
+    expect(first).toHaveBeenCalledTimes(2);
+    releaseFirst();
+    width = 500;
+    vi.advanceTimersByTime(16);
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(second).toHaveBeenCalledTimes(3);
+    bubble.hidden = true;
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    const reads = rect.mock.calls.length;
+    vi.advanceTimersByTime(64);
+    expect(rect).toHaveBeenCalledTimes(reads);
+    bubble.hidden = false;
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    expect(second).toHaveBeenCalledTimes(4);
+    releaseSecond();
+    releaseSecond();
+    expect(layer.isConnected).toBe(false);
+    vi.advanceTimersByTime(64);
+    expect(contextOverlayHost(host)).not.toBe(layer);
+    watchContextViewport(host, vi.fn())();
+  });
+
+  it('keeps overlay ownership independent between editor hosts', () => {
+    const first = document.body.appendChild(document.createElement('div'));
+    const second = document.body.appendChild(document.createElement('div'));
+    const firstLayer = contextOverlayHost(first);
+    const secondLayer = contextOverlayHost(second);
+    const releaseFirst = watchContextViewport(first, vi.fn());
+    const releaseSecond = watchContextViewport(second, vi.fn());
+    releaseFirst();
+    expect(firstLayer.isConnected).toBe(false);
+    expect(secondLayer.isConnected).toBe(true);
+    releaseSecond();
+    expect(secondLayer.isConnected).toBe(false);
   });
 
   it('coalesces updates and cancels positioning before teardown', () => {
