@@ -5,7 +5,7 @@
 - `editor.ts` owns the Milkdown lifecycle and public instance API.
 - `CherryEngine.makeHtml(markdown)` renders Cherry-owned native syntax; registered visual renderers handle Mermaid, ECharts, and custom fenced blocks.
 - Cherry dist imports are isolated behind `cherry-engine.ts`, `cherry-echarts.ts`, and `cherry-codeblock-echarts.ts`; these are the package-upgrade checkpoints. The Shadow stylesheet is built from the installed Cherry publication.
-- Table and fenced charts share one Milkdown-owned mount/cleanup path. It uses Cherry's existing option generator and chart lifecycle, including the declared minimum (0.11.11), without adding a Cherry mounting API or depending on Previewer DOM. Charts in one editor share a reference-counted engine, matching Cherry's root-scoped export/theme observers; each mount owns its request-cancellation scope. Cleanup and resize resolve the current chart after export rebuilds, and the final mount releases the engine. Consumer checks apply Changesets in a disposable workspace and exercise the versioned tarballs, including registered maps. They also test the published minimum when available; before its first publication, the planned core tarball must match that minimum exactly.
+- Table and fenced charts share one Milkdown-owned mount/cleanup path. It uses Cherry's existing option generator and chart lifecycle, including the minimum declared in `package.json`, without adding a Cherry mounting API or depending on Previewer DOM. Charts in one editor share a reference-counted engine, matching Cherry's root-scoped export/theme observers; each mount owns its request-cancellation scope. Cleanup and resize resolve the current chart after export rebuilds, and the final mount releases the engine. Consumer checks apply Changesets in a disposable workspace and exercise the versioned tarballs, including registered maps. They also test the published minimum when available; before its first publication, the planned core tarball must match that minimum exactly.
 - `cherry-map.ts` owns map fetching, cancellation, fallback and retry for Milkdown mounts. Export rebuilds reuse the pending request; completed maps still use Cherry's existing option generator for province normalization, chart data and themes. The per-instance adapter routes only owned map mounts, never replaces browser globals, and requires no cancellation API in Cherry. Cherry's only integration fix is selecting the injected ECharts registry consistently instead of an unrelated global instance.
 - `scripts/sync-cherry-helpers.mjs` bundles Cherry's pure clipboard, image-layout and link-scheme helpers into `src/generated/`. Inline grammar and image directive patterns are generated from Cherry's actual rule builders and helper methods. `--check` detects drift, and production builds include the generated runtime without importing Cherry source or UI at runtime. Handwritten declarations describe this private integration boundary.
 - `inline-syntax.ts` is the single adapter between those generated rules and both Markdown import and live input. Input-only delimiter precedence avoids consuming unfinished background-color/subscript syntax; capture indices retain payloads equal to their attributes. Original AST source ranges protect escaped delimiters after Markdown decoding.
@@ -35,6 +35,22 @@ Markdown is the source of truth. Standard syntax uses Milkdown nodes and marks. 
 NodeViews may mount optional renderers only into elements they create and own. They must not discover, rewrite, or append controls to class names inside HTML returned by `CherryEngine.makeHtml()`. Renderer callbacks are trusted application code; returned HTML strings pass through the package sanitizer before mounting. Compound Cherry blocks therefore expose one block-level source editor unless Cherry publishes a stable child-rendering contract in the future.
 
 Every editor owns its overlays, observers, timers, NodeViews, and renderer instances. `destroy()` removes only the child mount created by this package and never removes consumer-owned root content.
+
+## Shadow DOM ownership
+
+`wysiwyg/editor-dom.ts` owns root-sensitive browser operations. Feature modules pass an element they own; they do not read the global document selection or focus, or perform root-level hit testing directly.
+
+| Operation | Internal entry point | Ownership rule |
+| --- | --- | --- |
+| Read focus | `activeElementFor(surface)` | Read the owning root; the caller compares identity or containment |
+| Read a native range | `editorSelectionRange(surface)` | Resolve composed ranges and reject endpoints outside the surface |
+| Preserve selection direction | `editorSelectionBackward(surface)` | Use with the owned range when mapping into ProseMirror |
+| Hit test | `editorElementFromPoint(surface, x, y)` | Query the owning root and reject hits outside the surface |
+| Source select-all or boundary navigation | `selectEditorText(surface, boundary, extend)` | Keep both endpoints inside the source, including when extending a retargeted selection |
+
+`shadow-host.ts` alone attaches the editor Shadow Root and assigns its adopted stylesheets. Ordinary element focus remains native; editor focus, selection transactions and history remain ProseMirror-owned. Document-level outside-event handlers use `composedPath()` to test owned controls, since `event.target` may be retargeted to the host. These helpers are internal implementation contracts, not additional public configuration.
+
+`test/dom-boundary.spec.ts` parses every handwritten runtime TypeScript module and rejects direct root-sensitive API access outside its owner. It checks property, optional, literal bracket and destructured access; generated Cherry assets are excluded. This guards accidental architectural drift, not adversarial JavaScript. `test/editor-dom.spec.ts` covers ownership across roots and sibling controls, selection direction and source navigation; Chrome interaction regressions cover the native browser behavior.
 
 ## Reuse boundaries
 

@@ -4,6 +4,7 @@ import { Plugin } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import { $prose, $remark } from '@milkdown/kit/utils';
+import { editorElementFromPoint } from './editor-dom.js';
 import { cherryWysiwygConfigCtx } from './config.js';
 import { cherryCodeBlock } from './code-block.js';
 import { cherryImageView } from './image.js';
@@ -274,7 +275,7 @@ const cherryBlockDragDrop = $prose((ctx) => {
         moved = true;
         event.preventDefault();
         const direct = topLevelBlockAt(view, event.target);
-        const hit = topLevelBlockAt(view, view.root.elementFromPoint?.(event.clientX, event.clientY) ?? null);
+        const hit = topLevelBlockAt(view, editorElementFromPoint(view.dom, event.clientX, event.clientY));
         const block = direct && direct.from !== dragged.from ? direct : hit;
         clearOver();
         if (block && block.from !== dragged.from) {
@@ -287,7 +288,7 @@ const cherryBlockDragDrop = $prose((ctx) => {
         event.preventDefault();
         if (moved) {
           const direct = topLevelBlockAt(view, event.target);
-          const hit = topLevelBlockAt(view, view.root.elementFromPoint?.(event.clientX, event.clientY) ?? null);
+          const hit = topLevelBlockAt(view, editorElementFromPoint(view.dom, event.clientX, event.clientY));
           const remembered = topLevelBlockAt(view, over ?? null);
           let target = remembered;
           if (direct && direct.from !== dragged.from) target = direct;

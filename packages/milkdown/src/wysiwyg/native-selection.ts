@@ -1,7 +1,7 @@
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
-import { activeElementFor, editorSelectionRange } from './editor-dom.js';
+import { activeElementFor, editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 export function syncNativeTextSelection(view: EditorView): void {
   // Chrome can deliver commands or external writes before selectionchange.
@@ -13,7 +13,7 @@ export function syncNativeTextSelection(view: EditorView): void {
   if (!range) return;
   const from = view.posAtDOM(range.startContainer, range.startOffset);
   const to = view.posAtDOM(range.endContainer, range.endOffset);
-  const backward = view.dom.ownerDocument.getSelection()?.direction === 'backward';
+  const backward = editorSelectionBackward(view.dom);
   const selection = TextSelection.create(view.state.doc, backward ? to : from, backward ? from : to);
   if (!selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(selection));
 }

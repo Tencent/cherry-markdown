@@ -1,19 +1,65 @@
-export function activeElementFor(element: HTMLElement) {
-  const root = element.getRootNode();
-  return root instanceof ShadowRoot ? root.activeElement : element.ownerDocument.activeElement;
+/** Root-sensitive browser APIs belong here; features supply their owned surface. */
+function editorRoot(surface: HTMLElement): Document | ShadowRoot {
+  const root = surface.getRootNode();
+  return root.nodeType === Node.DOCUMENT_FRAGMENT_NODE && 'host' in root
+    ? (root as ShadowRoot)
+    : surface.ownerDocument;
 }
 
-/** The range exposed to the document may have been retargeted to the shadow host. */
-export function editorSelectionRange(surface: HTMLElement): Range | undefined {
+export function activeElementFor(surface: HTMLElement) {
+  return editorRoot(surface).activeElement;
+}
+
+function ownedSelectionRange(surface: HTMLElement, selection: Selection | null): Range | undefined {
   const document = surface.ownerDocument;
-  const selection = document.getSelection();
   if (!selection?.rangeCount) return;
-  const root = surface.getRootNode();
-  const composed = root instanceof ShadowRoot ? selection.getComposedRanges?.({ shadowRoots: [root] })[0] : undefined;
+  const root = editorRoot(surface);
+  const composed = 'host' in root ? selection.getComposedRanges?.({ shadowRoots: [root] })[0] : undefined;
   const range = composed ? document.createRange() : selection.getRangeAt(0);
   if (composed) {
     range.setStart(composed.startContainer, composed.startOffset);
     range.setEnd(composed.endContainer, composed.endOffset);
   }
   if (surface.contains(range.startContainer) && surface.contains(range.endContainer)) return range;
+}
+
+/** The document range may be retargeted; reject ranges crossing an owned surface. */
+export function editorSelectionRange(surface: HTMLElement): Range | undefined {
+  return ownedSelectionRange(surface, surface.ownerDocument.getSelection());
+}
+
+/** Call alongside an owned range; normalized Range endpoints do not preserve direction. */
+export function editorSelectionBackward(surface: HTMLElement): boolean {
+  return surface.ownerDocument.getSelection()?.direction === 'backward';
+}
+
+/** Never return a hit in another editor, an overlay sibling, or the light DOM host. */
+export function editorElementFromPoint(surface: HTMLElement, x: number, y: number): Element | null {
+  const hit = editorRoot(surface).elementFromPoint?.(x, y);
+  return hit && surface.contains(hit) ? hit : null;
+}
+
+/** Source editors own native navigation; extending must keep its anchor inside this surface. */
+export function selectEditorText(
+  surface: HTMLElement,
+  boundary: 'all' | 'start' | 'end',
+  extend = false,
+): void {
+  const selection = surface.ownerDocument.getSelection();
+  if (!selection) return;
+  const end = boundary === 'start' ? 0 : surface.childNodes.length;
+  if (extend && boundary !== 'all') {
+    const range = ownedSelectionRange(surface, selection);
+    if (range) {
+      const backward = selection.direction === 'backward';
+      selection.setBaseAndExtent(
+        backward ? range.endContainer : range.startContainer,
+        backward ? range.endOffset : range.startOffset,
+        surface,
+        end,
+      );
+      return;
+    }
+  }
+  selection.setBaseAndExtent(surface, boundary === 'all' ? 0 : end, surface, end);
 }

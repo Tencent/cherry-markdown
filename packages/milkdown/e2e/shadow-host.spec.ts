@@ -151,6 +151,10 @@ test('pointer drag, table edits and source edits preserve the document', async (
   await source.press('ControlOrMeta+End');
   await page.keyboard.type('Y');
   await expect(source).toHaveText('XStartY');
+  await source.press('ControlOrMeta+Home');
+  await source.press('ControlOrMeta+Shift+End');
+  await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe('XStartY');
+  await source.press('ControlOrMeta+End');
   await source.press('ControlOrMeta+Shift+Home');
   await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe('XStartY');
   await source.press('ControlOrMeta+a');

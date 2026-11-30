@@ -7,7 +7,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/pro
 import { $prose, $view } from '@milkdown/kit/utils';
 import Prism from '../generated/cherry-prism.js';
 import type { TokenEnvironment } from 'prismjs';
-import { editorSelectionRange } from './editor-dom.js';
+import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 const CODE_LANGUAGES = [
   '',
@@ -221,7 +221,7 @@ class CherryCodeBlockView implements NodeView {
       try {
         const from = this.view.posAtDOM(range.startContainer, range.startOffset);
         const to = this.view.posAtDOM(range.endContainer, range.endOffset);
-        const backward = this.contentDOM.ownerDocument.getSelection()?.direction === 'backward';
+        const backward = editorSelectionBackward(this.contentDOM);
         anchor = backward ? to : from;
         head = backward ? from : to;
       } catch {

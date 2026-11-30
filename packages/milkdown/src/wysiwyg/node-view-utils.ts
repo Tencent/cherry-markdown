@@ -1,3 +1,5 @@
+import { selectEditorText } from './editor-dom.js';
+
 export function createNodeAction(label: string, title: string, action: () => void, readonly = false) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -61,16 +63,8 @@ export function selectEditableSource(event: KeyboardEvent) {
   if (!(source instanceof HTMLElement) || source.contentEditable !== 'true') return;
   event.preventDefault();
   event.stopPropagation();
-  const selection = source.ownerDocument.getSelection();
   // Linux Chromium can move Ctrl+End out of a nested contenteditable and into
   // ProseMirror's trailing paragraph. This source surface owns its navigation,
   // just as it owns select-all; subsequent native IME input must stay here.
-  const end = event.key === 'Home' ? 0 : source.childNodes.length;
-  if (boundary && event.shiftKey && selection?.rangeCount) {
-    selection.extend(source, end);
-    return;
-  }
-  // WebKit can leave the selection empty when addRange() targets an editor
-  // inside a shadow tree. Set both endpoints in the source in one operation.
-  selection?.setBaseAndExtent(source, boundary ? end : 0, source, end);
+  selectEditorText(source, selectAll ? 'all' : event.key === 'Home' ? 'start' : 'end', event.shiftKey);
 }
