@@ -7,6 +7,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/pro
 import { $prose, $view } from '@milkdown/kit/utils';
 import Prism from '../generated/cherry-prism.js';
 import type { TokenEnvironment } from 'prismjs';
+import { editorSelectionRange } from './editor-dom.js';
 
 const CODE_LANGUAGES = [
   '',
@@ -213,18 +214,16 @@ class CherryCodeBlockView implements NodeView {
     if (typeof position !== 'number') return;
     const start = position + 1;
     const end = start + this.node.content.size;
-    const selection = this.contentDOM.ownerDocument.getSelection();
+    const range = editorSelectionRange(this.contentDOM);
     let anchor: number | undefined;
     let head: number | undefined;
-    if (
-      selection?.anchorNode &&
-      selection.focusNode &&
-      this.contentDOM.contains(selection.anchorNode) &&
-      this.contentDOM.contains(selection.focusNode)
-    ) {
+    if (range) {
       try {
-        anchor = this.view.posAtDOM(selection.anchorNode, selection.anchorOffset);
-        head = this.view.posAtDOM(selection.focusNode, selection.focusOffset);
+        const from = this.view.posAtDOM(range.startContainer, range.startOffset);
+        const to = this.view.posAtDOM(range.endContainer, range.endOffset);
+        const backward = this.contentDOM.ownerDocument.getSelection()?.direction === 'backward';
+        anchor = backward ? to : from;
+        head = backward ? from : to;
       } catch {
         // Fall through to coordinate mapping when a syntax decoration was
         // replaced between pointerdown and click.

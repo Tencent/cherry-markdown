@@ -148,7 +148,9 @@ export function mountCherryChart(
       const generate: TableOptionGenerator = (data, config) => transform(scope.generate(type, data, config));
       scope.generators.set(
         mount.id,
-        type === 'map' ? createMapOptions(mount, echarts, controller.signal, generate, cherryChartLocale) : generate,
+        type === 'map'
+          ? createMapOptions(mount, echarts, controller.signal, generate, cherryChartLocale, onError)
+          : generate,
       );
       releaseGenerator = () => scope.generators.delete(mount.id);
     }

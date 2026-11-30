@@ -1,3 +1,5 @@
+import { reportRendererError } from './wysiwyg/renderer-cleanup.js';
+
 /** Milkdown owns network requests; Cherry still generates all map styling/data. */
 export function createMapOptions<Table>(
   mount: HTMLElement,
@@ -5,6 +7,7 @@ export function createMapOptions<Table>(
   signal: AbortSignal,
   generate: (table: Table, options: Record<string, unknown>) => Record<string, unknown>,
   messages: { mapChartLoading: string; mapChartError: string; mapChartRetry: string },
+  onError?: (error: unknown) => void,
 ) {
   let pending = false;
   let failed = false;
@@ -14,9 +17,16 @@ export function createMapOptions<Table>(
     if (signal.aborted || !latest) return;
     try {
       echarts.getInstanceByDom(mount)?.setOption(optionsFor(latest.table, latest.options), true);
-    } catch {
-      // A failed asynchronous refresh stays local to its owned chart.
+    } catch (error) {
+      if (signal.aborted) return;
       mount.dataset.mapStatus = 'failed';
+      reportRendererError(error, onError);
+      if (signal.aborted) return;
+      try {
+        echarts.getInstanceByDom(mount)?.setOption(statusOptions(true), true);
+      } catch (statusError) {
+        reportRendererError(statusError, onError);
+      }
     }
   };
   const load = async (sources: string[]) => {
@@ -56,20 +66,24 @@ export function createMapOptions<Table>(
     const registered =
       resolvedSource ??
       sources.find(
-        (source, index) => (typeof options.mapDataSource !== 'string' || index === 0) && echarts.getMap(source),
+        (source, index) =>
+          (typeof options.mapDataSource !== 'string' || index === 0) && echarts.getMap(source),
       );
     if (registered) {
       mount.dataset.mapStatus = 'success';
       return generate(table, { ...options, mapDataSource: registered });
     }
     if (!pending && !failed) void load(sources);
+    return statusOptions(failed);
+  }
+  function statusOptions(error: boolean): Record<string, unknown> {
     return {
       title: {
-        text: failed ? messages.mapChartError : `${messages.mapChartLoading}...`,
+        text: error ? messages.mapChartError : `${messages.mapChartLoading}...`,
         left: 'center',
         top: 'middle',
       },
-      ...(failed && {
+      ...(error && {
         graphic: {
           type: 'text',
           left: 'center',

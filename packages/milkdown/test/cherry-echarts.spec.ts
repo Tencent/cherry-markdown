@@ -348,7 +348,9 @@ describe('Cherry chart mounting boundary', () => {
           new Promise<Response>((resolve) => pending.push({ signal: init.signal!, resolve })),
       ),
     );
-    const cleanup = mount({ type: 'map', options: { mapDataSource: 'china' } });
+    const onError = vi.fn();
+    const transformOption = vi.fn(() => { throw new Error('Cancelled map'); });
+    const cleanup = mount({ type: 'map', options: { mapDataSource: 'china' }, onError, transformOption });
     window.dispatchEvent(new Event('cherry:export:done'));
     expect(pending).toHaveLength(1);
     cleanup();
@@ -359,6 +361,8 @@ describe('Cherry chart mounting boundary', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(library.registerMap).not.toHaveBeenCalled();
+    expect(transformOption).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
     expect(library.init).toHaveBeenCalledTimes(2);
   });
 
@@ -434,6 +438,73 @@ describe('Cherry chart mounting boundary', () => {
     window.dispatchEvent(new Event('cherry:export:done'));
     expectData();
     expect(transformOption).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a deferred first map transform failure and retries without refetching', async () => {
+    const { container, mount, library, registry } = fixture();
+    library.registerMap.mockImplementation(() => library.getMap.mockReturnValue({}));
+    const fetchMap = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ type: 'FeatureCollection', features: [] }) });
+    vi.stubGlobal('fetch', fetchMap);
+    const error = new Error('Map transform failed');
+    let failing = true;
+    const onError = vi.fn(() => {
+      throw new Error('Reporter failed');
+    });
+    mount({
+      type: 'map',
+      options: { mapDataSource: 'china' },
+      onError,
+      transformOption(value) {
+        if (failing) throw error;
+        return value;
+      },
+    });
+    const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+    await vi.waitFor(() => expect(element.dataset.mapStatus).toBe('failed'));
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    const status = registry.get(element)!.getOption();
+    expect(status.title).toEqual(expect.objectContaining({ text: cherryChartLocale.mapChartError }));
+    const retry = status.graphic as { style: { text: string }; onclick(): void };
+    expect(retry.style.text).toBe(cherryChartLocale.mapChartRetry);
+    failing = false;
+    retry.onclick();
+    expect(element.dataset.mapStatus).toBe('success');
+    expect(registry.get(element)!.getOption().series).toEqual([expect.objectContaining({ type: 'map' })]);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(fetchMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repaint a deferred map when the error callback releases its mount', async () => {
+    const { container, mount, library, charts, registry } = fixture();
+    library.registerMap.mockImplementation(() => library.getMap.mockReturnValue({}));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue({ ok: true, json: async () => ({ type: 'FeatureCollection', features: [] }) }),
+    );
+    const error = new Error('Map transform failed');
+    let cleanup: () => void;
+    const onError = vi.fn(() => cleanup());
+    cleanup = mount({
+      type: 'map',
+      options: { mapDataSource: 'china' },
+      onError,
+      transformOption() {
+        throw error;
+      },
+    });
+    const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+    expect(registry.size).toBe(0);
+    expect(container.contains(element)).toBe(false);
+    expect(
+      charts[0].setOption.mock.calls.some(
+        ([value]) => (value.title as { text?: string } | undefined)?.text === cherryChartLocale.mapChartError,
+      ),
+    ).toBe(false);
   });
 
   it('tries fallback map sources and retries failures with the same owned cancellation signal', async () => {
