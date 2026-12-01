@@ -1,4 +1,4 @@
-import { test, expect, markdown, replaceTableCell, setMarkdown } from './fixtures';
+import { beijingMap, test, expect, markdown, replaceTableCell, setMarkdown } from './fixtures';
 import { cherryCompatibilityCases } from '../test/fixtures/compatibility';
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -912,30 +912,7 @@ test('map table chart reuses Cherry map semantics and mounts fetched GeoJSON', a
   let requests = 0;
   await page.route('https://maps.example/china.json', async (route) => {
     requests += 1;
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: { name: '北京市' },
-            geometry: {
-              type: 'Polygon',
-              coordinates: [
-                [
-                  [116, 39],
-                  [117, 39],
-                  [117, 40],
-                  [116, 40],
-                  [116, 39],
-                ],
-              ],
-            },
-          },
-        ],
-      }),
-    });
+    await route.fulfill({ json: beijingMap });
   });
   await setMarkdown(
     page,

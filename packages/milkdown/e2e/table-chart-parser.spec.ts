@@ -1,4 +1,4 @@
-import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
+import { beijingMap, expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -23,29 +23,7 @@ test('map data URLs retain query separators through Cherry parsing', async ({ pa
   let requested = '';
   await page.route('https://maps.example/**', async (route) => {
     requested = route.request().url();
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: { name: '北京市' },
-            geometry: {
-              type: 'Polygon',
-              coordinates: [
-                [
-                  [116, 39],
-                  [117, 39],
-                  [117, 40],
-                  [116, 39],
-                ],
-              ],
-            },
-          },
-        ],
-      }),
-    });
+    await route.fulfill({ json: beijingMap });
   });
   const source =
     '| :map:{"title":"Query","mapDataSource":"https://maps.example/china.json?a=1&b=2"} | Value |\n| --- | --- |\n| 北京 | 100 |';

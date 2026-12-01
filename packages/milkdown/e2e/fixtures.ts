@@ -1,5 +1,19 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
+export const beijingMap = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { name: '北京市' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [[[116, 39], [117, 39], [117, 40], [116, 40], [116, 39]]],
+      },
+    },
+  ],
+};
+
 export async function markdown(page: Page) {
   return page.evaluate(() => window.milkdownEditor!.getMarkdown());
 }
@@ -29,6 +43,11 @@ export const test = base.extend<{ runtimeErrors: string[] }>({
   runtimeErrors: [
     async ({ page, browser }, use, info) => {
       const errors: string[] = [];
+      // The manual contains live map URLs. Serve a fixed map so unrelated editing tests can run offline.
+      await page.route(
+        /^https:\/\/geo\.datav\.aliyun\.com\/areas_v3\/bound\/(?:100000|110000)_full\.json$/,
+        (route) => route.fulfill({ json: beijingMap }),
+      );
       page.on('pageerror', (error) => errors.push(String(error)));
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text());
