@@ -10,6 +10,9 @@ vi.mock('../../src/utils/imgSizeHandler', () => ({
     bindChange: vi.fn(),
     updatePosition: vi.fn(),
     remove: vi.fn(),
+    emit(type: string) {
+      if (type === 'remove') this.remove();
+    },
     $isResizing: vi.fn(() => false),
     img: null,
     isMermaid: false,
@@ -21,6 +24,7 @@ vi.mock('../../src/utils/imgToolHandler', () => ({
     showBubble: vi.fn(),
     bindChange: vi.fn(),
     remove: vi.fn(),
+    emit: vi.fn(),
   },
 }));
 
@@ -202,6 +206,27 @@ describe('toolbars/PreviewerBubble handler integration', () => {
 
     expect(result?.emit()).toBeUndefined();
     expect(imgSizeHandler.showBubble).not.toHaveBeenCalled();
+  });
+
+  it('cleans up an image toolbar after destroying and recreating the previewer', () => {
+    const openImageToolbar = () => {
+      const fixture = enableHandlerContext();
+      const image = document.createElement('img');
+      fixture.previewerDom.appendChild(image);
+      vi.spyOn(fixture.bubble, 'beginChangeImgValue').mockReturnValue(true);
+      fixture.bubble.$showImgPreviewerBubbles(image, new MouseEvent('click'));
+      return fixture;
+    };
+
+    const first = openImageToolbar();
+    const firstUpdate = first.on.mock.calls.find(([event]) => event === 'editor.size.change')?.[1];
+    first.bubble.destroy();
+    expect(first.off).toHaveBeenCalledWith('editor.size.change', firstUpdate);
+
+    const second = openImageToolbar();
+    const secondUpdate = second.on.mock.calls.find(([event]) => event === 'editor.size.change')?.[1];
+    second.bubble.destroy();
+    expect(second.off).toHaveBeenCalledWith('editor.size.change', secondUpdate);
   });
 
   it('handles disabled, source-mode, rejected, and successful Mermaid sessions', () => {
