@@ -4,7 +4,7 @@ import {
   contextOverlayHost,
   placeContextBubble,
   preserveContextSelection,
-  watchContextViewport,
+  watchContextLayout,
 } from '../src/wysiwyg/contextual-ui';
 
 afterEach(() => {
@@ -65,7 +65,12 @@ describe('contextual control behavior contract', () => {
     const resize = vi.fn();
     const target = document.createElement('div');
     document.body.append(target);
-    const release = watchContextViewport(document.body, scroll, resize);
+    const release = watchContextLayout(document.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll,
+      layout: resize,
+    });
     target.dispatchEvent(new Event('scroll'));
     window.dispatchEvent(new Event('resize'));
     expect(scroll).toHaveBeenCalledOnce();
@@ -83,7 +88,12 @@ describe('contextual control behavior contract', () => {
     const form = document.body.appendChild(document.createElement('form'));
     form.className = 'cherry-milkdown-context-form';
     const input = form.appendChild(document.createElement('input'));
-    const release = watchContextViewport(document.body, scroll);
+    const release = watchContextLayout(document.body, {
+      controls: [form],
+      anchor: () => undefined,
+      scroll,
+      layout: scroll,
+    });
     try {
       input.dispatchEvent(new Event('scroll'));
       expect(scroll).not.toHaveBeenCalled();
@@ -98,8 +108,18 @@ describe('contextual control behavior contract', () => {
   it('destroying one subscription does not remove a sibling control subscription', () => {
     const first = vi.fn();
     const second = vi.fn();
-    const releaseFirst = watchContextViewport(document.body, first);
-    const releaseSecond = watchContextViewport(document.body, second);
+    const releaseFirst = watchContextLayout(document.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: first,
+      layout: first,
+    });
+    const releaseSecond = watchContextLayout(document.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: second,
+      layout: second,
+    });
     releaseFirst();
     window.dispatchEvent(new Event('resize'));
     expect(first).not.toHaveBeenCalled();
@@ -111,7 +131,12 @@ describe('contextual control behavior contract', () => {
     const iframe = document.createElement('iframe');
     document.body.append(iframe);
     const callback = vi.fn();
-    const release = watchContextViewport(iframe.contentDocument!.body, callback);
+    const release = watchContextLayout(iframe.contentDocument!.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: callback,
+      layout: callback,
+    });
     window.dispatchEvent(new Event('resize'));
     expect(callback).not.toHaveBeenCalled();
     iframe.contentWindow!.dispatchEvent(new Event('resize'));
@@ -123,15 +148,17 @@ describe('contextual control behavior contract', () => {
     vi.useFakeTimers();
     const host = document.body.appendChild(document.createElement('div'));
     let width = 800;
-    const rect = vi.spyOn(host, 'getBoundingClientRect').mockImplementation(() => ({
+    let top = 30;
+    const hostRect = vi.spyOn(host, 'getBoundingClientRect');
+    const rect = vi.fn(() => ({
       x: 20,
-      y: 30,
+      y: top,
       width,
       height: 400,
       left: 20,
-      top: 30,
+      top,
       right: 20 + width,
-      bottom: 430,
+      bottom: top + 400,
       toJSON: () => ({}),
     }));
     const layer = contextOverlayHost(host);
@@ -140,8 +167,13 @@ describe('contextual control behavior contract', () => {
     bubble.hidden = true;
     const first = vi.fn();
     const second = vi.fn();
-    const releaseFirst = watchContextViewport(host, vi.fn(), first);
-    const releaseSecond = watchContextViewport(host, vi.fn(), second);
+    const releaseFirst = watchContextLayout(host, { controls: [bubble], anchor: rect, scroll: vi.fn(), layout: first });
+    const releaseSecond = watchContextLayout(host, {
+      controls: [bubble],
+      anchor: rect,
+      scroll: vi.fn(),
+      layout: second,
+    });
     vi.advanceTimersByTime(32);
     expect(rect).not.toHaveBeenCalled();
     bubble.hidden = false;
@@ -151,8 +183,9 @@ describe('contextual control behavior contract', () => {
     expect(second).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(32);
     expect(first).toHaveBeenCalledOnce();
-    width = 600;
+    top = 150;
     vi.advanceTimersByTime(16);
+    expect(hostRect).not.toHaveBeenCalled();
     expect(first).toHaveBeenCalledTimes(2);
     releaseFirst();
     width = 500;
@@ -174,7 +207,37 @@ describe('contextual control behavior contract', () => {
     expect(layer.isConnected).toBe(false);
     vi.advanceTimersByTime(64);
     expect(contextOverlayHost(host)).not.toBe(layer);
-    watchContextViewport(host, vi.fn())();
+    watchContextLayout(host, { controls: [], anchor: () => undefined, scroll: vi.fn(), layout: vi.fn() })();
+  });
+
+  it('repositions only the changed control and detects CSS size overrides at an unchanged anchor', async () => {
+    vi.useFakeTimers();
+    const host = document.body.appendChild(document.createElement('div'));
+    const layer = contextOverlayHost(host);
+    const first = layer.appendChild(document.createElement('div'));
+    const second = layer.appendChild(document.createElement('div'));
+    let width = 160;
+    vi.spyOn(first, 'offsetWidth', 'get').mockImplementation(() => width);
+    const placeFirst = vi.fn();
+    const placeSecond = vi.fn();
+    const anchor = () => ({ left: 20, top: 30, right: 100, bottom: 50 });
+    const releaseFirst = watchContextLayout(host, { controls: [first], anchor, scroll: vi.fn(), layout: placeFirst });
+    const releaseSecond = watchContextLayout(host, {
+      controls: [second],
+      anchor,
+      scroll: vi.fn(),
+      layout: placeSecond,
+    });
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    expect(placeFirst).toHaveBeenCalledOnce();
+    expect(placeSecond).toHaveBeenCalledOnce();
+    width = 240;
+    vi.advanceTimersByTime(16);
+    expect(placeFirst).toHaveBeenCalledTimes(2);
+    expect(placeSecond).toHaveBeenCalledOnce();
+    releaseFirst();
+    releaseSecond();
   });
 
   it('keeps overlay ownership independent between editor hosts', () => {
@@ -182,8 +245,18 @@ describe('contextual control behavior contract', () => {
     const second = document.body.appendChild(document.createElement('div'));
     const firstLayer = contextOverlayHost(first);
     const secondLayer = contextOverlayHost(second);
-    const releaseFirst = watchContextViewport(first, vi.fn());
-    const releaseSecond = watchContextViewport(second, vi.fn());
+    const releaseFirst = watchContextLayout(first, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: vi.fn(),
+      layout: vi.fn(),
+    });
+    const releaseSecond = watchContextLayout(second, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: vi.fn(),
+      layout: vi.fn(),
+    });
     releaseFirst();
     expect(firstLayer.isConnected).toBe(false);
     expect(secondLayer.isConnected).toBe(true);

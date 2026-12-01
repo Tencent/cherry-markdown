@@ -14,7 +14,7 @@ import {
   contextOverlayHost,
   revealContextLayer,
   preserveContextSelection,
-  watchContextViewport,
+  watchContextLayout,
 } from './contextual-ui.js';
 
 interface LinkRange {
@@ -513,12 +513,6 @@ export const cherryLinkEditor = $prose((ctx) => {
         hideInspector();
         view.focus();
       };
-      // Keep unsaved fields and focus while their document anchor moves.
-      const viewportFrame = createContextFrame(() => {
-        if (editorOpen) placeForm();
-        else if (!inspector.hidden) placeInspector();
-      });
-
       view.dom.addEventListener('cherry-milkdown:edit-link', onEditRequest);
       view.dom.addEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions);
       view.dom.addEventListener('pointerdown', onEditorPointer);
@@ -531,11 +525,20 @@ export const cherryLinkEditor = $prose((ctx) => {
       unlink.addEventListener('click', removeLink);
       inspector.addEventListener('keydown', onInspectorKeyDown);
       document.addEventListener('pointerdown', onOutsidePointer, true);
-      const onViewportScroll = () => {
-        if (editorOpen) viewportFrame.schedule();
-        else hideInspector();
-      };
-      const releaseViewport = watchContextViewport(overlayHost, onViewportScroll, viewportFrame.schedule);
+      const releaseLayout = watchContextLayout(overlayHost, {
+        controls: [inspector, form],
+        anchor: () => {
+          const anchor = active && anchorForRange(active);
+          return anchor ? lastClientRect(anchor) : view.coordsAtPos(active?.from ?? view.state.selection.from);
+        },
+        scroll: () => {
+          if (!editorOpen) hideInspector();
+        },
+        layout: () => {
+          if (editorOpen) placeForm();
+          else if (!inspector.hidden) placeInspector();
+        },
+      });
       form.addEventListener('submit', onSubmit);
       textInput.addEventListener('input', () => {
         error.hidden = true;
@@ -566,8 +569,7 @@ export const cherryLinkEditor = $prose((ctx) => {
           inspector.removeEventListener('keydown', onInspectorKeyDown);
           if (copyFeedbackTimer !== undefined) window.clearTimeout(copyFeedbackTimer);
           document.removeEventListener('pointerdown', onOutsidePointer, true);
-          releaseViewport();
-          viewportFrame.cancel();
+          releaseLayout();
           inspectorFrame.cancel();
           selectionFrame.cancel();
           form.removeEventListener('submit', onSubmit);

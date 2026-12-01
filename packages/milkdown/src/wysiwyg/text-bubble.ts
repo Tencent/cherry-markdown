@@ -13,7 +13,7 @@ import {
   createContextFrame,
   placeContextBubble,
   preserveContextSelection,
-  watchContextViewport,
+  watchContextLayout,
 } from './contextual-ui.js';
 
 export function supportsTextFormatting(state: EditorState) {
@@ -218,7 +218,12 @@ export const cherryTextBubble = $prose((ctx) => {
       document.addEventListener('pointerdown', onOutsidePointer, true);
       actions.forEach(({ button }) => button.addEventListener('click', onClick));
       view.dom.addEventListener('cherry-milkdown:link-ui-change', onLinkUi);
-      const releaseViewport = watchContextViewport(host, onScroll, update);
+      const releaseLayout = watchContextLayout(host, {
+        controls: [bubble],
+        anchor: () => editorSelectionRange(view.dom)?.getBoundingClientRect(),
+        scroll: onScroll,
+        layout: update,
+      });
 
       return {
         update,
@@ -233,7 +238,7 @@ export const cherryTextBubble = $prose((ctx) => {
           document.removeEventListener('pointerdown', onOutsidePointer, true);
           actions.forEach(({ button }) => button.removeEventListener('click', onClick));
           view.dom.removeEventListener('cherry-milkdown:link-ui-change', onLinkUi);
-          releaseViewport();
+          releaseLayout();
           bubble.remove();
         },
       };

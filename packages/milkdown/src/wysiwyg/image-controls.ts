@@ -11,7 +11,7 @@ import {
   revealContextLayer,
   preserveContextSelection,
   setupContextBubble,
-  watchContextViewport,
+  watchContextLayout,
 } from './contextual-ui.js';
 
 interface ResizeSession {
@@ -515,7 +515,12 @@ export const cherryImageControls = $prose((ctx) => {
       document.addEventListener('pointerup', finishResize, true);
       document.addEventListener('pointerdown', onOutside, true);
       document.addEventListener('keydown', onKeyDown, true);
-      const releaseViewport = watchContextViewport(host, onViewportChange, schedulePlace);
+      const releaseLayout = watchContextLayout(host, {
+        controls: [frame, toolbar, form],
+        anchor: () => (activeTarget?.isConnected ? activeTarget.getBoundingClientRect() : undefined),
+        scroll: onViewportChange,
+        layout: place,
+      });
       form.addEventListener('submit', onSubmit);
       cancel.addEventListener('click', onCancel);
       choose.addEventListener('click', chooseImage);
@@ -537,7 +542,7 @@ export const cherryImageControls = $prose((ctx) => {
           document.removeEventListener('pointerup', finishResize, true);
           document.removeEventListener('pointerdown', onOutside, true);
           document.removeEventListener('keydown', onKeyDown, true);
-          releaseViewport();
+          releaseLayout();
           form.removeEventListener('submit', onSubmit);
           cancel.removeEventListener('click', onCancel);
           choose.removeEventListener('click', chooseImage);

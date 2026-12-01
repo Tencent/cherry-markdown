@@ -41,9 +41,17 @@ export function preserveContextSelection(event: Event) {
   event.preventDefault();
 }
 
+interface ContextLayout {
+  controls: readonly HTMLElement[];
+  /** Read the active viewport anchor only while an owned control is visible. */
+  anchor(): Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'> | undefined;
+  layout(): void;
+  scroll(): void;
+}
+
 interface ContextScope {
   layer: HTMLDivElement;
-  subscribe(scroll: () => void, layout: () => void): () => void;
+  subscribe(layout: ContextLayout): () => void;
 }
 
 const contextScopes = new WeakMap<Element, ContextScope>();
@@ -58,25 +66,40 @@ function contextScope(host: Element): ContextScope {
   layer.className = 'cherry-milkdown-context-layer';
   layer.setAttribute('popover', 'manual');
   host.append(layer);
-  const subscribers = new Set<{ scroll(): void; layout(): void }>();
+  const subscribers = new Set<ContextLayout & { geometry?: string }>();
   let frame: number | undefined;
-  let geometry: string | undefined;
-  const visible = () =>
-    Array.from(layer.children).some((child) => child instanceof window.HTMLElement && !child.hidden);
+  const visible = () => [...subscribers].some((listener) => listener.controls.some((control) => !control.hidden));
   const notify = (kind: 'scroll' | 'layout') => [...subscribers].forEach((listener) => listener[kind]());
   const tick = () => {
     frame = undefined;
     if (!host.isConnected || !visible()) {
-      geometry = undefined;
+      subscribers.forEach((listener) => {
+        listener.geometry = undefined;
+      });
       if (layer.isConnected) layer.togglePopover(false);
       return;
     }
-    const rect = host.getBoundingClientRect();
-    const next = [rect.x, rect.y, rect.width, rect.height].join(',');
-    if (next !== geometry) {
-      geometry = next;
-      notify('layout');
+    // Read active anchors before placing controls, so one control's writes
+    // cannot invalidate the next control's geometry read in the same frame.
+    const changed: ContextLayout[] = [];
+    for (const listener of subscribers) {
+      const controls = listener.controls.filter((control) => !control.hidden);
+      const rect = controls.length ? listener.anchor() : undefined;
+      const next =
+        rect &&
+        [
+          rect.left,
+          rect.top,
+          rect.right,
+          rect.bottom,
+          ...controls.flatMap((control) => [control.offsetWidth, control.offsetHeight]),
+        ].join(',');
+      if (next !== listener.geometry) {
+        listener.geometry = next;
+        if (rect) changed.push(listener);
+      }
     }
+    changed.forEach((listener) => listener.layout());
     if (subscribers.size) frame = window.requestAnimationFrame(tick);
   };
   const schedule = () => {
@@ -101,8 +124,8 @@ function contextScope(host: Element): ContextScope {
   window.addEventListener('resize', onResize);
   const scope: ContextScope = {
     layer,
-    subscribe(scroll, layout) {
-      const listener = { scroll, layout };
+    subscribe(layout) {
+      const listener: ContextLayout & { geometry?: string } = { ...layout };
       subscribers.add(listener);
       schedule();
       let released = false;
@@ -135,9 +158,9 @@ export function revealContextLayer(control: HTMLElement) {
   if (layer?.isConnected) layer.togglePopover(true);
 }
 
-/** Shared scroll policies; live geometry is sampled only while an editor overlay is visible. */
-export function watchContextViewport(host: Element, scroll: () => void, resize: () => void = scroll) {
-  return contextScope(host).subscribe(scroll, resize);
+/** One per-editor loop tracks active anchors, including movement inside a fixed-size editor. */
+export function watchContextLayout(host: Element, layout: ContextLayout) {
+  return contextScope(host).subscribe(layout);
 }
 
 /** Coalesce positioning work without sharing state between controls or editors. */
