@@ -187,6 +187,7 @@ describe('contextual control behavior contract', () => {
     vi.advanceTimersByTime(16);
     expect(hostRect).not.toHaveBeenCalled();
     expect(first).toHaveBeenCalledTimes(2);
+    expect(first).toHaveBeenLastCalledWith(expect.objectContaining({ top: 150, bottom: 550 }));
     releaseFirst();
     width = 500;
     vi.advanceTimersByTime(16);

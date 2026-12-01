@@ -41,11 +41,14 @@ export function preserveContextSelection(event: Event) {
   event.preventDefault();
 }
 
+type ContextAnchor = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
+
 interface ContextLayout {
   controls: readonly HTMLElement[];
   /** Read the active viewport anchor only while an owned control is visible. */
-  anchor(): Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'> | undefined;
-  layout(): void;
+  anchor(): ContextAnchor | undefined;
+  /** A viewport resize or lost anchor can invalidate layout without a measurement. */
+  layout(rect?: ContextAnchor): void;
   scroll(): void;
 }
 
@@ -81,7 +84,7 @@ function contextScope(host: Element): ContextScope {
     }
     // Read active anchors before placing controls, so one control's writes
     // cannot invalidate the next control's geometry read in the same frame.
-    const changed: ContextLayout[] = [];
+    const changed: { listener: ContextLayout; rect?: ContextAnchor }[] = [];
     for (const listener of subscribers) {
       const controls = listener.controls.filter((control) => !control.hidden);
       const rect = controls.length ? listener.anchor() : undefined;
@@ -96,10 +99,10 @@ function contextScope(host: Element): ContextScope {
         ].join(',');
       if (next !== listener.geometry) {
         listener.geometry = next;
-        if (rect) changed.push(listener);
+        if (controls.length) changed.push({ listener, rect });
       }
     }
-    changed.forEach((listener) => listener.layout());
+    changed.forEach(({ listener, rect }) => listener.layout(rect));
     if (subscribers.size) frame = window.requestAnimationFrame(tick);
   };
   const schedule = () => {

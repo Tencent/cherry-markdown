@@ -110,19 +110,25 @@ export const cherryTextBubble = $prose((ctx) => {
         bubble.hidden = true;
         closeMore();
       };
+      const selectionRect = () => {
+        const range = editorSelectionRange(view.dom);
+        if (range && !range.collapsed) return range.getBoundingClientRect();
+      };
+      const hasFocus = () => view.hasFocus() || bubble.contains(activeElementFor(view.dom));
+      const place = (rect: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>) => {
+        const { left, top, right, bottom } = rect;
+        placeContextBubble(bubble, { left, top, bottom, width: right - left }, { gap: 10, arrow });
+      };
       const updateFrame = createContextFrame(() => {
         const { from, to } = view.state.selection;
         if (dismissedSelection?.from === from && dismissedSelection.to === to) return hide();
         dismissedSelection = undefined;
         if (expandedSelection && (expandedSelection.from !== from || expandedSelection.to !== to)) closeMore();
-        const controlsFocused = bubble.contains(activeElementFor(view.dom));
-        if (linkUiOpen || (!view.hasFocus() && !controlsFocused) || !supportsTextFormatting(view.state)) return hide();
-        const range = editorSelectionRange(view.dom);
-        if (!range || range.collapsed) return hide();
-        const rect = range.getBoundingClientRect();
-        if (!rect.width && !rect.height) return hide();
+        if (linkUiOpen || !hasFocus() || !supportsTextFormatting(view.state)) return hide();
+        const rect = selectionRect();
+        if (!rect || (!rect.width && !rect.height)) return hide();
         bubble.hidden = false;
-        placeContextBubble(bubble, rect, { gap: 10, arrow });
+        place(rect);
         actions.forEach((action) => {
           const mark = findMark(view.state, action.names);
           const active = Boolean(mark && markIsActive(view.state, mark));
@@ -220,9 +226,13 @@ export const cherryTextBubble = $prose((ctx) => {
       view.dom.addEventListener('cherry-milkdown:link-ui-change', onLinkUi);
       const releaseLayout = watchContextLayout(host, {
         controls: [bubble],
-        anchor: () => editorSelectionRange(view.dom)?.getBoundingClientRect(),
+        anchor: selectionRect,
         scroll: onScroll,
-        layout: update,
+        layout: (rect) => {
+          if (!rect) return update();
+          if (!hasFocus() || (rect.left === rect.right && rect.top === rect.bottom)) return hide();
+          place(rect);
+        },
       });
 
       return {
