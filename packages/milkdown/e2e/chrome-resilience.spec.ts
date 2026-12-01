@@ -1,5 +1,24 @@
 import { expect, markdown, test } from './fixtures';
 
+test('a cold Mermaid diagram opens its source on the first click in the full manual', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const diagram = page.locator('.cherry-embed[data-type="mermaid"]').nth(1);
+  const preview = diagram.locator('.cherry-embed__preview');
+  const toggle = diagram.getByRole('button', { name: '在节点内编辑源码', exact: true });
+  const source = diagram.locator('.cherry-embed__source code');
+  await expect(preview.locator('svg')).toHaveCount(0);
+  const [diagramBox, toggleBox] = await Promise.all([diagram.boundingBox(), toggle.boundingBox()]);
+  expect(diagramBox!.width).toBeGreaterThan(toggleBox!.width);
+  expect(diagramBox!.height).toBeGreaterThan(toggleBox!.height);
+  await toggle.click();
+  await expect(source).toBeFocused();
+  await expect(preview.locator('svg')).toBeVisible();
+  await expect(source).toBeFocused();
+  await toggle.click();
+  await expect(source).toBeHidden();
+});
+
 function chartDocument(revision: number) {
   return [
     `Revision ${revision}`,

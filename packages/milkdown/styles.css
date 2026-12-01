@@ -801,6 +801,13 @@
   white-space: normal;
 }
 
+/* The native fit-content figure is empty before lazy rendering. Keep its
+ * absolutely positioned source control inside the clipped figure. */
+.cherry-milkdown .cherry-embed[data-type='mermaid']:has(> .cherry-embed__preview:empty) {
+  min-inline-size: 56px;
+  min-block-size: 42px;
+}
+
 .cherry-milkdown .cherry-embed__controls {
   display: flex;
   justify-content: space-between;
