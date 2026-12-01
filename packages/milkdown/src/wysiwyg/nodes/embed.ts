@@ -17,6 +17,7 @@ import {
   cherryHtmlBlockSchema,
   cherryNativeBlockSchema,
   cherryHtmlInlineSchema,
+  cherryMediaSchema,
   cherryEmojiSchema,
 } from './node-schemas.js';
 
@@ -121,7 +122,8 @@ class EmbedView implements NodeView {
       // Cherry-native compound blocks own their rendered DOM. Keep pointer
       // selection and tab/panel controls in that layer instead of letting
       // ProseMirror turn the first drag into a NodeSelection.
-      (this.node.type.name === 'cherry_native_block' && this.preview.contains(event.target as Node)) ||
+      ((this.node.type.name === 'cherry_native_block' || this.node.type.name === 'cherry_media') &&
+        this.preview.contains(event.target as Node)) ||
       this.sourcePanel.contains(event.target as Node) ||
       Boolean((event.target as HTMLElement).closest('.cherry-embed__controls'))
     );
@@ -232,6 +234,12 @@ class EmbedView implements NodeView {
     this.dom.classList.remove(...MERMAID_ALIGNMENT_CLASSES);
     this.dom.style.removeProperty('width');
     this.dom.style.removeProperty('height');
+    this.dom.toggleAttribute(
+      'data-echarts',
+      this.node.type.name === 'cherry_diagram' &&
+        this.node.attrs.diagramType === 'echarts' &&
+        Boolean(this.config.renderers?.echarts),
+    );
     if (this.node.type.name !== 'cherry_diagram' || this.node.attrs.diagramType !== 'mermaid') {
       this.dom.removeAttribute('data-type');
       return;
@@ -307,18 +315,31 @@ class EmbedView implements NodeView {
       }, false);
       return;
     }
-    if (this.node.type.name.startsWith('cherry_html')) {
+    const media = this.node.type.name === 'cherry_media';
+    if (media || this.node.type.name.startsWith('cherry_html')) {
       revision.commit(() => {
+        const source = String(this.node.attrs.source);
         try {
           destroyCherryRenderedContent(this.config.engine, this.preview);
-          const html = this.config.engine.makeHtml(String(this.node.attrs.source));
-          this.preview.replaceChildren(
-            sanitizedEngineFragment(html, this.node.isInline, this.node.type.name.startsWith('cherry_html')),
-          );
+          const fragment = sanitizedEngineFragment(this.config.engine.makeHtml(source), this.node.isInline, true);
+          if (media) {
+            const player = fragment.querySelector<HTMLMediaElement>('audio[src], video[src]');
+            if (!player) {
+              this.preview.textContent = source;
+              return;
+            }
+            player.setAttribute('preload', 'none');
+            revision.addCleanup(() => {
+              if (!player.paused) player.pause();
+            });
+            this.preview.replaceChildren(player);
+          } else {
+            this.preview.replaceChildren(fragment);
+          }
         } catch {
-          this.preview.textContent = String(this.node.attrs.source);
+          this.preview.textContent = source;
         }
-      }, false);
+      }, media);
       return;
     }
     if (this.node.type.name === 'cherry_native_block') {
@@ -468,4 +489,5 @@ export const cherryDiagramView = embedView(cherryDiagramSchema);
 export const cherryHtmlBlockView = embedView(cherryHtmlBlockSchema);
 export const cherryNativeBlockView = embedView(cherryNativeBlockSchema);
 export const cherryHtmlInlineView = embedView(cherryHtmlInlineSchema);
+export const cherryMediaView = embedView(cherryMediaSchema);
 export const cherryEmojiView = embedView(cherryEmojiSchema);

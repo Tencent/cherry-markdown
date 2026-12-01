@@ -20,6 +20,15 @@
   height: var(--milkdown-chart-height, 300px);
 }
 
+.cherry-milkdown .cherry-embed[data-echarts] > .cherry-embed__preview:empty {
+  min-height: var(--milkdown-chart-height, 300px);
+}
+
+.cherry-milkdown .cherry-embed--cherry_media audio,
+.cherry-milkdown .cherry-embed--cherry_media video {
+  max-width: 100%;
+}
+
 /* Editing controls are outside the native columns' grid. Only content items
  * participate in layout; the NodeView wrapper must not become a spare column. */
 .cherry-milkdown .cherry-compound--cols,

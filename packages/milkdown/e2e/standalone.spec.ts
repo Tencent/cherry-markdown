@@ -1074,7 +1074,37 @@ test('table insertion guides allow text clicks and their add buttons still creat
   await expect(addRow).toBeVisible();
   await addRow.click();
   await expect(table.locator('tr')).toHaveCount(3);
+  await expect(page.locator('.ProseMirror')).toBeFocused();
   expect(await markdown(page)).toContain('1 edited');
+});
+
+test('table column guide responds to pure hover and can insert and undo in the full manual', async ({ page }) => {
+  const manual = (await markdown(page)).trimEnd();
+  const input = `${manual}\n\n| Audit table | Before |\n| --- | --- |\n| Audit row | Keep |`;
+  await setMarkdown(page, input);
+  const table = page.locator('.milkdown-table-block').filter({ hasText: 'Audit row' });
+  const cell = table.locator('td').first();
+  await cell.scrollIntoViewIfNeeded();
+  const geometry = (await cell.boundingBox())!;
+  const hover = { x: geometry.width - 4, y: geometry.height / 2 };
+  const guide = table.locator('[data-role="y-line-drag-handle"]');
+  await cell.hover({ position: hover });
+  await expect(guide).toHaveAttribute('data-show', 'true');
+  const wrapper = (await table.boundingBox())!;
+  await page.mouse.move(wrapper.x + wrapper.width / 2, wrapper.y - 24);
+  await expect(guide).toHaveAttribute('data-show', 'false');
+  await expect.poll(() => markdown(page)).toBe(input);
+  expect((await cell.boundingBox())!.width).toBeCloseTo(geometry.width, 0);
+  await cell.hover({ position: hover });
+  await guide.getByRole('button').click();
+  await expect(table.locator('th')).toHaveCount(3);
+  await expect(table.locator('td').filter({ hasText: 'Keep' })).toHaveCount(1);
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+  expect((await markdown(page)).startsWith(`${manual}\n\n|`)).toBe(true);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(table.locator('th')).toHaveCount(2);
+  expect((await markdown(page)).startsWith(`${manual}\n\n|`)).toBe(true);
+  await expect(table.locator('td')).toHaveText(['Audit row', 'Keep']);
 });
 
 test('native heading computed styles match without copying styles', async ({ page }) => {

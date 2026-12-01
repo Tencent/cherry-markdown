@@ -45,6 +45,7 @@ function createCustomMarkdownPlugin(sourceBlockTypes: readonly string[]): Remark
         cherryNativeBlock: (node: MarkdownNode) => String(node.source ?? ''),
         cherryHtmlBlock: (node: MarkdownNode) => String(node.source ?? node.value ?? ''),
         cherryHtmlInline: (node: MarkdownNode) => String(node.source ?? node.value ?? ''),
+        cherryMedia: (node: MarkdownNode) => String(node.source ?? ''),
         cherryEmoji: (node: MarkdownNode) => String(node.source ?? node.value ?? ''),
         cherryLinkTarget: (node: MarkdownNode) => String(node.source ?? ''),
         cherry_background_color: markHandler((node) => `!!!${String(node.color ?? '')} `, '!!!'),

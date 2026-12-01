@@ -12,6 +12,7 @@ import {
   cherryNativeBlockSchema,
   cherryHtmlBlockSchema,
   cherryHtmlInlineSchema,
+  cherryMediaSchema,
   cherryEmojiSchema,
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
@@ -31,6 +32,7 @@ import {
   cherryHtmlBlockView,
   cherryNativeBlockView,
   cherryHtmlInlineView,
+  cherryMediaView,
   cherryEmojiView,
 } from './nodes/embed.js';
 
@@ -77,6 +79,7 @@ export const cherryStructureSchemas = [
   cherryNativeBlockSchema,
   cherryHtmlBlockSchema,
   cherryHtmlInlineSchema,
+  cherryMediaSchema,
   cherryEmojiSchema,
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
@@ -93,6 +96,7 @@ export const cherryStructureViews: MilkdownPlugin[] = [
   cherryNativeBlockView,
   cherryHtmlBlockView,
   cherryHtmlInlineView,
+  cherryMediaView,
   cherryEmojiView,
   cherryLinkTargetView,
   cherryFootnoteDefinitionView,

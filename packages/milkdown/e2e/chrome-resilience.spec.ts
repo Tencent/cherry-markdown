@@ -33,6 +33,45 @@ test('a cold Mermaid diagram opens its source on the first click in the full man
   await expect(source).toBeHidden();
 });
 
+test('Cherry media plays in the editor while its Markdown remains intact', async ({ page }) => {
+  const wav = Buffer.alloc(44 + 8000, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(8000, 40);
+  await page.route('**/audit.wav', (route) => route.fulfill({ contentType: 'audio/wav', body: wav }));
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const video = '!video[Clip](/assets/images/demo.mp4){poster=/images/demo-dog.png}';
+  const audio = '!audio[Sample](/audit.wav)';
+  const source = `${(await markdown(page)).trimEnd()}\n\nMedia audit ${video} and ${audio}\n\n\`${video}\`\n\n\\${audio}`;
+  await setMarkdown(page, source);
+  const paragraph = page.locator('.ProseMirror p').filter({ hasText: 'Media audit' });
+  await expect(paragraph.locator('video')).toHaveAttribute('poster', '/images/demo-dog.png');
+  for (const tag of ['video', 'audio']) {
+    const player = paragraph.locator(tag);
+    await expect(player).toHaveJSProperty('controls', true);
+    await player.evaluate(async (element: HTMLMediaElement) => {
+      element.muted = true;
+      await element.play();
+    });
+    await expect.poll(() => player.evaluate((element: HTMLMediaElement) => element.currentTime)).toBeGreaterThan(0);
+    await player.evaluate((element: HTMLMediaElement) => element.pause());
+    await expect(player).toHaveJSProperty('paused', true);
+  }
+  await expect(paragraph.locator('.cherry-embed--cherry_media')).toHaveCount(2);
+  await expect(page.locator('.ProseMirror code:visible').filter({ hasText: video })).toHaveCount(1);
+  await expect.poll(() => markdown(page)).toBe(source);
+});
+
 function chartDocument(revision: number) {
   return [
     `Revision ${revision}`,
@@ -46,6 +85,40 @@ function chartDocument(revision: number) {
     '```',
   ].join('\n');
 }
+
+test('a cold fenced chart keeps the click target below it in place', async ({ page }) => {
+  let release = () => {};
+  const loading = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/echarts(?:-[\w-]+)?\.js(?:\?|$)/, async (route) => {
+    await loading;
+    await route.continue();
+  });
+  try {
+    await page.goto('/');
+    await page.waitForFunction(() => Boolean(window.milkdownEditor));
+    await page.addStyleTag({ content: '[data-cherry-milkdown] { --milkdown-chart-height: 180px }' });
+    const tail = 'After the cold fenced chart';
+    const source = `${chartDocument(42).split('\n\n').at(-1)}\n\n${tail}`;
+    await setMarkdown(page, source);
+    const chart = page.locator('.cherry-embed--cherry_diagram');
+    const paragraph = page.locator('.ProseMirror p').filter({ hasText: tail });
+    await paragraph.scrollIntoViewIfNeeded();
+    await expect(chart.locator('svg')).toHaveCount(0);
+    const target = (await paragraph.boundingBox())!;
+    release();
+    await expect(chart.locator('svg')).toBeVisible();
+    expect(Math.abs((await paragraph.boundingBox())!.y - target.y)).toBeLessThan(2);
+    await page.mouse.click(target.x + 12, target.y + target.height / 2);
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    await expect.poll(() => markdown(page)).toBe(`${source}!`);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
 
 test('bursts of external writes and redraws keep the latest data and subsequent native editing', async ({ page }, info) => {
   await page.goto('/?chart-transform=1');

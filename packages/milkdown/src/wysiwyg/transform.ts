@@ -519,6 +519,37 @@ function splitText(node: MarkdownNode, source = '', rawOverride?: string): Markd
   return next;
 }
 
+/** Remark parses Cherry media as a text prefix followed by an ordinary link. */
+function joinMediaLinks(children: MarkdownNode[], source: string) {
+  for (let index = 1; index < children.length; index += 1) {
+    const link = children[index];
+    const text = children[index - 1];
+    if (link.type !== 'link' || text.type !== 'text') continue;
+    const textRange = nodeRange(text);
+    const linkRange = nodeRange(link);
+    if (!textRange || !linkRange || textRange.to !== linkRange.from) continue;
+    const prefix = /(?<!\\)!(?:audio|video)$/.exec(source.slice(textRange.from, textRange.to));
+    if (!prefix || !source.slice(linkRange.from, linkRange.to).includes('](')) continue;
+
+    const following = children[index + 1];
+    const after = following?.type === 'text' ? nodeRange(following) : undefined;
+    const poster = after?.from === linkRange.to ? /^\{poster=[^}\r\n]+\}/.exec(source.slice(after.from, after.to)) : null;
+    const from = textRange.from + prefix.index;
+    const to = linkRange.to + (poster?.[0].length ?? 0);
+    children[index - 1] = mediaAdjacentText(source, textRange.from, from);
+    children[index] = { type: 'cherryMedia', source: source.slice(from, to) };
+    if (after && poster) children[index + 1] = mediaAdjacentText(source, to, after.to);
+  }
+}
+
+function mediaAdjacentText(source: string, from: number, to: number): MarkdownNode {
+  return {
+    type: 'text',
+    value: decodeMarkdownText(source.slice(from, to)),
+    position: { start: { offset: from }, end: { offset: to } },
+  };
+}
+
 function transformInline(node: MarkdownNode, source: string, root = false) {
   if (node.type === 'table') {
     const firstCell = node.children?.[0]?.children?.[0];
@@ -557,6 +588,7 @@ function transformInline(node: MarkdownNode, source: string, root = false) {
     delete node.children;
     return;
   }
+  joinMediaLinks(node.children, source);
   const next: MarkdownNode[] = [];
   for (const child of node.children) {
     if (
@@ -573,6 +605,7 @@ function transformInline(node: MarkdownNode, source: string, root = false) {
       });
     } else if (child.type === 'text') {
       const value = child.value ?? '';
+      if (!value) continue;
       const previous = next.at(-1);
       const target = previous?.type === 'link' ? /^\{target\s*=\s*([^}\s]+)\}/.exec(value) : null;
       if (target) {

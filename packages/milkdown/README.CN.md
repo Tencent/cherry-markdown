@@ -130,6 +130,7 @@ await cherryMilkdown({
 - 编辑器在自己的 Shadow Root 内加载 Cherry 发布样式和 Milkdown 编辑态样式。
 - `mathlive`、`mermaid` 和 `echarts` 是按能力启用的 Peer：使用公式、Mermaid 或 ECharts 时安装对应依赖；运行期渲染失败会隔离在当前节点并通过 `onError` 报告，不阻断普通 Markdown。
 - 普通代码块的高亮跟随 Cherry 的语言清单，支持 TypeScript、JSON、Python 等语言及其别名；保留实时编辑、语言切换与复制控件，未知语言沿用 JavaScript 回退。
+- `!video[描述](地址)` 和 `!audio[描述](地址)` 使用浏览器原生播放器，视频可加 `{poster=封面地址}`。节点内可编辑原始 Markdown，播放格式由浏览器决定。
 - ECharts 代码围栏配置只解析 JSON5 数据，不执行 JavaScript；地图仍需业务提供地图数据或自定义 renderer。
 - 独立表格图表以 Milkdown 原生 GFM 表格作为唯一可编辑数据源，图表预览由单元格内容派生并热更新。Columns/Tabs 等 Cherry 原生复合块保持整体渲染和整体源码编辑，不向 Cherry 生成的内部 DOM 注入子节点按钮或图表挂载点。
 - 通用拖动仅覆盖顶层段落和引用。标题保留 Cherry 原生锚点交互；列表与复合 Cherry 节点保留文本选择、剪切和粘贴语义，避免拖动手柄抢占内部交互。

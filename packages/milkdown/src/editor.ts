@@ -4,6 +4,7 @@ import {
   editorViewCtx,
   editorViewOptionsCtx,
   parserCtx,
+  remarkCtx,
   remarkStringifyOptionsCtx,
   rootCtx,
   serializerCtx,
@@ -34,6 +35,7 @@ import { cherryWysiwyg, cherryWysiwygConfigCtx } from './wysiwyg/index.js';
 import { TableChartDescriptorEngine } from './wysiwyg/table-chart-render-engine.js';
 import { cherryTableFocusPlugin } from './wysiwyg/table-focus.js';
 import { CHERRY_THEME_CHANGE } from './wysiwyg/theme.js';
+import type { MarkdownNode } from './wysiwyg/transform.js';
 import { createCompositionGate } from './composition-gate.js';
 import { cherryNativeSelection, syncNativeTextSelection } from './wysiwyg/native-selection.js';
 import {
@@ -159,16 +161,24 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     editor.action((ctx) => {
       const parser = ctx.get(parserCtx);
       const serialize = ctx.get(serializerCtx);
-      return reconcileSerializedMarkdown(raw, previous, serialized, (candidate) => {
-        try {
-          const parsed = parser(candidate);
-          // Compare the serializer's semantics, not schema bookkeeping (e.g.
-          // original list markers or the editor-only trailing empty paragraph).
-          return Boolean(parsed && serialize(parsed).trimEnd() === serialized.trimEnd());
-        } catch {
-          return false;
-        }
-      });
+      return reconcileSerializedMarkdown(
+        raw,
+        previous,
+        serialized,
+        (candidate) => {
+          try {
+            const parsed = parser(candidate);
+            // Compare serialization rather than schema bookkeeping such as the editable tail.
+            return Boolean(parsed && serialize(parsed).trimEnd() === serialized.trimEnd());
+          } catch {
+            return false;
+          }
+        },
+        (value) => {
+          const remark = ctx.get(remarkCtx);
+          return remark.runSync(remark.parse(value), value) as MarkdownNode;
+        },
+      );
     });
 
   const immediateChangePlugin = $prose(
