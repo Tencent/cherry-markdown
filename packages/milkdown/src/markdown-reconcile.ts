@@ -38,12 +38,16 @@ export function reconcileSerializedMarkdown(
   for (const contextLength of [128, 96, 64, 48, 32, 24, 16, 8, 4, 2, 1]) {
     const left = previous.slice(Math.max(0, from - contextLength), from);
     const right = previous.slice(previousTo, previousTo + contextLength);
-    const needle = `${left}${changedBefore}${right}`;
-    if (!needle) continue;
-    const index = raw.indexOf(needle);
-    if (index < 0 || raw.indexOf(needle, index + 1) >= 0) continue;
-    const candidate = propose(index, needle.length, `${left}${changedAfter}${right}`);
-    if (candidate !== undefined) return candidate;
+    // Reordered footnotes can put different source blocks on either side
+    // of an edit. A single unique neighbor still gives a candidate to validate.
+    for (const [prefix, suffix] of [[left, right], [left, ''], ['', right]]) {
+      if (!prefix && !suffix) continue;
+      const needle = `${prefix}${changedBefore}${suffix}`;
+      const index = raw.indexOf(needle);
+      if (index < 0 || raw.indexOf(needle, index + 1) >= 0) continue;
+      const candidate = propose(index + prefix.length, changedBefore.length, changedAfter);
+      if (candidate !== undefined) return candidate;
+    }
   }
 
   if (changedBefore) {

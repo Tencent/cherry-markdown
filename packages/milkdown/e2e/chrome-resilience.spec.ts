@@ -1,4 +1,18 @@
-import { expect, markdown, test } from './fixtures';
+import { expect, markdown, setMarkdown, test } from './fixtures';
+
+test('typing after the full manual preserves the source before the final paragraph', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const tail = 'Last paragraph after the manual';
+  const original = `${(await markdown(page)).trimEnd()}\n\n${tail}`;
+  await setMarkdown(page, original);
+  await page.locator('.ProseMirror p').filter({ hasText: tail }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await expect.poll(() => markdown(page)).toBe(`${original}!`);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => markdown(page)).toBe(original);
+});
 
 test('a cold Mermaid diagram opens its source on the first click in the full manual', async ({ page }) => {
   await page.goto('/');
