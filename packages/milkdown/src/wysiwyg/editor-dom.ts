@@ -33,6 +33,30 @@ export function editorSelectionBackward(surface: HTMLElement): boolean {
   return surface.ownerDocument.getSelection()?.direction === 'backward';
 }
 
+/** Chrome may clear the range when collapsing between non-editable blocks in Shadow DOM. */
+export function preserveSelectionAnchor(selection: Selection): Selection {
+  let anchor: { node: Node; offset: number } | undefined;
+  return new Proxy(selection, {
+    get(target, key) {
+      if (key === 'collapse') {
+        return (node: Node | null, offset = 0) => {
+          target.collapse(node, offset);
+          anchor = node && !target.rangeCount ? { node, offset } : undefined;
+        };
+      }
+      if (key === 'extend') {
+        return (node: Node, offset = 0) => {
+          if (anchor) target.setBaseAndExtent(anchor.node, anchor.offset, node, offset);
+          else target.extend(node, offset);
+          anchor = undefined;
+        };
+      }
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 /** Never return a hit in another editor, an overlay sibling, or the light DOM host. */
 export function editorElementFromPoint(surface: HTMLElement, x: number, y: number): Element | null {
   const hit = editorRoot(surface).elementFromPoint?.(x, y);

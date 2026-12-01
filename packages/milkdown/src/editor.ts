@@ -35,7 +35,7 @@ import { TableChartDescriptorEngine } from './wysiwyg/table-chart-render-engine.
 import { cherryTableFocusPlugin } from './wysiwyg/table-focus.js';
 import { CHERRY_THEME_CHANGE } from './wysiwyg/theme.js';
 import { createCompositionGate } from './composition-gate.js';
-import { cherryClipboardSelection, syncNativeTextSelection } from './wysiwyg/native-selection.js';
+import { cherryNativeSelection, syncNativeTextSelection } from './wysiwyg/native-selection.js';
 import {
   createDocumentUpdate,
   createEditableTail,
@@ -246,7 +246,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     .use(gfm)
     .use(history)
     .use(clipboard)
-    .use(cherryClipboardSelection)
+    .use(cherryNativeSelection)
     .use(cursor)
     .use(indent)
     .use(trailing)

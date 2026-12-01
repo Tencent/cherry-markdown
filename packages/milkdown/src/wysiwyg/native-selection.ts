@@ -1,7 +1,7 @@
-import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
+import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
-import { activeElementFor, editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
+import { activeElementFor, editorSelectionBackward, editorSelectionRange, preserveSelectionAnchor } from './editor-dom.js';
 
 export function syncNativeTextSelection(view: EditorView): void {
   // Chrome can deliver commands or external writes before selectionchange.
@@ -24,6 +24,26 @@ function synchronizeClipboard(view: EditorView) {
   return false;
 }
 
-export const cherryClipboardSelection = $prose(
-  () => new Plugin({ props: { handleDOMEvents: { copy: synchronizeClipboard, cut: synchronizeClipboard } } }),
+// ProseMirror 1.44 writes node selections with collapse() followed by extend().
+// Keep the fallback local to this view until ProseMirror handles empty ranges again.
+function preserveNodeSelection(view: EditorView) {
+  const selectionView = view as EditorView & { domSelection(): Selection | null };
+  const readSelection = selectionView.domSelection;
+  selectionView.domSelection = () => {
+    const selection = readSelection.call(view);
+    return selection && view.state.selection instanceof NodeSelection ? preserveSelectionAnchor(selection) : selection;
+  };
+  return {
+    destroy() {
+      selectionView.domSelection = readSelection;
+    },
+  };
+}
+
+export const cherryNativeSelection = $prose(
+  () =>
+    new Plugin({
+      props: { handleDOMEvents: { copy: synchronizeClipboard, cut: synchronizeClipboard } },
+      view: preserveNodeSelection,
+    }),
 );

@@ -4,6 +4,7 @@ import {
   editorElementFromPoint,
   editorSelectionBackward,
   editorSelectionRange,
+  preserveSelectionAnchor,
   selectEditorText,
 } from '../src/wysiwyg/editor-dom';
 
@@ -135,4 +136,20 @@ it('handles a document with no available native selection', () => {
   expect(editorSelectionRange(surface)).toBeUndefined();
   expect(editorSelectionBackward(surface)).toBe(false);
   expect(() => selectEditorText(surface, 'all')).not.toThrow();
+});
+
+it.each([0, 1])('extends the original anchor when collapse leaves %s native ranges', (rangeCount) => {
+  const { surface } = fixture();
+  const selection = { rangeCount, collapse: vi.fn(), extend: vi.fn(), setBaseAndExtent: vi.fn() };
+  const guarded = preserveSelectionAnchor(selection as unknown as Selection);
+  guarded.collapse(surface, 0);
+  guarded.extend(surface, 1);
+  expect(selection.collapse).toHaveBeenCalledExactlyOnceWith(surface, 0);
+  if (rangeCount) {
+    expect(selection.extend).toHaveBeenCalledExactlyOnceWith(surface, 1);
+    expect(selection.setBaseAndExtent).not.toHaveBeenCalled();
+  } else {
+    expect(selection.setBaseAndExtent).toHaveBeenCalledExactlyOnceWith(surface, 0, surface, 1);
+    expect(selection.extend).not.toHaveBeenCalled();
+  }
 });

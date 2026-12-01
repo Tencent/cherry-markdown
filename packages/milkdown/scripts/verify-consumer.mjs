@@ -198,6 +198,23 @@ async function checkRuntime(label, mode = 'charts') {
       await page.waitForFunction(
         () => document.querySelector('[data-cherry-milkdown]').shadowRoot.querySelector('math-field')?.value === 'x^3',
       );
+      // Exercise the dependencies installed from the registry, independently of the workspace lockfile.
+      const diagram = '```mermaid\ngraph LR\nA-->B\n```';
+      const formula = '$$\nx^2\n$$';
+      const blocks = ['# First title', '## Before the diagram', diagram, formula, 'After the formula'];
+      const source = blocks.join('\n\n');
+      await page.evaluate((value) => window.consumerEditor.setMarkdown(value), source);
+      await page.locator('.ProseMirror h2').filter({ hasText: 'Before the diagram' }).click();
+      await page.keyboard.press('End');
+      for (let step = 0; step < 3; step += 1) await page.keyboard.press('ArrowRight');
+      await page.locator('.cherry-math--block.is-selected').waitFor();
+      await page.keyboard.press('Backspace');
+      await page.waitForFunction(
+        (value) => window.consumerEditor.getMarkdown() === value,
+        source.replace(`\n\n${formula}`, ''),
+      );
+      await page.keyboard.press('ControlOrMeta+z');
+      await page.waitForFunction((value) => window.consumerEditor.getMarkdown() === value, source);
     } else if (mode === 'base') {
       await page.locator('.ProseMirror h1').filter({ hasText: 'Published package' }).waitFor();
       await page.addStyleTag({
