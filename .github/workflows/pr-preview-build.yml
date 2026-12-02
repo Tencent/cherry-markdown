@@ -7,7 +7,7 @@
 #   2. Client 全平台构建 — 编辑器、客户端或其构建工作流变更时触发
 #   3. VSCode Plugin 打包 — packages/cherry-markdown 或 packages/vscodePlugin 变更时触发
 # 所有构建产物上传为 artifact，由 pr-preview-deploy 统一处理
-# 注意: Client 和 VSCode Plugin 构建失败不影响主流程 (continue-on-error)
+# Client 安装包缺失或构建失败时，预览工作流会标记失败
 # 并发控制: 连续提交取消旧运行
 # =============================================================================
 
