@@ -67,6 +67,9 @@ jobs:
           export DEPLOY_DOMAIN=https://preview-pr-${{ needs.get-pr-id.outputs.pr_id }}-cherry-markdown.surge.sh
           npx surge --project ./ --domain $DEPLOY_DOMAIN --token ${{ secrets.SURGE_TOKEN }}
           echo "url=$DEPLOY_DOMAIN" >> $GITHUB_OUTPUT
+          if [ -f milkdown/index.html ]; then
+            printf 'milkdown_link=* [Milkdown 编辑器](%s/milkdown/index.html)\n' "$DEPLOY_DOMAIN" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Comment playground links
         if: steps.deploy.outcome == 'success'
@@ -88,6 +91,7 @@ jobs:
             * [基础](${{steps.deploy.outputs.url}}/basic.html)
             * 🛠️ [可视化配置生成器](${{steps.deploy.outputs.url}}/config_helper/index.html)
             * [Mermaid 流程图](${{steps.deploy.outputs.url}}/mermaid.html)
+            ${{ steps.deploy.outputs.milkdown_link }}
             * [输入建议](${{steps.deploy.outputs.url}}/suggester.html)
             * [图表工具栏](${{steps.deploy.outputs.url}}/chart_toolbar_demo.html)
             * [图片编辑](${{steps.deploy.outputs.url}}/img.html)
