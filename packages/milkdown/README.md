@@ -109,7 +109,7 @@ Editable code highlighting follows Cherry's language list, including TypeScript,
 - Standalone table charts keep Milkdown's native GFM table as their editable source of truth; a package-owned derived preview hot-updates from its cells. Cherry-owned compound blocks such as Columns and Tabs remain whole-block renders and whole-block source editors; this package never injects child controls or chart mount points into Cherry-generated DOM.
 - Generic drag handles cover top-level paragraphs and blockquotes only. Headings keep Cherry's native anchor interaction; lists and compound Cherry nodes retain selection/cut/paste semantics so their internal controls are not intercepted.
 
-Run the demo with `yarn workspace @cherry-markdown/milkdown dev:demo`.
+Run the demo with `vp run -F @cherry-markdown/milkdown dev:demo`. The demo builds the workspace packages first and imports the same ESM entry points that npm consumers use. Rerun the command after editing Milkdown package source to rebuild it.
 
 ### Table-chart syntax and performance boundaries
 

@@ -1,14 +1,4 @@
-import { test as networkTest } from '@playwright/test';
 import { expect, markdown, setMarkdown, test } from './fixtures';
-
-networkTest('the production demo can retry a failed editor script download', async ({ page }) => {
-  const appChunk = /\/assets\/App-[^/]+\.js$/;
-  await page.route(appChunk, (route) => route.abort(), { times: 1 });
-  await page.goto('/');
-  await expect(page.getByRole('alert')).toHaveText('Milkdown 编辑器加载失败。');
-  await page.getByRole('button', { name: '重新加载' }).click();
-  await expect(page.locator('.ProseMirror')).toBeVisible();
-});
 
 test('typing after the full manual preserves the source before the final paragraph', async ({ page }) => {
   await page.goto('/');

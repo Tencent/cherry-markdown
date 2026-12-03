@@ -3,11 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "noEmit": true,
-    "paths": {
-      "@cherry-markdown/milkdown": ["../../src/index.ts"],
-      "@cherry-markdown/milkdown/echarts": ["../../src/renderers/echarts.ts"]
-    },
     "types": ["node", "vite/client"]
   },
-  "include": ["./**/*.ts", "./**/*.tsx", "../../src/prismjs.d.ts", "../../src/cherry-dist.d.ts"]
+  "include": ["./**/*.ts", "./**/*.tsx"]
 }

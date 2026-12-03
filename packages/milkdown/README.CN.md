@@ -135,7 +135,7 @@ await cherryMilkdown({
 - 独立表格图表以 Milkdown 原生 GFM 表格作为唯一可编辑数据源，图表预览由单元格内容派生并热更新。Columns/Tabs 等 Cherry 原生复合块保持整体渲染和整体源码编辑，不向 Cherry 生成的内部 DOM 注入子节点按钮或图表挂载点。
 - 通用拖动仅覆盖顶层段落和引用。标题保留 Cherry 原生锚点交互；列表与复合 Cherry 节点保留文本选择、剪切和粘贴语义，避免拖动手柄抢占内部交互。
 
-运行 Demo：`yarn workspace @cherry-markdown/milkdown dev:demo`。
+运行 Demo 使用 `vp run -F @cherry-markdown/milkdown dev:demo`。Demo 会先构建工作区包，再导入 npm 用户使用的同一套 ESM 入口。修改 Milkdown 包源码后，重新运行命令即可更新构建产物。
 
 
 ### 表格图表语法与性能边界
