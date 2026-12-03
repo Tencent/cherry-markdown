@@ -6,7 +6,7 @@ import { EXTERNAL_MARKDOWN_UPDATE } from '../document-update.js';
 import { cherryWysiwygConfigCtx, type CherryWysiwygConfig } from './config.js';
 import { sanitizedEngineFragment } from './html-sanitizer.js';
 import type { CherryVisualRendererResult } from './types.js';
-import { reportRendererError } from './renderer-cleanup.js';
+import { createRenderErrorReporter, reportRendererError } from './renderer-cleanup.js';
 import { createRenderLifecycle } from './render-lifecycle.js';
 import { tableChartCellType } from './table-chart.js';
 
@@ -182,6 +182,7 @@ class TableChartPreview {
         source: this.source,
         syntax: this.syntax,
         signal: revision.signal,
+        onError: createRenderErrorReporter(revision.signal, (error) => this.config.onError?.(error, 'render')),
       });
     } catch (error) {
       if (revision.fail()) this.reportError(error);

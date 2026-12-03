@@ -1,3 +1,17 @@
+import type { MarkdownNode } from './wysiwyg/transform.js';
+
+function tableRanges(tree: MarkdownNode) {
+  return (tree.children ?? []).flatMap((node) => {
+    const from = node.position?.start?.offset;
+    const to = node.position?.end?.offset;
+    return node.type === 'table' && from !== undefined && to !== undefined ? [{ node, from, to }] : [];
+  });
+}
+
+function tableContent(table: MarkdownNode) {
+  return JSON.stringify(table, (key, value) => (key === 'position' ? undefined : value));
+}
+
 /**
  * Retain untouched source formatting only when the proposed edit parses to
  * the actual editor document. Serialization can reorder footnotes or normalize
@@ -8,6 +22,7 @@ export function reconcileSerializedMarkdown(
   previous: string,
   next: string,
   matchesDocument: (markdown: string) => boolean,
+  parse?: (markdown: string) => MarkdownNode,
 ): string {
   if (previous === next) return raw;
   if (raw === previous) return next;
@@ -38,12 +53,16 @@ export function reconcileSerializedMarkdown(
   for (const contextLength of [128, 96, 64, 48, 32, 24, 16, 8, 4, 2, 1]) {
     const left = previous.slice(Math.max(0, from - contextLength), from);
     const right = previous.slice(previousTo, previousTo + contextLength);
-    const needle = `${left}${changedBefore}${right}`;
-    if (!needle) continue;
-    const index = raw.indexOf(needle);
-    if (index < 0 || raw.indexOf(needle, index + 1) >= 0) continue;
-    const candidate = propose(index, needle.length, `${left}${changedAfter}${right}`);
-    if (candidate !== undefined) return candidate;
+    // Reordered footnotes can put different source blocks on either side
+    // of an edit. A single unique neighbor still gives a candidate to validate.
+    for (const [prefix, suffix] of [[left, right], [left, ''], ['', right]]) {
+      if (!prefix && !suffix) continue;
+      const needle = `${prefix}${changedBefore}${suffix}`;
+      const index = raw.indexOf(needle);
+      if (index < 0 || raw.indexOf(needle, index + 1) >= 0) continue;
+      const candidate = propose(index + prefix.length, changedBefore.length, changedAfter);
+      if (candidate !== undefined) return candidate;
+    }
   }
 
   if (changedBefore) {
@@ -68,6 +87,20 @@ export function reconcileSerializedMarkdown(
     if (rawIndex >= 0) {
       const candidate = propose(rawIndex, changedBefore.length, changedAfter);
       if (candidate !== undefined) return candidate;
+    }
+  }
+  // Structural table edits also change the serializer's padding. Match the
+  // original table by parsed content, then validate the whole-document splice.
+  if (parse && previous.slice(previous.lastIndexOf('\n', from - 1) + 1).trimStart().startsWith('|')) {
+    const before = tableRanges(parse(previous)).find((table) => table.from <= from && previousTo <= table.to);
+    const after = tableRanges(parse(next)).find((table) => table.from <= from && next.length - suffix <= table.to);
+    if (before && after) {
+      const original = tableContent(before.node);
+      for (const table of tableRanges(parse(raw))) {
+        if (tableContent(table.node) !== original) continue;
+        const candidate = propose(table.from, table.to - table.from, next.slice(after.from, after.to));
+        if (candidate !== undefined) return candidate;
+      }
     }
   }
   // Canonical serialization is safer than guessing an ambiguous source range.

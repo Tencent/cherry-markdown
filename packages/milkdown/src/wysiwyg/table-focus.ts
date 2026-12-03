@@ -12,7 +12,7 @@ export function tableWordRange(text: string, offset: number) {
   return undefined;
 }
 
-/** Table Block owns layout/controls; this plugin owns document text focus only. */
+/** Table Block owns the controls; this plugin keeps editing focus in the document. */
 export const cherryTableFocusPlugin = $prose(
   () =>
     new Plugin({
@@ -55,8 +55,24 @@ export const cherryTableFocusPlugin = $prose(
           const selection = TextSelection.near(view.state.doc.resolve(position.pos));
           if (!view.state.selection.eq(selection)) view.dispatch(view.state.tr.setSelection(selection));
         };
+        const focusAfterInsert = (event: MouseEvent) => {
+          const { target } = event;
+          if (!(target instanceof Element) || !target.closest('.milkdown-table-block .line-handle .add-button'))
+            return;
+          const previous = view.state.doc;
+          // Table Block applies the insert in its click handler. Restore focus once it has changed the document.
+          requestAnimationFrame(() => {
+            if (!view.isDestroyed && view.state.doc !== previous) view.focus();
+          });
+        };
         view.dom.addEventListener('pointerdown', selectCellAtPointer, true);
-        return { destroy: () => view.dom.removeEventListener('pointerdown', selectCellAtPointer, true) };
+        view.dom.addEventListener('click', focusAfterInsert, true);
+        return {
+          destroy() {
+            view.dom.removeEventListener('pointerdown', selectCellAtPointer, true);
+            view.dom.removeEventListener('click', focusAfterInsert, true);
+          },
+        };
       },
     }),
 );

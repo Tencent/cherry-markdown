@@ -193,6 +193,7 @@ export const cherryDiagramSchema = leafSchema('cherry_diagram', 'cherryDiagram',
 export const cherryNativeBlockSchema = leafSchema('cherry_native_block', 'cherryNativeBlock');
 export const cherryHtmlBlockSchema = leafSchema('cherry_html_block', 'cherryHtmlBlock');
 export const cherryHtmlInlineSchema = leafSchema('cherry_html_inline', 'cherryHtmlInline', true);
+export const cherryMediaSchema = leafSchema('cherry_media', 'cherryMedia', true);
 export const cherryEmojiSchema = leafSchema('cherry_emoji', 'cherryEmoji', true);
 export const cherryLinkTargetSchema = leafSchema('cherry_link_target', 'cherryLinkTarget', true, {
   target: sourceAttr(),

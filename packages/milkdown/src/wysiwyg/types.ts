@@ -7,6 +7,8 @@ export interface CherryVisualRenderContext {
   syntax: string;
   /** Aborted when this revision is replaced or its NodeView is destroyed. */
   signal?: AbortSignal;
+  /** Report a recoverable render error; forwards to the editor's onError(error, 'render'). */
+  onError?: (error: unknown) => void;
 }
 
 export type CherryDiagramRenderContext = CherryVisualRenderContext;

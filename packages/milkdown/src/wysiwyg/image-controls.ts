@@ -7,9 +7,11 @@ import {
   createContextButton,
   createContextFrame,
   placeContextBubble,
+  contextOverlayHost,
+  revealContextLayer,
   preserveContextSelection,
   setupContextBubble,
-  watchContextViewport,
+  watchContextLayout,
 } from './contextual-ui.js';
 
 interface ResizeSession {
@@ -101,6 +103,7 @@ export const cherryImageControls = $prose((ctx) => {
 
       const form = document.createElement('form');
       form.className = 'cherry-milkdown-context-form cherry-milkdown-image-source';
+      form.setAttribute('part', 'image-form');
       form.hidden = true;
       form.setAttribute('role', 'dialog');
       form.setAttribute('aria-label', '编辑图片');
@@ -151,7 +154,7 @@ export const cherryImageControls = $prose((ctx) => {
       save.textContent = '保存';
       formActions.append(cancel, save);
       form.append(altLabel, sourceLabel, uploadStatus, formActions, file);
-      host.append(frame, toolbar, form);
+      contextOverlayHost(host).append(frame, toolbar, form);
 
       let activePosition = -1;
       let activeTarget: HTMLImageElement | undefined;
@@ -218,12 +221,14 @@ export const cherryImageControls = $prose((ctx) => {
         syncActions();
       };
       const place = () => {
-        if (!activeTarget?.isConnected || sourceOpen || layoutTransitionPending) return;
+        if (!activeTarget?.isConnected || layoutTransitionPending) return;
+        if (sourceOpen) return placeForm();
         if (!resize && activeTarget.getAnimations().some((animation) => animation.playState === 'running')) {
           frame.hidden = true;
           toolbar.hidden = true;
           return;
         }
+        revealContextLayer(frame);
         const rect = activeTarget.getBoundingClientRect();
         const viewportWidth = document.documentElement.clientWidth;
         const viewportHeight = document.documentElement.clientHeight;
@@ -302,6 +307,15 @@ export const cherryImageControls = $prose((ctx) => {
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, activePosition)));
         view.focus();
       };
+      function placeForm() {
+        if (!activeTarget) return;
+        revealContextLayer(form);
+        const rect = activeTarget.getBoundingClientRect();
+        const width = Math.min(480, document.documentElement.clientWidth - 16);
+        form.style.width = `${width}px`;
+        form.style.left = `${Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - width - 8))}px`;
+        form.style.top = `${Math.min(document.documentElement.clientHeight - form.offsetHeight - 8, rect.bottom + 8)}px`;
+      }
       const openSource = () => {
         const node = activeNode();
         if (!node || !activeTarget) return;
@@ -316,11 +330,7 @@ export const cherryImageControls = $prose((ctx) => {
         choose.disabled = false;
         save.disabled = false;
         form.hidden = false;
-        const rect = activeTarget.getBoundingClientRect();
-        const width = Math.min(480, document.documentElement.clientWidth - 16);
-        form.style.width = `${width}px`;
-        form.style.left = `${Math.max(8, Math.min(rect.left, document.documentElement.clientWidth - width - 8))}px`;
-        form.style.top = `${Math.min(document.documentElement.clientHeight - form.offsetHeight - 8, rect.bottom + 8)}px`;
+        placeForm();
         syncActions();
         source.focus({ preventScroll: true });
       };
@@ -482,9 +492,9 @@ export const cherryImageControls = $prose((ctx) => {
         commitLayout({ width: finished.nextWidth, height: finished.nextHeight });
       };
       const onOutside = (event: PointerEvent) => {
-        if (!(event.target instanceof Node)) return;
-        if (frame.contains(event.target) || toolbar.contains(event.target) || form.contains(event.target)) return;
-        if (activeTarget?.contains(event.target)) return;
+        const path = event.composedPath();
+        if (path.includes(frame) || path.includes(toolbar) || path.includes(form)) return;
+        if (activeTarget && path.includes(activeTarget)) return;
         if (sourceOpen) closeSource(false);
       };
       const onKeyDown = (event: KeyboardEvent) => {
@@ -505,7 +515,12 @@ export const cherryImageControls = $prose((ctx) => {
       document.addEventListener('pointerup', finishResize, true);
       document.addEventListener('pointerdown', onOutside, true);
       document.addEventListener('keydown', onKeyDown, true);
-      const releaseViewport = watchContextViewport(document, onViewportChange);
+      const releaseLayout = watchContextLayout(host, {
+        controls: [frame, toolbar, form],
+        anchor: () => (activeTarget?.isConnected ? activeTarget.getBoundingClientRect() : undefined),
+        scroll: onViewportChange,
+        layout: place,
+      });
       form.addEventListener('submit', onSubmit);
       cancel.addEventListener('click', onCancel);
       choose.addEventListener('click', chooseImage);
@@ -527,7 +542,7 @@ export const cherryImageControls = $prose((ctx) => {
           document.removeEventListener('pointerup', finishResize, true);
           document.removeEventListener('pointerdown', onOutside, true);
           document.removeEventListener('keydown', onKeyDown, true);
-          releaseViewport();
+          releaseLayout();
           form.removeEventListener('submit', onSubmit);
           cancel.removeEventListener('click', onCancel);
           choose.removeEventListener('click', chooseImage);

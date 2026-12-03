@@ -26,6 +26,19 @@ test('Cherry syntax typed in inline code stays literal and undoable', async ({ p
   await expect(page.locator('.ProseMirror code')).toHaveText('!!red literal!');
 });
 
+test('double-clicking a code word replaces that word and remains undoable inside Shadow DOM', async ({ page }) => {
+  const original = '```typescript\nconst answer = 42;\n```';
+  await setMarkdown(page, original);
+  const code = page.locator('.cherry-milkdown-code-block__content');
+  await code.locator('.token.keyword').dblclick();
+  await page.keyboard.type('let');
+  await expect(code).toHaveText('let answer = 42;');
+  await expect.poll(() => markdown(page)).toContain('let answer = 42;');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(code).toHaveText('const answer = 42;');
+  await expect.poll(() => markdown(page)).toBe(original);
+});
+
 test('image URLs, titles and Cherry decoration survive import and source editing', async ({ page }) => {
   const value = `![photo#border](<https://example.com/a)b.png> 'A "quote"')`;
   await setMarkdown(page, value);

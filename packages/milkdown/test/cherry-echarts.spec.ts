@@ -3,6 +3,7 @@ import { mountCherryChart } from '../src/cherry-echarts';
 import { cherryChartLocale } from '../src/cherry-chart-locale';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { util } from 'echarts';
 
 const table = { header: ['', 'Jan'], rows: [['Sales', '1']], colLength: 2, rowLength: 1 };
 const option = { series: [{ type: 'line', data: [1] }] };
@@ -42,6 +43,7 @@ function fixture() {
   const registry = new Map<HTMLElement, Chart>();
   const charts: Chart[] = [];
   const library = {
+    util,
     getInstanceByDom: vi.fn((element: HTMLElement) => registry.get(element)),
     getMap: vi.fn(),
     registerMap: vi.fn(),
@@ -94,6 +96,7 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('Cherry chart mounting boundary', () => {
@@ -112,7 +115,7 @@ describe('Cherry chart mounting boundary', () => {
     });
     const chartRoot = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
     expect(library.init).toHaveBeenCalledTimes(1);
-    expect(chartRoot.style.height).toBe('300px');
+    expect(chartRoot.getAttribute('part')).toBe('chart');
     if (kind === 'table') expect(JSON.parse(chartRoot.dataset.tableData!)).toEqual(table);
     expect(charts[0].setOption).toHaveBeenCalledWith(
       expect.objectContaining({ series: [expect.objectContaining({ type: 'line', data: [1] })] }),
@@ -144,33 +147,163 @@ describe('Cherry chart mounting boundary', () => {
     expect(container.firstElementChild).toBe(sibling);
   });
 
-  it.each(['table', 'codeblock'])('resizes and disposes the current %s instance after export rebuilds', (kind) => {
-    const { mount, charts, registry, observers, library, addListener, removeListener, disconnectTheme } = fixture();
+  it.each(['table', 'codeblock'])('coalesces %s layout bursts and cancels pending resize on teardown', (kind) => {
+    vi.useFakeTimers();
+    const { mount, charts, observers } = fixture();
     const cleanup = mount(kind === 'codeblock' ? { type: 'codeblock', options: option, table: undefined } : {});
-    for (let revision = 1; revision <= 3; revision += 1) {
+    for (let frame = 0; frame < 24; frame++) {
+      observers[0].notify();
+      vi.advanceTimersByTime(16);
+    }
+    expect(charts[0].resize).not.toHaveBeenCalled();
+    // An export may replace the chart while a resize is pending.
+    window.dispatchEvent(new Event('cherry:export:done'));
+    vi.advanceTimersByTime(100);
+    expect(charts[0].resize).not.toHaveBeenCalled();
+    expect(charts[1].resize).toHaveBeenCalledOnce();
+    observers[0].notify();
+    cleanup();
+    vi.advanceTimersByTime(100);
+    expect(charts[1].resize).toHaveBeenCalledOnce();
+  });
+
+  it.each(['table', 'codeblock'])(
+    'resizes and disposes the current %s instance after export rebuilds',
+    async (kind) => {
+      const { mount, charts, registry, observers, library, addListener, removeListener, disconnectTheme } = fixture();
+      const cleanup = mount(kind === 'codeblock' ? { type: 'codeblock', options: option, table: undefined } : {});
+      for (let revision = 1; revision <= 3; revision += 1) {
+        window.dispatchEvent(new Event('cherry:export:done'));
+        expect(charts).toHaveLength(revision + 1);
+        expect(charts[revision - 1].isDisposed()).toBe(true);
+        expect(charts[revision].setOption).toHaveBeenCalledWith(
+          expect.objectContaining({ series: [expect.objectContaining({ type: 'line', data: [1] })] }),
+          true,
+        );
+        observers[0].notify();
+        await vi.waitFor(() => expect(charts[revision].resize).toHaveBeenCalledTimes(1));
+      }
+      cleanup();
+      cleanup();
+      expect(registry.size).toBe(0);
+      charts.forEach((chart) => expect(chart.dispose).toHaveBeenCalledTimes(1));
       window.dispatchEvent(new Event('cherry:export:done'));
-      expect(charts).toHaveLength(revision + 1);
-      expect(charts[revision - 1].isDisposed()).toBe(true);
-      expect(charts[revision].setOption).toHaveBeenCalledWith(
-        expect.objectContaining({ series: [expect.objectContaining({ type: 'line', data: [1] })] }),
+      expect(library.init).toHaveBeenCalledTimes(4);
+      observers[0].notify();
+      expect(charts[3].resize).toHaveBeenCalledTimes(1);
+      expect(observers[0].disconnect).toHaveBeenCalledTimes(1);
+      expect(disconnectTheme).toHaveBeenCalledTimes(1);
+      addListener.mock.calls
+        .filter(([name]) => name === 'cherry:export:done')
+        .forEach(([name, handler]) => expect(removeListener).toHaveBeenCalledWith(name, handler));
+    },
+  );
+
+  it.each(['table', 'codeblock'])(
+    'transforms a fresh %s option on every rebuild, including after theme changes',
+    async (kind) => {
+      const { container, root, mount, registry } = fixture();
+      const code = { title: { text: 'Original' }, series: [{ type: 'line', data: [1] }] };
+      let increment = 10;
+      const transformOption: NonNullable<ChartMountOptions['transformOption']> = vi.fn((options) => {
+        const series = Array.isArray(options.series) ? options.series[0] : options.series;
+        if (series?.type === 'line') series.data = [Number(series.data?.[0]) + increment];
+        return kind === 'table' ? options : undefined;
+      });
+      mount({
+        ...(kind === 'codeblock'
+          ? { type: 'codeblock', options: code, table: undefined }
+          : { options: { title: 'Original' } }),
+        transformOption,
+      });
+      const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+      const current = () => registry.get(element)!;
+      const expectData = (value: number) =>
+        expect(current().setOption).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: expect.objectContaining({ text: 'Original' }),
+            series: [expect.objectContaining({ type: 'line', data: [value] })],
+          }),
+          true,
+        );
+      expectData(11);
+      if (kind === 'table') expect(JSON.parse(element.dataset.tableData!)).toEqual(table);
+      root.classList.replace('theme__default', 'theme__dark');
+      await Promise.resolve();
+      expect(transformOption).toHaveBeenCalledTimes(1);
+      expect(
+        current()
+          .setOption.mock.calls.slice(1)
+          .every(([value]) => !JSON.stringify(value).includes('"data"')),
+      ).toBe(true);
+      increment = 20;
+      window.dispatchEvent(new Event('cherry:export:done'));
+      expectData(21);
+      window.dispatchEvent(new Event('cherry:export:done'));
+      expectData(21);
+      expect(transformOption).toHaveBeenCalledTimes(3);
+      expect(code.series[0].data).toEqual([1]);
+      if (kind === 'table') {
+        expect(current().getOption().tooltip).toEqual(expect.objectContaining({ formatter: expect.any(Function) }));
+      }
+    },
+  );
+
+  it.each(['table', 'codeblock'])(
+    'reports a failed %s transform while retaining the last option and source',
+    (kind) => {
+      const { container, mount, registry } = fixture();
+      const error = new Error('Business data unavailable');
+      let fail = false;
+      const source = { title: { text: 'Kept' }, series: [{ type: 'line', data: [1] }] };
+      const onError = vi.fn(() => {
+        throw new Error('Reporter failed');
+      });
+      const cleanup = mount({
+        ...(kind === 'codeblock' ? { type: 'codeblock', options: source, table: undefined } : {}),
+        onError,
+        transformOption: (options) => {
+          if (fail) throw error;
+          const series = Array.isArray(options.series) ? options.series[0] : options.series;
+          if (series?.type === 'line') series.data = [17];
+        },
+      });
+      const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+      const originalDataset = element.dataset.tableData;
+      registry.get(element)!.setOption.mockClear();
+      fail = true;
+      window.dispatchEvent(new Event('cherry:export:done'));
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+      expect(registry.get(element)!.setOption).toHaveBeenCalledWith(
+        expect.objectContaining({
+          series: [expect.objectContaining({ data: [17] })],
+        }),
         true,
       );
-      observers[0].notify();
-      expect(charts[revision].resize).toHaveBeenCalledTimes(1);
-    }
-    cleanup();
-    cleanup();
+      expect(source.series[0].data).toEqual([1]);
+      expect(element.dataset.tableData).toBe(originalDataset);
+      cleanup();
+      window.dispatchEvent(new Event('cherry:export:done'));
+      expect(onError).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('lets the initial transform failure reach the renderer boundary exactly once', () => {
+    const { mount, container, sibling, registry } = fixture();
+    const error = new Error('Initial transform failed');
+    const onError = vi.fn();
+    expect(() =>
+      mount({
+        transformOption: () => {
+          throw error;
+        },
+        onError,
+      }),
+    ).toThrow(error);
+    expect(onError).not.toHaveBeenCalled();
     expect(registry.size).toBe(0);
-    charts.forEach((chart) => expect(chart.dispose).toHaveBeenCalledTimes(1));
-    window.dispatchEvent(new Event('cherry:export:done'));
-    expect(library.init).toHaveBeenCalledTimes(4);
-    observers[0].notify();
-    expect(charts[3].resize).toHaveBeenCalledTimes(1);
-    expect(observers[0].disconnect).toHaveBeenCalledTimes(1);
-    expect(disconnectTheme).toHaveBeenCalledTimes(1);
-    addListener.mock.calls
-      .filter(([name]) => name === 'cherry:export:done')
-      .forEach(([name, handler]) => expect(removeListener).toHaveBeenCalledWith(name, handler));
+    expect(container.children).toHaveLength(1);
+    expect(container.firstElementChild).toBe(sibling);
   });
 
   it('cleans an instance whose initial setOption fails before Cherry tracks it', () => {
@@ -239,7 +372,11 @@ describe('Cherry chart mounting boundary', () => {
           new Promise<Response>((resolve) => pending.push({ signal: init.signal!, resolve })),
       ),
     );
-    const cleanup = mount({ type: 'map', options: { mapDataSource: 'china' } });
+    const onError = vi.fn();
+    const transformOption = vi.fn(() => {
+      throw new Error('Cancelled map');
+    });
+    const cleanup = mount({ type: 'map', options: { mapDataSource: 'china' }, onError, transformOption });
     window.dispatchEvent(new Event('cherry:export:done'));
     expect(pending).toHaveLength(1);
     cleanup();
@@ -250,6 +387,8 @@ describe('Cherry chart mounting boundary', () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(library.registerMap).not.toHaveBeenCalled();
+    expect(transformOption).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
     expect(library.init).toHaveBeenCalledTimes(2);
   });
 
@@ -295,6 +434,100 @@ describe('Cherry chart mounting boundary', () => {
     expect(Reflect.get(window, 'echarts')).toBe(globalLibrary);
     window.dispatchEvent(new Event('cherry:export:done'));
     expect(fetchMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('transforms map data when the deferred map resolves and again on export', async () => {
+    const { container, mount, library, registry } = fixture();
+    library.registerMap.mockImplementation(() => library.getMap.mockReturnValue({}));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ type: 'FeatureCollection', features: [] }) }),
+    );
+    const transformOption: NonNullable<ChartMountOptions['transformOption']> = vi.fn((options) => {
+      const series = Array.isArray(options.series) ? options.series[0] : options.series;
+      if (series?.type === 'map') series.data = [{ name: '北京市', value: 42 }];
+    });
+    mount({
+      type: 'map',
+      options: { mapDataSource: 'china' },
+      table: { header: ['Province', 'Value'], rows: [['北京', '10']], colLength: 2, rowLength: 1 },
+      transformOption,
+    });
+    expect(transformOption).not.toHaveBeenCalled();
+    const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+    const expectData = () => {
+      expect(registry.get(element)?.getOption().series).toEqual([
+        expect.objectContaining({ type: 'map', map: 'china', data: [{ name: '北京市', value: 42 }] }),
+      ]);
+    };
+    await vi.waitFor(expectData);
+    window.dispatchEvent(new Event('cherry:export:done'));
+    expectData();
+    expect(transformOption).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a deferred first map transform failure and retries without refetching', async () => {
+    const { container, mount, library, registry } = fixture();
+    library.registerMap.mockImplementation(() => library.getMap.mockReturnValue({}));
+    const fetchMap = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => ({ type: 'FeatureCollection', features: [] }) });
+    vi.stubGlobal('fetch', fetchMap);
+    const error = new Error('Map transform failed');
+    let failing = true;
+    const onError = vi.fn(() => {
+      throw new Error('Reporter failed');
+    });
+    mount({
+      type: 'map',
+      options: { mapDataSource: 'china' },
+      onError,
+      transformOption(value) {
+        if (failing) throw error;
+        return value;
+      },
+    });
+    const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+    await vi.waitFor(() => expect(element.dataset.mapStatus).toBe('failed'));
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    const status = registry.get(element)!.getOption();
+    expect(status.title).toEqual(expect.objectContaining({ text: cherryChartLocale.mapChartError }));
+    const retry = status.graphic as { style: { text: string }; onclick(): void };
+    expect(retry.style.text).toBe(cherryChartLocale.mapChartRetry);
+    failing = false;
+    retry.onclick();
+    expect(element.dataset.mapStatus).toBe('success');
+    expect(registry.get(element)!.getOption().series).toEqual([expect.objectContaining({ type: 'map' })]);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(fetchMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repaint a deferred map when the error callback releases its mount', async () => {
+    const { container, mount, library, charts, registry } = fixture();
+    library.registerMap.mockImplementation(() => library.getMap.mockReturnValue({}));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ type: 'FeatureCollection', features: [] }) }),
+    );
+    const error = new Error('Map transform failed');
+    const onError = vi.fn(() => cleanup());
+    const cleanup: () => void = mount({
+      type: 'map',
+      options: { mapDataSource: 'china' },
+      onError,
+      transformOption() {
+        throw error;
+      },
+    });
+    const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(error));
+    expect(registry.size).toBe(0);
+    expect(container.contains(element)).toBe(false);
+    expect(
+      charts[0].setOption.mock.calls.some(
+        ([value]) => (value.title as { text?: string } | undefined)?.text === cherryChartLocale.mapChartError,
+      ),
+    ).toBe(false);
   });
 
   it('tries fallback map sources and retries failures with the same owned cancellation signal', async () => {
