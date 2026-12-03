@@ -98,6 +98,19 @@ export default defineConfig({
       input: {
         index: resolve(examplesRoot, 'index.html'),
       },
+      output: {
+        strictExecutionOrder: true,
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            { name: 'cherry-engine', test: /\/cherry-markdown\.engine\.core\.esm\.js$/ },
+            { name: 'cherry-styles', test: /\/generated\/cherry-styles\.js$/ },
+            { name: 'cherry-prism', test: /\/generated\/cherry-prism\.js$/ },
+            { name: 'prosemirror', test: /\/node_modules\/prosemirror-/, maxSize: 360_000 },
+            { name: 'react', test: /\/node_modules\/(?:react|react-dom|scheduler)\// },
+          ],
+        },
+      },
     },
   },
 });
