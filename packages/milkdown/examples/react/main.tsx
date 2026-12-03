@@ -20,5 +20,8 @@ void Promise.all([import('react'), import('react-dom/client'), import('./App')])
   .then(([{ createElement }, { createRoot }, { default: App }]) => {
     createRoot(root).render(createElement(App));
   })
-  .catch(() => showRetry('Milkdown 编辑器加载失败。'))
+  .catch((error: unknown) => {
+    console.error('Milkdown Demo startup failed:', error);
+    showRetry('Milkdown 编辑器加载失败。');
+  })
   .finally(() => window.clearTimeout(slowLoad));
