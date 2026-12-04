@@ -442,7 +442,7 @@ export default class Cherry extends CherryStatic {
    * @returns markdown源码内容
    */
   getValue() {
-    return this.lastMarkdownText || this.editor?.editor?.view?.state?.doc?.toString() || '';
+    return this.editor?.editor?.view?.state?.doc?.toString() ?? this.lastMarkdownText;
   }
 
   /**
