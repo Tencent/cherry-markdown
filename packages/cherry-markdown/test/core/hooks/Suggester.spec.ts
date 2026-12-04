@@ -1160,3 +1160,29 @@ describe('core/hooks/Suggester', () => {
     });
   });
 });
+
+
+describe('core/hooks/Suggester #1551 闭合字符后应停止联想', () => {
+  it('应该在唤醒词的闭合字符被输入后停止联想', () => {
+    const config = {
+      suggester: [{ keyword: '【', suggestList: vi.fn(() => undefined) }],
+    };
+    const customCherry = createMockCherry(config);
+    const suggester = createSuggesterInstance(config, customCherry);
+    suggester.suggesterPanel.editor = editorShell(customCherry);
+    suggester.suggesterPanel.setSuggester(suggester.suggester);
+    suggester.suggesterPanel.tryCreatePanel = vi.fn();
+    suggester.suggesterPanel.relocatePanelWithBoundaryCheck = vi.fn();
+    suggester.suggesterPanel.$suggesterPanel = createPanelDom();
+
+    // 输入 "【" 开启联想
+    suggester.suggesterPanel.startRelate(customCherry.editor.editor, '【', 0);
+    expect(suggester.suggesterPanel.enableRelate()).toBe(true);
+
+    // 再输入闭合的 "】"：标签已经闭合，联想应当停止（#1551）
+    const evt = { text: ['】'], from: 1, to: 1, origin: '+input' };
+    suggester.suggesterPanel.onCodeMirrorChange(customCherry.editor.editor, evt);
+
+    expect(suggester.suggesterPanel.enableRelate()).toBe(false);
+  });
+});

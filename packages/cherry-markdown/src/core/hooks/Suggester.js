@@ -22,6 +22,19 @@
 import escapeRegExp from '@/utils/toolkit/escapeRegExp';
 import SyntaxBase from '@/core/SyntaxBase';
 import { allSuggestList, suggesterKeywords } from '@/core/hooks/SuggestList';
+
+/**
+ * 唤醒符的闭合对应字符：唤醒符本身就是成对的中文标点（见 SuggestList 的 suggesterKeywords），
+ * 输入闭合的那一半说明这一段已经写完，不应再继续弹出联想列表（issue #1551）。
+ */
+const closingCounterparts = {
+  '【': '】',
+  '（': '）',
+  '《': '》',
+  '“': '”',
+  '‘': '’',
+  '`': '`',
+};
 import { isLookbehindSupported } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import { isBrowser } from '@/utils/env';
@@ -720,6 +733,11 @@ class SuggesterPanel {
     // 首次输入命中关键词的时候开启联想
     if (!this.enableRelate() && this.suggesterConfig[changeValue]) {
       this.startRelate(codemirror, changeValue, from);
+    }
+    // 本次键入的是开启本次联想的唤醒符的闭合对应字符：标签已经闭合，停止联想（#1551）
+    if (this.enableRelate() && changeValue && closingCounterparts[this.keyword] === changeValue) {
+      this.stopRelate();
+      return;
     }
     if (this.enableRelate() && (changeValue || origin === '+delete')) {
       this.cursorTo = to;
