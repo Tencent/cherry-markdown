@@ -494,7 +494,7 @@ export default class Cherry extends CherryStatic {
     const headerRegex = /<h([1-6])([^>]*?) id="([^"]+?)"[^>]*?>(.+?)<\/h[0-6]>/g;
     str.replace(headerRegex, (match, level, attrs, id, text) => {
       const isInBlockquote = attrs.includes('data-in-blockquote="true"');
-      headerList.push({ level: +level, id, text: text.replace(/<a .+?<\/a>/, ''), isInBlockquote });
+      headerList.push({ level: +level, id, text: text.replace(/^<a class="anchor" href="#[^"]*"><\/a>/, ''), isInBlockquote });
       return match;
     });
     return headerList;
