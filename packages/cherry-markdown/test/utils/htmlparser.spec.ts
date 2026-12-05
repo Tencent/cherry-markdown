@@ -74,9 +74,10 @@ describe('utils/htmlparser markdown conversion', () => {
       '<p>A<span class="cherry-code-preview-lang-select">js</span>B</p>',
       '<ul><li>One</li><li>Two<br>Line</li></ul>',
       '<ol><li>First</li><li>Second</li></ol>',
+      '<ol start="7"><li>Seventh</li><li>Eighth</li></ol>',
     ].join('');
 
-    expect(htmlParser.run(html)).toBe('[x] done [ ] todo\nAB\n- One\n- Two\n\tLine\n\n1. First\n2. Second');
+    expect(htmlParser.run(html)).toBe('[x] done [ ] todo\nAB\n- One\n- Two\n\tLine\n\n1. First\n2. Second\n\n7. Seventh\n8. Eighth');
   });
 
   it('converts tables with generated and explicit header separators', () => {
