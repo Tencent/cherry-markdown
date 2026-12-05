@@ -533,11 +533,12 @@ export default class Cherry extends CherryStatic {
       insertPos = editorView.state.selection.main.head;
     }
 
+    const inserted = editorView.state.toText(content);
     const transaction = {
       changes: {
         from: insertPos,
         to: insertPos,
-        insert: content,
+        insert: inserted,
       },
     };
 
@@ -545,12 +546,12 @@ export default class Cherry extends CherryStatic {
       // 选中插入的内容
       transaction.selection = {
         anchor: insertPos,
-        head: insertPos + content.length,
+        head: insertPos + inserted.length,
       };
     } else {
       // 光标移到插入内容的末尾
       transaction.selection = {
-        anchor: insertPos + content.length,
+        anchor: insertPos + inserted.length,
       };
     }
 
