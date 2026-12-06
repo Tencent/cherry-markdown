@@ -1392,6 +1392,10 @@
   opacity: 1;
 }
 
+.cherry-milkdown math-field[data-cherry-math-keyboard-off]::part(virtual-keyboard-toggle) {
+  display: none;
+}
+
 .cherry-milkdown .cherry-milkdown-text-bubble {
   max-width: calc(100vw - 16px);
   flex-wrap: wrap;

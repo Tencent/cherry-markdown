@@ -6,6 +6,7 @@ import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import type { NodeSchema } from '@milkdown/kit/transformer';
 import { $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
 import remarkMath from 'remark-math';
+import type { CherryMilkdownMathliveOptions } from '../types.js';
 import { cherryWysiwygConfigCtx } from './config.js';
 import { createNodeAction, readEditableSource, selectEditableSource } from './node-view-utils.js';
 
@@ -13,11 +14,12 @@ type Mathfield = HTMLElement & {
   value: string;
   readOnly: boolean;
   macros?: Record<string, string>;
-  virtualKeyboardMode?: string;
   setValue?: (value: string, options?: { silenceNotifications?: boolean }) => void;
 };
 
 let mathliveReady: Promise<unknown> | undefined;
+// MathLive shares one virtual keyboard across the fields in each document.
+const keyboardOwner = new WeakMap<Document, Mathfield>();
 
 function loadMathlive() {
   mathliveReady ??= import('mathlive');
@@ -82,8 +84,10 @@ class MathNodeView implements NodeView {
   private readonly view: EditorView;
   private readonly getPos: () => number | undefined;
   private readonly reportError?: (error: unknown) => void;
+  private readonly keyboardMode: NonNullable<CherryMilkdownMathliveOptions['virtualKeyboardMode']>;
   private visibilityObserver?: IntersectionObserver;
   private activated = false;
+  private destroyed = false;
   private composing = false;
   private sourcePanel?: HTMLElement;
   private source?: HTMLElement;
@@ -94,16 +98,14 @@ class MathNodeView implements NodeView {
     view: EditorView,
     getPos: () => number | undefined,
     readonly: boolean,
-    options?: {
-      macros?: Record<string, string>;
-      virtualKeyboardMode?: 'auto' | 'manual' | 'onfocus' | 'off';
-    },
+    options?: CherryMilkdownMathliveOptions,
     reportError?: (error: unknown) => void,
   ) {
     this.node = node;
     this.view = view;
     this.getPos = getPos;
     this.reportError = reportError;
+    this.keyboardMode = readonly ? 'off' : (options?.virtualKeyboardMode ?? 'auto');
     this.dom = document.createElement(node.type.name === 'cherry_math_inline' ? 'span' : 'div');
     this.dom.className = `cherry-math cherry-math--${node.isInline ? 'inline' : 'block'}`;
     this.dom.dataset.cherryMath = node.isInline ? 'inline' : 'block';
@@ -112,13 +114,16 @@ class MathNodeView implements NodeView {
     this.field.textContent = String(node.attrs.value ?? '');
     this.field.readOnly = readonly;
     if (options?.macros) this.field.macros = options.macros;
-    if (options?.virtualKeyboardMode) this.field.virtualKeyboardMode = options.virtualKeyboardMode;
+    // Use an attribute so policy applies whether MathLive has upgraded the field yet or not.
+    this.field.setAttribute('math-virtual-keyboard-policy', this.keyboardMode === 'auto' ? 'auto' : 'manual');
+    if (this.keyboardMode === 'off') this.field.dataset.cherryMathKeyboardOff = '';
     this.field.setAttribute('aria-label', node.isInline ? 'Inline formula' : 'Block formula');
     this.field.addEventListener('input', this.onInput);
     this.field.addEventListener('compositionstart', this.onCompositionStart);
     this.field.addEventListener('compositionend', this.onCompositionEnd);
     this.field.addEventListener('keydown', this.onKeyDown);
-    this.field.addEventListener('focusin', this.activate);
+    this.field.addEventListener('focusin', this.onFocus);
+    this.field.addEventListener('focusout', this.onFocusOut);
     this.field.addEventListener('pointerdown', this.activate);
     this.dom.append(this.field);
     if (!node.isInline) {
@@ -178,12 +183,15 @@ class MathNodeView implements NodeView {
   }
 
   destroy() {
+    this.destroyed = true;
     this.visibilityObserver?.disconnect();
+    this.releaseKeyboard();
     this.field.removeEventListener('input', this.onInput);
     this.field.removeEventListener('compositionstart', this.onCompositionStart);
     this.field.removeEventListener('compositionend', this.onCompositionEnd);
     this.field.removeEventListener('keydown', this.onKeyDown);
-    this.field.removeEventListener('focusin', this.activate);
+    this.field.removeEventListener('focusin', this.onFocus);
+    this.field.removeEventListener('focusout', this.onFocusOut);
     this.field.removeEventListener('pointerdown', this.activate);
     this.source?.removeEventListener('input', this.onSourceInput);
     this.source?.removeEventListener('keydown', selectEditableSource);
@@ -236,14 +244,61 @@ class MathNodeView implements NodeView {
     this.composing = true;
   };
 
+  private get keyboard() {
+    return this.field.ownerDocument.defaultView?.mathVirtualKeyboard;
+  }
+
+  private onFocus = () => {
+    this.activate();
+    const keyboard = this.keyboard;
+    const document = this.field.ownerDocument;
+    if (!keyboard || keyboardOwner.get(document) === this.field) return;
+    keyboardOwner.set(document, this.field);
+    if (this.keyboardMode === 'off') {
+      keyboard.addEventListener('before-virtual-keyboard-toggle', this.preventKeyboardOpening);
+      if (keyboard.visible) keyboard.hide();
+    } else if (this.keyboardMode === 'onfocus') {
+      keyboard.show();
+    }
+  };
+
+  private preventKeyboardOpening = (event: Event) => {
+    const { detail } = event as CustomEvent<{ visible: boolean }>;
+    if (detail?.visible && keyboardOwner.get(this.field.ownerDocument) === this.field) event.preventDefault();
+  };
+
+  private onFocusOut = () => {
+    // Inspect focus after the handoff. Moving within MathLive or into another field
+    // should not dismiss that field's keyboard.
+    queueMicrotask(() => {
+      if (activeElementFor(this.field) !== this.field) this.releaseKeyboard();
+    });
+  };
+
+  private releaseKeyboard() {
+    const keyboard = this.keyboard;
+    if (this.keyboardMode === 'off')
+      keyboard?.removeEventListener('before-virtual-keyboard-toggle', this.preventKeyboardOpening);
+    const document = this.field.ownerDocument;
+    if (keyboardOwner.get(document) !== this.field) return;
+    keyboardOwner.delete(document);
+    if (keyboard?.visible) keyboard.hide();
+  }
+
   private activate = () => {
     if (this.activated) return;
     this.activated = true;
     this.visibilityObserver?.disconnect();
     this.visibilityObserver = undefined;
     void loadMathlive()
-      .then(() => this.setFieldValue(String(this.node.attrs.value ?? ''), true))
-      .catch((error: unknown) => this.reportError?.(error));
+      .then(() => {
+        if (this.destroyed) return;
+        this.setFieldValue(String(this.node.attrs.value ?? ''), true);
+        if (activeElementFor(this.field) === this.field) this.onFocus();
+      })
+      .catch((error: unknown) => {
+        if (!this.destroyed) this.reportError?.(error);
+      });
   };
 
   private onCompositionEnd = () => {

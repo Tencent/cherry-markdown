@@ -56,7 +56,7 @@ const editor = await cherryMilkdown(options);
 | 配置                                          | 默认值             | 生效范围和依赖                                                                                |
 | --------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
 | `mathlive.macros`                             | 未覆盖 MathLive 宏 | 字符串到字符串的映射，应用到公式组件                                                          |
-| `mathlive.virtualKeyboardMode`                | MathLive 默认行为  | auto、manual、onfocus、off；由 MathLive 组件处理                                              |
+| `mathlive.virtualKeyboardMode`                | `auto`              | `auto` 由 MathLive 决定何时自动打开，`manual` 由用户打开，`onfocus` 聚焦公式即打开，`off` 禁用虚拟键盘并保留实体键盘输入。离开公式编辑时收起。 |
 | `renderers.<language>`                        | 未注册             | 对应语言的代码围栏；接收 container、source、syntax、engine、signal、onError；可返回清理函数            |
 | `renderers.tableChart`                        | 未注册             | 表格图表预览；表格仍由 Milkdown 编辑                                                          |
 | `createEChartsRenderers({ transformOption })` | 无变换             | 安装可选 echarts peer；同步修改 option 副本或返回完整 option，context 提供 kind、type、source |
