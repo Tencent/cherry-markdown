@@ -1217,7 +1217,7 @@ export default class Cherry extends CherryStatic {
         innerText = this.getValue().replace(/[#*|$>`]/g, '');
       }
     }
-    return /^\s*([^\s][^\n]*)\n/.test(innerText) ? innerText.match(/^\s*([^\s][^\n]*)\n/)[1] : defaultText;
+    return innerText.match(/^\s*([^\s][^\r\n]*)/)?.[1] ?? defaultText;
   }
 
   /**
