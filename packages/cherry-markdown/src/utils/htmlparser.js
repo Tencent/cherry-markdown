@@ -542,7 +542,7 @@ const htmlParser = {
      * @returns {string} str
      */
     olParser(obj, str) {
-      return this.formatEngine.convertOl(str);
+      return this.formatEngine.convertOl(str, obj.attrs?.start);
     },
     /**
      * 解析strong标签
@@ -841,9 +841,9 @@ const htmlParser = {
     convertUl(str) {
       return `${str}\n`;
     },
-    convertOl(str) {
+    convertOl(str, start) {
       const arr = str.split('\n');
-      let index = 1;
+      let index = /^\d{1,9}$/.test(start) ? Number(start) || 1 : 1;
       for (let i = 0; i < arr.length; i++) {
         if (/^- /.test(arr[i])) {
           arr[i] = arr[i].replace(/^- /, `${index}. `);
