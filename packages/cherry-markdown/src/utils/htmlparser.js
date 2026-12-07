@@ -799,7 +799,7 @@ const htmlParser = {
       if (/^\s*$/.test(str)) {
         return '';
       }
-      return `~|${str.trim().replace(/\n{1,}/g, '<br>')} ~|`;
+      return this.convertTd(str);
     },
     convertTr(str) {
       if (/^\s*$/.test(str)) {

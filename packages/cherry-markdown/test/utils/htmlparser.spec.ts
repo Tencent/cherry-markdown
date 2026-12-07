@@ -83,9 +83,9 @@ describe('utils/htmlparser markdown conversion', () => {
   it('converts tables with generated and explicit header separators', () => {
     expect(
       htmlParser.run(
-        '<table><thead><tr><th>Name</th><th>Age</th></tr></thead><tbody><tr><td>Alice</td><td>18</td></tr></tbody></table>',
+        '<table><thead><tr><th>Full name</th><th>Age in years</th></tr></thead><tbody><tr><td>Alice</td><td>18</td></tr></tbody></table>',
       ),
-    ).toBe('|Name|Age|\n|:-:|:-:|\n|Alice|18|');
+    ).toBe('|Full name|Age in years|\n|:-:|:-:|\n|Alice|18|');
 
     expect(
       htmlParser.run('<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>1</td><td>2</td></tr></tbody></table>'),
