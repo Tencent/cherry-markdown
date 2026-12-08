@@ -232,6 +232,23 @@ describe('SearcherPanel', () => {
     panel.destroy();
   });
 
+  it.each(['', ' '])('allows a replacement consisting of %j', (replacement) => {
+    const adapter = createMockAdapter('foo foo');
+    const panel = new SearcherPanel({ editorAdapter: adapter, mountTarget: document.body });
+
+    panel.show('foo', { expandReplace: true });
+    panel.replaceInput.value = replacement;
+    panel.replaceInput.dispatchEvent(new Event('input'));
+
+    expect(panel.replaceButton.disabled).toBe(false);
+    expect(panel.replaceAllButton.disabled).toBe(false);
+    panel.replaceButton.click();
+    expect(adapter.getDocString()).toBe(`${replacement} foo`);
+    panel.replaceAllButton.click();
+    expect(adapter.getDocString()).toBe(`${replacement} ${replacement}`);
+    panel.destroy();
+  });
+
   it('单个 / 全部替换会更新文档', () => {
     const adapter = createMockAdapter('foo bar foo');
     const panel = new SearcherPanel({

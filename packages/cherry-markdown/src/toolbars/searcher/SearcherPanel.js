@@ -694,14 +694,6 @@ export default class SearcherPanel {
   }
 
   /**
-   * 「替换为」输入框是否有有效内容
-   * @returns {boolean}
-   */
-  hasReplacementText() {
-    return this.getReplacementText().trim().length > 0;
-  }
-
-  /**
    * 是否满足执行替换的前置条件
    * @returns {boolean}
    */
@@ -710,7 +702,7 @@ export default class SearcherPanel {
       return false;
     }
 
-    return this.state.matches.length > 0 && Boolean(this.state.query) && this.hasReplacementText();
+    return this.state.matches.length > 0 && Boolean(this.state.query);
   }
 
   /**
