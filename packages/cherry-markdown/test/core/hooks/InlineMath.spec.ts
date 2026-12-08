@@ -4,7 +4,7 @@ import { hashHex } from '../../../src/utils/hash';
 
 interface MathExternals {
   katex?: {
-    renderToString: (formula: string, options: { throwOnError: boolean }) => string;
+    renderToString: (formula: string, options: { throwOnError: boolean; strict?: boolean }) => string;
   };
   MathJax?: {
     tex2svg?: (formula: string, options: { em: number; ex: number; display: boolean }) => Element;
@@ -78,11 +78,23 @@ describe('core/hooks/InlineMath', () => {
     const cacheKey = hook.toHtml('~Dx^2~D', '', 'x^2');
     const html = hook.restoreCache(cacheKey);
 
-    expect(renderToString).toHaveBeenCalledWith('x^2', { throwOnError: false });
+    expect(renderToString).toHaveBeenCalledWith('x^2', { throwOnError: false, strict: false });
     expect(html).toContain('class="Cherry-InlineMath"');
     expect(html).toContain('data-formula-source="x%5E2"');
     expect(html).toContain('<span class="katex">rendered</span>');
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it('does not ask KaTeX for strict-mode warnings about LaTeX-incompatible input', () => {
+    const renderToString = vi.fn(() => '<span class="katex">rendered</span>');
+    const { hook } = createInlineMath('katex');
+    setExternals(hook, { katex: { renderToString } });
+
+    // "﹣" (U+FE63) is a CJK minus that KaTeX renders fine, but its default
+    // `strict: \'warn\'` reports it as LaTeX-incompatible input on every render.
+    hook.toHtml('~D﹣~D', '', '﹣');
+
+    expect(renderToString).toHaveBeenCalledWith('﹣', { throwOnError: false, strict: false });
   });
 
   it('registers an asynchronous KaTeX placeholder when the renderer is unavailable', () => {

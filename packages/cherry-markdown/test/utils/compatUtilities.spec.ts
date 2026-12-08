@@ -5,6 +5,7 @@ import {
   getCodePreviewLangSelectElement,
 } from '../../src/utils/code-preview-language-setting';
 import { downloadByATag } from '../../src/utils/downloadUtil';
+import { exportMarkdownFile } from '../../src/utils/export';
 import { getExternal } from '../../src/utils/external';
 import { replaceLookbehind } from '../../src/utils/lookbehind-replace';
 import { platformTransform, transformWechat } from '../../src/utils/platformTransform';
@@ -82,12 +83,50 @@ describe('utils/downloadUtil', () => {
   });
 });
 
+describe('Markdown export', () => {
+  it('releases each temporary object URL after starting the download', () => {
+    const create = vi.fn().mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
+    const revoke = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const mockURL = class extends URL {
+      static createObjectURL = create;
+      static revokeObjectURL = revoke;
+    };
+    vi.stubGlobal('URL', mockURL);
+
+    try {
+      exportMarkdownFile('# First', 'first');
+      exportMarkdownFile('# Second', 'second');
+
+      expect(click).toHaveBeenCalledTimes(2);
+      expect(revoke.mock.calls).toEqual([['blob:first'], ['blob:second']]);
+      expect(click.mock.invocationCallOrder[0]).toBeLessThan(revoke.mock.invocationCallOrder[0]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('utils/platformTransform', () => {
   it('normalizes invalid HTML inputs and rejects unsupported platforms', async () => {
     await expect(platformTransform('', 'wechat')).resolves.toBe('');
     await expect(platformTransform(null as never, 'wechat')).resolves.toBe('');
     await expect(platformTransform('<p>content</p>', 'unknown' as never)).rejects.toThrow('platform not support');
   });
+
+  it('retains the URL of a failed image and finishes the WeChat export', async () => {
+    const canvasContext = {} as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvasContext);
+    const image = document.createElement('img');
+    vi.spyOn(window, 'Image').mockImplementation(function () {
+      return image;
+    });
+    const url = 'https://example.com/missing.png';
+    const transformed = transformWechat(`<img src="${url}"><a href="https://example.com">link</a>`);
+    image.dispatchEvent(new Event('error'));
+
+    await expect(transformed).resolves.toBe(`<img src="${url}"><a >link</a>`);
+  }, 1000);
 
   it('converts supported HTML structures for WeChat', async () => {
     const html = [

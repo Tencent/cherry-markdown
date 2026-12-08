@@ -19,6 +19,11 @@ function createMockAdapter(text = 'hello world hello') {
     replaceRange: (replacement, from, to) => {
       doc = doc.slice(0, from) + replacement + doc.slice(to);
     },
+    replaceRanges: (replacement, ranges) => {
+      for (const { from, to } of [...ranges].reverse()) {
+        doc = doc.slice(0, from) + replacement + doc.slice(to);
+      }
+    },
     setSearchQuery: vi.fn(),
     clearSearchQuery: vi.fn(),
     focus: vi.fn(),
