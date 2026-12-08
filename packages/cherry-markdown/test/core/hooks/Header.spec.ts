@@ -74,6 +74,7 @@ describe('core/hooks/Header', () => {
     expect(hook.$generateId(' Hello__WORLD - 42 ')).toBe('-hello-world-42-');
     expect(hook.$generateId('AbC', false)).toBe('AbC');
     expect(hook.$generateId('标题')).toBe('%E6%A0%87%E9%A2%98');
+    expect(hook.$generateId('\u{20BB7}野')).toBe('%F0%A0%AE%B7%E9%87%8E');
     expect(hook.$generateId(`a\ud800b`)).toBe('ab');
     expect(hook.$generateId('a.!?b')).toBe('ab');
   });
