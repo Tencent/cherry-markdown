@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { MathfieldElement } from 'mathlive';
 import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
 test.use({ actionTimeout: 8_000 });
@@ -75,7 +76,7 @@ test('native selection, formatting, link form and undo work through the shadow b
   const editor = page.locator('.ProseMirror');
   const paragraph = editor.locator('p').first();
   await paragraph.click({ position: { x: 2, y: 8 } });
-  for (const _ of 'Select this text.') await page.keyboard.press('Shift+ArrowRight');
+  for (const _character of 'Select this text.') await page.keyboard.press('Shift+ArrowRight');
   await page.getByRole('toolbar', { name: '文本格式' }).getByRole('button', { name: '加粗' }).click();
   await expect(paragraph.locator('strong')).toHaveText('Select this text.');
   await page.keyboard.press('ControlOrMeta+z');
@@ -104,6 +105,28 @@ test('native selection, formatting, link form and undo work through the shadow b
   expect(await markdown(page)).toBe(linkSource);
 });
 
+test('owned controls honor hidden even when component styles set display', async ({ page }) => {
+  await openDemo(page);
+  await setMarkdown(page, 'Before\n\n::: center\nHidden contract\n:::\n\nAfter');
+  const button = page.locator('.cherry-embed__controls button').first();
+  await expect(button).toBeVisible();
+  await button.evaluate((element) => {
+    element.setAttribute('hidden', '');
+  });
+  expect(await button.evaluate((element) => getComputedStyle(element).display)).toBe('none');
+  await button.evaluate((element) => {
+    element.removeAttribute('hidden');
+  });
+  await expect(button).toBeVisible();
+  await button.click();
+  const source = page.locator('.cherry-embed__source');
+  await expect(source).toBeVisible();
+  await expect(source.locator('code')).toBeFocused();
+  await page.locator('.ProseMirror > p').first().click();
+  await expect(source).toBeHidden();
+  expect(await markdown(page)).toBe('Before\n\n::: center\nHidden contract\n:::\n\nAfter');
+});
+
 test('image controls keep focus inside their form until it is dismissed', async ({ page }) => {
   await openDemo(page);
   await setMarkdown(page, '![dog#100px](assets/images/demo-dog.png)');
@@ -118,6 +141,95 @@ test('image controls keep focus inside their form until it is dismissed', async 
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
   expect(await markdown(page)).toBe('![dog#100px](assets/images/demo-dog.png)');
+});
+
+test('an editable formula retains pointer focus inside a restored draggable block', async ({ page }) => {
+  await openDemo(page);
+  const manual = await markdown(page);
+  const marker = '\n## 注释/说明';
+  const value = manual.replace(marker, () => `\n# Formula focus\n\nFocus after reload:$$\nx+1\n$$\n${marker}`);
+  expect(value).not.toBe(manual);
+  await setMarkdown(page, value);
+  const block = page.locator('.ProseMirror > h1').filter({ hasText: 'Formula focus' }).locator('+ [data-cherry-labelled-math]');
+  const field = block.locator('math-field');
+  await field.scrollIntoViewIfNeeded();
+  await expect.poll(() => field.evaluate((element) => typeof (element as MathfieldElement).getValue)).toBe('function');
+  await expect.poll(() => field.evaluate((element) => (element as MathfieldElement).getValue())).toBe('x+1');
+  await block.locator(':scope > p').click({ modifiers: ['ControlOrMeta'] });
+  await expect(block.locator(':scope > p')).toHaveClass(/ProseMirror-selectednode/);
+  await block.locator(':scope > p').click({ modifiers: ['ControlOrMeta'] });
+  await expect(block).toHaveClass(/ProseMirror-selectednode/);
+  await page.keyboard.press('Backspace');
+  await expect(block).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(field).toBeVisible();
+  await setMarkdown(page, value);
+  await expect(block).toHaveAttribute('draggable', 'true');
+  await field.locator('.ML__content').click();
+  await expect(field.locator('[part="keyboard-sink"]')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect.poll(() => field.evaluate((element) => {
+    const mathfield = element as MathfieldElement;
+    return mathfield.getValue(mathfield.selection);
+  })).toBe('x+1');
+  await page.keyboard.type('x+2');
+  await expect.poll(() => field.evaluate((element) => (element as MathfieldElement).getValue())).toBe('x+2');
+  const edited = value.replace('Focus after reload:$$\nx+1\n$$', () => 'Focus after reload:$$\nx+2\n$$');
+  expect(await markdown(page)).toBe(edited);
+  await block.locator(':scope > p').click({ clickCount: 3 });
+  const nextLabel = 'Edited formula label:';
+  for (const character of nextLabel) {
+    await page.keyboard.type(character);
+    const source = await markdown(page);
+    expect(source.startsWith(manual.slice(0, manual.indexOf(marker)))).toBe(true);
+    expect(source.endsWith(manual.slice(manual.indexOf(marker)))).toBe(true);
+  }
+  await expect(block.locator(':scope > p')).toHaveText(nextLabel);
+  const saved = edited.replace('Focus after reload:', () => nextLabel);
+  expect(await markdown(page)).toBe(saved);
+  await setMarkdown(page, saved);
+  await expect(block.locator(':scope > p')).toHaveText(nextLabel);
+  await expect.poll(() => field.evaluate((element) => (element as MathfieldElement).getValue())).toBe('x+2');
+});
+
+test('renderer controls own native focus and keyboard commands, including nested shadow controls', async ({ page }) => {
+  await openDemo(page);
+  const value = 'Before\n\n```custom-preview\nNative control\n```\n\nAfter';
+  await setMarkdown(page, value);
+  // A renderer may attach or update arbitrary presentation DOM after mounting.
+  // This changes its output only; the ProseMirror document stays untouched.
+  await page.locator('[data-custom-preview]').evaluate((element) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Consumer count: 0';
+    let count = 0;
+    button.addEventListener('click', () => {
+      count += 1;
+      button.textContent = `Consumer count: ${count}`;
+    });
+    const input = document.createElement('input');
+    input.setAttribute('aria-label', 'Consumer draft');
+    const host = document.createElement('div');
+    const nested = document.createElement('button');
+    nested.textContent = 'Nested consumer control';
+    host.attachShadow({ mode: 'open' }).append(nested);
+    element.append(button, input, host);
+  });
+  const button = page.getByRole('button', { name: 'Consumer count: 0' });
+  await button.click();
+  await expect(page.getByRole('button', { name: 'Consumer count: 1' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Consumer count: 2' })).toBeFocused();
+  const input = page.getByRole('textbox', { name: 'Consumer draft' });
+  await input.click();
+  await page.keyboard.type('Draft');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Updated');
+  await expect(input).toHaveValue('Updated');
+  await expect(input).toBeFocused();
+  await page.getByRole('button', { name: 'Nested consumer control' }).click();
+  await expect(page.getByRole('button', { name: 'Nested consumer control' })).toBeFocused();
+  expect(await markdown(page)).toBe(value);
 });
 
 test('pointer drag, table edits and source edits preserve the document', async ({ page }) => {
@@ -192,14 +304,17 @@ test('Chromium composition commits Chinese once in both prose and embedded sourc
   await input.detach();
 });
 
-test('Chromium copies, pastes and cuts real selections through the browser clipboard', async ({ page, browserName }) => {
+test('Chromium copies, pastes and cuts real selections through the browser clipboard', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'Playwright clipboard permissions are exercised in Chromium.');
   await openDemo(page);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await setMarkdown(page, 'Paste this');
   const paragraph = page.locator('.ProseMirror > p').first();
   await paragraph.click({ position: { x: 2, y: 8 } });
-  for (const _ of 'Paste this') await page.keyboard.press('Shift+ArrowRight');
+  for (const _character of 'Paste this') await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe('Paste this');
   await expect(page.getByRole('toolbar', { name: '文本格式' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+c');
@@ -208,11 +323,14 @@ test('Chromium copies, pastes and cuts real selections through the browser clipb
   await page.keyboard.type('/');
   await page.keyboard.press('ControlOrMeta+v');
   await expect(paragraph).toHaveText('Paste this/Paste this');
-  expect(await markdown(page)).toContain('Paste this/Paste this');
+  const pasted = 'Paste this\\/Paste this';
+  expect((await markdown(page)).trimEnd()).toBe(pasted);
+  await setMarkdown(page, pasted);
+  await expect(paragraph).toHaveText('Paste this/Paste this');
 
   await setMarkdown(page, 'Cut this');
   await paragraph.click({ position: { x: 2, y: 8 } });
-  for (const _ of 'Cut this') await page.keyboard.press('Shift+ArrowRight');
+  for (const _character of 'Cut this') await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe('Cut this');
   await page.keyboard.press('ControlOrMeta+x');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Cut this');

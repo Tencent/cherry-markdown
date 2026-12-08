@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, markdown, setMarkdown, test } from './fixtures';
+import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
 async function prepare(page: Page, value: string) {
   await page.goto('/');
@@ -206,3 +206,202 @@ for (const kind of ['链接', '图片'] as const) {
     expect(await markdown(page)).toBe(value);
   });
 }
+
+test('typing after the full manual footer preserves source through undo, redo and reload', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const source = await markdown(page);
+  const editor = page.locator('.ProseMirror');
+  const tail = editor.locator(':scope > p').last();
+  await expect(tail).toBeEmpty();
+  await tail.click({ position: { x: 4, y: 8 } });
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('Acceptance true document end');
+  await expect(editor.locator(':scope > p').filter({ hasText: 'Acceptance true document end' })).toHaveCount(1);
+  await expect(editor.locator(':scope > h1').first()).toHaveText('例子');
+  const saved = await markdown(page);
+  expect(saved.startsWith(source.trimEnd())).toBe(true);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await markdown(page)).toBe(source);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await markdown(page)).toBe(saved);
+  await setMarkdown(page, saved);
+  expect(await markdown(page)).toBe(saved);
+});
+
+test('image alignment in the full manual keeps the next quote clear of floats', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const source = await markdown(page);
+  const editor = page.locator('.ProseMirror');
+  const image = editor.locator('img[alt*="#float-left#B#S#R"]');
+  const quote = editor.locator('blockquote').filter({ hasText: '属性释义' });
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(image).toHaveCSS('float', 'left');
+  const paragraphBreaks = await image.evaluate((element) => element.closest('p')!.querySelectorAll('br').length);
+  expect(paragraphBreaks).toBeGreaterThan(10);
+  for (const width of [1280, 480]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [alignment, ratio] of [
+      ['left', 0],
+      ['center', 0.5],
+      ['right', 1],
+    ] as const) {
+      const aligned = editor.locator(`img[alt*="#auto#100px#${alignment}#"]`);
+      const offset = await aligned.evaluate((element, ratio) => {
+        const image = element.getBoundingClientRect();
+        const paragraph = element.closest('p')!.getBoundingClientRect();
+        return image.left - paragraph.left - ratio * (paragraph.width - image.width);
+      }, ratio);
+      expect(Math.abs(offset), `${alignment} at ${width}px`).toBeLessThan(2);
+    }
+    const [imageBox, quoteBox] = await Promise.all([image.boundingBox(), quote.boundingBox()]);
+    expect(quoteBox!.y).toBeGreaterThanOrEqual(imageBox!.y + imageBox!.height - 1);
+  }
+  expect(await markdown(page)).toBe(source);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await image.hover();
+  const toolbar = page.getByRole('toolbar', { name: '图片设置' });
+  await expect(toolbar).toBeHidden();
+  await image.click();
+  await expect(toolbar).toBeVisible();
+  await toolbar.getByRole('button', { name: '浮动右对齐', exact: true }).click();
+  const right = editor.locator('img[alt*="#float-right"][alt*="一条dog"]');
+  await expect(right).toHaveCSS('float', 'right');
+  const [rightBox, quoteBox] = await Promise.all([right.boundingBox(), quote.boundingBox()]);
+  expect(quoteBox!.y).toBeGreaterThanOrEqual(rightBox!.y + rightBox!.height - 1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(image).toHaveCSS('float', 'left');
+  expect(await markdown(page)).toBe(source);
+});
+
+test('single line endings match Cherry while source serialization and literal code stay intact', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const value =
+    'First line\n**Second line**\nThird line\n\n`inline code`\n\n```text\nCode line one\nCode line two\n```';
+  await setMarkdown(page, value);
+  const paragraph = page.locator('.ProseMirror > p').first();
+  const nativeBreaks = await page.evaluate((value) => {
+    const native = document.createElement('div');
+    native.innerHTML = window.milkdownEditor!.engine.makeHtml(value);
+    return native.querySelector('p')!.querySelectorAll('br').length;
+  }, value);
+  await expect(paragraph.locator('br')).toHaveCount(nativeBreaks);
+  expect(nativeBreaks).toBe(2);
+  await expect(paragraph.locator('span[data-type="hardbreak"]')).toHaveCount(0);
+  expect(await markdown(page)).toBe(value);
+  await paragraph.locator('strong').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await expect(paragraph.locator('strong')).toHaveText('Second line!');
+  // Literal Cherry delimiters are escaped by the shared Markdown serializer.
+  const saved = value.replace('**Second line**', '**Second line\\!**');
+  expect(await markdown(page)).toBe(saved);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await markdown(page)).toBe(value);
+  await setMarkdown(page, saved);
+  await expect(paragraph.locator('strong')).toHaveText('Second line!');
+  await expect(paragraph.locator('br')).toHaveCount(nativeBreaks);
+  expect(await markdown(page)).toBe(saved);
+});
+
+test('full manual images fit their paragraphs and wide tables scroll locally', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const source = await markdown(page);
+  const editor = page.locator('.ProseMirror');
+  const image = editor.locator('img[src$="feature_image_wysiwyg.gif"]');
+  await image.scrollIntoViewIfNeeded();
+  await image.evaluate((element) => (element as HTMLImageElement).decode());
+  for (const width of [1280, 480, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const overflow = await editor.evaluate((root) => {
+      const imageOverflow = [...root.querySelectorAll('p img')].map((element) => {
+        const image = element.getBoundingClientRect();
+        const paragraph = element.closest('p')!.getBoundingClientRect();
+        return image.width - paragraph.width;
+      });
+      const wideTables = [...root.querySelectorAll<HTMLElement>('.milkdown-table-block > div')];
+      return {
+        image: Math.max(...imageOverflow),
+        document: root.scrollWidth - root.clientWidth,
+        localTables: wideTables.filter((table) => table.scrollWidth > table.clientWidth + 2).length,
+      };
+    });
+    expect(overflow.image).toBeLessThanOrEqual(1);
+    expect(overflow.document).toBeLessThanOrEqual(1);
+    if (width < 500) expect(overflow.localTables).toBeGreaterThan(0);
+  }
+  expect(await markdown(page)).toBe(source);
+});
+
+test('block flow clears Mermaid before structural blocks in nested content', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const manual = (await markdown(page)).trimEnd();
+  for (const wrap of [(body: string) => body, (body: string) => `::: warning Layout\n${body}\n:::`]) {
+    for (const side of ['left', 'right']) {
+      const body = [
+        `\`\`\`mermaid #160px#180px#float-${side}`,
+        'graph LR',
+        'A-->B',
+        '```',
+        '',
+        'Wrapping prose.',
+        '',
+        '> Next layout block',
+      ].join('\n');
+      const source = `${manual}\n\n${wrap(body)}`;
+      await setMarkdown(page, source);
+      const diagram = page.locator(`.cherry-embed.cherry-mermaid-align-float-${side}`).last();
+      const quote = page.locator('blockquote').filter({ hasText: 'Next layout block' }).last();
+      await diagram.scrollIntoViewIfNeeded();
+      await expect(diagram.locator('svg')).toBeVisible();
+      for (const width of [1280, 480]) {
+        await page.setViewportSize({ width, height: 800 });
+        const [diagramBox, quoteBox] = await Promise.all([diagram.boundingBox(), quote.boundingBox()]);
+        expect(quoteBox!.y).toBeGreaterThanOrEqual(diagramBox!.y + diagramBox!.height - 1);
+      }
+      expect(await markdown(page)).toBe(source);
+    }
+  }
+});
+
+test('a locally scrolled table keeps column insertion, text editing and undo attached to its grid', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const manual = (await markdown(page)).trimEnd();
+  const tableSource =
+    '| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 | 5 | Last cell |';
+  const value = `${manual}\n\n${tableSource}`;
+  await setMarkdown(page, value);
+  const table = page.locator('.milkdown-table-block').last();
+  const scroller = table.locator(':scope > div');
+  await table.scrollIntoViewIfNeeded();
+  await scroller.hover();
+  await page.mouse.wheel(800, 0);
+  await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  const cell = table.locator('td').last();
+  const box = (await cell.boundingBox())!;
+  await cell.hover({ position: { x: box.width - 4, y: box.height / 2 } });
+  const guide = table.locator('[data-role="y-line-drag-handle"]');
+  await expect(guide).toHaveAttribute('data-show', 'true');
+  await guide.getByRole('button').click();
+  await expect(table.locator('th')).toHaveCount(7);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(table.locator('th')).toHaveCount(6);
+  await replaceTableCell(page, cell.locator('p'), 'Edited last cell');
+  await expect(cell).toHaveText('Edited last cell');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(cell).toHaveText('Last cell');
+  await expect(table.locator('td')).toHaveText(['1', '2', '3', '4', '5', 'Last cell']);
+  // Table edits use the existing serializer's column padding. The complete
+  // manual before the edited table retains its original Markdown.
+  expect((await markdown(page)).startsWith(`${manual}\n\n|`)).toBe(true);
+});

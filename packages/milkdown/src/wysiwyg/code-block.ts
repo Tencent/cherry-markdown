@@ -1,10 +1,11 @@
 import { copyToClip } from '../generated/cherry-helpers.js';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
+import { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
-import { $prose, $view } from '@milkdown/kit/utils';
+import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
 import Prism from '../generated/cherry-prism.js';
 import type { TokenEnvironment } from 'prismjs';
 import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
@@ -283,6 +284,20 @@ export const cherryCodeBlockView = $view(
   () => (node, view, getPos) => new CherryCodeBlockView(node, view, getPos),
 );
 
+const cherryCodeBlockInputRule = $inputRule((ctx) => {
+  const type = codeBlockSchema.type(ctx);
+  return new InputRule(/^```(?<language>[a-z]*)?[\s\n]$/, (state, match, start, end) => {
+    const $start = state.doc.resolve(start);
+    // A fence shortcut replaces the complete paragraph. Text after the caret,
+    // including text on a soft-wrapped line, belongs to the existing document.
+    if (end !== $start.end()) return null;
+    if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), type)) return null;
+    return state.tr.delete(start, end).setBlockType(start, start, type, {
+      language: match.groups?.language ?? '',
+    });
+  });
+});
+
 export const cherryCodeBlockHighlightPlugin = $prose(
   () =>
     new Plugin<DecorationSet>({
@@ -340,4 +355,4 @@ export const cherryCodeBlockHighlightPlugin = $prose(
     }),
 );
 
-export const cherryCodeBlock = [cherryCodeBlockView, cherryCodeBlockHighlightPlugin];
+export const cherryCodeBlock = [cherryCodeBlockView, cherryCodeBlockHighlightPlugin, cherryCodeBlockInputRule];

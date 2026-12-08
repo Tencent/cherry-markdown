@@ -1,9 +1,7 @@
 /** Root-sensitive browser APIs belong here; features supply their owned surface. */
 function editorRoot(surface: HTMLElement): Document | ShadowRoot {
   const root = surface.getRootNode();
-  return root.nodeType === Node.DOCUMENT_FRAGMENT_NODE && 'host' in root
-    ? (root as ShadowRoot)
-    : surface.ownerDocument;
+  return root.nodeType === Node.DOCUMENT_FRAGMENT_NODE && 'host' in root ? (root as ShadowRoot) : surface.ownerDocument;
 }
 
 export function activeElementFor(surface: HTMLElement) {
@@ -26,6 +24,16 @@ function ownedSelectionRange(surface: HTMLElement, selection: Selection | null):
 /** The document range may be retargeted; reject ranges crossing an owned surface. */
 export function editorSelectionRange(surface: HTMLElement): Range | undefined {
   return ownedSelectionRange(surface, surface.ownerDocument.getSelection());
+}
+
+/** Nested inputs and readonly previews own their native events and commands. */
+export function editableSurfaceOwnsNode(surface: HTMLElement, node: Node): boolean {
+  const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  return element?.closest('[contenteditable]') === surface;
+}
+
+export function selectionBelongsToEditableSurface(surface: HTMLElement, range: Range): boolean {
+  return [range.startContainer, range.endContainer].every((node) => editableSurfaceOwnsNode(surface, node));
 }
 
 /** Call alongside an owned range; normalized Range endpoints do not preserve direction. */
@@ -64,11 +72,7 @@ export function editorElementFromPoint(surface: HTMLElement, x: number, y: numbe
 }
 
 /** Source editors own native navigation; extending must keep its anchor inside this surface. */
-export function selectEditorText(
-  surface: HTMLElement,
-  boundary: 'all' | 'start' | 'end',
-  extend = false,
-): void {
+export function selectEditorText(surface: HTMLElement, boundary: 'all' | 'start' | 'end', extend = false): void {
   const selection = surface.ownerDocument.getSelection();
   if (!selection) return;
   const end = boundary === 'start' ? 0 : surface.childNodes.length;

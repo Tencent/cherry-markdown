@@ -14,7 +14,17 @@ import { cursor } from '@milkdown/kit/plugin/cursor';
 import { history } from '@milkdown/kit/plugin/history';
 import { indent } from '@milkdown/kit/plugin/indent';
 import { trailing } from '@milkdown/kit/plugin/trailing';
-import { commonmark, inlineCodeSchema } from '@milkdown/kit/preset/commonmark';
+import {
+  commonmark,
+  createCodeBlockInputRule,
+  hardbreakAttr,
+  hardbreakSchema,
+  headingSchema,
+  inlineCodeSchema,
+  remarkLineBreak,
+  syncHeadingIdPlugin,
+  wrapInBlockquoteInputRule,
+} from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import { closeHistory } from '@milkdown/kit/prose/history';
@@ -22,17 +32,18 @@ import { Plugin } from '@milkdown/kit/prose/state';
 import { $prose, getMarkdown } from '@milkdown/kit/utils';
 import CherryEngine from './cherry-engine.js';
 import { reconcileSerializedMarkdown } from './markdown-reconcile.js';
+import { createMarkdownSourceCache } from './markdown-source-cache.js';
+import { createSourceEditReconciler } from './markdown-source-edit.js';
+import { createMarkdownValidationScope } from './markdown-validation-scope.js';
 import { CHERRY_THEMES, validateOptions, validateTheme } from './options.js';
 import { OPTION_DEFAULTS } from './option-contract.js';
 import { createShadowHost } from './shadow-host.js';
-import type {
-  CherryEngineInput,
-  CherryEngineLike,
-  CherryMilkdownInstance,
-  CherryMilkdownOptions,
-} from './types.js';
+import type { CherryEngineInput, CherryEngineLike, CherryMilkdownInstance, CherryMilkdownOptions } from './types.js';
 import { cherryWysiwyg, cherryWysiwygConfigCtx } from './wysiwyg/index.js';
 import { TableChartDescriptorEngine } from './wysiwyg/table-chart-render-engine.js';
+import { configureCherryBlockquote } from './wysiwyg/blockquote.js';
+import { configureLiteralInput } from './wysiwyg/inline-input.js';
+import { configureMarkdownClipboard } from './wysiwyg/clipboard.js';
 import { cherryTableFocusPlugin } from './wysiwyg/table-focus.js';
 import { CHERRY_THEME_CHANGE } from './wysiwyg/theme.js';
 import type { MarkdownNode } from './wysiwyg/transform.js';
@@ -98,18 +109,24 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
   let suppressChanges = false;
   let acceptingChanges = false;
   let documentRevision = 0;
+  let previousDocument: ProseMirrorNode | undefined;
+  let sourceIsParsed = true;
+  const sourceEdits = createSourceEditReconciler();
+  // Application remark plugins may depend on arbitrary document context.
+  const validationScope = createMarkdownValidationScope();
   let engine: CherryEngineLike;
   let nativeEngine: CherryEngineLike | undefined;
   let currentMarkdown = options.value ?? OPTION_DEFAULTS.value;
   let serializedBaseline = '';
+  const sourceCache = createMarkdownSourceCache();
 
-  let tableBlockComponent: typeof import('@milkdown/kit/component/table-block');
+  let tableBlockComponent: typeof import('./wysiwyg/table-view.js');
   let shadow: Awaited<ReturnType<typeof createShadowHost>>;
 
   try {
     shadow = await createShadowHost(root.ownerDocument);
     shadow.root.append(mountRoot);
-    tableBlockComponent = await import('@milkdown/kit/component/table-block');
+    tableBlockComponent = await import('./wysiwyg/table-view.js');
     // CherryEngine is the only Cherry runtime used by this standalone editor.
     // It contributes Markdown semantics and HTML presentation, not an editor,
     // Previewer, Bubble or mode lifecycle.
@@ -142,14 +159,31 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     }, debounce);
   };
 
+  const readMarkdownTree = (value: string) =>
+    editor.action((ctx) => {
+      const cached = sourceCache.get(value);
+      if (cached) return cached;
+      const remark = ctx.get(remarkCtx);
+      return remark.runSync(remark.parse(value), value) as MarkdownNode;
+    });
+
   const flushDocumentChange = () => {
     if (!changeMicrotaskQueued) return;
     changeMicrotaskQueued = false;
     if (destroyed || suppressChanges) return;
     try {
       const serialized = editor.action(getMarkdown());
-      currentMarkdown = reconcileMarkdown(serialized);
+      const document = editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
+      const sourceEdit =
+        previousDocument &&
+        sourceEdits.reconcile(currentMarkdown, previousDocument, document, () => readMarkdownTree(currentMarkdown));
+      if (sourceEdit !== undefined && previousDocument && !previousDocument.eq(document)) {
+        sourceIsParsed = false;
+        validationScope.reset();
+      }
+      currentMarkdown = sourceEdit ?? reconcileMarkdown(serialized);
       serializedBaseline = serialized;
+      previousDocument = document;
       const markdown = currentMarkdown;
       scheduleNotification(markdown);
     } catch (error) {
@@ -157,28 +191,72 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     }
   };
 
-  const reconcileMarkdown = (serialized: string, raw = currentMarkdown, previous = serializedBaseline) =>
+  const reconcileMarkdown = (
+    serialized: string,
+    raw = currentMarkdown,
+    previous = serializedBaseline,
+    target?: ProseMirrorNode,
+  ) =>
     editor.action((ctx) => {
       const parser = ctx.get(parserCtx);
       const serialize = ctx.get(serializerCtx);
-      return reconcileSerializedMarkdown(
+      const document = target ?? ctx.get(editorViewCtx).state.doc;
+      const scoped =
+        !target && sourceIsParsed && previousDocument && raw !== previous
+          ? validationScope.prepare(raw, previousDocument, document, () => readMarkdownTree(raw), parser)
+          : undefined;
+      let exactMatch: string | undefined;
+      const matchesDocument = (candidate: string) => {
+        try {
+          const parsed = parser(candidate);
+          if (!parsed) return false;
+          const normalized = withEditableTail(parsed);
+          // Exact document equality already proves the splice. Serialization
+          // remains the fallback for source-only schema bookkeeping.
+          if (normalized.eq(document)) {
+            exactMatch = candidate;
+            return true;
+          }
+          return serialize(normalized).trimEnd() === serialized.trimEnd();
+        } catch {
+          return false;
+        }
+      };
+      const localized = scoped?.reconcile(previous, serialized, serialize);
+      if (localized !== undefined) {
+        if (!options.plugins?.length) return localized;
+        // Extensions may depend on document-wide context. Reuse the same
+        // source owner, but require the complete configured parser to agree.
+        matchesDocument(localized);
+        if (exactMatch === localized) return localized;
+        validationScope.reset();
+      }
+      const reconciled = reconcileSerializedMarkdown(
         raw,
         previous,
         serialized,
-        (candidate) => {
+        matchesDocument,
+        readMarkdownTree,
+        (value) => {
           try {
-            const parsed = parser(candidate);
-            // Compare serialization rather than schema bookkeeping such as the editable tail.
-            return Boolean(parsed && serialize(parsed).trimEnd() === serialized.trimEnd());
+            const parsed = parser(value);
+            return parsed ? serialize(parsed).trimEnd() : undefined;
           } catch {
-            return false;
+            return undefined;
           }
         },
-        (value) => {
-          const remark = ctx.get(remarkCtx);
-          return remark.runSync(remark.parse(value), value) as MarkdownNode;
-        },
       );
+      if (!target) {
+        const sameRoots =
+          reconciled === raw &&
+          previousDocument?.childCount === document.childCount &&
+          Array.from(
+            { length: document.childCount },
+            (_, index) => previousDocument!.child(index).type === document.child(index).type,
+          ).every(Boolean);
+        sourceIsParsed = exactMatch === reconciled || (sourceIsParsed && sameRoots);
+      }
+      return reconciled;
     });
 
   const immediateChangePlugin = $prose(
@@ -204,18 +282,45 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     .config((ctx) => {
       ctx.set(rootCtx, mountRoot);
       ctx.set(defaultValueCtx, currentMarkdown);
+      // Runtime anchors belong to the TOC decorations. Keeping generated ids
+      // out of the document avoids a second owner and redundant transactions.
+      ctx.update(headingSchema.key, (getSchema) => (schemaCtx) => {
+        const spec = getSchema(schemaCtx);
+        return { ...spec, attrs: { level: spec.attrs!.level } };
+      });
+      // Cherry's default paragraph semantics display single newlines as breaks.
+      // Keep Milkdown's isInline attribute for lossless newline serialization.
+      ctx.update(hardbreakSchema.key, (getSchema) => (schemaCtx) => ({
+        ...getSchema(schemaCtx),
+        parseDOM: [
+          {
+            tag: 'br',
+            getAttrs: (dom) => ({ isInline: dom.getAttribute('data-is-inline') === 'true' }),
+          },
+        ],
+        toDOM: (node) => ['br', schemaCtx.get(hardbreakAttr.key)(node)],
+      }));
       // Keep typing at the end of an inline code span inside the span.
       ctx.update(inlineCodeSchema.key, (getSchema) => (schemaCtx) => ({
         ...getSchema(schemaCtx),
         inclusive: true,
       }));
-      ctx.update(remarkStringifyOptionsCtx, (previous) => ({
-        ...previous,
-        bullet: '-' as const,
-        bulletOther: '*' as const,
-        rule: '-' as const,
-        fences: true,
-      }));
+      ctx.update(remarkStringifyOptionsCtx, (previous) => {
+        // Use standard Markdown escaping and attention delimiters. The preset
+        // shortcuts can emit fences or invalid formatting around Unicode spaces.
+        const handlers = { ...previous.handlers };
+        delete handlers.text;
+        delete handlers.strong;
+        delete handlers.emphasis;
+        return {
+          ...previous,
+          handlers,
+          bullet: '-' as const,
+          bulletOther: '*' as const,
+          rule: '-' as const,
+          fences: true,
+        };
+      });
       ctx.set(cherryWysiwygConfigCtx.key, {
         engine,
         nativeEngine,
@@ -227,6 +332,10 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         renderers: options.renderers,
         onError: options.onError,
       });
+      configureCherryBlockquote(ctx);
+      configureLiteralInput(ctx);
+      configureMarkdownClipboard(ctx);
+      tableBlockComponent.configureTableCells(ctx);
       ctx.set(tableBlockComponent.tableBlockConfig.key, {
         renderButton: (type) => {
           const icons = {
@@ -252,7 +361,16 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         },
       }));
     })
-    .use(commonmark)
+    .use(
+      commonmark.filter(
+        (plugin) =>
+          plugin !== remarkLineBreak.plugin &&
+          plugin !== remarkLineBreak.options &&
+          plugin !== syncHeadingIdPlugin &&
+          plugin !== createCodeBlockInputRule &&
+          plugin !== wrapInBlockquoteInputRule,
+      ),
+    )
     .use(gfm)
     .use(history)
     .use(clipboard)
@@ -267,6 +385,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
   editor.use(tableBlockComponent.tableBlock);
 
   for (const plugin of options.plugins ?? []) editor.use(plugin);
+  editor.use(sourceCache.plugin);
 
   try {
     await editor.create();
@@ -281,6 +400,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     if (tail) view.dispatch(view.state.tr.insert(view.state.doc.content.size, tail));
   });
   serializedBaseline = editor.action(getMarkdown());
+  previousDocument = editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
   acceptingChanges = true;
 
   root.append(shadow.host);
@@ -318,7 +438,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         // formatting. Reconciliation is only needed to retain native IME edits.
         const reconciled =
           requested && !update.doc.eq(next)
-            ? reconcileMarkdown(ctx.get(serializerCtx)(update.doc), markdown, ctx.get(serializerCtx)(next))
+            ? reconcileMarkdown(ctx.get(serializerCtx)(update.doc), markdown, ctx.get(serializerCtx)(next), update.doc)
             : markdown;
         // Do not cancel native change notifications until the external update
         // is validated. A rejected conflict must still publish committed input.
@@ -331,10 +451,16 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
           update.steps.forEach((step) => transaction.step(step));
           // Edits after an external revision must not join an earlier typing
           // group whose steps were mapped through that replacement.
-          view.dispatch(closeHistory(transaction).setMeta('addToHistory', false).setMeta(EXTERNAL_MARKDOWN_UPDATE, true));
+          view.dispatch(
+            closeHistory(transaction).setMeta('addToHistory', false).setMeta(EXTERNAL_MARKDOWN_UPDATE, true),
+          );
         }
         currentMarkdown = reconciled;
         serializedBaseline = editor.action(getMarkdown());
+        previousDocument = view.state.doc;
+        sourceEdits.reset();
+        validationScope.reset();
+        sourceIsParsed = !requested || update.doc.eq(next);
         // emit:false silences external edits, not a concurrently committed IME edit.
         notify = emit !== false || localChanged || nativeNotificationPending;
       });
@@ -357,9 +483,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     engine,
     getMarkdown() {
       if (changeMicrotaskQueued && !suppressChanges && !destroyed) {
-        const serialized = editor.action(getMarkdown());
-        currentMarkdown = reconcileMarkdown(serialized);
-        serializedBaseline = serialized;
+        flushDocumentChange();
       }
       return currentMarkdown;
     },
@@ -396,6 +520,10 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     async destroy() {
       if (destroyed) return;
       destroyed = true;
+      previousDocument = undefined;
+      sourceEdits.reset();
+      validationScope.reset();
+      sourceCache.clear();
       composition.destroy();
       if (notificationTimer) clearTimeout(notificationTimer);
       notificationTimer = undefined;

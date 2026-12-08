@@ -37,8 +37,7 @@ export const OPTION_CONTRACT = {
   bubble: {
     default: `\`${OPTION_DEFAULTS.bubble}\``,
     scope: '文本选区格式工具条',
-    dependencies:
-      '布尔值，只读时隐藏；默认提供加粗、斜体、下划线、删除线、链接、行内代码；更多提供高亮和清除格式（保留链接）',
+    dependencies: '布尔值，只读时隐藏；提供加粗、斜体、下划线、删除线、行内代码、高亮和链接',
   },
   theme: {
     default: `\`${OPTION_DEFAULTS.theme}\``,
@@ -68,7 +67,7 @@ export const OPTION_CONTRACT = {
   mathlive: {
     default: 'MathLive 默认行为',
     scope: '公式节点',
-    dependencies: '安装可选 mathlive peer；可按需引入 mathlive/fonts.css',
+    dependencies: '安装可选 mathlive peer；使用公式时在应用引入 mathlive/fonts.css',
   },
   renderers: {
     default: '空注册表',

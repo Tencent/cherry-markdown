@@ -5,6 +5,8 @@ import { PNG } from 'pngjs';
 const cases = [
   { name: 'heading', markdown: '# Heading', selector: 'h1', editSelector: 'h1' },
   { name: 'paragraph', markdown: 'Plain **bold** and `code`.', selector: 'p', editSelector: 'p' },
+  { name: 'inline emoji', markdown: 'Before :heart: after', selector: 'p', editSelector: 'p' },
+  { name: 'multiline paragraph', markdown: 'First line\n**Second line**\nThird line', selector: 'p', editSelector: 'p' },
   { name: 'quote', markdown: '> Quoted text', selector: 'blockquote', editSelector: 'blockquote p' },
   { name: 'list', markdown: '- First\n- Second', selector: 'ul', editSelector: 'li p' },
   { name: 'task', markdown: '- [ ] Task\n- [x] Done', selector: 'ul', editSelector: 'li p' },

@@ -44,7 +44,7 @@ See [configuration scope](./CONFIGURATION.md) for defaults, dependencies and sup
 - `setTheme(theme)` switches the Cherry theme without changing Markdown or history. ECharts reuses Cherry's lightweight theme update without replacing chart data; Mermaid redraws inside its node without replacing the source editor.
 - `focus()` focuses the editor.
 - `destroy()` releases the editor, overlays, NodeViews, and renderer resources.
-- `bubble` enables the selection Bubble (default `true`), with bold, italic, underline, strikethrough, links, and inline code. More provides highlight and clear formatting; clearing formatting retains links.
+- `bubble` enables the selection Bubble (default `true`), with bold, italic, underline, strikethrough, inline code, highlight, and links.
 - `readonly` creates a read-only surface.
 - `theme` selects a Cherry theme and defaults to `default`; `dark`, `abyss`, `green`, `red`, `gray`, `violet`, and `blue` are supported.
 - `plugins` adds Milkdown plugins.
@@ -52,6 +52,8 @@ See [configuration scope](./CONFIGURATION.md) for defaults, dependencies and sup
 - When formulas are enabled, import `mathlive/fonts.css` in the application. The base stylesheet does not require the optional MathLive peer.
 - `plugins` are applied alongside the built-in Milkdown plugins. Plugins that replace schemas, keymaps, or NodeViews may conflict; compatibility with arbitrary third-party plugins is not guaranteed.
 - `fileUpload` optionally uploads a selected image. The returned URL and image attributes are written only after the user confirms Save.
+
+Panel titles normalize whitespace according to their directive grammar. Detail item titles trim outside whitespace and retain the previous title when cleared. New items start with `新项目`; edit their title and body directly, and use the delete-item button to remove them. Native input drafts keep their caret while typing; Enter or blur ends the title edit.
 
 ```ts
 import { echarts, tableChart } from '@cherry-markdown/milkdown/echarts';
@@ -90,7 +92,7 @@ Placing the caret in a link opens compact actions to open, copy, edit or unlink 
 
 The editor mounts an open Shadow Root on a child marked `data-cherry-milkdown` and loads its own stylesheet.
 
-Set these custom properties on your container: `--milkdown-font-family`, `--milkdown-font-size`, `--milkdown-line-height`, `--milkdown-text-color`, `--milkdown-background`, `--milkdown-accent-color` (editing control accents), and `--milkdown-chart-height`. Use a selector such as `#markdown > [data-cherry-milkdown]::part(content)` to style an exposed part. The available parts are `content`, `toolbar` (contextual toolbars), `link-form`, `image-form`, `source` (extension source panel), and `chart` (built-in ECharts mounts).
+Set these custom properties on your container: `--milkdown-font-family`, `--milkdown-font-size`, `--milkdown-line-height`, `--milkdown-text-color`, `--milkdown-background`, `--milkdown-accent-color` (editing control accents), `--milkdown-highlight-background` (background of `==highlight==`), and `--milkdown-chart-height`. Use a selector such as `#markdown > [data-cherry-milkdown]::part(content)` to style an exposed part. The available parts are `content`, `toolbar` (contextual toolbars), `link-form`, `image-form`, `source` (extension source panel), and `chart` (built-in ECharts mounts).
 
 ## Boundaries
 

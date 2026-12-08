@@ -1,6 +1,8 @@
 import { cherryInlineMatchers } from './inline-syntax.js';
 import type { CherryInlineMatch } from './types.js';
 import { canonicalPanelKind, panelSyntaxHandling } from './syntax-policy.js';
+import { decodeTableText, isTableChartControlValue } from './table-chart-render-engine.js';
+import { footnoteOrder } from './footnote-context.js';
 
 interface MarkdownPosition {
   start?: { offset?: number };
@@ -15,8 +17,13 @@ export interface MarkdownNode {
   [key: string]: unknown;
 }
 
+/** VFile context for recursive fragments in the same remark pipeline. */
+export const CHERRY_FRAGMENT_CONTEXT = 'cherryMilkdownFragment';
+
 interface ParseMarkdownOptions {
   supplementalDefinitions?: boolean;
+  /** Fragments keep definition positions; only the whole document builds a footer. */
+  fragment?: boolean;
   /** Fenced languages promoted from ordinary code into live visual blocks. */
   sourceBlockTypes?: readonly string[];
 }
@@ -26,7 +33,7 @@ export type ParseMarkdown = (source: string, options?: ParseMarkdownOptions) => 
 interface BlockMatch {
   from: number;
   to: number;
-  syntax: 'frontmatter' | 'toc' | 'comment-reference' | 'panel' | 'detail' | 'diagram' | 'native';
+  syntax: 'frontmatter' | 'toc' | 'comment-reference' | 'panel' | 'detail' | 'diagram';
   source: string;
   diagramType?: string;
   value?: string;
@@ -35,13 +42,6 @@ interface BlockMatch {
 const BLOCK_PATTERNS = [
   { syntax: 'toc' as const, pattern: /^[ \t]*(?:\[\[(?:toc|TOC)\]\]|【【(?:toc|TOC)】】|\[(?:toc|TOC)\])[ \t]*$/gm },
   { syntax: 'comment-reference' as const, pattern: /^[ \t]*\[(?!\^)[^\]\n]+?\]:[^\S\n]*[^\n]+$/gm },
-  {
-    syntax: 'native' as const,
-    // Cherry also accepts "label:$$" blocks, which remark-math cannot model
-    // and must stay native. A plain $$ block is standard math and should use
-    // the structured MathLive NodeView instead of a source-only fallback.
-    pattern: /^[ \t]*[^\s`$][^\n`$]*\$\$[ \t]*\n[\s\S]*?^\$\$[ \t]*$/gm,
-  },
 ];
 
 const DEFAULT_SOURCE_BLOCK_TYPES = ['mermaid', 'plantuml', 'echarts'] as const;
@@ -56,7 +56,7 @@ const FRONTMATTER_PATTERN = /^(?:\uFEFF)?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=
 function literalRanges(tree: MarkdownNode, source: string) {
   const ranges: Array<{ from: number; to: number }> = [];
   const visit = (node: MarkdownNode) => {
-    if (node.type === 'code' || node.type === 'html') {
+    if (['code', 'html', 'math', 'cherryLabelledMath'].includes(node.type)) {
       const range = nodeRange(node);
       if (range) {
         const lineStart = source.lastIndexOf('\n', range.from - 1) + 1;
@@ -185,14 +185,19 @@ function collectBlocks(
     .filter((match, index, all) => !all.slice(0, index).some((item) => item.from < match.to && match.from < item.to));
 }
 
-export function findCherryInlineMatches(source: string): CherryInlineMatch[] {
-  const matches: CherryInlineMatch[] = [];
+interface InlineSourceMatch extends CherryInlineMatch {
+  textFrom?: number;
+  textTo?: number;
+}
+
+function collectInlineMatches(source: string, original = source, withRanges = false): InlineSourceMatch[] {
+  const matches: InlineSourceMatch[] = [];
   let cursor = 0;
   while (cursor < source.length) {
     let selected:
       { descriptor: (typeof INLINE_MATCHERS)[number]; match: RegExpExecArray; from: number; to: number } | undefined;
     for (const descriptor of INLINE_MATCHERS) {
-      const search = new RegExp(descriptor.pattern.source, 'g');
+      const search = new RegExp(descriptor.pattern.source, withRanges ? 'gd' : 'g');
       search.lastIndex = cursor;
       const match = search.exec(source);
       if (!match) continue;
@@ -206,27 +211,43 @@ export function findCherryInlineMatches(source: string): CherryInlineMatch[] {
     }
     if (!selected) break;
     const { descriptor, match, from, to } = selected;
+    const { indices } = match as RegExpExecArray & { indices?: Array<[number, number]> };
+    const payload = 'textGroup' in descriptor ? indices?.[descriptor.textGroup] : undefined;
+    const captures =
+      original === source
+        ? match
+        : (match.map((value, index) => {
+            const range = indices?.[index];
+            return range ? original.slice(range[0], range[1]) : value;
+          }) as RegExpMatchArray);
     matches.push({
       from,
       to,
       type: descriptor.type,
-      text: descriptor.text?.(match),
-      attrs: descriptor.attrs?.(match),
-      source: source.slice(from, to),
+      text: descriptor.text?.(captures),
+      attrs: descriptor.attrs?.(captures),
+      source: original.slice(from, to),
+      textFrom: payload?.[0],
+      textTo: payload?.[1],
     });
     cursor = to;
   }
   return matches;
 }
 
+export function findCherryInlineMatches(source: string): CherryInlineMatch[] {
+  return collectInlineMatches(source);
+}
+
 function parseChildren(body: string, parse: ParseMarkdown): MarkdownNode[] {
   // ProseMirror forbids empty text nodes.  An empty compound item still needs
   // a legal block so its title/actions remain editable, but the paragraph must
   // have no text child rather than a synthetic `text('')` node.
-  return parse(body).length ? parse(body) : [{ type: 'paragraph', children: [] }];
+  const children = parse(body);
+  return children.length ? children : [{ type: 'paragraph', children: [] }];
 }
 
-function offsetPositions(nodes: MarkdownNode[], offset: number) {
+export function offsetPositions(nodes: MarkdownNode[], offset: number) {
   const visit = (node: MarkdownNode) => {
     const start = node.position?.start?.offset;
     const end = node.position?.end?.offset;
@@ -322,7 +343,7 @@ function parseDetail(source: string, parse: ParseMarkdown): MarkdownNode {
       children: parseChildren((segments[index + 1] ?? '').trim(), parse),
     });
   }
-  return { type: 'cherryDetail', source, originalBody: body, children: items };
+  return { type: 'cherryDetail', children: items };
 }
 
 function createBlockNode(match: BlockMatch, parse: ParseMarkdown): MarkdownNode {
@@ -363,7 +384,6 @@ function createBlockNode(match: BlockMatch, parse: ParseMarkdown): MarkdownNode 
       position: { start: { offset: match.from }, end: { offset: match.to } },
     };
   }
-  if (match.syntax === 'native') return { type: 'cherryNativeBlock', source: match.source };
   return { type: match.syntax === 'toc' ? 'cherryToc' : 'cherryFrontmatter', source: match.source };
 }
 
@@ -380,12 +400,17 @@ function replaceRootBlocks(
   supplementalDefinitionsEnabled = true,
   sourceBlockTypes: readonly string[] = [],
 ) {
-  if (!tree.children) return;
+  if (!tree.children) return false;
   const originalChildren = tree.children;
   const protectedRanges = literalRanges(tree, source);
   const blocks = collectBlocks(tree, source, protectedRanges, sourceBlockTypes);
-  if (!blocks.length) return;
+  if (!blocks.length) return false;
   const next: MarkdownNode[] = [];
+  const transformRawNodes = (nodes: MarkdownNode[]) => {
+    const root = { type: 'root', children: nodes };
+    transformInline(root, source, true);
+    return root.children;
+  };
   const supplementalDefinitions = supplementalDefinitionsEnabled
     ? Array.from(source.matchAll(/^\[(?:\^)?[^\]\n]+\]:[^\n]*/gm))
         .filter((match) => !containsOffset(protectedRanges, match.index))
@@ -441,17 +466,23 @@ function replaceRootBlocks(
         return range.from >= baseOffset && range.to <= segmentEnd;
       })
     ) {
-      return resolveReferences(overlapping, source);
+      return transformRawNodes(resolveReferences(overlapping, source));
     }
     const omitSyntheticEmptyParagraphs = (nodes: MarkdownNode[]) =>
       nodes.filter(
-        (node) => node.type !== 'paragraph' || Boolean(node.value?.length) || Boolean(node.children?.length),
+        (node) =>
+          node.type !== 'paragraph' ||
+          Boolean(node.position) ||
+          Boolean(node.value?.length) ||
+          Boolean(node.children?.length),
       );
     const fallback = () =>
-      originalChildren.filter((node) => {
-        const range = nodeRange(node);
-        return range && range.from >= baseOffset && range.to <= baseOffset + segment.length;
-      });
+      transformRawNodes(
+        originalChildren.filter((node) => {
+          const range = nodeRange(node);
+          return range && range.from >= baseOffset && range.to <= baseOffset + segment.length;
+        }),
+      );
     if (!supplementalDefinitions) {
       const nodes = omitSyntheticEmptyParagraphs(
         resolveReferences(parse(segment, { supplementalDefinitions: false }), segment),
@@ -474,11 +505,15 @@ function replaceRootBlocks(
   let sourceCursor = 0;
   for (const block of blocks) {
     if (block.from > sourceCursor) next.push(...parseSegment(source.slice(sourceCursor, block.from), sourceCursor));
-    next.push(createBlockNode(block, parse));
+    next.push({
+      ...createBlockNode(block, parse),
+      position: { start: { offset: block.from }, end: { offset: block.to } },
+    });
     sourceCursor = block.to;
   }
   if (sourceCursor < source.length) next.push(...parseSegment(source.slice(sourceCursor), sourceCursor));
   tree.children = next;
+  return true;
 }
 
 function decodeMarkdownText(value: string) {
@@ -519,6 +554,61 @@ function splitText(node: MarkdownNode, source = '', rawOverride?: string): Markd
   return next;
 }
 
+/** Delimiters can surround existing Markdown nodes, including code and links. */
+function joinInlineMarks(children: MarkdownNode[], source: string) {
+  if (children.length < 3 || children.every((child) => child.type === 'text')) return children;
+  const start = children[0] && nodeRange(children[0])?.from;
+  const end = children.at(-1) && nodeRange(children.at(-1)!)?.to;
+  if (start === undefined || end === undefined) return children;
+  // Only text owns delimiters. Code, URLs and other structured nodes remain
+  // intact inside a span, but cannot accidentally open/close one themselves.
+  const input = source.slice(start, end).split('');
+  for (const child of children) {
+    const range = nodeRange(child);
+    if (child.type !== 'text' && range) input.fill('\0', range.from - start, range.to - start);
+  }
+  const matches = collectInlineMatches(input.join(''), source.slice(start, end), true);
+  const sliceText = (node: MarkdownNode, from: number, to: number): MarkdownNode => ({
+    ...node,
+    value: decodeMarkdownText(source.slice(from, to)),
+    position: { start: { offset: from }, end: { offset: to } },
+  });
+  // Work from right to left so source positions and untouched siblings stay stable.
+  for (const match of matches.reverse()) {
+    if (match.textFrom === undefined || match.textTo === undefined) continue;
+    const from = start + match.from;
+    const to = start + match.to;
+    const textFrom = start + match.textFrom;
+    const textTo = start + match.textTo;
+    const first = children.findIndex((node) => {
+      const range = nodeRange(node);
+      return node.type === 'text' && range && range.from <= from && textFrom <= range.to;
+    });
+    const last = children.findIndex((node) => {
+      const range = nodeRange(node);
+      return node.type === 'text' && range && range.from < to && to <= range.to;
+    });
+    if (first < 0 || last <= first) continue;
+    const firstRange = nodeRange(children[first])!;
+    const lastRange = nodeRange(children[last])!;
+    const body = children.slice(first, last + 1).flatMap((node) => {
+      const range = nodeRange(node);
+      if (!range || range.to <= textFrom || textTo <= range.from) return [];
+      return node.type === 'text'
+        ? [sliceText(node, Math.max(textFrom, range.from), Math.min(textTo, range.to))]
+        : [node];
+    });
+    children.splice(
+      first,
+      last - first + 1,
+      ...(firstRange.from < from ? [sliceText(children[first], firstRange.from, from)] : []),
+      { type: match.type, children: body, ...match.attrs },
+      ...(to < lastRange.to ? [sliceText(children[last], to, lastRange.to)] : []),
+    );
+  }
+  return children;
+}
+
 /** Remark parses Cherry media as a text prefix followed by an ordinary link. */
 function joinMediaLinks(children: MarkdownNode[], source: string) {
   for (let index = 1; index < children.length; index += 1) {
@@ -527,17 +617,22 @@ function joinMediaLinks(children: MarkdownNode[], source: string) {
     if (link.type !== 'link' || text.type !== 'text') continue;
     const textRange = nodeRange(text);
     const linkRange = nodeRange(link);
-    if (!textRange || !linkRange || textRange.to !== linkRange.from) continue;
+    if (!textRange || textRange.to !== linkRange?.from) continue;
     const prefix = /(?<!\\)!(?:audio|video)$/.exec(source.slice(textRange.from, textRange.to));
     if (!prefix || !source.slice(linkRange.from, linkRange.to).includes('](')) continue;
 
     const following = children[index + 1];
     const after = following?.type === 'text' ? nodeRange(following) : undefined;
-    const poster = after?.from === linkRange.to ? /^\{poster=[^}\r\n]+\}/.exec(source.slice(after.from, after.to)) : null;
+    const poster =
+      after?.from === linkRange.to ? /^\{poster=[^}\r\n]+\}/.exec(source.slice(after.from, after.to)) : null;
     const from = textRange.from + prefix.index;
     const to = linkRange.to + (poster?.[0].length ?? 0);
     children[index - 1] = mediaAdjacentText(source, textRange.from, from);
-    children[index] = { type: 'cherryMedia', source: source.slice(from, to) };
+    children[index] = {
+      type: 'cherryMedia',
+      source: source.slice(from, to),
+      position: { start: { offset: from }, end: { offset: to } },
+    };
     if (after && poster) children[index + 1] = mediaAdjacentText(source, to, after.to);
   }
 }
@@ -550,17 +645,88 @@ function mediaAdjacentText(source: string, from: number, to: number): MarkdownNo
   };
 }
 
+/** Remark exposes inline tags separately; a preview must own the complete element. */
+function joinInlineHtml(children: MarkdownNode[], source: string) {
+  if (!children.some((node) => node.type === 'html')) return children;
+  const openings = new Map<string, number[]>();
+  const pairs = new Map<number, number>();
+  children.forEach((node, index) => {
+    if (node.type !== 'html') return;
+    const value = String(node.value ?? '').trim();
+    const tag = /^<(\/?)([A-Za-z][\w:-]*)(?=[\s/>])/.exec(value);
+    if (!tag || /\/>$/.test(value)) return;
+    const name = tag[2]!.toLowerCase();
+    const stack = openings.get(name) ?? [];
+    if (tag[1]) {
+      const opening = stack.pop();
+      if (opening !== undefined) pairs.set(opening, index);
+    } else {
+      stack.push(index);
+      openings.set(name, stack);
+    }
+  });
+  const joined: MarkdownNode[] = [];
+  for (let index = 0; index < children.length; index += 1) {
+    const first = children[index]!;
+    const endIndex = pairs.get(index);
+    const last = endIndex === undefined ? undefined : children[endIndex];
+    const start = nodeRange(first);
+    const end = last && nodeRange(last);
+    if (
+      start &&
+      end &&
+      last &&
+      endIndex !== undefined &&
+      source.slice(start.from, start.to) === first.value &&
+      source.slice(end.from, end.to) === last.value
+    ) {
+      const html = source.slice(start.from, end.to);
+      joined.push({
+        type: 'cherryHtmlInline',
+        source: html,
+        value: html,
+        position: { start: first.position!.start, end: last.position!.end },
+      });
+      index = endIndex;
+    } else joined.push(first);
+  }
+  return joined;
+}
+
 function transformInline(node: MarkdownNode, source: string, root = false) {
+  if (node.type === 'blockquote') {
+    const first = node.children?.[0];
+    const range = first?.type === 'paragraph' ? nodeRange(first) : undefined;
+    const match = range && /^\[!([A-Za-z]+)\][ \t]*/.exec(source.slice(range.from, range.to));
+    if (match) {
+      const [, marker] = match;
+      node.alertMarker = marker;
+    }
+  }
   if (node.type === 'table') {
     const firstCell = node.children?.[0]?.children?.[0];
-    const text = (child: MarkdownNode): string => child.value ?? child.children?.map(text).join('') ?? '';
-    const descriptor = firstCell?.children?.map(text).join('').trim() ?? '';
-    if (/^:\w+:(?:\s*\{[\s\S]*\})?\s*$/.test(descriptor)) {
+    const first = firstCell?.children?.[0];
+    const last = firstCell?.children?.at(-1);
+    const start = first?.position?.start?.offset;
+    const end = last?.position?.end?.offset;
+    // The first cell is a data field: use its parser-owned source range so
+    // Markdown marks and autolinks inside JSON do not consume literal bytes.
+    let descriptor = '';
+    if (typeof firstCell?.chartControl === 'string') descriptor = firstCell.chartControl;
+    else if (start !== undefined && end !== undefined) {
+      descriptor = decodeTableText(source.slice(start, end).trim().replace(/\\\|/g, '|'));
+    }
+    if (isTableChartControlValue(descriptor)) {
       // GFM autolink can otherwise turn a URL inside the JSON options into a
       // link mark, and `:map:` itself overlaps Cherry's emoji syntax. The
       // descriptor is control data, so keep it as one literal editable text
       // node while leaving every other table cell fully structured.
-      if (firstCell) firstCell.children = [{ type: 'text', value: descriptor }];
+      if (firstCell) {
+        // Recursive fragments already classified this cell using their own
+        // source ranges. Retain that role when the parent tree is transformed.
+        firstCell.chartControl = descriptor;
+        firstCell.children = [{ type: 'text', value: descriptor }];
+      }
       node.children?.forEach((row, rowIndex) =>
         row.children?.forEach((cell, cellIndex) => {
           // `:line:` and the other chart descriptors look like Cherry emoji
@@ -573,6 +739,17 @@ function transformInline(node: MarkdownNode, source: string, root = false) {
     }
   }
   if (!node.children) return;
+  const flowContent =
+    root ||
+    ['blockquote', 'listItem', 'footnoteDefinition', 'cherryPanel', 'cherryCompoundItem', 'cherryDetail'].includes(
+      node.type,
+    );
+  const isEmptyLine = (child: MarkdownNode) =>
+    child.type === 'html' && /^\s*<br\s*\/?\s*>\s*$/i.test(child.value ?? '');
+  if (['paragraph', 'tableCell'].includes(node.type) && node.children.length === 1 && isEmptyLine(node.children[0]!)) {
+    node.children = [];
+    return;
+  }
   if (
     node.type === 'paragraph' &&
     node.children.length === 1 &&
@@ -588,21 +765,31 @@ function transformInline(node: MarkdownNode, source: string, root = false) {
     delete node.children;
     return;
   }
+  if (!flowContent) {
+    node.children = joinInlineHtml(node.children, source);
+    node.children = joinInlineMarks(node.children, source);
+  }
   joinMediaLinks(node.children, source);
   const next: MarkdownNode[] = [];
   for (const child of node.children) {
     if (
       child.type === 'code' ||
       child.type === 'inlineCode' ||
-      /^cherry(?:Panel|Detail|Diagram|NativeBlock|Toc|Frontmatter)/.test(child.type)
+      /^cherry(?:Panel|Detail|Diagram|NativeBlock|Toc|Frontmatter|LabelledMath)/.test(child.type)
     ) {
       next.push(child);
     } else if (child.type === 'html') {
-      next.push({
-        type: root ? 'cherryHtmlBlock' : 'cherryHtmlInline',
-        value: child.value ?? '',
-        source: child.value ?? '',
-      });
+      // Recursively parsed segments keep the same block/inline contract as
+      // the initial Markdown tree, including the empty-paragraph placeholder.
+      next.push(
+        flowContent && isEmptyLine(child)
+          ? { type: 'paragraph', children: [], position: child.position }
+          : {
+              type: flowContent ? 'cherryHtmlBlock' : 'cherryHtmlInline',
+              value: child.value ?? '',
+              source: child.value ?? '',
+            },
+      );
     } else if (child.type === 'text') {
       const value = child.value ?? '';
       if (!value) continue;
@@ -631,52 +818,24 @@ function transformInline(node: MarkdownNode, source: string, root = false) {
 }
 
 /**
- * The full Cherry manual is split into independently parsed segments so that
- * diagrams and other native blocks can stay opaque. Milkdown's GFM parser
- * needs the footnote definitions in the same parse operation as their
- * references; when a segment is parsed recursively it can therefore return a
- * literal `[^label]` text node even though the original document had a valid
- * footnote AST node. Normalize that boundary here, after all segment merging,
- * so a parser quirk cannot leak into the editor document.
+ * Capture document order before native blocks become opaque. Recursive
+ * fragments receive definition context through the same GFM tokenizer, so
+ * escaped/undefined references stay literal instead of being scanned again.
  */
-function normalizeFootnoteReferences(tree: MarkdownNode, source: string) {
+function readFootnoteNumbers(tree: MarkdownNode) {
   const numbers = new Map<string, number>();
-  for (const match of source.matchAll(/\[\^([^\]\n]+)\](?!:)/g)) {
-    const label = String(match[1] ?? '');
-    if (!numbers.has(label)) numbers.set(label, numbers.size + 1);
-  }
-  if (!numbers.size) return;
-
-  const skipped = new Set([
-    'code',
-    'inlineCode',
-    'cherryDiagram',
-    'cherryNativeBlock',
-    'cherryHtmlBlock',
-    'cherryHtmlInline',
-  ]);
-  const expandText = (node: MarkdownNode): MarkdownNode[] => {
-    const value = String(node.value ?? '');
-    const parts: MarkdownNode[] = [];
-    let cursor = 0;
-    const pattern = /\[\^([^\]\n]+)\](?!:)/g;
-    let match: RegExpExecArray | null;
-    while ((match = pattern.exec(value))) {
-      const label = String(match[1] ?? '');
-      const number = numbers.get(label);
-      if (!number) continue;
-      if (match.index > cursor) parts.push({ ...node, value: value.slice(cursor, match.index) });
-      parts.push({
-        type: 'cherryFootnoteReference',
-        label,
-        number,
-      });
-      cursor = match.index + match[0].length;
+  const visit = (node: MarkdownNode) => {
+    if (node.type === 'footnoteReference') {
+      const label = String(node.label ?? node.identifier ?? '');
+      if (!numbers.has(label)) numbers.set(label, numbers.size + 1);
     }
-    if (!parts.length) return [node];
-    if (cursor < value.length) parts.push({ ...node, value: value.slice(cursor) });
-    return parts;
+    node.children?.forEach(visit);
   };
+  visit(tree);
+  return numbers;
+}
+
+function normalizeFootnoteReferences(tree: MarkdownNode, numbers: ReadonlyMap<string, number>) {
   const visit = (node: MarkdownNode): MarkdownNode => {
     if (node.type === 'footnoteReference' || node.type === 'cherryFootnoteReference') {
       const label = String(node.label ?? node.identifier ?? '');
@@ -687,39 +846,53 @@ function normalizeFootnoteReferences(tree: MarkdownNode, source: string) {
         number: numbers.get(label) ?? Number(node.number ?? 0),
       };
     }
-    if (node.type === 'text') return expandText(node)[0] ?? node;
-    if (skipped.has(node.type)) return node;
     if (!node.children) return node;
-    const children = node.children.flatMap((child) => (child.type === 'text' ? expandText(child) : [visit(child)]));
-    return { ...node, children };
+    return { ...node, children: node.children.map(visit) };
   };
-  if (tree.children) {
-    tree.children = tree.children.flatMap((child) => (child.type === 'text' ? expandText(child) : [visit(child)]));
-  }
+  if (tree.children) tree.children = tree.children.map(visit);
 }
 
 /**
- * Cherry renders footnote definitions in one footer after the document and
- * leaves an ordinary blank line where the definition source was written.
- * Keep that visual contract while retaining Milkdown's structured, editable
- * footnote_definition nodes at the end of the ProseMirror document.
+ * Definitions belong to the document footer. Markdown blank lines separate
+ * blocks; they are not editable paragraphs. Adding a placeholder here would
+ * serialize as content and grow another paragraph on every reload.
  */
-function relocateFootnoteDefinitions(tree: MarkdownNode) {
+function relocateFootnoteDefinitions(tree: MarkdownNode, numbers: ReadonlyMap<string, number>) {
   if (!tree.children?.some((child) => child.type === 'footnoteDefinition')) return;
   const body: MarkdownNode[] = [];
   const definitions: MarkdownNode[] = [];
-  let inDefinitionGroup = false;
   for (const child of tree.children) {
     if (child.type === 'footnoteDefinition') {
       definitions.push(child);
-      if (!inDefinitionGroup) body.push({ type: 'paragraph', children: [] });
-      inDefinitionGroup = true;
       continue;
     }
-    inDefinitionGroup = false;
     body.push(child);
   }
+  definitions.sort(
+    (left, right) =>
+      footnoteOrder(String(left.label ?? left.identifier ?? ''), numbers) -
+      footnoteOrder(String(right.label ?? right.identifier ?? ''), numbers),
+  );
   tree.children = [...body, ...definitions];
+}
+
+function normalizeSoftBreaks(node: MarkdownNode) {
+  if (!node.children) return;
+  node.children = node.children.flatMap((child) => {
+    if (child.type !== 'text') {
+      normalizeSoftBreaks(child);
+      return [child];
+    }
+    if (!/[\r\n]/.test(child.value ?? '')) return [child];
+    const parts: MarkdownNode[] = [];
+    // Markdown parsing has already removed syntactic line-end whitespace.
+    // Any remaining spaces can come from entities and are literal content.
+    (child.value ?? '').split(/\r\n|\r|\n/).forEach((value, index) => {
+      if (index) parts.push({ type: 'break', data: { isInline: true } });
+      if (value) parts.push({ type: 'text', value });
+    });
+    return parts;
+  });
 }
 
 export function transformCherryWysiwygTree(
@@ -728,9 +901,33 @@ export function transformCherryWysiwygTree(
   parse: ParseMarkdown = () => [],
   options: ParseMarkdownOptions = {},
 ) {
-  replaceRootBlocks(tree, source, parse, options.supplementalDefinitions ?? true, options.sourceBlockTypes ?? []);
-  normalizeFootnoteReferences(tree, source);
-  relocateFootnoteDefinitions(tree);
-  transformInline(tree, source, true);
+  const footnoteNumbers = readFootnoteNumbers(tree);
+  const labelledMath = (node: MarkdownNode) => {
+    if (node.type === 'cherryLabelledMathSource') {
+      const lines = (node.value ?? '').split(/\r?\n/);
+      const label = (lines.shift() ?? '').replace(/\$\$[ \t]*$/, '');
+      lines.pop();
+      node.type = 'cherryLabelledMath';
+      node.children = [
+        { type: 'paragraph', children: parse(label)[0]?.children ?? [{ type: 'text', value: label }] },
+        { type: 'math', value: lines.join('\n') },
+      ];
+      delete node.value;
+    } else node.children?.forEach(labelledMath);
+  };
+  labelledMath(tree);
+  // Recursive fragments already ran this pipeline. Only reused raw roots
+  // need inline conversion; decoded fragment text must never be scanned again.
+  const replaced = replaceRootBlocks(
+    tree,
+    source,
+    parse,
+    options.supplementalDefinitions ?? true,
+    options.sourceBlockTypes ?? [],
+  );
+  normalizeFootnoteReferences(tree, footnoteNumbers);
+  if (!options.fragment) relocateFootnoteDefinitions(tree, footnoteNumbers);
+  if (!replaced) transformInline(tree, source, true);
+  normalizeSoftBreaks(tree);
   return tree;
 }

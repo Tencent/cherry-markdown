@@ -6,6 +6,7 @@ import {
   editorSelectionRange,
   preserveSelectionAnchor,
   selectEditorText,
+  selectionBelongsToEditableSurface,
 } from '../src/wysiwyg/editor-dom';
 
 afterEach(() => {
@@ -81,6 +82,29 @@ it('uses the active element of the owning root without borrowing another editor 
   expect(activeElementFor(second.surface)).toBe(second.sibling);
 });
 
+it('keeps document commands out of native previews and nested source inputs', () => {
+  const { surface } = fixture();
+  surface.setAttribute('contenteditable', 'true');
+  const prose = surface.appendChild(document.createElement('strong'));
+  prose.textContent = 'Editable prose';
+  const preview = surface.appendChild(document.createElement('figure'));
+  preview.setAttribute('contenteditable', 'false');
+  preview.textContent = 'Native preview';
+  const source = preview.appendChild(document.createElement('code'));
+  source.setAttribute('contenteditable', 'true');
+  source.textContent = 'Owned source';
+  const range = document.createRange();
+  range.selectNodeContents(prose);
+  expect(selectionBelongsToEditableSurface(surface, range)).toBe(true);
+  range.selectNodeContents(preview);
+  expect(selectionBelongsToEditableSurface(surface, range)).toBe(false);
+  range.selectNodeContents(source);
+  expect(selectionBelongsToEditableSurface(surface, range)).toBe(false);
+  range.setStart(prose.firstChild!, 0);
+  range.setEnd(preview.firstChild!, 3);
+  expect(selectionBelongsToEditableSurface(surface, range)).toBe(false);
+});
+
 it('uses root-local hit testing and rejects hits outside the owned surface', () => {
   const { root, surface, sibling, host } = fixture();
   const hit = vi.fn<(...args: number[]) => Element | null>().mockReturnValue(surface);
@@ -95,21 +119,18 @@ it('uses root-local hit testing and rejects hits outside the owned surface', () 
   expect(editorElementFromPoint(surface, 10, 20)).toBeNull();
 });
 
-it.each(['all', 'start', 'end'] as const)(
-  'writes the %s source selection inside the owned surface',
-  (boundary) => {
-    const { surface } = fixture();
-    const selection = selectionFor(document.createRange());
-    selectEditorText(surface, boundary);
-    const end = boundary === 'start' ? 0 : surface.childNodes.length;
-    expect(selection.setBaseAndExtent).toHaveBeenCalledExactlyOnceWith(
-      surface,
-      boundary === 'all' ? 0 : end,
-      surface,
-      end,
-    );
-  },
-);
+it.each(['all', 'start', 'end'] as const)('writes the %s source selection inside the owned surface', (boundary) => {
+  const { surface } = fixture();
+  const selection = selectionFor(document.createRange());
+  selectEditorText(surface, boundary);
+  const end = boundary === 'start' ? 0 : surface.childNodes.length;
+  expect(selection.setBaseAndExtent).toHaveBeenCalledExactlyOnceWith(
+    surface,
+    boundary === 'all' ? 0 : end,
+    surface,
+    end,
+  );
+});
 
 it.each([false, true])('extends source navigation from its composed anchor (backward: %s)', (backward) => {
   const { surface, text } = fixture();

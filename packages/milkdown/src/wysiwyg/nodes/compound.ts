@@ -1,11 +1,23 @@
-import { activeElementFor } from '../editor-dom.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { NodeSelection, type Transaction } from '@milkdown/kit/prose/state';
+import { closeHistory } from '@milkdown/kit/prose/history';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $view } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx } from '../config.js';
-import { createEditableLabel, createNodeAction } from '../node-view-utils.js';
+import { createEditableLabel, createNodeAction, syncNativeInputValue } from '../node-view-utils.js';
 import { cherryCompoundItemSchema, cherryPanelSchema, cherryDetailSchema } from './node-schemas.js';
+
+function createCompoundAction(view: EditorView, label: string, title: string, action: () => void, readonly: boolean) {
+  return createNodeAction(
+    label,
+    title,
+    () => {
+      view.dispatch(closeHistory(view.state.tr));
+      action();
+    },
+    readonly,
+  );
+}
 
 function compoundItemContentClass(role: string) {
   if (role === 'detail-item') return ' cherry-detail-body';
@@ -45,7 +57,8 @@ class CompoundItemView implements NodeView {
     const header = document.createElement('header');
     this.header = header;
     header.className = 'cherry-compound-item__header';
-    this.disclosure = createNodeAction(
+    this.disclosure = createCompoundAction(
+      view,
       node.attrs.open ? '⌄' : '›',
       '切换默认展开状态',
       () => {
@@ -61,15 +74,17 @@ class CompoundItemView implements NodeView {
       String(node.attrs.label ?? ''),
       node.attrs.role === 'column' ? '' : '直接输入标题',
       readonly,
-      () => this.updateAttrs({ label: this.label.value }),
+      this.updateLabel,
+      () => this.view.dispatch(closeHistory(this.view.state.tr)),
     );
+    this.label.required = role !== 'column';
     this.label.hidden = node.attrs.role === 'column';
     const actions = document.createElement('span');
     actions.className = 'cherry-node-actions';
     actions.append(
-      createNodeAction('←', '向前移动', () => this.move(-1), readonly),
-      createNodeAction('→', '向后移动', () => this.move(1), readonly),
-      createNodeAction('×', '删除项目', this.remove, readonly),
+      createCompoundAction(view, '←', '向前移动', () => this.move(-1), readonly),
+      createCompoundAction(view, '→', '向后移动', () => this.move(1), readonly),
+      createCompoundAction(view, '×', '删除项目', this.remove, readonly),
     );
     header.append(this.disclosure, this.label, actions);
     header.addEventListener('click', this.selectItemFromHeader);
@@ -83,7 +98,7 @@ class CompoundItemView implements NodeView {
   update(node: ProseNode) {
     if (node.type !== this.node.type || node.attrs.role !== this.node.attrs.role) return false;
     this.node = node;
-    if (activeElementFor(this.dom) !== this.label) this.label.value = String(node.attrs.label ?? '');
+    syncNativeInputValue(this.label, String(node.attrs.label ?? ''));
     this.dom.dataset.role = String(node.attrs.role);
     this.disclosure.textContent = node.attrs.open ? '⌄' : '›';
     this.disclosure.setAttribute('aria-expanded', String(Boolean(node.attrs.open)));
@@ -129,16 +144,27 @@ class CompoundItemView implements NodeView {
       const transaction = this.view.state.tr.setNodeMarkup(pos, undefined, {
         ...this.node.attrs,
         ...attrs,
-        source: '',
       });
       this.clearParentSource(transaction, pos);
       this.view.dispatch(transaction);
     }
   }
 
+  private updateLabel = (draft: string) => {
+    const label = draft.trim() || String(this.node.attrs.label ?? '');
+    if (label !== this.node.attrs.label) this.updateAttrs({ label });
+  };
+
   private remove = () => {
     const pos = this.resolvePos();
     if (typeof pos !== 'number') return;
+    const resolved = this.view.state.doc.resolve(pos);
+    const { parent } = resolved;
+    if (parent.type.name === 'cherry_detail' && parent.childCount === 1) {
+      const from = resolved.before();
+      this.view.dispatch(this.view.state.tr.delete(from, from + parent.nodeSize));
+      return;
+    }
     const transaction = this.view.state.tr.delete(pos, pos + this.node.nodeSize);
     this.clearParentSource(transaction, pos);
     this.view.dispatch(transaction);
@@ -149,7 +175,7 @@ class CompoundItemView implements NodeView {
       const resolved = this.view.state.doc.resolve(position);
       const parentPosition = resolved.before(resolved.depth);
       const parent = transaction.doc.nodeAt(parentPosition);
-      if (parent && (parent.type.name === 'cherry_panel' || parent.type.name === 'cherry_detail')) {
+      if (parent?.type.name === 'cherry_panel') {
         transaction.setNodeMarkup(parentPosition, undefined, { ...parent.attrs, source: '' });
       }
     } catch {
@@ -190,7 +216,7 @@ class CompoundItemView implements NodeView {
     transaction.insert(direction < 0 ? targetPos : targetPos - this.node.nodeSize, this.node);
     const parentPosition = resolved.before(resolved.depth);
     const parentNode = transaction.doc.nodeAt(parentPosition);
-    if (parentNode && (parentNode.type.name === 'cherry_panel' || parentNode.type.name === 'cherry_detail')) {
+    if (parentNode?.type.name === 'cherry_panel') {
       transaction.setNodeMarkup(parentPosition, undefined, { ...parentNode.attrs, source: '' });
     }
     this.view.dispatch(transaction);
@@ -230,7 +256,7 @@ class CompoundView implements NodeView {
     this.dom.dataset.cherryCompound = node.type.name;
     const header = document.createElement('header');
     header.className = 'cherry-compound__header';
-    this.kind = createNodeAction(String(node.attrs.kind), '切换块类型', this.cycleKind, readonly);
+    this.kind = createCompoundAction(view, String(node.attrs.kind), '切换块类型', this.cycleKind, readonly);
     this.kind.className = 'cherry-compound__kind';
     this.title = createEditableLabel(
       'cherry-compound__title',
@@ -238,11 +264,12 @@ class CompoundView implements NodeView {
       '直接输入标题',
       readonly,
       this.updateTitle,
+      () => this.view.dispatch(closeHistory(this.view.state.tr)),
     );
     this.title.hidden = node.type.name === 'cherry_detail';
     const actions = document.createElement('span');
     actions.className = 'cherry-node-actions';
-    this.add = createNodeAction('＋', '增加项目', this.addItem, readonly);
+    this.add = createCompoundAction(view, '＋', '增加项目', this.addItem, readonly);
     actions.append(this.kind, this.add);
     header.append(this.title, actions);
     this.contentDOM = document.createElement('div');
@@ -303,7 +330,7 @@ class CompoundView implements NodeView {
     this.add.hidden =
       this.readonly ||
       (node.type.name !== 'cherry_detail' && !['cols', 'tabs', 'timeline'].includes(String(node.attrs.kind)));
-    if (activeElementFor(this.dom) !== this.title) this.title.value = String(node.attrs.title ?? '');
+    syncNativeInputValue(this.title, String(node.attrs.title ?? ''));
   }
 
   private setAttrs(attrs: Record<string, unknown>) {
@@ -315,7 +342,10 @@ class CompoundView implements NodeView {
     }
   }
 
-  private updateTitle = () => this.setAttrs({ title: this.title.value });
+  private updateTitle = (draft: string) => {
+    const title = draft.trim().replace(/\s+/g, ' ');
+    if (title !== this.node.attrs.title) this.setAttrs({ title });
+  };
 
   private cycleKind = () => {
     if (this.node.type.name === 'cherry_detail') return;
@@ -337,7 +367,7 @@ class CompoundView implements NodeView {
     if (this.node.type.name === 'cherry_detail') role = 'detail-item';
     else if (kind === 'cols') role = 'column';
     else if (kind === 'tabs') role = 'tab';
-    const item = itemType.create({ role, label: '', open: false }, paragraph.create());
+    const item = itemType.create({ role, label: role === 'column' ? '' : '新项目', open: false }, paragraph.create());
     this.view.dispatch(this.view.state.tr.insert(pos + this.node.nodeSize - 1, item).scrollIntoView());
   };
 }

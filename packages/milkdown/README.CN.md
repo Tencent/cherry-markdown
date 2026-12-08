@@ -44,7 +44,7 @@ export function Editor() {
 - `setTheme(theme)`：切换 Cherry 主题，不改变 Markdown 和撤销历史。ECharts 复用 Cherry 的轻量主题更新，保留图表数据；Mermaid 在原节点内重绘，不替换源码编辑面板。
 - `focus()`：聚焦编辑器。
 - `destroy()`：销毁编辑器及其浮层、NodeView 和渲染资源。
-- `bubble`：是否启用文本选区浮层，默认 `true`。默认提供加粗、斜体、下划线、删除线、链接和行内代码；“更多”中提供高亮、清除格式。清除格式保留链接及其目标设置。
+- `bubble`：是否启用文本选区浮层，默认 `true`。提供加粗、斜体、下划线、删除线、行内代码、高亮和链接。
 - `readonly`：只读展示。
 - `theme`：Cherry 主题，默认 `default`；支持 `dark`、`abyss`、`green`、`red`、`gray`、`violet` 和 `blue`。
 - `plugins`：附加 Milkdown 插件。
@@ -54,6 +54,8 @@ export function Editor() {
 - `fileUpload`：可选的图片文件上传函数。选择文件后仅回填地址和图片属性，用户点击“保存”后才写入 Markdown。
 
 光标进入链接时显示“打开链接 / 复制 / 编辑 / 取消链接”操作条，外观跟随 Cherry 主题。按 `Alt+F10` 可将焦点移入链接操作条，再用 Tab 切换操作、Escape 返回编辑器；编辑器中的 Tab 原有行为不变。取消链接保留文字和其他格式，可通过撤销恢复；编辑表单在滚动和调整窗口大小时保留未保存输入。`Ctrl/Cmd+K` 可编辑当前链接或为选中文字添加链接。
+
+面板标题按语法规则规范空白；手风琴项目标题去除首尾空白，清空后保留原标题。新增项目默认命名为“新项目”，可直接修改标题和正文；移除项目请使用“删除项目”按钮。标题输入期间保留原生光标，按 Enter 或移出输入框结束本次标题编辑。
 
 ```ts
 import { echarts, tableChart } from '@cherry-markdown/milkdown/echarts';
@@ -106,11 +108,12 @@ await cherryMilkdown({
 
 `cherryMilkdown()` 会在传入的容器内创建带有 `data-cherry-milkdown` 属性的 Shadow 宿主，并自动加载样式。
 
-在容器上设置 CSS 变量可以按实例定制。支持 `--milkdown-font-family`、`--milkdown-font-size`、`--milkdown-line-height`、`--milkdown-text-color`、`--milkdown-background`、`--milkdown-accent-color`（编辑控件强调色）和 `--milkdown-chart-height`。还可以通过 `::part()` 定制 `content`、`toolbar`（上下文工具条）、`link-form`、`image-form`、`source`（扩展块源码面板）和 `chart`（内置 ECharts 容器）。
+在容器上设置 CSS 变量可以按实例定制。支持 `--milkdown-font-family`、`--milkdown-font-size`、`--milkdown-line-height`、`--milkdown-text-color`、`--milkdown-background`、`--milkdown-accent-color`（编辑控件强调色）、`--milkdown-highlight-background`（`==高亮==` 的背景色）和 `--milkdown-chart-height`。还可以通过 `::part()` 定制 `content`、`toolbar`（上下文工具条）、`link-form`、`image-form`、`source`（扩展块源码面板）和 `chart`（内置 ECharts 容器）。
 
 ```css
 #markdown {
   --milkdown-font-size: 16px;
+  --milkdown-highlight-background: #fde68a;
   --milkdown-chart-height: 360px;
 }
 

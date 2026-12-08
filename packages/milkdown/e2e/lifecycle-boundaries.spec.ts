@@ -205,7 +205,12 @@ test('an external prepend received before the first preedit mutation preserves c
   await expect.poll(async () => (await markdown(page)).trimEnd()).toBe('远程前缀\n\n开始：你好结束');
   expect(await page.evaluate(caretPosition)).toEqual({ text: '开始：你好结束', offset: 5 });
   await page.keyboard.type('!');
-  await expect.poll(async () => (await markdown(page)).trimEnd()).toBe('远程前缀\n\n开始：你好!结束');
+  const updatedParagraph = page.locator('.ProseMirror > p').filter({ hasText: '开始：' });
+  await expect(updatedParagraph).toHaveText('开始：你好!结束');
+  const saved = '远程前缀\n\n开始：你好\\!结束';
+  await expect.poll(async () => (await markdown(page)).trimEnd()).toBe(saved);
+  await setMarkdown(page, saved);
+  await expect(updatedParagraph).toHaveText('开始：你好!结束');
   await input.detach();
 });
 
@@ -285,7 +290,10 @@ test('a long mixed document supports real editing, selection, formatting, deleti
   // Mermaid is lazy: include the viewport traversal needed to render every diagram.
   for (let index = 0; index < 6; index += 1) {
     // Unrendered figures have zero height; scroll via their following heading.
-    await page.locator('.ProseMirror h2').nth(index * 50 + 1).scrollIntoViewIfNeeded();
+    await page
+      .locator('.ProseMirror h2')
+      .nth(index * 50 + 1)
+      .scrollIntoViewIfNeeded();
     await expect(diagrams.nth(index).locator('svg')).toBeVisible();
   }
   await expect(page.locator('.cherry-embed[data-type="mermaid"] svg')).toHaveCount(6);
@@ -303,9 +311,9 @@ test('a long mixed document supports real editing, selection, formatting, deleti
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => markdown(page)).toContain('Changed 250');
   expect(await page.locator('.ProseMirror h2').count()).toBe(300);
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth),
-  ).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+    false,
+  );
   const baseline: Record<string, unknown> = {
     characters: value.length,
     sections: 300,

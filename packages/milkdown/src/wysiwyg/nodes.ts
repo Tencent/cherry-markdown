@@ -2,6 +2,7 @@
 // own their schemas and views without importing this assembly entrypoint.
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
 import {
+  cherryDocumentSchema,
   cherryCompoundItemSchema,
   cherryPanelSchema,
   cherryDetailSchema,
@@ -17,7 +18,7 @@ import {
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
 } from './nodes/node-schemas.js';
-import { cherryFootnoteDefinitionView, cherryFootnoteNavigationPlugin } from './nodes/footnotes.js';
+import { cherryFootnoteDefinitionView, cherryFootnotes } from './nodes/footnotes.js';
 import { cherryCompoundItemView, cherryPanelView, cherryDetailView } from './nodes/compound.js';
 import {
   cherryTocView,
@@ -51,7 +52,7 @@ export {
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
   cherryFootnoteDefinitionView,
-  cherryFootnoteNavigationPlugin,
+  cherryFootnotes,
   cherryCompoundItemView,
   cherryPanelView,
   cherryDetailView,
@@ -69,6 +70,7 @@ export {
 };
 
 export const cherryStructureSchemas = [
+  cherryDocumentSchema,
   cherryCompoundItemSchema,
   cherryPanelSchema,
   cherryDetailSchema,
@@ -100,7 +102,7 @@ export const cherryStructureViews: MilkdownPlugin[] = [
   cherryEmojiView,
   cherryLinkTargetView,
   cherryFootnoteDefinitionView,
-  cherryFootnoteNavigationPlugin,
+  cherryFootnotes,
   cherryLinkTargetClickPlugin,
   cherryTocRefreshPlugin,
 ];

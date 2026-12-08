@@ -70,16 +70,19 @@ test('real text selection, Bubble formatting, undo, and no layout shift', async 
   await expect(bubble).toHaveClass(/cherry-milkdown-text-bubble/);
   await expect(bubble).toHaveCSS('border-color', 'rgb(51, 154, 240)');
   await expect(bubble.locator('[title="加粗"]')).toHaveCSS('height', '38px');
+  await expect(bubble.getByRole('button', { name: '高亮', exact: true })).toHaveCSS('height', '38px');
   const buttonWidths = await bubble
-    .locator('button:visible')
+    .locator('button:not(.cherry-milkdown-text-bubble__label):visible')
     .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().width)));
-  expect(new Set(buttonWidths)).toEqual(new Set([38]));
-  const glyphSizes = await bubble.locator('.cherry-milkdown-text-bubble__glyph:visible').evaluateAll((glyphs) =>
-    glyphs.map((glyph) => {
-      const rect = glyph.getBoundingClientRect();
-      return [Math.round(rect.width), Math.round(rect.height)];
-    }),
-  );
+  expect(buttonWidths).toEqual(Array(6).fill(38));
+  const glyphSizes = await bubble
+    .locator('button:not(.cherry-milkdown-text-bubble__label) .cherry-milkdown-text-bubble__glyph:visible')
+    .evaluateAll((glyphs) =>
+      glyphs.map((glyph) => {
+        const rect = glyph.getBoundingClientRect();
+        return [Math.round(rect.width), Math.round(rect.height)];
+      }),
+    );
   expect(glyphSizes).toEqual([
     [32, 32],
     [32, 32],
@@ -822,19 +825,26 @@ test('typing after an external prepend keeps the caret at the original word', as
   await page.keyboard.press('End');
   await setMarkdown(page, 'Prepended paragraph\n\nOriginal text');
   await page.keyboard.type('!');
-  expect(await markdown(page)).toContain('Original text!');
-  expect(await markdown(page)).not.toContain('Prepended par!');
+  await expect(page.locator('.ProseMirror > p')).toHaveText(['Prepended paragraph', 'Original text!']);
+  expect(await markdown(page)).toBe('Prepended paragraph\n\nOriginal text\\!');
 });
 
 test('Mermaid source edits preserve width and alignment and can be closed', async ({ page }) => {
-  await setMarkdown(page, '```mermaid #300px#center\ngraph LR\n A-->B\n```');
+  await setMarkdown(page, '```mermaid #300px#180px#center\ngraph LR\n A-->B\n```\n\nAfter sized diagram');
   const node = page.locator('.cherry-embed--cherry_diagram');
   await expect(node.locator('svg')).toBeVisible();
   const toggle = node.getByRole('button', { name: '在节点内编辑源码', exact: true });
   await toggle.click();
   const source = node.locator('.cherry-embed__source code');
   await source.fill('graph LR\n A-->C');
-  expect(await markdown(page)).toContain('mermaid #300px#center');
+  expect(await markdown(page)).toContain('mermaid #300px#180px#center');
+  expect(Math.abs((await node.locator('svg').boundingBox())!.height - 180)).toBeLessThan(1);
+  const sourceBox = (await node.locator('.cherry-embed__source').boundingBox())!;
+  const followingBox = (await page
+    .locator('.ProseMirror > p')
+    .filter({ hasText: 'After sized diagram' })
+    .boundingBox())!;
+  expect(followingBox.y).toBeGreaterThanOrEqual(sourceBox.y + sourceBox.height);
   await expect(node).toHaveCSS('width', '300px');
   await expect(node).toHaveClass(/cherry-mermaid-align-center/);
   await toggle.click();
@@ -1039,7 +1049,9 @@ test('table insertion guides allow text clicks and their add buttons still creat
   await setMarkdown(page, '| A | B |\n| --- | --- |\n| 1 | 2 |');
   const table = page.locator('.milkdown-table-block table.children');
   const cell = table.locator('td').first();
-  await table.click();
+  // The table's geometric center is an insertion button at the intersection
+  // of its row and column borders. Target editable text instead of that control.
+  await cell.hover();
   await cell.locator('p').click();
   await page.keyboard.press('End');
   await page.keyboard.type(' edited');

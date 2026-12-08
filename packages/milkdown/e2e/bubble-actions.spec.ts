@@ -10,8 +10,7 @@ async function selectParagraph(page: Page) {
       const selection = document.getSelection();
       if (!selection) return false;
       const root = element.getRootNode();
-      const range =
-        root instanceof ShadowRoot ? selection.getComposedRanges?.({ shadowRoots: [root] })[0] : undefined;
+      const range = root instanceof ShadowRoot ? selection.getComposedRanges?.({ shadowRoots: [root] })[0] : undefined;
       if (!(range?.collapsed ?? selection.isCollapsed)) return false;
       const node = range?.startContainer ?? selection.anchorNode;
       const offset = range?.startOffset ?? selection.anchorOffset;
@@ -79,52 +78,35 @@ test('the link action preserves selected text and existing formatting and is und
   expect(await markdown(page)).toBe(value);
 });
 
-test('more exposes highlight, preserves selection and supports single-step undo', async ({ page }) => {
+test('the direct highlight action supports theme color overrides and single-step undo', async ({ page }) => {
   const value = 'Selected text\n\nOutside';
   await setMarkdown(page, value);
   const paragraph = await selectParagraph(page);
   const toolbar = page.getByRole('toolbar', { name: '文本格式' });
-  await expect(toolbar.getByRole('button', { name: '高亮', exact: true })).toBeHidden();
-  await toolbar.getByRole('button', { name: '更多', exact: true }).click();
-  await expect(toolbar.getByRole('button', { name: '更多', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(toolbar.getByRole('button', { name: '更多', exact: true })).toHaveCount(0);
   await toolbar.getByRole('button', { name: '高亮', exact: true }).click();
-  await expect(paragraph.locator('mark')).toHaveText('Selected text');
+  const mark = paragraph.locator('mark');
+  await expect(mark).toHaveText('Selected text');
+  const defaultColor = await mark.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const style = await page.addStyleTag({
+    content: '[data-cherry-milkdown] { --milkdown-highlight-background: #a3e635; }',
+  });
+  await expect(mark).toHaveCSS('background-color', 'rgb(163, 230, 53)');
+  await style.evaluate((element) => element.parentNode!.removeChild(element));
+  await expect(mark).toHaveCSS('background-color', defaultColor);
   expect(await markdown(page)).toContain('==Selected text==');
   await page.keyboard.press('ControlOrMeta+z');
   expect(await markdown(page)).toBe(value);
 });
 
-test('clear formatting keeps links, targets and other paragraphs with one undo', async ({ page }) => {
-  const value = '[**Selected** text](https://example.com){target=_blank}\n\n**Outside**';
-  await setMarkdown(page, value);
-  const paragraph = await selectParagraph(page);
-  const toolbar = page.getByRole('toolbar', { name: '文本格式' });
-  await toolbar.getByRole('button', { name: '更多', exact: true }).click();
-  await toolbar.getByRole('button', { name: '清除格式', exact: true }).click();
-  await expect(paragraph.locator('strong')).toHaveCount(0);
-  await expect(paragraph.locator('a')).toHaveAttribute('href', 'https://example.com');
-  expect(await markdown(page)).toContain('{target=_blank}');
-  await expect(page.locator('.ProseMirror > p').nth(1).locator('strong')).toHaveText('Outside');
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(paragraph.locator('strong')).toHaveText('Selected');
-  await expect(paragraph).toHaveText('Selected text');
-  for (const anchor of await paragraph.locator('a').all()) {
-    await expect(anchor).toHaveAttribute('href', 'https://example.com');
-  }
-  expect(await markdown(page)).toContain('{target=_blank}');
-  await page.keyboard.press('ControlOrMeta+Shift+z');
-  await expect(paragraph.locator('strong')).toHaveCount(0);
-});
-
-test('more supports keyboard dismissal and closes after clicking outside', async ({ page }) => {
+test('the narrow toolbar stays in the viewport and closes with Escape or an outside click', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await setMarkdown(page, 'Selected text\n\nOutside');
   await selectParagraph(page);
   const toolbar = page.getByRole('toolbar', { name: '文本格式' });
-  const more = toolbar.getByRole('button', { name: '更多', exact: true });
-  await more.focus();
-  await more.press('Enter');
-  await expect(toolbar.getByRole('button', { name: '高亮', exact: true })).toBeFocused();
+  const highlight = toolbar.getByRole('button', { name: '高亮', exact: true });
+  await expect(toolbar.getByRole('button', { name: '清除格式', exact: true })).toHaveCount(0);
+  await highlight.focus();
   await expect
     .poll(async () => {
       const rect = await toolbar.boundingBox();
@@ -132,10 +114,28 @@ test('more supports keyboard dismissal and closes after clicking outside', async
     })
     .toBe(true);
   await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await more.press('Enter');
+  await expect(toolbar).toBeHidden();
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+  await selectParagraph(page);
   await page.mouse.click(350, 560);
   await expect(toolbar).toBeHidden();
   expect(await markdown(page)).toBe('Selected text\n\nOutside');
+});
+
+test('cancelling a link form restores the original text selection and focus', async ({ page }) => {
+  const value = 'Selected text\n\nOutside';
+  await setMarkdown(page, value);
+  for (const action of ['escape', 'cancel']) {
+    await selectParagraph(page);
+    await page.getByRole('toolbar', { name: '文本格式' }).getByRole('button', { name: '链接', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '编辑链接' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('链接地址').fill('https://unsaved.example');
+    if (action === 'escape') await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.ProseMirror')).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe('Selected text');
+    expect(await markdown(page)).toBe(value);
+  }
 });

@@ -71,35 +71,26 @@ export const cherryTextBubble = $prose((ctx) => {
         { label: '下划线', text: 'U', style: 'underline', names: ['cherry_underline'] },
         { label: '删除线', text: 'S', style: 'strike', names: ['strike_through', 'strike'] },
         { label: '行内代码', text: '<>', style: 'code', names: ['inlineCode'] },
-        { label: '高亮', text: '高亮', style: 'highlight', names: ['cherry_highlight'], extra: true },
+        {
+          label: '高亮',
+          text: '高亮',
+          style: 'highlight',
+          names: ['cherry_highlight'],
+          className: 'cherry-milkdown-text-bubble__label',
+        },
       ].map((definition) => {
         const { button } = createContextButton(document, {
           label: definition.label,
           text: definition.text,
+          className: definition.className,
           contentClassName: `cherry-milkdown-text-bubble__glyph cherry-milkdown-text-bubble__glyph--${definition.style}`,
         });
-        if (!definition.extra) bubble.append(button);
+        bubble.append(button);
         return { ...definition, button };
       });
 
       const { button: link } = createContextButton(document, { label: '链接', icon: 'ch-icon-link' });
-      const { button: more } = createContextButton(document, { label: '更多', text: '…' });
-      more.setAttribute('aria-expanded', 'false');
-      const extras = document.createElement('div');
-      extras.className = 'cherry-milkdown-text-bubble__more';
-      extras.setAttribute('role', 'group');
-      extras.setAttribute('aria-label', '更多格式');
-      extras.hidden = true;
-      const highlight = actions.find((action) => action.extra)!.button;
-      const { button: clear } = createContextButton(document, { label: '清除格式', text: '清除格式' });
-      extras.append(highlight, clear);
-      bubble.append(link, more, extras);
-      let expandedSelection: { from: number; to: number } | undefined;
-      const closeMore = () => {
-        extras.hidden = true;
-        more.setAttribute('aria-expanded', 'false');
-        expandedSelection = undefined;
-      };
+      bubble.append(link);
 
       const host = view.dom.closest('.cherry-milkdown') ?? document.body;
       contextOverlayHost(host).append(bubble);
@@ -108,7 +99,6 @@ export const cherryTextBubble = $prose((ctx) => {
 
       const hide = () => {
         bubble.hidden = true;
-        closeMore();
       };
       const selectionRect = () => {
         const range = editorSelectionRange(view.dom);
@@ -123,7 +113,6 @@ export const cherryTextBubble = $prose((ctx) => {
         const { from, to } = view.state.selection;
         if (dismissedSelection?.from === from && dismissedSelection.to === to) return hide();
         dismissedSelection = undefined;
-        if (expandedSelection && (expandedSelection.from !== from || expandedSelection.to !== to)) closeMore();
         if (linkUiOpen || !hasFocus() || !supportsTextFormatting(view.state)) return hide();
         const rect = selectionRect();
         if (!rect || (!rect.width && !rect.height)) return hide();
@@ -156,45 +145,13 @@ export const cherryTextBubble = $prose((ctx) => {
         if (!supportsTextFormatting(view.state)) return;
         openSelectionLinkEditor(view);
       };
-      const onMore = (event: MouseEvent) => {
-        if (!supportsTextFormatting(view.state)) return;
-        if (extras.hidden) {
-          extras.hidden = false;
-          more.setAttribute('aria-expanded', 'true');
-          const { from, to } = view.state.selection;
-          expandedSelection = { from, to };
-          if (event.detail === 0) highlight.focus({ preventScroll: true });
-        } else {
-          closeMore();
-        }
-        update();
-      };
-      const onClear = () => {
-        if (!supportsTextFormatting(view.state)) return;
-        const { from, to } = view.state.selection;
-        const transaction = view.state.tr;
-        // Link destinations and their separate target nodes retain meaning.
-        for (const mark of Object.values(view.state.schema.marks)) {
-          if (mark.name !== 'link') transaction.removeMark(from, to, mark);
-        }
-        dismissedSelection = { from, to };
-        view.dispatch(transaction);
-        view.focus();
-        hide();
-      };
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
-        if (!extras.hidden) {
-          closeMore();
-          more.focus({ preventScroll: true });
-          update();
-        } else {
-          dismissedSelection = { from: view.state.selection.from, to: view.state.selection.to };
-          hide();
-          view.focus();
-        }
+        dismissedSelection = { from: view.state.selection.from, to: view.state.selection.to };
+        hide();
+        view.focus();
       };
       const onOutsidePointer = (event: PointerEvent) => {
         if (!event.composedPath().includes(bubble)) hide();
@@ -219,8 +176,6 @@ export const cherryTextBubble = $prose((ctx) => {
       bubble.addEventListener('click', onActionCapture, true);
       bubble.addEventListener('keydown', onKeyDown);
       link.addEventListener('click', onLink);
-      more.addEventListener('click', onMore);
-      clear.addEventListener('click', onClear);
       document.addEventListener('pointerdown', onOutsidePointer, true);
       actions.forEach(({ button }) => button.addEventListener('click', onClick));
       view.dom.addEventListener('cherry-milkdown:link-ui-change', onLinkUi);
@@ -243,8 +198,6 @@ export const cherryTextBubble = $prose((ctx) => {
           bubble.removeEventListener('click', onActionCapture, true);
           bubble.removeEventListener('keydown', onKeyDown);
           link.removeEventListener('click', onLink);
-          more.removeEventListener('click', onMore);
-          clear.removeEventListener('click', onClear);
           document.removeEventListener('pointerdown', onOutsidePointer, true);
           actions.forEach(({ button }) => button.removeEventListener('click', onClick));
           view.dom.removeEventListener('cherry-milkdown:link-ui-change', onLinkUi);

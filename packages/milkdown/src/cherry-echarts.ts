@@ -37,9 +37,19 @@ function acquireChartEngine(root: HTMLElement, echarts: ChartMountOptions['echar
       cherry: { locale: cherryChartLocale },
       cherryOptions: {},
       renderer: 'svg',
+      width: undefined,
+      height: undefined,
     });
     const generators: ChartEngineScope['generators'] = new Map();
     const generate = engine.$generateChartOptions.bind(engine);
+    const createChart = engine.createChart.bind(engine);
+    // The observer covers later class changes. Every new instance, including
+    // export/map rebuilds, must also receive the current Cherry theme.
+    engine.createChart = (...args) => {
+      const chart = createChart(...args);
+      engine.$applyThemeOnly(chart);
+      return chart;
+    };
     // Cherry reconstructs table options on export. Route each owned chart
     // through its renderer's transform and, for maps, its existing loader.
     engine.$generateChartOptions = (type, table, options) =>
@@ -159,9 +169,8 @@ export function mountCherryChart(
     const chartOptions = table
       ? engine.$generateChartOptions(type, table, { ...options, chartId: mount.id })
       : transform(options);
-    const chart = engine.createChart(mount, chartOptions, type);
+    engine.createChart(mount, chartOptions, type);
     if (!table) {
-      engine.$applyThemeOnly(chart);
       window.addEventListener('cherry:export:done', restoreCodeChart);
     }
     if (typeof ResizeObserver !== 'undefined') {

@@ -1,15 +1,85 @@
 import type { MarkdownNode } from './wysiwyg/transform.js';
 
-function tableRanges(tree: MarkdownNode) {
+function blockRanges(tree: MarkdownNode) {
   return (tree.children ?? []).flatMap((node) => {
     const from = node.position?.start?.offset;
     const to = node.position?.end?.offset;
-    return node.type === 'table' && from !== undefined && to !== undefined ? [{ node, from, to }] : [];
+    return from !== undefined && to !== undefined ? [{ node, from, to }] : [];
   });
 }
 
-function tableContent(table: MarkdownNode) {
-  return JSON.stringify(table, (key, value) => (key === 'position' ? undefined : value));
+function blockText(node: MarkdownNode): string {
+  return node.value ?? node.children?.map(blockText).join('') ?? '';
+}
+
+/** Definition source order is independent of its reference-ordered footer. */
+function reconcileFootnoteDefinitions(
+  raw: string,
+  previous: string,
+  next: string,
+  matchesDocument: (markdown: string) => boolean,
+  parse: (markdown: string) => MarkdownNode,
+  canonicalize?: (markdown: string) => string | undefined,
+) {
+  const read = (source: string) => blockRanges(parse(source));
+  const before = read(previous);
+  const after = read(next);
+  const isDefinition = (block: (typeof before)[number]) => block.node.type === 'footnoteDefinition';
+  const label = (block: (typeof before)[number]) => String(block.node.label ?? block.node.identifier ?? '');
+  const definitions = (source: string, blocks: typeof before) =>
+    blocks.filter(isDefinition).map((block) => [label(block), source.slice(block.from, block.to)] as const);
+  const oldDefinitions = definitions(previous, before);
+  const newDefinitions = definitions(next, after);
+  if (!oldDefinitions.length && !newDefinitions.length) return;
+  const original = read(raw).filter(isDefinition);
+  if (new Set(original.map(label)).size !== original.length) return;
+  const old = new Map(oldDefinitions);
+  const updated = new Map(newDefinitions);
+  const namespace = `<!--milkdown-footnote-${crypto.randomUUID()}:`;
+  const owners = original.map((block, index) => ({
+    ...block,
+    label: label(block),
+    marker: `${namespace}${index}-->`,
+  }));
+  let masked = raw;
+  for (const owner of [...owners].sort((a, b) => b.from - a.from)) {
+    masked = `${masked.slice(0, owner.from)}${owner.marker}${masked.slice(owner.to)}`;
+  }
+  const materialize = (body: string) => {
+    const retained = new Set<string>();
+    for (const owner of owners) {
+      if (!body.includes(owner.marker)) continue;
+      const definition = updated.get(owner.label);
+      const replacement =
+        definition === undefined
+          ? ''
+          : old.get(owner.label) === definition
+            ? raw.slice(owner.from, owner.to)
+            : definition;
+      body = body.replace(owner.marker, () => replacement);
+      retained.add(owner.label);
+    }
+    for (const [key, definition] of newDefinitions) {
+      if (retained.has(key)) continue;
+      body += `${body.endsWith('\n\n') ? '' : body.endsWith('\n') ? '\n' : '\n\n'}${definition}\n`;
+    }
+    return body;
+  };
+  const body = (source: string, blocks: typeof before) =>
+    `${blocks
+      .filter((block) => !isDefinition(block))
+      .map((block) => source.slice(block.from, block.to))
+      .join('\n\n')}\n`;
+  const reconciled = reconcileSerializedMarkdown(
+    masked,
+    body(previous, before),
+    body(next, after),
+    (candidate) => matchesDocument(materialize(candidate)),
+    parse,
+    canonicalize,
+  );
+  const candidate = materialize(reconciled);
+  return matchesDocument(candidate) ? candidate : undefined;
 }
 
 /**
@@ -23,6 +93,7 @@ export function reconcileSerializedMarkdown(
   next: string,
   matchesDocument: (markdown: string) => boolean,
   parse?: (markdown: string) => MarkdownNode,
+  canonicalize?: (markdown: string) => string | undefined,
 ): string {
   if (previous === next) return raw;
   if (raw === previous) return next;
@@ -42,6 +113,11 @@ export function reconcileSerializedMarkdown(
   const previousTo = previous.length - suffix;
   const changedBefore = previous.slice(from, previousTo);
   const changedAfter = next.slice(from, next.length - suffix);
+  const touchesFootnotes = changedBefore.includes('[^') || changedAfter.includes('[^');
+  if (parse && touchesFootnotes) {
+    const footnotes = reconcileFootnoteDefinitions(raw, previous, next, matchesDocument, parse, canonicalize);
+    if (footnotes !== undefined) return footnotes;
+  }
   const tried = new Set<string>();
   const propose = (index: number, length: number, replacement: string) => {
     const candidate = `${raw.slice(0, index)}${replacement}${raw.slice(index + length)}`;
@@ -55,7 +131,11 @@ export function reconcileSerializedMarkdown(
     const right = previous.slice(previousTo, previousTo + contextLength);
     // Reordered footnotes can put different source blocks on either side
     // of an edit. A single unique neighbor still gives a candidate to validate.
-    for (const [prefix, suffix] of [[left, right], [left, ''], ['', right]]) {
+    for (const [prefix, suffix] of [
+      [left, right],
+      [left, ''],
+      ['', right],
+    ]) {
       if (!prefix && !suffix) continue;
       const needle = `${prefix}${changedBefore}${suffix}`;
       const index = raw.indexOf(needle);
@@ -89,19 +169,39 @@ export function reconcileSerializedMarkdown(
       if (candidate !== undefined) return candidate;
     }
   }
-  // Structural table edits also change the serializer's padding. Match the
-  // original table by parsed content, then validate the whole-document splice.
-  if (parse && previous.slice(previous.lastIndexOf('\n', from - 1) + 1).trimStart().startsWith('|')) {
-    const before = tableRanges(parse(previous)).find((table) => table.from <= from && previousTo <= table.to);
-    const after = tableRanges(parse(next)).find((table) => table.from <= from && next.length - suffix <= table.to);
-    if (before && after) {
-      const original = tableContent(before.node);
-      for (const table of tableRanges(parse(raw))) {
-        if (tableContent(table.node) !== original) continue;
-        const candidate = propose(table.from, table.to - table.from, next.slice(after.from, after.to));
-        if (candidate !== undefined) return candidate;
+  // Mark nesting, table padding and other syntax can change a complete block.
+  // Match that block through the document parser, then validate the full splice.
+  if (parse && canonicalize) {
+    const previousBlocks = blockRanges(parse(previous));
+    const index = previousBlocks.findIndex((block) => block.from <= from && previousTo <= block.to);
+    const before = previousBlocks[index];
+    if (before) {
+      const original = canonicalize(previous.slice(before.from, before.to));
+      if (original !== undefined) {
+        const rawBlocks = blockRanges(parse(raw));
+        // Text is only a search hint; mark/attribute equality and the complete
+        // document still decide whether a proposed source replacement is valid.
+        const text = blockText(before.node);
+        const candidates = new Set([
+          ...rawBlocks.filter((block) => block.node.type === before.node.type && blockText(block.node) === text),
+          ...rawBlocks,
+        ]);
+        const replacement = next.slice(before.from, before.to + next.length - previous.length);
+        for (const block of candidates) {
+          if (block.node.type !== before.node.type || canonicalize(raw.slice(block.from, block.to)) !== original)
+            continue;
+          const candidate = propose(block.from, block.to - block.from, replacement);
+          if (candidate !== undefined) return candidate;
+        }
       }
     }
+  }
+  // Even unchanged definitions can separate a visual footer insertion from
+  // its original source neighbor. Reconcile the body independently, retaining
+  // definition ownership, before falling back to whole-document serialization.
+  if (parse && !touchesFootnotes && (previous.includes('\n[^') || next.includes('\n[^'))) {
+    const footnotes = reconcileFootnoteDefinitions(raw, previous, next, matchesDocument, parse, canonicalize);
+    if (footnotes !== undefined) return footnotes;
   }
   // Canonical serialization is safer than guessing an ambiguous source range.
   return next;

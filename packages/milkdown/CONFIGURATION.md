@@ -27,13 +27,13 @@ const editor = await cherryMilkdown(options);
 | `root` | 必填 | 创建拥有独立 Shadow Root 的子宿主 | 可匹配的选择器或 HTMLElement |
 | `value` | `""` | 初始 Markdown | 字符串 |
 | `readonly` | `false` | 禁用用户编辑和编辑控件 | API 的 setMarkdown 仍可写入 |
-| `bubble` | `true` | 文本选区格式工具条 | 布尔值，只读时隐藏；默认提供加粗、斜体、下划线、删除线、链接、行内代码；更多提供高亮和清除格式（保留链接） |
+| `bubble` | `true` | 文本选区格式工具条 | 布尔值，只读时隐藏；提供加粗、斜体、下划线、删除线、行内代码、高亮和链接 |
 | `theme` | `default` | 正文、控件及内置图表主题 | default、dark、abyss、green、red、gray、violet、blue |
 | `debounce` | `30` 毫秒 | Markdown 变更通知及节点预览更新调度 | 大于等于零的有限数；不延迟 getMarkdown |
 | `onChange` | 无 | 接收防抖后的 `{ markdown }` | 函数；不因初始 value 通知；setMarkdown 默认通知，emit:false 静默外部写入 |
 | `onError` | 无 | 创建、解析、渲染错误，包括图表变换回调失败 | 函数，第二个参数为 create、parse 或 render；创建失败仍拒绝 Promise |
 | `fileUpload` | 无 | 图片表单上传和地址回填 | 函数；业务负责网络和存储，使用 AbortSignal 取消；用户保存后写入 Markdown |
-| `mathlive` | MathLive 默认行为 | 公式节点 | 安装可选 mathlive peer；可按需引入 mathlive/fonts.css |
+| `mathlive` | MathLive 默认行为 | 公式节点 | 安装可选 mathlive peer；使用公式时在应用引入 mathlive/fonts.css |
 | `renderers` | 空注册表 | 围栏语言及表格图表预览 | 值必须为函数；内置 Mermaid 懒加载对应 peer |
 | `plugins` | 空数组 | 追加 Milkdown 插件 | 插件函数数组，按传入顺序注册；替换 schema、NodeView、快捷键需由接入方评估组合行为 |
 | `engine` | 默认 Cherry Engine | Cherry 扩展块、HTML 和图片等渲染 | 对象必须提供 makeHtml；可提供 destroyRenderedContent；与 engineOptions 互斥 |
@@ -41,6 +41,8 @@ const editor = await cherryMilkdown(options);
 <!-- milkdown-options:end -->
 
 `readonly`、`bubble`、`plugins` 等创建选项在挂载时读取。运行时更新使用 `setMarkdown()` 和 `setTheme()`。不支持的主题会抛出错误。
+
+设置 `plugins` 后，为保留扩展可能依赖的全文上下文，源码保留会执行完整文档解析校验。长文档接入插件后应使用实际内容复测输入延迟。CSS 变量、`::part` 和 ECharts `transformOption` 可通过各自的公开接口定制。
 
 ## Engine 渲染钩子
 
@@ -81,6 +83,7 @@ Shadow Root 自动加载正文和编辑态样式。在 root 容器上设置以�
 | `--milkdown-text-color`   | Cherry 当前正文颜色                 |
 | `--milkdown-background`   | 透明，显示 Cherry 编辑区背景        |
 | `--milkdown-accent-color` | Cherry 链接色，用于部分编辑控件强调 |
+| `--milkdown-highlight-background` | 浏览器默认的标记背景色，作用于 `==高亮==` |
 | `--milkdown-chart-height` | 300px，内置 ECharts 容器            |
 
 部件选择器形如 `#markdown > [data-cherry-milkdown]::part(content)`。支持 content（正文）、toolbar（上下文工具条）、link-form、image-form、source（扩展块源码面板）、chart（内置 ECharts 容器）。业务 renderer 可以自行管理它创建的 DOM。

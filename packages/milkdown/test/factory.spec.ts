@@ -1,9 +1,11 @@
-import { editorViewCtx } from '@milkdown/kit/core';
+import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
+import { redo, undo } from '@milkdown/kit/prose/history';
 import { DOMParser, DOMSerializer } from '@milkdown/kit/prose/model';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CherryVisualRenderer } from '../src/types';
+import { withEditableTail } from '../src/document-update';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import {
   editorShadow,
@@ -67,6 +69,24 @@ function replaceText(instance: CherryMilkdownInstance, before: string, after: st
 }
 
 describe('cherryMilkdown WYSIWYG', () => {
+  it('flushes a synchronous Markdown read once and publishes one native change', async () => {
+    const onChange = vi.fn();
+    const value = '# Same\n\n# Same\n\n[[toc]]\n\n1. First\n2. Second\n\nBefore';
+    const instance = await cherryMilkdown({ el: root(), value, debounce: 1, onChange });
+    instances.push(instance);
+    const serialize = instance.editor.action((ctx) => {
+      const wrapped = vi.fn(ctx.get(serializerCtx));
+      ctx.set(serializerCtx, wrapped);
+      return wrapped;
+    });
+    replaceText(instance, 'Before', 'After');
+    const expected = value.replace('Before', 'After');
+    expect(instance.getMarkdown()).toBe(expected);
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith({ markdown: expected }));
+    expect(serialize).toHaveBeenCalledTimes(1);
+    expect(Array.from(editorShadow().querySelectorAll('h1'), (heading) => heading.id)).toEqual(['same', 'same-#2']);
+  });
+
   it('does not emit an old draft after a silent API update', async () => {
     const onChange = vi.fn();
     const instance = await cherryMilkdown({ el: root(), value: 'Before', debounce: 10, onChange });
@@ -266,6 +286,28 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(editorShadow(element).querySelector('.ProseMirror table')?.closest('[data-cherry-visual]')).toBeNull();
   });
 
+  it('distinguishes unspecified table alignment from explicit left through Markdown and DOM', async () => {
+    const element = root();
+    const source = '| Default | Left | Center | Right |\n| --- | :--- | :---: | ---: |\n| A | B | C | D |';
+    const instance = await cherryMilkdown({ el: element, value: source });
+    instances.push(instance);
+    const headers = [...editorShadow(element).querySelectorAll<HTMLTableCellElement>('th')];
+    expect(headers.map((header) => header.style.textAlign)).toEqual(['', 'left', 'center', 'right']);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const container = document.createElement('div');
+    container.append(DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content));
+    expect(DOMParser.fromSchema(view.state.schema).parse(container).eq(view.state.doc)).toBe(true);
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (position < 0 && node.type.name === 'table_header') position = from;
+    });
+    view.dispatch(view.state.tr.setNodeAttribute(position, 'alignment', 'left'));
+    expect(editorShadow(element).querySelector<HTMLTableCellElement>('th')?.style.textAlign).toBe('left');
+    const saved = instance.getMarkdown();
+    instance.setMarkdown(saved);
+    expect(editorShadow(element).querySelector<HTMLTableCellElement>('th')?.style.textAlign).toBe('left');
+  });
+
   it('uses Cherry icon-font task markers instead of Unicode checkbox glyphs', async () => {
     const element = root();
     const instance = await cherryMilkdown({
@@ -393,6 +435,213 @@ describe('cherryMilkdown WYSIWYG', () => {
     await instance.destroy();
     instances.splice(instances.indexOf(instance), 1);
   }, 15_000);
+
+  it('preserves the complete manual source when editing a literal fence paragraph', async () => {
+    const value = fullManual.replace(
+      '**效果**\n\n> 野火烧不尽，春风吹又生',
+      '\\`\\`\\`\n**效果校验**\n\n> 野火烧不尽，春风吹又生',
+    );
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = 0;
+    view.state.doc.descendants((node, from) => {
+      if (node.type.name === 'paragraph' && node.textContent.includes('效果校验')) position = from + 4;
+    });
+    expect(position).toBeGreaterThan(0);
+    view.dispatch(view.state.tr.insertText(' ', position));
+    const expected = value.replace('\\`\\`\\`\n**效果校验**', '\\`\\`\\`&#x20;\n**效果校验**');
+    expect(instance.getMarkdown()).toBe(expected);
+    view.dispatch(view.state.tr.delete(position, position + 1));
+    expect(instance.getMarkdown()).toBe(value);
+  }, 15_000);
+
+  it('preserves untouched manual source when typing at the editable footer and undoing', async () => {
+    const instance = await cherryMilkdown({ el: root(), value: fullManual });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const original = view.state.doc;
+    const position = original.content.size - 1;
+    expect(original.lastChild?.type.name).toBe('paragraph');
+    expect(original.lastChild?.textContent).toBe('');
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(original, position)).insertText('Acceptance true document end'),
+    );
+    const saved = instance.getMarkdown();
+
+    expect(saved).toContain('Acceptance true document end');
+    expect(saved.startsWith(fullManual.trimEnd())).toBe(true);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toBe(fullManual);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toBe(saved);
+    instance.setMarkdown(saved);
+    expect(instance.getMarkdown()).toBe(saved);
+  }, 15_000);
+
+  it.each(['**', '*'])('retains formatted link whitespace when reloading %s labels', async (delimiter) => {
+    const value = `[${delimiter}Label${delimiter}](https://example.com)`;
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === 'Label') position = from;
+    });
+    view.dispatch(view.state.tr.insertText('Label ', position, position + 'Label'.length));
+    const edited = view.state.doc;
+    const saved = instance.getMarkdown();
+    instance.setMarkdown(saved);
+    expect(view.state.doc.eq(edited)).toBe(true);
+  });
+
+  it('preserves full-manual source when editing a reference link after a TOC and before a code definition', async () => {
+    const marker = '\n## 注释/说明';
+    const reference =
+      '[acceptance-ref]: https://example.com/reference "Reference title"\n\n[[toc]]\n\n[Reference label][acceptance-ref]\n\n```text\n[acceptance-ref]: https://example.com/code-only\n```';
+    const value = fullManual.replace(marker, `\n# Reference acceptance\n\n${reference}\n${marker}`);
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const parse = instance.editor.action((ctx) => {
+      const tracked = vi.fn(ctx.get(parserCtx));
+      ctx.set(parserCtx, tracked);
+      return tracked;
+    });
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === 'Reference label') position = from;
+    });
+    expect(position).toBeGreaterThan(0);
+    // Source assertions are host work, not pauses in this simulated typing stream.
+    const typingStarted = Date.now();
+    view.dispatch(
+      view.state.tr
+        .setTime(typingStarted)
+        .setSelection(TextSelection.create(view.state.doc, position, position + 'Reference label'.length))
+        .insertText('R'),
+    );
+    let label = 'R';
+    for (const character of 'eference edited') {
+      view.dispatch(view.state.tr.setTime(typingStarted + label.length * 30).insertText(character));
+      label += character;
+      expect(instance.getMarkdown()).toBe(
+        value.replace('[Reference label][acceptance-ref]', `[${label}][acceptance-ref]`),
+      );
+    }
+    const saved = instance.getMarkdown();
+    expect(parse.mock.calls.length).toBeGreaterThan(0);
+    expect(parse.mock.calls.every(([source]) => source.length < 1500)).toBe(true);
+    expect(saved).toBe(value.replace('[Reference label][acceptance-ref]', '[Reference edited][acceptance-ref]'));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toBe(value);
+  }, 15_000);
+
+  it('preserves the complete manual source when clearing an interior paragraph', async () => {
+    const marker = '\n## 注释/说明';
+    const value = fullManual.replace(marker, `\n# Source acceptance\n\nAcceptance paragraph text\n${marker}`);
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.type.name === 'paragraph' && node.textContent === 'Acceptance paragraph text') position = from + 1;
+    });
+    expect(position).toBeGreaterThan(0);
+    view.dispatch(view.state.tr.delete(position, position + 'Acceptance paragraph text'.length));
+    expect(instance.getMarkdown()).toBe(value.replace('Acceptance paragraph text', '<br />'));
+    view.dispatch(view.state.tr.insertText('Acceptance paragraph text', position));
+    expect(instance.getMarkdown()).toBe(value);
+  }, 15_000);
+
+  it.each(['strong', 'emphasis'])(
+    'preserves source when Chrome inserts a trailing nonbreaking space in %s',
+    async (name) => {
+      const value = '* Untouched list marker\n\n## Unicode formatting\n\nAcceptance marked text\n\nAfter paragraph';
+      const before = value.slice(0, value.indexOf('Acceptance marked text'));
+      const after = value.slice(value.indexOf('Acceptance marked text') + 'Acceptance marked text'.length);
+      const instance = await cherryMilkdown({ el: root(), value });
+      instances.push(instance);
+      const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+      let position = 0;
+      view.state.doc.descendants((node, from) => {
+        if (node.type.name === 'paragraph' && node.textContent === 'Acceptance marked text') position = from + 1;
+      });
+      view.dispatch(
+        view.state.tr.addMark(
+          position,
+          position + 'Acceptance marked text'.length,
+          view.state.schema.marks[name].create(),
+        ),
+      );
+      instance.getMarkdown();
+      view.dispatch(view.state.tr.insertText('Acceptance\u00a0', position, position + 'Acceptance marked text'.length));
+      const saved = instance.getMarkdown();
+      expect(saved.startsWith(before)).toBe(true);
+      expect(saved.endsWith(after)).toBe(true);
+      expect(saved).toContain('&#xA0;');
+      instance.setMarkdown(saved);
+      expect(view.state.doc.nodeAt(position)?.marks.some((mark) => mark.type.name === name)).toBe(true);
+      expect(instance.getMarkdown()).toBe(saved);
+    },
+    15_000,
+  );
+
+  it('uses Engine alert presentation while preserving editable body and original Markdown', async () => {
+    const kinds = ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'];
+    const source = kinds.map((kind) => `> [!${kind}]\n> **Body ${kind}**`).join('\n\n');
+    const element = root();
+    const instance = await cherryMilkdown({ el: element, value: source });
+    instances.push(instance);
+    expect(editorShadow(element).querySelectorAll('blockquote.cherry-alert')).toHaveLength(5);
+    expect(editorShadow(element).querySelectorAll('.cherry-alert--title[contenteditable="false"]')).toHaveLength(5);
+    expect(editorShadow(element).querySelector('[data-cherry-alert-body] strong')?.textContent).toBe('Body NOTE');
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = 0;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === 'Body NOTE') position = from;
+    });
+    view.dispatch(view.state.tr.insertText('Changed NOTE', position, position + 'Body NOTE'.length));
+    expect(instance.getMarkdown()).toBe(source.replace('Body NOTE', 'Changed NOTE'));
+    const fragment = DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content);
+    const container = document.createElement('div');
+    container.append(fragment);
+    const parsed = DOMParser.fromSchema(view.state.schema).parse(container);
+    expect(parsed.eq(view.state.doc)).toBe(true);
+    expect(editorShadow(element).querySelector('[data-cherry-alert-body] strong')?.textContent).toBe('Changed NOTE');
+  });
+
+  it.each(['> \\[!NOTE]\n> Literal marker', '> `[!NOTE]`\n> Literal code'])(
+    'keeps escaped and code alert markers literal: %s',
+    async (source) => {
+      const element = root();
+      const instance = await cherryMilkdown({ el: element, value: source });
+      instances.push(instance);
+      expect(editorShadow(element).querySelector('blockquote.cherry-alert')).toBeNull();
+      expect(editorShadow(element).querySelector('blockquote')?.textContent).toContain('[!NOTE]');
+      expect(instance.getMarkdown()).toBe(source);
+      const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+      let position = 0;
+      view.state.doc.descendants((node, from) => {
+        if (node.isText && node.text?.startsWith('Literal')) position = from + node.nodeSize;
+      });
+      view.dispatch(view.state.tr.insertText(' edited', position));
+      const saved = instance.getMarkdown();
+      expect(saved).toBe(`${source} edited`);
+      instance.setMarkdown(saved);
+      expect(editorShadow(element).querySelector('blockquote.cherry-alert')).toBeNull();
+    },
+  );
+
+  it('keeps unknown alert markers as ordinary editable quote text', async () => {
+    const element = root();
+    const source = '> [!UNKNOWN]\n> Ordinary quote';
+    const instance = await cherryMilkdown({ el: element, value: source });
+    instances.push(instance);
+    expect(editorShadow(element).querySelector('blockquote.cherry-alert')).toBeNull();
+    expect(editorShadow(element).querySelector('blockquote')?.textContent).toContain('[!UNKNOWN]');
+    expect(instance.getMarkdown()).toBe(source);
+  });
 
   it('updates the visual TOC when a heading is edited', async () => {
     const element = root();
@@ -527,6 +776,238 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(instance.getMarkdown()).toContain(':::warning After');
   });
 
+  it('undoes deleting a compound separately from its just-finished title edit', async () => {
+    const element = root();
+    const instance = await cherryMilkdown({ el: element, value: ':::warning Before\nBody\n:::' });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const title = editorShadow(element).querySelector<HTMLInputElement>('.cherry-compound__title')!;
+    title.focus();
+    title.value = 'After';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    title.blur();
+    view.dispatch(view.state.tr.delete(0, view.state.doc.firstChild!.nodeSize));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.firstChild!.attrs.title).toBe('After');
+    expect(view.state.doc.firstChild!.textContent).toBe('Body');
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(view.state.doc.firstChild!.attrs.title).toBe('Before');
+  });
+
+  it('keeps Detail title drafts and newly added items round-trippable without rewriting other blocks', async () => {
+    const element = root();
+    const prefix = '# Keep\n\n* Unchanged\n\n';
+    const instance = await cherryMilkdown({ el: element, value: `${prefix}+++ First\nBody\n+++` });
+    instances.push(instance);
+    const shadow = editorShadow(element);
+    const title = shadow.querySelector<HTMLInputElement>('.cherry-compound-item__label')!;
+    title.focus();
+    for (const value of ['Edited', 'Edited ', 'Edited title']) {
+      title.value = value;
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      expect(instance.getMarkdown().startsWith(prefix)).toBe(true);
+    }
+    title.value = '';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    title.blur();
+    expect(title.value).toBe('Edited title');
+    shadow.querySelector<HTMLButtonElement>('[aria-label="增加项目"]')!.click();
+    const saved = instance.getMarkdown();
+    expect(saved.startsWith(prefix)).toBe(true);
+    instance.setMarkdown(saved);
+    const titles = Array.from(shadow.querySelectorAll<HTMLInputElement>('.cherry-compound-item__label')).map(
+      (input) => input.value,
+    );
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toBe('Edited title');
+    expect(titles[1]!.trim()).not.toBe('');
+    expect(instance.getMarkdown()).toBe(saved);
+  });
+
+  it('retains the exact source owner through empty drafts and duplicate native blocks', async () => {
+    const element = root();
+    const block = '::: center\nSame\n:::';
+    const prefix = `* Unchanged\n\n${block}\n\nBetween\n\n`;
+    const suffix = '\n\nAfter';
+    const instance = await cherryMilkdown({ el: element, value: prefix + block + suffix });
+    instances.push(instance);
+    const blocks = editorShadow(element).querySelectorAll<HTMLElement>('.cherry-embed--cherry_native_block');
+    const input = blocks[1]!.querySelector<HTMLElement>('.cherry-embed__source code')!;
+    for (const draft of ['', ':', '::: right\nSecond edited\n:::']) {
+      input.textContent = draft;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      expect(instance.getMarkdown()).toBe(prefix + draft + suffix);
+      expect(blocks[0]!.querySelector('code')!.textContent).toBe(block);
+    }
+    const saved = instance.getMarkdown();
+    instance.setMarkdown(saved);
+    expect(instance.getMarkdown()).toBe(saved);
+  });
+
+  it.each([
+    {
+      source: '---\ntitle: Before\n---',
+      prefix: '',
+      suffix: '\n\n* Unchanged  \n',
+      type: 'cherry_frontmatter',
+      draft: '---\ntitle: After\n---',
+    },
+    {
+      source: '[owner]: https://example.com "Before"',
+      prefix: '* Unchanged  \n\n',
+      suffix: '\n\nAfter  \n',
+      type: 'cherry_comment_definition',
+      draft: '[owner]: https://example.com/changed "After"',
+    },
+  ])(
+    'retains untouched Markdown while $type source passes through incomplete drafts',
+    async ({ source, prefix, suffix, type, draft }) => {
+      const element = root();
+      const instance = await cherryMilkdown({ el: element, value: prefix + source + suffix });
+      instances.push(instance);
+      const input = editorShadow(element).querySelector<HTMLElement>(`.cherry-source-node--${type} code`)!;
+      for (const value of ['', '-', draft]) {
+        input.textContent = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await Promise.resolve();
+        expect(instance.getMarkdown()).toBe(prefix + value + suffix);
+      }
+      const saved = instance.getMarkdown();
+      instance.setMarkdown(saved);
+      expect(instance.getMarkdown()).toBe(saved);
+    },
+  );
+
+  it('moves model selection from an image to the source owner when opening another block', async () => {
+    const element = root();
+    const instance = await cherryMilkdown({
+      el: element,
+      value: '![dog](assets/images/demo-dog.png)\n\n::: center\nSource\n:::\n\nAfter',
+    });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
+    expect((view.state.selection as NodeSelection).node.type.name).toBe('image');
+    const shadow = editorShadow(element);
+    // jsdom does not make nested contenteditables focusable as Chrome does.
+    shadow.querySelector<HTMLElement>('.cherry-embed__source code')!.tabIndex = 0;
+    shadow
+      .querySelector<HTMLButtonElement>('.cherry-embed--cherry_native_block .cherry-embed__controls button')!
+      .click();
+    expect((view.state.selection as NodeSelection).node.type.name).toBe('cherry_native_block');
+    expect(shadow.activeElement).toBe(shadow.querySelector('.cherry-embed__source code'));
+    expect(shadow.querySelector<HTMLElement>('.cherry-milkdown-image-controls')!.hidden).toBe(true);
+  });
+
+  it.each([
+    { value: '---\ntitle: Before\n---\n\n![dog](dog.png)', type: 'cherry_frontmatter' },
+    { value: '![dog](dog.png)\n\n[owner]: https://example.com', type: 'cherry_comment_definition' },
+  ])('binds focused $type source to its own model selection', async ({ value, type }) => {
+    const element = root();
+    const instance = await cherryMilkdown({ el: element, value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = 0;
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'image') position = pos;
+    });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position)));
+    const shadow = editorShadow(element);
+    const source = shadow.querySelector<HTMLElement>(`.cherry-source-node--${type} code`)!;
+    source.tabIndex = 0;
+    shadow.querySelector<HTMLButtonElement>(`.cherry-source-node--${type} button`)?.click();
+    source.focus();
+    expect((view.state.selection as NodeSelection).node.type.name).toBe(type);
+    expect(shadow.activeElement).toBe(source);
+  });
+
+  it.each(['void', 'string'] as const)(
+    'keeps a %s renderer signal live until its preview is replaced',
+    async (mode) => {
+      const element = root();
+      const signals: AbortSignal[] = [];
+      let clicks = 0;
+      const instance = await cherryMilkdown({
+        el: element,
+        value: '```signal-preview\nFirst\n```',
+        renderers: {
+          'signal-preview': ({ container, signal }) => {
+            if (!signal) throw new Error('Expected a renderer lifecycle signal');
+            signals.push(signal);
+            container.addEventListener(
+              'click',
+              () => {
+                clicks += 1;
+              },
+              { signal },
+            );
+            if (mode === 'string') return '<button type="button" data-signal-control>First</button>';
+            const button = document.createElement('button');
+            button.dataset.signalControl = '';
+            button.textContent = 'First';
+            container.append(button);
+          },
+        },
+      });
+      instances.push(instance);
+      const shadow = editorShadow(element);
+      await vi.waitFor(() => expect(shadow.querySelector('[data-signal-control]')).not.toBeNull());
+      const button = shadow.querySelector<HTMLButtonElement>('[data-signal-control]')!;
+      expect(signals[0]!.aborted).toBe(false);
+      button.click();
+      expect(clicks).toBe(1);
+      instance.setMarkdown('Replacement');
+      expect(signals[0]!.aborted).toBe(true);
+      button.click();
+      expect(clicks).toBe(1);
+    },
+  );
+
+  it('separates explicit source editing sessions without splitting consecutive input', async () => {
+    const element = root();
+    const instance = await cherryMilkdown({ el: element, value: '::: center\nOriginal\n:::' });
+    instances.push(instance);
+    const shadow = editorShadow(element);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const toggle = shadow.querySelector<HTMLButtonElement>('[aria-label="编辑整个区块源码"]')!;
+    const source = shadow.querySelector<HTMLElement>('.cherry-embed__source code')!;
+    const edit = (text: string) => {
+      source.textContent = `::: center\n${text}\n:::`;
+      source.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    toggle.click();
+    edit('First');
+    edit('First session');
+    toggle.click();
+    toggle.click();
+    edit('Second');
+    edit('Second session');
+    toggle.click();
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toContain('First session');
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toContain('Original');
+  });
+
+  it('removes the final Detail container and undoes each remove-button action separately', async () => {
+    const element = root();
+    const instance = await cherryMilkdown({ el: element, value: '+++ A\nBody A\n\n++ B\nBody B\n+++' });
+    instances.push(instance);
+    const shadow = editorShadow(element);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const remove = () => Array.from(shadow.querySelectorAll<HTMLButtonElement>('[aria-label="删除项目"]')).at(-1)!;
+    remove().click();
+    expect(shadow.querySelectorAll('[data-role="detail-item"]')).toHaveLength(1);
+    remove().click();
+    expect(shadow.querySelector('[data-cherry-compound="cherry_detail"]')).toBeNull();
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(shadow.querySelectorAll('[data-role="detail-item"]')).toHaveLength(1);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(shadow.querySelectorAll('[data-role="detail-item"]')).toHaveLength(2);
+  });
+
   it('selects Detail from real header mouse input while its title remains directly editable', async () => {
     const element = root();
     const instance = await cherryMilkdown({
@@ -646,6 +1127,181 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(instance.getMarkdown()).toContain('$\\frac{a}{b}$');
   });
 
+  it('keeps a formatted formula label editable and serializes the shared math node', async () => {
+    const element = root();
+    const value = 'Before\n\n**Formula**:$$\nx+1\n\n$$\n\nAfter';
+    const instance = await cherryMilkdown({ el: element, value });
+    instances.push(instance);
+    const wrapper = editorShadow(element).querySelector('[data-cherry-labelled-math]');
+    expect(wrapper?.querySelector('p strong')?.textContent).toBe('Formula');
+    expect(wrapper?.querySelectorAll('[data-cherry-math="block"]')).toHaveLength(1);
+    expect(instance.getMarkdown()).toBe(value);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let mathPosition = -1;
+    let labelPosition = -1;
+    view.state.doc.descendants((node, position, parent) => {
+      if (node.type.name === 'cherry_math_block') mathPosition = position;
+      if (node.type.name === 'paragraph' && parent?.type.name === 'cherry_labelled_math') labelPosition = position;
+    });
+    view.dispatch(view.state.tr.setNodeMarkup(mathPosition, undefined, { value: 'y+2', source: '' }));
+    view.dispatch(view.state.tr.insertText('Updated ', labelPosition + 1));
+    const saved = instance.getMarkdown();
+    expect(saved).toContain('Updated ');
+    expect(saved).toContain(':$$\ny+2\n$$');
+    expect(saved.startsWith('Before\n\n')).toBe(true);
+    expect(saved.endsWith('\n\nAfter')).toBe(true);
+    const serialized = DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content);
+    const container = document.createElement('div');
+    container.append(serialized);
+    expect(DOMParser.fromSchema(view.state.schema).parse(container).eq(view.state.doc)).toBe(true);
+    instance.setMarkdown(saved);
+    expect(instance.getMarkdown()).toBe(saved);
+    expect(editorShadow(element).querySelector('[data-cherry-labelled-math] p')?.textContent).toContain('Updated ');
+  });
+
+  it('pastes a structured formula without moving footnote placeholders or rewriting the manual', async () => {
+    const element = root();
+    const placeholder = 'Acceptance paste placeholder';
+    const value = fullManual.replace('\n## 注释/说明', () => `\n# Paste acceptance\n\n${placeholder}\n\n## 注释/说明`);
+    const instance = await cherryMilkdown({ el: element, value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const formula = 'Acceptance formula:$$\nx+1\n$$';
+    const parsed = instance.editor.action((ctx) => ctx.get(parserCtx)(formula));
+    expect(parsed).not.toBeNull();
+    const dom = DOMSerializer.fromSchema(view.state.schema).serializeFragment(parsed!.content);
+    const slice = DOMParser.fromSchema(view.state.schema).parseSlice(dom);
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === placeholder) position = from;
+    });
+    expect(position).toBeGreaterThan(0);
+    view.dispatch(
+      view.state.tr
+        .setSelection(TextSelection.create(view.state.doc, position, position + placeholder.length))
+        .replaceSelection(slice),
+    );
+    expect(instance.getMarkdown()).toBe(value.replace(placeholder, () => formula));
+  });
+
+  it('retains combined color and background marks when applying bold and reloading', async () => {
+    const value = '* Untouched\n\n!!red !!!yellow Accent!!!!!\n\n[^note]: Definition\n\nTail[^note]';
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === 'Accent') position = from;
+    });
+    expect(position).toBeGreaterThan(0);
+    view.dispatch(
+      view.state.tr.addMark(position, position + 'Accent'.length, view.state.schema.marks.strong!.create()),
+    );
+    const serialized = instance.editor.action((ctx) => ctx.get(serializerCtx)(view.state.doc));
+    expect(serialized).toContain('!!red ');
+    expect(serialized).toContain('!!!yellow ');
+    const saved = instance.getMarkdown();
+    expect(saved.startsWith('* Untouched\n\n')).toBe(true);
+    expect(saved.endsWith('\n\n[^note]: Definition\n\nTail[^note]')).toBe(true);
+    instance.setMarkdown(saved);
+    const marks: string[][] = [];
+    view.state.doc.descendants((node) => {
+      if (node.isText && node.text === 'Accent') marks.push(node.marks.map((mark) => mark.type.name).sort());
+    });
+    expect(marks).toEqual([['cherry_background_color', 'cherry_color', 'strong']]);
+  });
+
+  it('keeps the full manual source when a marked paragraph changes after label-prefixed formulas', async () => {
+    const marker = '\n## 注释/说明';
+    const value = fullManual.replace(marker, () => `\n# Color acceptance\n\n!!red !!!yellow Accent!!!!!\n${marker}`);
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === 'Accent') position = from;
+    });
+    view.dispatch(
+      view.state.tr.addMark(position, position + 'Accent'.length, view.state.schema.marks.strong!.create()),
+    );
+    const saved = instance.getMarkdown();
+    expect(saved.startsWith(fullManual.slice(0, fullManual.indexOf(marker)))).toBe(true);
+    expect(saved.endsWith(fullManual.slice(fullManual.indexOf(marker)))).toBe(true);
+    instance.setMarkdown(saved);
+    const marks: string[][] = [];
+    view.state.doc.descendants((node) => {
+      if (node.isText && node.text === 'Accent') marks.push(node.marks.map((mark) => mark.type.name).sort());
+    });
+    expect(marks).toEqual([['cherry_background_color', 'cherry_color', 'strong']]);
+  });
+
+  it('preserves the full manual while typing spaces in a formula label', async () => {
+    const marker = '\n## 注释/说明';
+    const originalLabel = 'Acceptance formula:';
+    const formula = `${originalLabel}$$\ny^2+3\n$$`;
+    const value = fullManual.replace(marker, () => `\n# Label acceptance\n\n${formula}\n${marker}`);
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let position = -1;
+    view.state.doc.descendants((node, from) => {
+      if (node.isText && node.text === originalLabel) position = from;
+    });
+    expect(position).toBeGreaterThan(0);
+    let label = '';
+    const started = Date.now();
+    for (const character of 'Acceptance edited formula:') {
+      view.dispatch(
+        view.state.tr
+          .setTime(started + label.length * 30)
+          .insertText(character, position + label.length, position + (label.length || originalLabel.length)),
+      );
+      label += character;
+      const saved = instance.getMarkdown();
+      expect(saved.startsWith(fullManual.slice(0, fullManual.indexOf(marker)))).toBe(true);
+      expect(saved.endsWith(fullManual.slice(fullManual.indexOf(marker)))).toBe(true);
+      // Only the space-ending drafts exercise the formerly lossy boundary.
+      // Reparse those in full; byte preservation is checked on every character.
+      if (character === ' ')
+        expect(
+          instance.editor.action((ctx) => withEditableTail(ctx.get(parserCtx)(saved)!).eq(view.state.doc)),
+        ).toBe(true);
+    }
+    expect(instance.getMarkdown()).toBe(value.replace(originalLabel, () => label));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toBe(value);
+  }, 15_000);
+
+  it.each([' leading', 'trailing ', ' two spaces  ', '\ttabs\t', '!1 / literal ', '\u00a0nonbreaking\u00a0'])(
+    'retains formula label edge whitespace on reload: %j',
+    async (label) => {
+      const value = 'Before\n\nOriginal label:$$\nx+1\n$$\n\nAfter';
+      const instance = await cherryMilkdown({ el: root(), value });
+      instances.push(instance);
+      replaceText(instance, 'Original label:', label);
+      const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+      const saved = instance.getMarkdown();
+      expect(saved.startsWith('Before\n\n')).toBe(true);
+      expect(saved.endsWith('\n\nAfter')).toBe(true);
+      expect(instance.editor.action((ctx) => ctx.get(parserCtx)(saved)?.eq(view.state.doc))).toBe(true);
+      instance.setMarkdown(saved);
+      expect(view.state.doc.child(1).firstChild?.textContent).toBe(label);
+    },
+  );
+
+  it('keeps Ruby annotations out of the copied body text', async () => {
+    const instance = await cherryMilkdown({ el: root(), value: '{字|zi}' });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const content = DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content);
+    const container = document.createElement('div');
+    container.append(content);
+    expect(container.querySelector('ruby rt')?.textContent).toBe('zi');
+    const copied = DOMParser.fromSchema(view.state.schema).parse(container);
+    expect(copied.textContent).toBe('字');
+    expect(copied.eq(view.state.doc)).toBe(true);
+  });
+
   it('exposes Milkdown table row and column controls', async () => {
     const element = root();
     const instance = await cherryMilkdown({
@@ -664,10 +1320,16 @@ describe('cherryMilkdown WYSIWYG', () => {
     });
     instances.push(instance);
     expect(editorShadow(element).querySelector('.cherry-source-node--cherry_frontmatter input')).toBeNull();
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
     editorShadow(element)
       .querySelector<HTMLElement>('.cherry-source-node--cherry_frontmatter .cherry-source-node__header')
       ?.click();
     const source = editorShadow(element).querySelector<HTMLElement>('.cherry-source-node--cherry_frontmatter code');
+    expect(source?.hidden).toBe(false);
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.doc.firstChild!.nodeSize + 1)),
+    );
     expect(source?.hidden).toBe(false);
     if (source) {
       source.textContent = source.textContent?.replace('Before', 'After') ?? '';
@@ -727,6 +1389,64 @@ describe('cherryMilkdown WYSIWYG', () => {
     toggle?.click();
     expect(sourcePanel?.hidden).toBe(true);
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('renders a balanced inline HTML element as one owned source including its nested content', async () => {
+    const element = root();
+    const html = '<span style="color:#345678"><span>Nested</span> <strong>Styled</strong></span>';
+    const value = `Before ${html} after and \`<span>literal</span>\`.`;
+    const instance = await cherryMilkdown({ el: element, value });
+    instances.push(instance);
+    const shadow = editorShadow(element);
+    const previews = shadow.querySelectorAll('.cherry-embed--cherry_html_inline .cherry-embed__preview');
+    expect(previews).toHaveLength(1);
+    expect(previews[0]?.textContent).toBe('Nested Styled');
+    expect(previews[0]?.querySelector('strong')?.textContent).toBe('Styled');
+    expect(shadow.querySelector('p > code')?.textContent).toBe('<span>literal</span>');
+    expect(instance.getMarkdown()).toBe(value);
+    instance.setMarkdown(instance.getMarkdown());
+    expect(shadow.querySelectorAll('.cherry-embed--cherry_html_inline')).toHaveLength(1);
+  });
+
+  it('keeps duplicate inline HTML owners and untouched source through empty editing drafts', async () => {
+    const element = root();
+    const html = '<span style="color:red">Same</span>';
+    const prefix = `* Unchanged\n\nBefore ${html} between `;
+    const suffix = ' after';
+    const instance = await cherryMilkdown({ el: element, value: prefix + html + suffix });
+    instances.push(instance);
+    const nodes = editorShadow(element).querySelectorAll('.cherry-embed--cherry_html_inline');
+    const input = nodes[1]!.querySelector<HTMLElement>('.cherry-embed__source code')!;
+    for (const draft of ['', '<', '<span style="color:blue">Second edited</span>']) {
+      input.textContent = draft;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      expect(instance.getMarkdown()).toBe(prefix + draft + suffix);
+      expect(nodes[0]!.querySelector('code')!.textContent).toBe(html);
+    }
+    const saved = instance.getMarkdown();
+    instance.setMarkdown(saved);
+    expect(instance.getMarkdown()).toBe(saved);
+  });
+
+  it('preserves the complete manual while editing inline HTML syntax drafts', async () => {
+    const element = root();
+    const html = '<span style="color:red"><strong>Original</strong></span>';
+    const marker = '\n## 注释/说明';
+    const index = fullManual.indexOf(marker);
+    const prefix = `${fullManual.slice(0, index)}\n# Inline acceptance\n\nBefore `;
+    const suffix = ` after\n${fullManual.slice(index)}`;
+    const instance = await cherryMilkdown({ el: element, value: prefix + html + suffix });
+    instances.push(instance);
+    const input = editorShadow(element).querySelector<HTMLElement>(
+      '#inline-acceptance + p .cherry-embed--cherry_html_inline .cherry-embed__source code',
+    )!;
+    for (const draft of ['', '<', '<span style=', '<span style="color:blue">Edited</span>']) {
+      input.textContent = draft;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      expect(instance.getMarkdown()).toBe(prefix + draft + suffix);
+    }
   });
 
   it('uses the sanitized Cherry engine shell for HTML and keeps source editing next to the selected node', async () => {
@@ -847,6 +1567,43 @@ describe('cherryMilkdown WYSIWYG', () => {
       expect(reparsed.firstChild?.attrs).toEqual(view.state.doc.firstChild?.attrs);
     },
   );
+
+  it.each([
+    'Text[^note]\n\n[^note]: Definition',
+    '[^note]: Definition\n\nText[^note]',
+    'Text[^one][^two]\n\n[^one]: First\n\n[^two]: Second',
+  ])('keeps footnote document structure stable across repeated serialization: %s', async (value) => {
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    instance.editor.action((ctx) => {
+      const parse = ctx.get(parserCtx);
+      const serialize = ctx.get(serializerCtx);
+      let document = withEditableTail(parse(value)!);
+      const expected = document.toJSON();
+      for (let round = 0; round < 3; round += 1) {
+        document = withEditableTail(parse(serialize(document))!);
+        expect(document.toJSON()).toEqual(expected);
+      }
+    });
+  });
+
+  it('preserves every manual node when repeatedly saving canonical Markdown', async () => {
+    const value = `${fullManual}\n\n\\!\\!\\!yellow Accent\\!\\!`;
+    const instance = await cherryMilkdown({ el: root(), value });
+    instances.push(instance);
+    instance.editor.action((ctx) => {
+      const parse = ctx.get(parserCtx);
+      const serialize = ctx.get(serializerCtx);
+      let document = withEditableTail(parse(value)!);
+      const literal = document.content.content.find((node) => node.textContent === '!!!yellow Accent!!');
+      expect(literal?.firstChild?.marks).toEqual([]);
+      const expected = document.toJSON();
+      for (let round = 0; round < 3; round += 1) {
+        document = withEditableTail(parse(serialize(document))!);
+        expect(document.toJSON()).toEqual(expected);
+      }
+    });
+  });
 
   it.each(['edit', 'delete'])('keeps a repeated footnote body intact during a paragraph %s', async (operation) => {
     const element = root();

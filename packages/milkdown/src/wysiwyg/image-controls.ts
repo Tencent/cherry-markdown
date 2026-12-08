@@ -1,6 +1,7 @@
 import { NodeSelection, Plugin } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import type { CherryMilkdownFileUploadParams } from '../types.js';
+import { isValidScheme } from '../generated/cherry-helpers.js';
 import { imageAltText, imageLayoutState, replaceImageAltText, updateImageLayout } from '../native-layout.js';
 import { cherryWysiwygConfigCtx } from './config.js';
 import {
@@ -29,6 +30,10 @@ interface ResizeSession {
 interface ImageAction {
   button: HTMLButtonElement;
   value: string;
+}
+
+function validImageSource(source: string) {
+  return Boolean(source) && (isValidScheme(source) || /^data:image\/[a-z0-9.+-]+[;,]/i.test(source));
 }
 
 function action(document: Document, label: string, value: string, icon: string): ImageAction {
@@ -368,7 +373,13 @@ export const cherryImageControls = $prose((ctx) => {
       const onSubmit = (event: SubmitEvent) => {
         event.preventDefault();
         const node = activeNode();
-        if (node?.type.name !== 'image' || !source.value.trim()) return;
+        if (node?.type.name !== 'image') return;
+        if (!validImageSource(source.value.trim())) {
+          uploadStatus.hidden = false;
+          uploadStatus.textContent = '请输入有效的图片地址。';
+          source.focus();
+          return;
+        }
         let nextAlt = replaceImageAltText(String(node.attrs.alt ?? ''), alt.value);
         if (pendingUploadParams?.width !== undefined || pendingUploadParams?.height !== undefined) {
           nextAlt = updateImageLayout(nextAlt, {
@@ -411,7 +422,7 @@ export const cherryImageControls = $prose((ctx) => {
         let settled = false;
         const finish = (url: string, params: CherryMilkdownFileUploadParams = {}) => {
           if (settled) return;
-          if (!url.trim()) {
+          if (!validImageSource(url.trim())) {
             fail();
             return;
           }

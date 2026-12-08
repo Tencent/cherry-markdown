@@ -8,7 +8,8 @@ import { sanitizedEngineFragment } from './html-sanitizer.js';
 import type { CherryVisualRendererResult } from './types.js';
 import { createRenderErrorReporter, reportRendererError } from './renderer-cleanup.js';
 import { createRenderLifecycle } from './render-lifecycle.js';
-import { tableChartCellType } from './table-chart.js';
+import { tableChartCellType, tableChartControlText } from './table-chart.js';
+import { escapeTableCell, escapeTableChartControl } from './table-chart-render-engine.js';
 
 interface TableChartRevision {
   position: number;
@@ -32,10 +33,6 @@ function insideDescriptor(doc: ProseNode, selection: Selection, position: number
   const cell = table.firstChild?.firstChild;
   const from = position + 2; // table opening + first row opening
   return Boolean(cell && selection.from >= from && selection.to <= from + cell.nodeSize);
-}
-
-function escapeCell(value: string) {
-  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
 function delimiterFor(cell: ProseNode) {
@@ -63,13 +60,19 @@ export function tableChartRevision(node: ProseNode, position: number): TableChar
   revisionCache.set(node, undefined);
   const header = node.firstChild;
   if (!header?.childCount) return undefined;
-  const syntax = tableChartCellType(header.firstChild?.textContent ?? '');
+  const syntax = tableChartCellType(header.firstChild ? (tableChartControlText(header.firstChild) ?? '') : '');
   if (!syntax) return undefined;
 
   const rows: string[][] = [];
   node.forEach((row) => {
     const cells: string[] = [];
-    row.forEach((cell) => cells.push(escapeCell(cell.textContent)));
+    row.forEach((cell, _offset, index) =>
+      cells.push(
+        rows.length === 0 && index === 0
+          ? escapeTableChartControl(cell.textContent.trim())
+          : escapeTableCell(cell.textContent),
+      ),
+    );
     rows.push(cells);
   });
   const width = Math.max(...rows.map((row) => row.length));
@@ -255,6 +258,7 @@ class TableChartPreviewManager {
 
 export const cherryTableChartPreview = $prose((ctx) => {
   const config = ctx.get(cherryWysiwygConfigCtx.key);
+  if (!config.renderers?.tableChart) return new Plugin({});
   return new Plugin({
     key: previewKey,
     state: {

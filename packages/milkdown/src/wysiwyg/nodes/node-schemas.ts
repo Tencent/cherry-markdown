@@ -1,6 +1,14 @@
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import type { SerializerState } from '@milkdown/kit/transformer';
-import { $nodeSchema } from '@milkdown/kit/utils';
+import { $node, $nodeSchema } from '@milkdown/kit/utils';
+import { docSchema } from '@milkdown/kit/preset/commonmark';
+
+// Metadata is a document prefix, not an ordinary block that may be nested or
+// placed after a heading. A required source attribute prevents auto-filling it.
+export const cherryDocumentSchema = $node('doc', () => ({
+  ...docSchema.schema,
+  content: 'cherry_frontmatter? block+',
+}));
 
 function sourceAttr() {
   return { default: '', validate: 'string' as const };
@@ -70,8 +78,9 @@ function compoundSchema(name: 'cherry_panel' | 'cherry_detail', markdownType: 'c
       kind: { default: name === 'cherry_detail' ? 'detail' : 'panel', validate: 'string' as const },
       rawType: sourceAttr(),
       title: sourceAttr(),
-      source: sourceAttr(),
-      originalBody: sourceAttr(),
+      // Detail is fully structured; retaining its original source as model
+      // state makes harmless serialization spacing change node equality.
+      ...(name === 'cherry_panel' ? { source: sourceAttr(), originalBody: sourceAttr() } : {}),
     },
     parseDOM: [
       {
@@ -130,6 +139,7 @@ function leafSchema(
   extraAttrs: Record<string, { default: string; validate: 'string' }> = {},
 ) {
   const dataAttribute = (key: string) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+  const group = inline ? 'inline' : 'block';
   return $nodeSchema(name, () => ({
     atom: true,
     defining: !inline,
@@ -138,11 +148,14 @@ function leafSchema(
     // gesture inside Tabs/Columns/Timeline into a drag of the entire node.
     // Block movement must be opt-in through an explicit handle instead.
     draggable: false,
-    group: inline ? 'inline' : 'block',
+    group: name === 'cherry_frontmatter' ? 'metadata' : group,
     inline,
     isolating: !inline,
     selectable: true,
-    attrs: { source: sourceAttr(), ...extraAttrs },
+    attrs: {
+      source: name === 'cherry_frontmatter' ? { validate: 'string' as const } : sourceAttr(),
+      ...extraAttrs,
+    },
     parseDOM: [
       {
         tag: `[data-cherry-node="${name}"]`,
@@ -181,11 +194,7 @@ function leafSchema(
 
 export const cherryTocSchema = leafSchema('cherry_toc', 'cherryToc');
 export const cherryFrontmatterSchema = leafSchema('cherry_frontmatter', 'cherryFrontmatter');
-export const cherryCommentDefinitionSchema = leafSchema('cherry_comment_definition', 'cherryCommentDefinition', false, {
-  label: sourceAttr(),
-  url: sourceAttr(),
-  title: sourceAttr(),
-});
+export const cherryCommentDefinitionSchema = leafSchema('cherry_comment_definition', 'cherryCommentDefinition');
 export const cherryDiagramSchema = leafSchema('cherry_diagram', 'cherryDiagram', false, {
   diagramType: sourceAttr(),
   value: sourceAttr(),

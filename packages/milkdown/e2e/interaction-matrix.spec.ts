@@ -191,6 +191,61 @@ test('Panel and Tabs text selection never drags or duplicates the containing blo
   expect(await markdown(page)).toBe(tabsMarkdown);
 });
 
+test('native preview drag replaces an earlier whole-node selection after reload', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const value = ':::tabs\n:: One\nFirst tab selection\n:: Two\nSecond tab\n:::\n\nAfter tabs';
+  await setMarkdown(page, value);
+  const node = page.locator('.cherry-embed--cherry_native_block');
+  const after = page.locator('.ProseMirror > p').last();
+  await after.click({ clickCount: 3 });
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(node).toHaveClass(/is-selected/);
+  await setMarkdown(page, value);
+  await node.getByText('Two', { exact: true }).click();
+  await node.getByText('One', { exact: true }).click();
+  const text = node.getByText('First tab selection', { exact: true });
+  const rect = await text.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = range.getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  });
+  await page.mouse.move(rect.x + 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width - 1, rect.y + rect.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toContain('tab selection');
+  await expect(node).not.toHaveClass(/is-selected/);
+  await page.keyboard.press('ControlOrMeta+c');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('tab selection');
+  await page.keyboard.press('ControlOrMeta+x');
+  await expect(node.getByText('First tab selection', { exact: true })).toBeVisible();
+  expect(await markdown(page)).toBe(value);
+});
+
+test('HTML previews retain nested inline styling and native safe-link clicks', async ({ page }) => {
+  const value =
+    'Before <span style="color:#345678"><strong>Inline HTML</strong></span> after\n\n' +
+    '<div><a href="https://example.com/html-preview" target="_blank">HTML native link</a></div>';
+  await setMarkdown(page, value);
+  const inline = page.locator('.cherry-embed--cherry_html_inline');
+  await expect(inline).toHaveCount(1);
+  await expect(inline.locator('strong')).toHaveText('Inline HTML');
+  await expect(inline.locator('strong')).toHaveCSS('color', 'rgb(52, 86, 120)');
+  await page
+    .context()
+    .route('https://example.com/html-preview', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<p>HTML destination</p>' }),
+    );
+  const opened = page.waitForEvent('popup');
+  await page.locator('.cherry-embed--cherry_html_block').getByText('HTML native link', { exact: true }).click();
+  const popup = await opened;
+  await expect(popup.locator('p')).toHaveText('HTML destination');
+  await popup.close();
+  expect(await markdown(page)).toBe(value);
+});
+
 test('code block content, language and deletion stay inside one NodeView', async ({ page }) => {
   await setMarkdown(page, '```javascript\nconst value = 1;\n```');
   const block = page.locator('.cherry-milkdown-code-block');
@@ -368,7 +423,12 @@ for (const item of sourceCases) {
       await page.locator('.cherry-previewer').evaluate((element) => element.clientWidth),
     );
 
-    await root.click({ position: { x: 2, y: 2 } });
+    // Preview text owns pointer selection. Select the complete block from
+    // its adjacent editable tail before deleting it.
+    const tail = page.locator('.ProseMirror > p').last();
+    await expect(tail).toHaveText('');
+    await tail.click();
+    await page.keyboard.press('ArrowLeft');
     await expect(root).toHaveClass(/is-selected/);
     await page.keyboard.press('Backspace');
     await expect(page.locator(item.root)).toHaveCount(0);

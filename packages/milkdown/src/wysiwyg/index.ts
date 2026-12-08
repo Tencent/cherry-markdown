@@ -20,7 +20,7 @@ export {
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
   cherryFootnoteDefinitionView,
-  cherryFootnoteNavigationPlugin,
+  cherryFootnotes,
   cherryPanelSchema,
   cherryStructureSchemas,
   cherryTocRefreshPlugin,

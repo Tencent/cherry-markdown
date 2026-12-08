@@ -1,9 +1,26 @@
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import { parserCtx } from '@milkdown/kit/core';
+import { InputRule } from '@milkdown/kit/prose/inputrules';
 import { imageSchema } from '@milkdown/kit/preset/commonmark';
 import type { NodeView } from '@milkdown/kit/prose/view';
-import { $view } from '@milkdown/kit/utils';
+import { $inputRule, $view } from '@milkdown/kit/utils';
+import { isLiteralInput } from './input-rule-utils.js';
 import { cherryWysiwygConfigCtx } from './config.js';
 import type { CherryWysiwygConfig } from './config.js';
+
+export const cherryImageInputRule = $inputRule(
+  (ctx) =>
+    new InputRule(/!\[[^\n]*\]\([^\n]*\)$/, (state, match, start, end) => {
+      if (isLiteralInput(state, start, end)) return null;
+      // Reuse the document parser for escapes, balanced destinations and titles;
+      // the input rule only recognizes the closing boundary, not another grammar.
+      const parsed = ctx.get(parserCtx)(match[0]);
+      const paragraph = parsed?.firstChild;
+      const image = paragraph?.firstChild;
+      if (parsed?.childCount !== 1 || paragraph?.childCount !== 1 || image?.type !== imageSchema.type(ctx)) return null;
+      return state.tr.replaceWith(start, end, image);
+    }),
+);
 
 function imageMarkdown(node: ProseNode) {
   const alt = String(node.attrs.alt ?? '').replace(/[\r\n[\]\\]/g, (character) => `&#${character.charCodeAt(0)};`);

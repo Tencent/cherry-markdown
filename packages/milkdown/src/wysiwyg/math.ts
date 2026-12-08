@@ -1,19 +1,27 @@
 import { activeElementFor } from './editor-dom.js';
+import { isLiteralInput } from './input-rule-utils.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
-import { TextSelection } from '@milkdown/kit/prose/state';
+import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import type { NodeSchema } from '@milkdown/kit/transformer';
 import { $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
 import remarkMath from 'remark-math';
 import type { CherryMilkdownMathliveOptions } from '../types.js';
 import { cherryWysiwygConfigCtx } from './config.js';
-import { createNodeAction, readEditableSource, selectEditableSource } from './node-view-utils.js';
+import {
+  commitNativeInput,
+  createNodeAction,
+  readEditableSource,
+  selectEditableSource,
+  syncNativeInputValue,
+} from './node-view-utils.js';
 
 type Mathfield = HTMLElement & {
   value: string;
   readOnly: boolean;
   macros?: Record<string, string>;
+  mathVirtualKeyboardPolicy?: 'auto' | 'manual';
   setValue?: (value: string, options?: { silenceNotifications?: boolean }) => void;
 };
 
@@ -75,6 +83,22 @@ function mathSchemaSpec(inline: boolean): NodeSchema {
 
 export const cherryMathInlineSchema = $nodeSchema('cherry_math_inline', () => mathSchemaSpec(true));
 export const cherryMathBlockSchema = $nodeSchema('cherry_math_block', () => mathSchemaSpec(false));
+export const cherryLabelledMathSchema = $nodeSchema('cherry_labelled_math', () => ({
+  group: 'block',
+  content: 'paragraph cherry_math_block',
+  defining: true,
+  isolating: true,
+  parseDOM: [{ tag: '[data-cherry-labelled-math]' }],
+  toDOM: () => ['div', { 'data-cherry-labelled-math': '', class: 'cherry-labelled-math' }, 0],
+  parseMarkdown: {
+    match: (node) => node.type === 'cherryLabelledMath',
+    runner: (state, node, type) => state.openNode(type).next(node.children).closeNode(),
+  },
+  toMarkdown: {
+    match: (node) => node.type.name === 'cherry_labelled_math',
+    runner: (state, node) => state.openNode('cherryLabelledMath').next(node.content).closeNode(),
+  },
+}));
 export const cherryRemarkMath = $remark('cherryRemarkMath', () => remarkMath);
 
 class MathNodeView implements NodeView {
@@ -85,6 +109,8 @@ class MathNodeView implements NodeView {
   private readonly getPos: () => number | undefined;
   private readonly reportError?: (error: unknown) => void;
   private readonly keyboardMode: NonNullable<CherryMilkdownMathliveOptions['virtualKeyboardMode']>;
+  private readonly readOnly: boolean;
+  private readonly mathliveOptions?: CherryMilkdownMathliveOptions;
   private visibilityObserver?: IntersectionObserver;
   private activated = false;
   private destroyed = false;
@@ -105,6 +131,8 @@ class MathNodeView implements NodeView {
     this.view = view;
     this.getPos = getPos;
     this.reportError = reportError;
+    this.readOnly = readonly;
+    this.mathliveOptions = options;
     this.keyboardMode = readonly ? 'off' : (options?.virtualKeyboardMode ?? 'auto');
     this.dom = document.createElement(node.type.name === 'cherry_math_inline' ? 'span' : 'div');
     this.dom.className = `cherry-math cherry-math--${node.isInline ? 'inline' : 'block'}`;
@@ -112,8 +140,7 @@ class MathNodeView implements NodeView {
     this.field = document.createElement('math-field') as Mathfield;
     this.field.className = 'cherry-math__field';
     this.field.textContent = String(node.attrs.value ?? '');
-    this.field.readOnly = readonly;
-    if (options?.macros) this.field.macros = options.macros;
+    this.field.toggleAttribute('read-only', readonly);
     // Use an attribute so policy applies whether MathLive has upgraded the field yet or not.
     this.field.setAttribute('math-virtual-keyboard-policy', this.keyboardMode === 'auto' ? 'auto' : 'manual');
     if (this.keyboardMode === 'off') this.field.dataset.cherryMathKeyboardOff = '';
@@ -138,7 +165,7 @@ class MathNodeView implements NodeView {
       this.source = document.createElement('code');
       this.source.contentEditable = String(!readonly);
       this.source.spellcheck = false;
-      this.source.textContent = String(node.attrs.value ?? '');
+      syncNativeInputValue(this.source, String(node.attrs.value ?? ''));
       this.source.addEventListener('input', this.onSourceInput);
       this.source.addEventListener('keydown', selectEditableSource);
       this.sourcePanel.append(this.source);
@@ -161,8 +188,7 @@ class MathNodeView implements NodeView {
     if (node.type !== this.node.type) return false;
     this.node = node;
     this.setFieldValue(String(node.attrs.value ?? ''));
-    if (this.source && activeElementFor(this.dom) !== this.source)
-      this.source.textContent = String(node.attrs.value ?? '');
+    if (this.source) syncNativeInputValue(this.source, String(node.attrs.value ?? ''));
     return true;
   }
 
@@ -225,8 +251,9 @@ class MathNodeView implements NodeView {
   };
 
   private onSourceInput = () => {
-    if (!this.source) return;
-    this.commitValue(readEditableSource(this.source));
+    const source = this.source;
+    if (!source) return;
+    commitNativeInput(source, () => this.commitValue(readEditableSource(source)));
   };
 
   private toggleSource = () => {
@@ -236,7 +263,7 @@ class MathNodeView implements NodeView {
     this.dom.classList.toggle('is-source-open', open);
     this.sourceToggle.classList.toggle('is-active', open);
     this.sourceToggle.setAttribute('aria-expanded', String(open));
-    if (open) this.source.focus({ preventScroll: true });
+    if (open) this.source.focus();
     else this.view.focus();
   };
 
@@ -250,7 +277,7 @@ class MathNodeView implements NodeView {
 
   private onFocus = () => {
     this.activate();
-    const keyboard = this.keyboard;
+    const { keyboard } = this;
     const document = this.field.ownerDocument;
     if (!keyboard || keyboardOwner.get(document) === this.field) return;
     keyboardOwner.set(document, this.field);
@@ -276,7 +303,7 @@ class MathNodeView implements NodeView {
   };
 
   private releaseKeyboard() {
-    const keyboard = this.keyboard;
+    const { keyboard } = this;
     if (this.keyboardMode === 'off')
       keyboard?.removeEventListener('before-virtual-keyboard-toggle', this.preventKeyboardOpening);
     const document = this.field.ownerDocument;
@@ -293,6 +320,12 @@ class MathNodeView implements NodeView {
     void loadMathlive()
       .then(() => {
         if (this.destroyed) return;
+        // Configure the upgraded element before setting its value. Assigning
+        // properties before definition shadows MathLive's setters on cold boot;
+        // attributes alone can be bypassed by its deferred options on warm boot.
+        this.field.readOnly = this.readOnly;
+        this.field.mathVirtualKeyboardPolicy = this.keyboardMode === 'auto' ? 'auto' : 'manual';
+        if (this.mathliveOptions?.macros) this.field.macros = this.mathliveOptions.macros;
         this.setFieldValue(String(this.node.attrs.value ?? ''), true);
         if (activeElementFor(this.field) === this.field) this.onFocus();
       })
@@ -342,6 +375,7 @@ export const cherryMathBlockView = $view(cherryMathBlockSchema.node, (ctx) => (n
 export const cherryMathInlineInputRule = $inputRule(
   (ctx) =>
     new InputRule(/\$([^$\n]+)\$$/, (state, match, start, end) => {
+      if (isLiteralInput(state, start, end)) return null;
       const value = match[1] ?? '';
       return state.tr.replaceWith(start, end, cherryMathInlineSchema.type(ctx).create({ value, source: match[0] }));
     }),
@@ -350,10 +384,14 @@ export const cherryMathInlineInputRule = $inputRule(
 export const cherryMathBlockInputRule = $inputRule(
   (ctx) =>
     new InputRule(/^\$\$\s$/, (state, _match, start, end) => {
+      if (isLiteralInput(state, start, end)) return null;
       const resolved = state.doc.resolve(start);
       const type = cherryMathBlockSchema.type(ctx);
+      if (resolved.parentOffset !== 0 || end !== resolved.end()) return null;
       if (!resolved.node(-1).canReplaceWith(resolved.index(-1), resolved.indexAfter(-1), type)) return null;
-      return state.tr.delete(start, end).setBlockType(start, start, type, { value: '', source: '' });
+      const position = resolved.before();
+      const transaction = state.tr.replaceWith(position, resolved.after(), type.create({ value: '', source: '' }));
+      return transaction.setSelection(NodeSelection.create(transaction.doc, position));
     }),
 );
 
@@ -361,6 +399,7 @@ export const cherryMath = [
   ...cherryRemarkMath,
   cherryMathInlineSchema,
   cherryMathBlockSchema,
+  cherryLabelledMathSchema,
   cherryMathInlineView,
   cherryMathBlockView,
   cherryMathInlineInputRule,

@@ -128,10 +128,11 @@ function App() {
       root: host,
       onChange: ({ markdown }) => { host.dataset.markdown = markdown; },
       engine: new CherryEngine({}),
+      ${capabilities ? 'mathlive: { macros: { consumerMacro: "x+2" }, virtualKeyboardMode: "manual" },' : ''}
       onError: (error, phase) => console.error(phase, error),
       value: ${JSON.stringify(
         (capabilities
-          ? '# Capabilities\n\n```mermaid\ngraph LR\nA-->B\n```\n\n$$\nx^2\n$$'
+          ? '# Capabilities\n\n```mermaid\ngraph LR\nA-->B\n```\n\n$$\nx^2\n$$\n\nMacro $\\consumerMacro$'
           : charts
             ? '# Published package\n\n| :map:{"title":"Published map","mapDataSource":"consumer-map"} | Value |\n| --- | --- |\n| 北京 | 10 |\n\n| :line:{"title":"Published chart"} | Jan | Feb |\n| --- | --- | --- |\n| Sales | 1 | 2 |\n\n```echarts\n{animation:false,title:{text:"Code chart"},xAxis:{data:["Jan","Feb"]},yAxis:{},series:[{type:"line",data:[1,2]}]}\n```'
             : '# Published package') + prismFixture,
@@ -192,6 +193,13 @@ async function checkRuntime(label, mode = 'charts') {
       await page.waitForFunction(
         () => document.querySelector('[data-cherry-milkdown]').shadowRoot.querySelector('math-field')?.value === 'x^2',
       );
+      await page.getByLabel('Inline formula').scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const field = document
+          .querySelector('[data-cherry-milkdown]')
+          .shadowRoot.querySelector('[data-cherry-math="inline"] math-field');
+        return field?.getValue?.('latex-expanded') === 'x+2' && field.mathVirtualKeyboardPolicy === 'manual';
+      });
       await page.getByRole('button', { name: '编辑块公式源码' }).click();
       await page.locator('.cherry-math__source code').fill('x^3');
       await page.waitForFunction(() => window.consumerEditor.getMarkdown().includes('x^3'));

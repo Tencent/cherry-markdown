@@ -25,8 +25,21 @@ function fixture() {
     return {
       getDom: () => element,
       getOption: () => options,
-      setOption: vi.fn((value: Record<string, unknown>) => {
-        options = value;
+      setOption: vi.fn((value: Record<string, unknown>, notMerge = false) => {
+        if (notMerge) options = util.clone(value);
+        else {
+          // Theme deltas merge component arrays by index in ECharts. A mock
+          // that replaces the whole option would incorrectly discard data.
+          const patch = { ...value };
+          for (const [key, entries] of Object.entries(patch)) {
+            if (!Array.isArray(entries)) continue;
+            const previous = Array.isArray(options[key]) ? options[key] : [options[key]];
+            patch[key] = entries.map((entry, index) =>
+              entry && typeof entry === 'object' ? util.merge(util.clone(previous[index] ?? {}), entry, true) : entry,
+            );
+          }
+          options = util.merge(options, patch, true);
+        }
       }),
       isDisposed: () => disposed,
       dispose: vi.fn(() => {
@@ -100,6 +113,31 @@ afterEach(() => {
 });
 
 describe('Cherry chart mounting boundary', () => {
+  it('applies the current theme when a table chart is created after a theme switch', () => {
+    const { root, mount, charts } = fixture();
+    root.className = 'cherry theme__dark';
+    root.style.setProperty('--base-font-color', '#ced4da');
+    mount();
+    expect(charts[0].setOption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        xAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
+        yAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
+      }),
+      false,
+      true,
+    );
+    window.dispatchEvent(new Event('cherry:export:done'));
+    expect(charts).toHaveLength(2);
+    expect(charts[1].setOption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        xAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
+        yAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
+      }),
+      false,
+      true,
+    );
+  });
+
   it('derives chart messages from Cherry instead of a second translation table', () => {
     expect(() =>
       execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/sync-chart-locale.mjs'), '--check']),
@@ -115,6 +153,11 @@ describe('Cherry chart mounting boundary', () => {
     });
     const chartRoot = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
     expect(library.init).toHaveBeenCalledTimes(1);
+    expect(library.init).toHaveBeenCalledWith(
+      chartRoot,
+      null,
+      expect.objectContaining({ renderer: 'svg', width: undefined, height: undefined }),
+    );
     expect(chartRoot.getAttribute('part')).toBe('chart');
     if (kind === 'table') expect(JSON.parse(chartRoot.dataset.tableData!)).toEqual(table);
     expect(charts[0].setOption).toHaveBeenCalledWith(

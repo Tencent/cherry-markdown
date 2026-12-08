@@ -1,6 +1,6 @@
 import { editorSelectionRange } from './editor-dom.js';
 import type { Mark, Node as ProseNode } from '@milkdown/kit/prose/model';
-import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
+import { Plugin, TextSelection, type SelectionBookmark } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { copyToClip, isValidScheme } from '../generated/cherry-helpers.js';
 import { sanitizeLinkHref } from '@milkdown/kit/preset/commonmark';
@@ -235,6 +235,7 @@ export const cherryLinkEditor = $prose((ctx) => {
 
       let active: LinkRange | undefined;
       let editorOpen = false;
+      let returnSelection: SelectionBookmark | undefined;
       let uiVisible = false;
       let dismissedSelection: { from: number; to: number } | undefined;
       let disposed = false;
@@ -302,7 +303,8 @@ export const cherryLinkEditor = $prose((ctx) => {
       };
       const close = ({ restoreFocus = false } = {}) => {
         if (!editorOpen) return;
-        const previous = active;
+        const selection = returnSelection;
+        returnSelection = undefined;
         editorOpen = false;
         form.hidden = true;
         error.hidden = true;
@@ -312,15 +314,13 @@ export const cherryLinkEditor = $prose((ctx) => {
         setUiVisible(false);
         active = undefined;
         if (restoreFocus) {
-          if (previous) {
-            const caret = Math.min(previous.to, previous.from + 1);
-            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, caret)));
-          }
+          if (selection) view.dispatch(view.state.tr.setSelection(selection.resolve(view.state.doc)));
           view.focus();
           requestAnimationFrame(showForSelection);
         }
       };
       const open = (range: LinkRange) => {
+        returnSelection = view.state.selection.getBookmark();
         dismissedSelection = undefined;
         active = { ...range, anchor: range.anchor ?? anchorForRange(range) };
         textInput.value = view.state.doc.textBetween(range.from, range.to, '', '');
@@ -344,7 +344,9 @@ export const cherryLinkEditor = $prose((ctx) => {
         inspector.hidden = true;
         placeForm();
         setUiVisible(true);
-        requestAnimationFrame(() => hrefInput.focus({ preventScroll: true }));
+        // The form is already revealed and measured. Deferred focus can steal
+        // the first keystroke after the user chooses another field.
+        hrefInput.focus({ preventScroll: true });
       };
       const showForSelection = () => {
         if (editorOpen) return;

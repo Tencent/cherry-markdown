@@ -1,17 +1,33 @@
 import { activeElementFor } from '../editor-dom.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
+import { closeHistory } from '@milkdown/kit/prose/history';
 import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import { $view } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx, type CherryWysiwygConfig } from '../config.js';
 import { destroyCherryRenderedContent, MERMAID_ALIGNMENT_CLASSES, renderMermaid } from '../diagram-runtime.js';
 import { readMermaidLayout } from '../../native-layout.js';
 import { sanitizedEngineFragment } from '../html-sanitizer.js';
-import { createNodeAction, readEditableSource, selectEditableSource } from '../node-view-utils.js';
+import {
+  createNodeAction,
+  readEditableSource,
+  selectEditableSource,
+  selectSourceOwner,
+  previewControlOwnsEvent,
+  commitNativeInput,
+  isNativeInputCommit,
+  syncNativeInputValue,
+} from '../node-view-utils.js';
 import { readTableChartDescriptor, tableChartDescriptorSource } from '../table-chart-render-engine.js';
 import { createRenderErrorReporter, reportRendererError } from '../renderer-cleanup.js';
 import { createRenderLifecycle, type RenderRevision } from '../render-lifecycle.js';
 import { CHERRY_THEME_CHANGE } from '../theme.js';
+import {
+  applyFootnoteContext,
+  FOOTNOTE_CONTEXT_CHANGE,
+  readFootnoteContext,
+  withFootnoteDefinitions,
+} from '../footnote-context.js';
 import {
   cherryDiagramSchema,
   cherryHtmlBlockSchema,
@@ -37,8 +53,8 @@ class EmbedView implements NodeView {
   private destroyed = false;
   private sourceOpen = false;
   private sourceEditing = false;
-  private applyingSourceTransaction = false;
   private sourceToggle?: HTMLButtonElement;
+  private renderedFootnoteContext?: string;
 
   constructor(
     node: ProseNode,
@@ -75,6 +91,7 @@ class EmbedView implements NodeView {
     this.source = document.createElement('code');
     this.source.contentEditable = String(!config.readonly);
     this.source.spellcheck = false;
+    this.source.addEventListener('focus', this.selectSourceOwner);
     this.source.addEventListener('input', this.updateSource);
     this.source.addEventListener('blur', this.handleSourceBlur);
     this.source.addEventListener('keydown', selectEditableSource);
@@ -83,6 +100,9 @@ class EmbedView implements NodeView {
     this.scheduleRender();
     this.syncSource();
     this.view.dom.addEventListener(CHERRY_THEME_CHANGE, this.handleThemeChange);
+    if (node.type.name === 'cherry_native_block') {
+      this.view.dom.addEventListener(FOOTNOTE_CONTEXT_CHANGE, this.handleFootnoteContextChange);
+    }
   }
 
   update(node: ProseNode) {
@@ -93,13 +113,14 @@ class EmbedView implements NodeView {
         : node.attrs.source !== this.node.attrs.source;
     this.node = node;
     this.syncDiagramPresentation();
+    const incomingSource = contentChanged && !isNativeInputCommit(this.source);
     this.syncSource();
     if (
       contentChanged &&
       (this.renderActivated || node.type.name !== 'cherry_diagram') &&
-      activeElementFor(this.dom) !== this.source
+      (incomingSource || activeElementFor(this.dom) !== this.source)
     ) {
-      this.render();
+      this.flushSourceRender();
     }
     return true;
   }
@@ -118,12 +139,21 @@ class EmbedView implements NodeView {
   }
 
   stopEvent(event: Event) {
+    const nativePreview =
+      (this.node.type.name === 'cherry_native_block' ||
+        this.node.type.name === 'cherry_media' ||
+        this.node.type.name.startsWith('cherry_html') ||
+        previewControlOwnsEvent(this.preview, event)) &&
+      this.preview.contains(event.target as Node);
+    // A previous whole-node selection must end before the browser starts a
+    // native preview gesture. Otherwise ProseMirror keeps its hidden node
+    // selection and collapses the text range created by the user's drag.
+    if (nativePreview && event.type === 'mousedown' && (event as MouseEvent).button === 0) this.releaseNodeSelection();
     return (
-      // Cherry-native compound blocks own their rendered DOM. Keep pointer
-      // selection and tab/panel controls in that layer instead of letting
+      // Native previews and renderer controls own their browser gestures.
+      // Keep their pointer and keyboard events instead of letting
       // ProseMirror turn the first drag into a NodeSelection.
-      ((this.node.type.name === 'cherry_native_block' || this.node.type.name === 'cherry_media') &&
-        this.preview.contains(event.target as Node)) ||
+      nativePreview ||
       this.sourcePanel.contains(event.target as Node) ||
       Boolean((event.target as HTMLElement).closest('.cherry-embed__controls'))
     );
@@ -134,6 +164,7 @@ class EmbedView implements NodeView {
   }
 
   destroy() {
+    this.view.dom.removeEventListener(FOOTNOTE_CONTEXT_CHANGE, this.handleFootnoteContextChange);
     this.destroyed = true;
     this.view.dom.removeEventListener(CHERRY_THEME_CHANGE, this.handleThemeChange);
     this.rendering.destroy();
@@ -142,6 +173,7 @@ class EmbedView implements NodeView {
     this.dom.removeEventListener('pointerdown', this.activateRender);
     this.source.removeEventListener('input', this.updateSource);
     this.source.removeEventListener('blur', this.handleSourceBlur);
+    this.source.removeEventListener('focus', this.selectSourceOwner);
     this.source.removeEventListener('keydown', selectEditableSource);
     if (this.timer) clearTimeout(this.timer);
     destroyCherryRenderedContent(this.config.engine, this.preview);
@@ -172,12 +204,15 @@ class EmbedView implements NodeView {
   };
 
   private syncSource() {
-    if (activeElementFor(this.dom) === this.source) return;
-    this.source.textContent =
+    syncNativeInputValue(
+      this.source,
       this.node.type.name === 'cherry_diagram'
         ? String(this.node.attrs.value ?? '')
-        : String(this.node.attrs.source ?? '');
+        : String(this.node.attrs.source ?? ''),
+    );
   }
+
+  private selectSourceOwner = () => selectSourceOwner(this.view, this.getPos());
 
   private toggleSource = () => {
     const open = !this.sourceOpen;
@@ -188,13 +223,13 @@ class EmbedView implements NodeView {
   private releaseNodeSelection() {
     const pos = this.getPos();
     if (typeof pos !== 'number' || !(this.view.state.selection instanceof NodeSelection)) return;
-    if (this.view.state.selection.from !== pos) return;
     const after = Math.min(pos + this.node.nodeSize, this.view.state.doc.content.size);
     this.view.dispatch(this.view.state.tr.setSelection(TextSelection.near(this.view.state.doc.resolve(after), 1)));
     this.view.focus();
   }
 
   private setSourceOpen(open: boolean, focus = false) {
+    if (open !== this.sourceOpen) this.view.dispatch(closeHistory(this.view.state.tr));
     this.sourceOpen = open;
     this.sourceEditing = open;
     this.sourcePanel.hidden = !open;
@@ -203,7 +238,7 @@ class EmbedView implements NodeView {
     this.sourceToggle?.setAttribute('aria-expanded', String(open));
     if (open) {
       document.addEventListener('pointerdown', this.closeSourceOnOutsidePointer, true);
-      if (focus) this.source.focus({ preventScroll: true });
+      if (focus) this.source.focus();
     } else {
       this.closeSourceListener();
     }
@@ -234,6 +269,7 @@ class EmbedView implements NodeView {
     this.dom.classList.remove(...MERMAID_ALIGNMENT_CLASSES);
     this.dom.style.removeProperty('width');
     this.dom.style.removeProperty('height');
+    this.dom.style.removeProperty('--cherry-milkdown-mermaid-height');
     this.dom.toggleAttribute(
       'data-echarts',
       this.node.type.name === 'cherry_diagram' &&
@@ -247,12 +283,21 @@ class EmbedView implements NodeView {
     this.dom.dataset.type = 'mermaid';
     const layout = readMermaidLayout(String(this.node.attrs.source ?? ''));
     if (layout.width) this.dom.style.width = layout.width;
-    if (layout.height) this.dom.style.height = layout.height;
+    if (layout.height) this.dom.style.setProperty('--cherry-milkdown-mermaid-height', layout.height);
     if (layout.alignment) this.dom.classList.add(`cherry-mermaid-align-${layout.alignment}`);
   }
 
   private handleThemeChange = () => {
     if (this.node.type.name === 'cherry_diagram' && this.node.attrs.diagramType === 'mermaid' && this.renderActivated) {
+      this.render();
+    }
+  };
+
+  private handleFootnoteContextChange = () => {
+    if (
+      this.node.attrs.source?.includes('[^') &&
+      this.renderedFootnoteContext !== readFootnoteContext(this.view.state.doc).signature
+    ) {
       this.render();
     }
   };
@@ -267,9 +312,9 @@ class EmbedView implements NodeView {
       const lines = String(attrs.source).split(/\r?\n/);
       attrs.source = `${lines[0]}\n${value}\n${lines.at(-1)}`;
     } else attrs.source = value;
-    this.applyingSourceTransaction = true;
-    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, attrs));
-    this.applyingSourceTransaction = false;
+    commitNativeInput(this.source, () => {
+      this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, attrs));
+    });
     // Updating an atom's attributes can make the browser blur a contenteditable
     // inside its NodeView even though the user is still typing there. Restore
     // that same editing owner without changing the document selection.
@@ -298,7 +343,7 @@ class EmbedView implements NodeView {
     // Blur is not a close command.  ProseMirror and browser controls can move
     // focus briefly while applying a transaction; the explicit outside
     // pointer listener is the only path that closes the source panel.
-    if (this.applyingSourceTransaction) return;
+    if (isNativeInputCommit(this.source)) return;
     this.sourceEditing = false;
     this.flushSourceRender();
   };
@@ -308,7 +353,9 @@ class EmbedView implements NodeView {
     if (this.node.type.name === 'cherry_emoji') {
       revision.commit(() => {
         try {
-          this.preview.innerHTML = this.config.engine.makeHtml(String(this.node.attrs.source));
+          this.preview.replaceChildren(
+            sanitizedEngineFragment(this.config.engine.makeHtml(String(this.node.attrs.source)), true),
+          );
         } catch {
           this.preview.textContent = String(this.node.attrs.source);
         }
@@ -387,7 +434,6 @@ class EmbedView implements NodeView {
           this.preview = container;
           staging.remove();
         },
-        retain: (result) => typeof result === 'function',
         failure: (error) => {
           this.preview.dataset.renderError = 'true';
           this.preview.querySelector('[role="alert"]')?.remove();
@@ -426,8 +472,14 @@ class EmbedView implements NodeView {
     const renderer = this.config.renderers?.tableChart;
     const container = this.preview.cloneNode(false) as HTMLElement;
     try {
-      const html = (this.config.nativeEngine ?? this.config.engine).makeHtml(String(this.node.attrs.source));
-      container.replaceChildren(sanitizedEngineFragment(html));
+      const context = readFootnoteContext(this.view.state.doc);
+      const html = (this.config.nativeEngine ?? this.config.engine).makeHtml(
+        withFootnoteDefinitions(String(this.node.attrs.source), context.labels),
+      );
+      const fragment = sanitizedEngineFragment(html);
+      applyFootnoteContext(fragment, context);
+      this.renderedFootnoteContext = context.signature;
+      container.replaceChildren(fragment);
     } catch {
       container.textContent = String(this.node.attrs.source);
     }

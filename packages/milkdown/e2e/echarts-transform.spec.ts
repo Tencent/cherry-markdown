@@ -1,5 +1,24 @@
 import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
+test('table chart labels retain the current dark theme on creation and export redraw', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  await page.evaluate(() => window.milkdownEditor!.setTheme('dark'));
+  const source = '| :line:{"title":"Dark creation"} | Jan | Feb |\n| --- | --- | --- |\n| Sales | 8 | 10 |';
+  await setMarkdown(page, source);
+  const svg = page.locator('.cherry-table-chart--derived svg').first();
+  const color = await page.locator('.cherry.cherry-milkdown').evaluate((element) => getComputedStyle(element).color);
+  await expect(svg.getByText('Jan', { exact: true })).toHaveCSS('fill', color);
+  await expect(svg.getByText('Feb', { exact: true })).toHaveCSS('fill', color);
+  await svg.evaluate((element) => element.setAttribute('data-before-redraw', 'true'));
+  await page.evaluate(() => window.dispatchEvent(new Event('cherry:export:done')));
+  await expect(svg).not.toHaveAttribute('data-before-redraw', 'true');
+  await expect(svg.getByText('Jan', { exact: true })).toHaveCSS('fill', color);
+  await expect(svg.getByText('Feb', { exact: true })).toHaveCSS('fill', color);
+  expect(await markdown(page)).toBe(source);
+  await expect(page.locator('.milkdown-table-block td p')).toHaveText(['Sales', '8', '10']);
+});
+
 test('keeps the option and Markdown while replacing chart data across redraws', async ({ page }) => {
   await page.goto('/?chart-transform=1');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
@@ -31,6 +50,19 @@ test('keeps the option and Markdown while replacing chart data across redraws', 
   };
   await checkCharts('100');
   expect(await markdown(page)).toBe(source);
+
+  for (const width of [480, 1120]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const chart of [tableSvg, codeSvg]) {
+      await expect
+        .poll(() =>
+          chart.evaluate((svg) => Math.abs(svg.getBoundingClientRect().width - svg.parentElement!.clientWidth)),
+        )
+        .toBeLessThanOrEqual(1);
+      await expect(chart).toHaveAttribute('height', '270');
+    }
+    expect(await markdown(page)).toBe(source);
+  }
 
   await page.evaluate(() => {
     window.milkdownEditor!.setTheme('dark');

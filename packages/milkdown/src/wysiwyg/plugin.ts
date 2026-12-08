@@ -6,20 +6,34 @@ import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import { $prose, $remark } from '@milkdown/kit/utils';
 import { editorElementFromPoint } from './editor-dom.js';
 import { cherryWysiwygConfigCtx } from './config.js';
+import { cherryAlertInputRule, cherryBlockquoteInputRule } from './blockquote.js';
 import { cherryCodeBlock } from './code-block.js';
-import { cherryImageView } from './image.js';
+import { cherryImageInputRule, cherryImageView } from './image.js';
 import { cherryImageControls } from './image-controls.js';
+import { cherryAutolinkInputRule, cherryEmojiInputRule, cherryTableChartLiteralInput } from './inline-input.js';
 import { cherryLinkEditor } from './link-editor.js';
 import { cherryMath } from './math.js';
+import { labelledMathFromMarkdown, labelledMathMicromark } from './labelled-math-syntax.js';
 import { cherryTextBubble } from './text-bubble.js';
 import { cherryTableChartPreview } from './table-chart-plugin.js';
-import { cherryWysiwygMarkInputRules, cherryWysiwygMarkSchemas } from './marks.js';
+import { escapeTableChartControl } from './table-chart-render-engine.js';
+import { cherryMarkText, cherryWysiwygMarkInputRules, cherryWysiwygMarkSchemas } from './marks.js';
 import { cherryStructureSchemas, cherryStructureViews } from './nodes.js';
-import { transformCherryWysiwygTree, type MarkdownNode } from './transform.js';
+import {
+  CHERRY_FRAGMENT_CONTEXT,
+  offsetPositions,
+  transformCherryWysiwygTree,
+  type MarkdownNode,
+} from './transform.js';
 
 interface MarkdownState {
+  handlers: {
+    text(node: MarkdownNode, parent: MarkdownNode, state: MarkdownState, info: unknown): string;
+    paragraph(node: MarkdownNode, parent: MarkdownNode, state: MarkdownState, info: unknown): string;
+  };
   containerFlow(node: MarkdownNode, info: unknown): string;
   containerPhrasing(node: MarkdownNode, info: unknown): string;
+  enter(construct: string): () => void;
 }
 
 function markHandler(open: (node: MarkdownNode) => string, close: string) {
@@ -31,18 +45,75 @@ function normalize(value: string) {
   return value.replace(/\r\n/g, '\n').trim();
 }
 
+type FromMarkdownExtension =
+  | {
+      enter?: Record<string, unknown>;
+      transforms?: unknown[];
+    }
+  | FromMarkdownExtension[];
+
+function useTokenizedAutolinks(extension: FromMarkdownExtension) {
+  if (Array.isArray(extension)) extension.forEach(useTokenizedAutolinks);
+  // GFM's fallback scans decoded text again, turning even escaped URLs back
+  // into links. Keep its source-aware tokenizer, which honors Markdown escapes.
+  else if (extension.enter?.literalAutolink) extension.transforms = [];
+}
+
 function createCustomMarkdownPlugin(sourceBlockTypes: readonly string[]): RemarkPluginRaw<unknown> {
   return function customMarkdownPlugin() {
     const data = this.data();
+    (data.fromMarkdownExtensions as FromMarkdownExtension[] | undefined)?.forEach(useTokenizedAutolinks);
+    ((data.micromarkExtensions ??= []) as unknown[]).push(labelledMathMicromark);
+    ((data.fromMarkdownExtensions ??= []) as unknown[]).push(labelledMathFromMarkdown);
     const extensions = (data.toMarkdownExtensions ??= []) as Array<Record<string, unknown>>;
     extensions.push({
+      // Plain text must not turn into a Cherry mark after saving. Destinations
+      // and titles keep the native URL/title escaping rules.
+      unsafe: [
+        // Cell and formula-label edge whitespace is content, not outside padding.
+        // Zero-width boundaries protect every character in a whitespace run.
+        ...[' ', '\t'].flatMap((character) => [
+          { character, inConstruct: 'tableCell', before: '(?<=^\\|?[ \\t]*)' },
+          { character, inConstruct: 'tableCell', after: '(?=[ \\t]*\\|?$)' },
+          { character, inConstruct: 'cherryLabelledMathLabel', before: '(?<=^[ \\t]*)' },
+          { character, inConstruct: 'cherryLabelledMathLabel', after: '(?=[ \\t]*$)' },
+        ]),
+        ...['!', '^', '{', '/', '='].map((character) => ({
+          character,
+          inConstruct: 'phrasing',
+          notInConstruct: [
+            'autolink',
+            'destinationLiteral',
+            'destinationRaw',
+            'reference',
+            'titleQuote',
+            'titleApostrophe',
+          ],
+        })),
+      ],
       handlers: {
         break: () => '  \n',
+        cherryMarkText: (node: MarkdownNode, parent: MarkdownNode, state: MarkdownState, info: unknown) =>
+          state.handlers.text({ ...node, type: 'text' }, parent, state, info),
+        cherryAlertMarker: (node: MarkdownNode) => String(node.value ?? ''),
+        cherryTableChartControl: (node: MarkdownNode) => escapeTableChartControl(String(node.value ?? '')),
         cherryToc: (node: MarkdownNode) => String(node.source ?? '[[toc]]'),
         cherryFrontmatter: (node: MarkdownNode) => String(node.source ?? '---\n---'),
         cherryCommentDefinition: (node: MarkdownNode) => String(node.source ?? ''),
         cherryDiagram: (node: MarkdownNode) => String(node.source ?? ''),
         cherryNativeBlock: (node: MarkdownNode) => String(node.source ?? ''),
+        cherryLabelledMath: (node: MarkdownNode, _parent: MarkdownNode, state: MarkdownState, info: unknown) => {
+          // The label owns its edge spaces; parsing it as a paragraph would trim them.
+          const exit = state.enter('cherryLabelledMathLabel');
+          const label = state.handlers.paragraph(
+            node.children?.[0] ?? { type: 'paragraph', children: [] },
+            node,
+            state,
+            { ...(info as object), before: '', after: '' },
+          );
+          exit();
+          return `${label}$$\n${String(node.children?.[1]?.value ?? '')}\n$$`;
+        },
         cherryHtmlBlock: (node: MarkdownNode) => String(node.source ?? node.value ?? ''),
         cherryHtmlInline: (node: MarkdownNode) => String(node.source ?? node.value ?? ''),
         cherryMedia: (node: MarkdownNode) => String(node.source ?? ''),
@@ -82,12 +153,33 @@ function createCustomMarkdownPlugin(sourceBlockTypes: readonly string[]): Remark
       },
     });
     return (tree, file) => {
+      const definitions = (tree.children as MarkdownNode[] | undefined)
+        ?.filter((node) => node.type === 'footnoteDefinition')
+        .map((node) => `[^${String(node.label ?? node.identifier ?? '')}]: _`);
+      // Feed document definitions through GFM's tokenizer in every fragment.
+      // The closed comment separates indented content from the last stub;
+      // prefixing also leaves unfinished fenced code completely untouched.
+      const prefix = definitions?.length ? `${definitions.join('\n\n')}\n\n<!-- milkdown-footnote-context -->\n\n` : '';
       const parse = (source: string, options?: { supplementalDefinitions?: boolean }) => {
-        const parsed = this.parse(source) as MarkdownNode;
-        transformCherryWysiwygTree(parsed, source, parse, { ...options, sourceBlockTypes });
-        return parsed.children ?? [];
+        const input = prefix + source;
+        const parsed = this.runSync(this.parse(input), {
+          value: input,
+          data: { [CHERRY_FRAGMENT_CONTEXT]: options ?? {} },
+        }) as MarkdownNode;
+        const children = parsed.children ?? [];
+        return prefix
+          ? offsetPositions(
+              children.filter((node) => (node.position?.start?.offset ?? -1) >= prefix.length),
+              -prefix.length,
+            )
+          : children;
       };
-      transformCherryWysiwygTree(tree as MarkdownNode, String(file.value), parse, { sourceBlockTypes });
+      const fragment = file.data[CHERRY_FRAGMENT_CONTEXT] as { supplementalDefinitions?: boolean } | undefined;
+      transformCherryWysiwygTree(tree as MarkdownNode, String(file.value), parse, {
+        ...fragment,
+        sourceBlockTypes,
+        fragment: Boolean(fragment),
+      });
     };
   };
 }
@@ -242,8 +334,14 @@ const cherryBlockDragDrop = $prose((ctx) => {
           // Synthetic accessibility tests may not create a browser pointer
           // session. Real mouse/touch input still receives pointer capture.
         }
-        view.dom.ownerDocument.addEventListener('pointermove', onPointerMove, { capture: true, passive: false });
-        view.dom.ownerDocument.addEventListener('pointerup', finishPointerDrag, { capture: true, passive: false });
+        view.dom.ownerDocument.addEventListener('pointermove', onPointerMove, {
+          capture: true,
+          passive: false,
+        });
+        view.dom.ownerDocument.addEventListener('pointerup', finishPointerDrag, {
+          capture: true,
+          passive: false,
+        });
         view.dom.ownerDocument.addEventListener('pointercancel', finishPointerDrag, {
           capture: true,
           passive: false,
@@ -384,17 +482,24 @@ const cherryTaskListPresentation = $prose(
 );
 
 export const cherryWysiwyg: MilkdownPlugin[] = [
+  cherryMarkText,
   cherryWysiwygConfigCtx,
   ...cherryWysiwygMarkSchemas,
   ...cherryWysiwygMarkInputRules,
   ...cherryMath,
   ...cherryCodeBlock,
   cherryImageView,
+  cherryImageInputRule,
+  cherryAutolinkInputRule,
+  cherryEmojiInputRule,
+  cherryTableChartLiteralInput,
   cherryImageControls,
   ...cherryStructureSchemas,
   ...cherryStructureViews,
   cherryLinkEditor,
   cherryTextBubble,
+  cherryAlertInputRule,
+  cherryBlockquoteInputRule,
   cherryTaskListToggle,
   cherryTaskListPresentation,
   cherryTableChartPreview,
