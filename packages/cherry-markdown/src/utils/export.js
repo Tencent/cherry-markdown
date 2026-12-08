@@ -205,6 +205,7 @@ export function exportMarkdownFile(markdownText, fileName) {
   document.body.appendChild(aLink);
   aLink.click();
   document.body.removeChild(aLink);
+  URL.revokeObjectURL(aLink.href);
 }
 
 /**
