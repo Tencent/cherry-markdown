@@ -33,8 +33,9 @@ function handleCherryList(cm) {
   const cherryListEmptyRE = /^(\s*)([I一二三四五六七八九十]+)\.(\s+)$/;
   // CodeMirror 6: 检查是否只读
   if (cm.getOption('readOnly')) return false;
-  const ranges = cm.listSelections();
-  const { doc } = cm.state;
+  const { state } = cm;
+  const { doc, selection } = state;
+  const { ranges } = selection;
 
   // 先检查所有选区是否都符合条件
   for (let i = 0; i < ranges.length; i++) {
@@ -51,38 +52,27 @@ function handleCherryList(cm) {
     if (range.from !== range.to || cursorBeforeBullet || !match) return false;
   }
 
-  // 收集所有要替换的内容和范围，使用单一原子操作
-  const changes = [];
-  const newSelections = [];
-
-  for (let i = 0; i < ranges.length; i++) {
-    const range = ranges[i];
+  const transaction = state.changeByRange((range) => {
     const headPos = range.head;
     const lineObj = doc.lineAt(headPos);
     const lineText = lineObj.text;
-    const match = cherryListRE.exec(lineText);
 
     if (cherryListEmptyRE.test(lineText)) {
-      // 空列表项：删除整行并插入换行
-      // 删除从行首到光标位置的内容，然后插入换行
-      changes.push({ from: lineObj.from, to: headPos, insert: '\n' });
-      // 新光标位置在下一行开头
-      newSelections.push(EditorSelection.cursor(lineObj.from + 1));
-    } else {
-      const indent = match[1];
-      const after = match[3];
-      const insertText = `\n${indent}I.${after}`;
-      changes.push({ from: headPos, to: headPos, insert: insertText });
-      // 新光标位置在新行的内容之后
-      newSelections.push(EditorSelection.cursor(headPos + insertText.length));
+      return {
+        changes: { from: lineObj.from, to: headPos, insert: '\n' },
+        range: EditorSelection.cursor(lineObj.from + 1),
+      };
     }
-  }
 
-  // 使用单一事务应用所有更改
-  cm.dispatch({
-    changes,
-    selection: EditorSelection.create(newSelections, ranges.length > 0 ? 0 : undefined),
+    const [, indent, , after] = cherryListRE.exec(lineText);
+    const insertText = `\n${indent}I.${after}`;
+    return {
+      changes: { from: headPos, insert: insertText },
+      range: EditorSelection.cursor(headPos + insertText.length),
+    };
   });
+
+  cm.dispatch(transaction);
 
   return true;
 }

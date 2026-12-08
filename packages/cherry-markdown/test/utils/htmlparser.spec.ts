@@ -74,17 +74,18 @@ describe('utils/htmlparser markdown conversion', () => {
       '<p>A<span class="cherry-code-preview-lang-select">js</span>B</p>',
       '<ul><li>One</li><li>Two<br>Line</li></ul>',
       '<ol><li>First</li><li>Second</li></ol>',
+      '<ol start="7"><li>Seventh</li><li>Eighth</li></ol>',
     ].join('');
 
-    expect(htmlParser.run(html)).toBe('[x] done [ ] todo\nAB\n- One\n- Two\n\tLine\n\n1. First\n2. Second');
+    expect(htmlParser.run(html)).toBe('[x] done [ ] todo\nAB\n- One\n- Two\n\tLine\n\n1. First\n2. Second\n\n7. Seventh\n8. Eighth');
   });
 
   it('converts tables with generated and explicit header separators', () => {
     expect(
       htmlParser.run(
-        '<table><thead><tr><th>Name</th><th>Age</th></tr></thead><tbody><tr><td>Alice</td><td>18</td></tr></tbody></table>',
+        '<table><thead><tr><th>Full name</th><th>Age in years</th></tr></thead><tbody><tr><td>Alice</td><td>18</td></tr></tbody></table>',
       ),
-    ).toBe('|Name|Age|\n|:-:|:-:|\n|Alice|18|');
+    ).toBe('|Full name|Age in years|\n|:-:|:-:|\n|Alice|18|');
 
     expect(
       htmlParser.run('<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>1</td><td>2</td></tr></tbody></table>'),
