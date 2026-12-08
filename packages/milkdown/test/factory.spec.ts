@@ -522,7 +522,7 @@ describe('cherryMilkdown WYSIWYG', () => {
         .insertText('R'),
     );
     let label = 'R';
-    for (const character of 'eference edited') {
+    for (const character of 'Reference edited'.slice(1)) {
       view.dispatch(view.state.tr.setTime(typingStarted + label.length * 30).insertText(character));
       label += character;
       expect(instance.getMarkdown()).toBe(
