@@ -5,6 +5,7 @@ import {
   getCodePreviewLangSelectElement,
 } from '../../src/utils/code-preview-language-setting';
 import { downloadByATag } from '../../src/utils/downloadUtil';
+import { exportMarkdownFile } from '../../src/utils/export';
 import { getExternal } from '../../src/utils/external';
 import { replaceLookbehind } from '../../src/utils/lookbehind-replace';
 import { platformTransform, transformWechat } from '../../src/utils/platformTransform';
@@ -79,6 +80,30 @@ describe('utils/downloadUtil', () => {
     expect(anchor.download).toBe('document.md');
     expect(clickSpy).toHaveBeenCalledOnce();
     expect(removeSpy).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Markdown export', () => {
+  it('releases each temporary object URL after starting the download', () => {
+    const create = vi.fn().mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
+    const revoke = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const mockURL = class extends URL {
+      static createObjectURL = create;
+      static revokeObjectURL = revoke;
+    };
+    vi.stubGlobal('URL', mockURL);
+
+    try {
+      exportMarkdownFile('# First', 'first');
+      exportMarkdownFile('# Second', 'second');
+
+      expect(click).toHaveBeenCalledTimes(2);
+      expect(revoke.mock.calls).toEqual([['blob:first'], ['blob:second']]);
+      expect(click.mock.invocationCallOrder[0]).toBeLessThan(revoke.mock.invocationCallOrder[0]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
