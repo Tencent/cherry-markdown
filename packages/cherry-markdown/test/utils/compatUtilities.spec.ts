@@ -114,6 +114,20 @@ describe('utils/platformTransform', () => {
     await expect(platformTransform('<p>content</p>', 'unknown' as never)).rejects.toThrow('platform not support');
   });
 
+  it('retains the URL of a failed image and finishes the WeChat export', async () => {
+    const canvasContext = {} as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvasContext);
+    const image = document.createElement('img');
+    vi.spyOn(window, 'Image').mockImplementation(function () {
+      return image;
+    });
+    const url = 'https://example.com/missing.png';
+    const transformed = transformWechat(`<img src="${url}"><a href="https://example.com">link</a>`);
+    image.dispatchEvent(new Event('error'));
+
+    await expect(transformed).resolves.toBe(`<img src="${url}"><a >link</a>`);
+  }, 1000);
+
   it('converts supported HTML structures for WeChat', async () => {
     const html = [
       '<figure data-lines="1"><div class="chart">chart</div></figure>',
