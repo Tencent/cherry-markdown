@@ -16,7 +16,7 @@ test('typing after the full manual preserves the source before the final paragra
   await expect.poll(() => markdown(page)).toBe(original);
 });
 
-test('a cold Mermaid diagram opens its source on the first click in the full manual', async ({ page }) => {
+test('a cold Mermaid diagram opens its source on the first click in the full manual', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const diagram = page.locator('.cherry-embed[data-type="mermaid"]').nth(1);
@@ -35,7 +35,7 @@ test('a cold Mermaid diagram opens its source on the first click in the full man
   await expect(source).toBeHidden();
 });
 
-test('Cherry media plays in the editor while its Markdown remains intact', async ({ page }) => {
+test('Cherry media plays in the editor while its Markdown remains intact', { tag: '@smoke' }, async ({ page }) => {
   const wav = Buffer.alloc(44 + 8000, 128);
   wav.write('RIFF', 0);
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -270,7 +270,7 @@ test('bursts of external writes and redraws keep the latest data and subsequent 
   });
 });
 
-test('destroy during pending renders removes owned controls and tolerates later global events', async ({ page }) => {
+test('destroy during pending renders removes owned controls and tolerates later global events', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await page.evaluate(
@@ -351,7 +351,7 @@ test('typing a block formula creates an editable atom and leaves adjacent paragr
   expect(await markdown(page)).toBe(saved);
 });
 
-test('each block formula owns its hover controls and source editor', async ({ page }) => {
+test('each block formula owns its hover controls and source editor', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, '# Formula controls\n\n$$\nx+1\n$$\n\nBetween formulas\n\n$$\ny+2\n$$\n\nAfter formulas');

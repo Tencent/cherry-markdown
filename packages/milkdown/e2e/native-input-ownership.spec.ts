@@ -8,7 +8,7 @@ const cases = [
 ];
 
 for (const fixture of cases) {
-  test(`focused ${fixture.name} accepts model updates without replaying its old draft on blur`, async ({ page }) => {
+  test(`focused ${fixture.name} accepts model updates without replaying its old draft on blur`, { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     const manual = (await markdown(page)).trimEnd();

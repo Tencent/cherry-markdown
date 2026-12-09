@@ -42,7 +42,7 @@ jobs:
         run: vp run build
 
       - name: Build Milkdown demo
-        run: node packages/milkdown/scripts/build-demo.mjs
+        run: vp build --config packages/milkdown/vite.demo.config.mjs
 
       - name: Prepare publish directory
         run: |

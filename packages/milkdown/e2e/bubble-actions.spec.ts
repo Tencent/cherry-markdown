@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
 });
 
-test('inline code formats only the selected paragraph and supports undo and redo', async ({ page }) => {
+test('inline code formats only the selected paragraph and supports undo and redo', { tag: '@smoke' }, async ({ page }) => {
   const value = 'Selected text\n\nOutside';
   await setMarkdown(page, value);
   const paragraph = await selectParagraph(page);
@@ -59,7 +59,7 @@ test('inline code formats only the selected paragraph and supports undo and redo
   await expect(paragraph.locator('code')).toHaveText('Selected text');
 });
 
-test('the link action preserves selected text and existing formatting and is undoable', async ({ page }) => {
+test('the link action preserves selected text and existing formatting and is undoable', { tag: '@smoke' }, async ({ page }) => {
   const value = '**Selected** text\n\nOutside';
   await setMarkdown(page, value);
   const paragraph = await selectParagraph(page);
@@ -78,7 +78,7 @@ test('the link action preserves selected text and existing formatting and is und
   expect(await markdown(page)).toBe(value);
 });
 
-test('the direct highlight action supports theme color overrides and single-step undo', async ({ page }) => {
+test('the direct highlight action supports theme color overrides and single-step undo', { tag: '@smoke' }, async ({ page }) => {
   const value = 'Selected text\n\nOutside';
   await setMarkdown(page, value);
   const paragraph = await selectParagraph(page);

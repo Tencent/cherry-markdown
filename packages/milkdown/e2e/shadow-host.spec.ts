@@ -10,7 +10,7 @@ async function openDemo(page: Page) {
   expect(await page.locator('[data-cherry-milkdown]').evaluate((element) => Boolean(element.shadowRoot))).toBe(true);
 }
 
-test('the published entry isolates styles and allows overrides through variables and parts', async ({ page }, info) => {
+test('the published entry isolates styles and allows overrides through variables and parts', { tag: '@smoke' }, async ({ page }, info) => {
   await openDemo(page);
   const value = '# Heading\n\nPlain text.\n\n- [x] Done';
   await setMarkdown(page, value);
@@ -195,7 +195,7 @@ test('an editable formula retains pointer focus inside a restored draggable bloc
   await expect.poll(() => field.evaluate((element) => (element as MathfieldElement).getValue())).toBe('x+2');
 });
 
-test('renderer controls own native focus and keyboard commands, including nested shadow controls', async ({ page }) => {
+test('renderer controls own native focus and keyboard commands, including nested shadow controls', { tag: '@smoke' }, async ({ page }) => {
   await openDemo(page);
   const value = 'Before\n\n```custom-preview\nNative control\n```\n\nAfter';
   await setMarkdown(page, value);
@@ -307,7 +307,7 @@ test('Chromium composition commits Chinese once in both prose and embedded sourc
   await input.detach();
 });
 
-test('Chromium copies, pastes and cuts real selections through the browser clipboard', async ({
+test('Chromium copies, pastes and cuts real selections through the browser clipboard', { tag: '@smoke' }, async ({
   page,
   browserName,
 }) => {

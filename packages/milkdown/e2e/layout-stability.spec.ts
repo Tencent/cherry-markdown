@@ -24,7 +24,7 @@ async function animateContainer(page: Page, narrow: boolean) {
   }, narrow);
 }
 
-test('text Bubble follows animated width and transformed ancestors without changing styles or Markdown', async ({
+test('text Bubble follows animated width and transformed ancestors without changing styles or Markdown', { tag: '@smoke' }, async ({
   page,
 }) => {
   const value = 'Editable anchor text.';
@@ -253,7 +253,7 @@ test('typing after the full manual footer preserves source through undo, redo an
   expect(await markdown(page)).toBe(saved);
 });
 
-test('image alignment in the full manual keeps the next quote clear of floats', async ({ page }) => {
+test('image alignment in the full manual keeps the next quote clear of floats', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const source = await markdown(page);

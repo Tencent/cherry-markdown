@@ -55,7 +55,7 @@ for (const item of editableCases) {
   });
 }
 
-test('Markdown input rules create headings, lists, quotes and code blocks without source suggestions', async ({
+test('Markdown input rules create headings, lists, quotes and code blocks without source suggestions', { tag: '@smoke' }, async ({
   page,
 }) => {
   await setMarkdown(page, '');
@@ -131,7 +131,7 @@ test('H1-H6 native heading anchors stay clickable and do not receive drag handle
   }
 });
 
-test('Panel and Detail controls update structure without replacing native layout', async ({ page }) => {
+test('Panel and Detail controls update structure without replacing native layout', { tag: '@smoke' }, async ({ page }) => {
   await setMarkdown(page, ':::warning Notice\nBody\n:::\n\n+++ More\nContent\n+++');
   const panel = page.locator('.cherry-compound.cherry-panel');
   const panelBefore = await panel.boundingBox();
@@ -158,7 +158,7 @@ test('Panel and Detail controls update structure without replacing native layout
   await expect(detail).toContainText('Content');
 });
 
-test('Panel and Tabs text selection never drags or duplicates the containing block', async ({ page }) => {
+test('Panel and Tabs text selection never drags or duplicates the containing block', { tag: '@smoke' }, async ({ page }) => {
   const selectTextWithMouse = async (selector: string) => {
     const target = page.locator(selector).first();
     const box = await target.boundingBox();
@@ -224,7 +224,7 @@ test('native preview drag replaces an earlier whole-node selection after reload'
   expect(await markdown(page)).toBe(value);
 });
 
-test('HTML previews retain nested inline styling and native safe-link clicks', async ({ page }) => {
+test('HTML previews retain nested inline styling and native safe-link clicks', { tag: '@smoke' }, async ({ page }) => {
   const value =
     'Before <span style="color:#345678"><strong>Inline HTML</strong></span> after\n\n' +
     '<div><a href="https://example.com/html-preview" target="_blank">HTML native link</a></div>';
@@ -263,7 +263,7 @@ test('code block content, language and deletion stay inside one NodeView', async
   await expect(block).toHaveCount(0);
 });
 
-test('inline and block formula edits update Markdown without opening text Bubble', async ({ page }) => {
+test('inline and block formula edits update Markdown without opening text Bubble', { tag: '@smoke' }, async ({ page }) => {
   await setMarkdown(page, 'Inline $x$ formula.\n\n$$\ny=1\n$$');
   const inline = page.getByLabel('Inline formula');
   // MathLive upgrades lazily and adds toolbar buttons. Its public content

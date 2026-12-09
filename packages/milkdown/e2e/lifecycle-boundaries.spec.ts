@@ -130,7 +130,7 @@ test('export rebuilds preserve chart content, editing and deletion for both char
   expect(await markdown(page)).toBe('Charts removed');
 });
 
-test('native Chromium composition commits Chinese without duplicate text and supports undo', async ({
+test('native Chromium composition commits Chinese without duplicate text and supports undo', { tag: '@smoke' }, async ({
   page,
   browserName,
 }) => {
@@ -271,7 +271,7 @@ test('external prepend preserves the live paragraph when charts and a trailing M
   await expect(page.locator('.cherry-embed[data-type="mermaid"] svg')).toBeVisible();
 });
 
-test('a long mixed document supports real editing, selection, formatting, deletion and undo', async ({
+test('a long mixed document supports real editing, selection, formatting, deletion and undo', { tag: '@smoke' }, async ({
   page,
   browserName,
 }, info) => {

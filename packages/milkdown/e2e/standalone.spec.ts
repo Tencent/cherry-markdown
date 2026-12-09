@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'true');
 });
 
-test('standalone editor boots without Cherry editor, Previewer or top toolbar', async ({ page }) => {
+test('standalone editor boots without Cherry editor, Previewer or top toolbar', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => {
@@ -490,7 +490,7 @@ test('unlink removes Cherry target metadata atomically and supports undo/redo', 
   expect((await markdown(page)).trimEnd()).toBe('Before **Link** after.');
 });
 
-test('real repeated-word edits and deletion never overwrite a relocated footnote definition', async ({ page }) => {
+test('real repeated-word edits and deletion never overwrite a relocated footnote definition', { tag: '@smoke' }, async ({ page }) => {
   const original = '[^note]: repeated\n\nText repeated.[^note]';
   await setMarkdown(page, original);
   const paragraph = page.locator('.ProseMirror > p').filter({ hasText: 'Text repeated.' });
@@ -606,7 +606,7 @@ test('Mermaid renders and source editing stays open without text Bubble', async 
   await expect(node).not.toHaveClass(/is-selected/);
 });
 
-test('configured custom fenced renderers hot-update from their local source editor', async ({ page }) => {
+test('configured custom fenced renderers hot-update from their local source editor', { tag: '@smoke' }, async ({ page }) => {
   await setMarkdown(page, '```custom-preview\nold\n```');
   const node = page.locator('.cherry-embed--cherry_diagram');
   await expect(node.locator('[data-custom-preview]')).toHaveText('old');
@@ -785,7 +785,7 @@ test('ECharts source edits update the same chart without closing the source edit
   expect(await markdown(page)).toContain('"text":"After"');
 });
 
-test('manual line table chart renders inside Cherry-owned columns without injected controls', async ({ page }) => {
+test('manual line table chart renders inside Cherry-owned columns without injected controls', { tag: '@smoke' }, async ({ page }) => {
   await page.getByRole('link', { name: '折线图', exact: true }).click();
   const heading = page.locator('h3#折线图');
   const nativeBlock = heading.locator('+ .cherry-embed--cherry_native_block');
@@ -836,7 +836,7 @@ test('typing after an external prepend keeps the caret at the original word', as
   expect(await markdown(page)).toBe('Prepended paragraph\n\nOriginal text\\!');
 });
 
-test('Mermaid source edits preserve width and alignment and can be closed', async ({ page }) => {
+test('Mermaid source edits preserve width and alignment and can be closed', { tag: '@smoke' }, async ({ page }) => {
   await setMarkdown(page, '```mermaid #300px#180px#center\ngraph LR\n A-->B\n```\n\nAfter sized diagram');
   const node = page.locator('.cherry-embed--cherry_diagram');
   await expect(node.locator('svg')).toBeVisible();
@@ -927,7 +927,7 @@ test('table chart uses the native table editor and redraws without a blank frame
   await expect(page.getByRole('button', { name: '编辑表格图表源码' })).toHaveCount(0);
 });
 
-test('map table chart reuses Cherry map semantics and mounts fetched GeoJSON', async ({ page }) => {
+test('map table chart reuses Cherry map semantics and mounts fetched GeoJSON', { tag: '@smoke' }, async ({ page }) => {
   let requests = 0;
   await page.route('https://maps.example/china.json', async (route) => {
     requests += 1;
@@ -1076,7 +1076,7 @@ test('table insertion guides allow text clicks and their add buttons still creat
   expect(await markdown(page)).toContain('1 edited');
 });
 
-test('table column guide responds to pure hover and can insert and undo in the full manual', async ({ page }) => {
+test('table column guide responds to pure hover and can insert and undo in the full manual', { tag: '@smoke' }, async ({ page }) => {
   const manual = (await markdown(page)).trimEnd();
   const input = `${manual}\n\n| Audit table | Before |\n| --- | --- |\n| Audit row | Keep |`;
   await setMarkdown(page, input);

@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { createReadStream, realpathSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { cp, mkdir, stat } from 'node:fs/promises';
 import { dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -27,6 +27,14 @@ const contentTypes = {
 function sharedDemoAssets() {
   return {
     name: 'cherry-milkdown-shared-demo-assets',
+    async writeBundle({ dir }) {
+      if (!dir) throw new Error('The demo requires a build output directory.');
+      await cp(resolve(sharedExamplesRoot, 'assets'), resolve(dir, 'assets'), { recursive: true });
+      await mkdir(resolve(dir, 'images'), { recursive: true });
+      await cp(resolve(sharedExamplesRoot, 'assets/images/demo-dog.png'), resolve(dir, 'images/demo-dog.png'));
+      await cp(resolve(sharedExamplesRoot, 'assets/images/demo.mp4'), resolve(dir, '视频链接地址'));
+      await cp(resolve(sharedExamplesRoot, 'drawio_demo.html'), resolve(dir, 'drawio_demo.html'));
+    },
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);

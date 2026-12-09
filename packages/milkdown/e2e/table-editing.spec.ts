@@ -116,7 +116,7 @@ for (const chart of [false, true]) {
     await noStaleControls();
   });
 
-  test(`${kind}: repeated pointer edits, deletion and undo stay in their own cells`, async ({ page }) => {
+  test(`${kind}: repeated pointer edits, deletion and undo stay in their own cells`, { tag: '@smoke' }, async ({ page }) => {
     await setMarkdown(page, value);
     const table = page.locator('.milkdown-table-block').first();
     const cells = table.locator('td p');

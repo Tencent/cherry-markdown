@@ -26,7 +26,7 @@
 
 1. 等待 main 的 Changesets 版本 PR 生成并合并，确认 Milkdown 为 `0.0.1`，peer 下限包含地图注册表修复。以本轮 core `0.11.11` 基线计算，预期 core 为 `0.11.12`、Milkdown peer 为 `^0.11.12`；实际以版本 PR 为准。
 2. 等待同批 Cherry core 在 npm 发布成功。首发前确认 registry 中尚无 Milkdown `0.0.1`；若已经存在，直接核对产物，不重复发布，也不通过手动升版绕过。
-3. 在干净的本地 checkout 中检出正式标签，使用仓库 `.node-version` 指定的 Node 版本，安装并构建，再执行消费验证。以下命令在**本地电脑、仓库根目录**执行：
+3. 在干净的本地 checkout 中检出正式标签，使用仓库 `.node-version` 指定的 Node 版本，安装并构建，再检查公开入口。以下命令在**本地电脑、仓库根目录**执行：
 
    ```sh
    git fetch origin --tags
@@ -34,7 +34,7 @@
    yarn install --frozen-lockfile
    yarn build:core
    yarn build:milkdown
-   yarn workspace @cherry-markdown/milkdown test:consumer:prepared
+   vp run -F @cherry-markdown/milkdown test:coverage
    ```
 
 4. 在同一 checkout 中检查待发布文件和实际版本，再以自己的 npm 账号交互登录，按账号策略完成 2FA 并发布：
@@ -68,15 +68,20 @@
 
 ## 发布前验证
 
-先构建 Cherry 和 Milkdown，再运行 `yarn workspace @cherry-markdown/milkdown test:consumer:prepared`。
+运行 `vp run -F @cherry-markdown/milkdown test:coverage` 检查公开 API、实际构建入口及类型文件，再构建 Demo 并运行完整 Chrome 交互：
 
-消费验证在临时工作区执行真实的 Changesets version，打包带有计划版本及依赖范围的两个包，检查 npm 安装、类型、Vite 构建与浏览器图表运行，包括注入 ECharts 注册的地图。最低 Cherry 版本已发布时，还验证 registry 中该版本；若 registry 明确返回 E404，则要求计划 tarball 的版本恰好等于最低版本，并明确报告尚未发布。其他 registry 错误直接失败。整个过程不改动原工作区版本，不向 npm 发布。
+```sh
+vp run -F @cherry-markdown/milkdown build:demo
+MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --workers=1 --retries=0
+```
 
-PR 合并到 dev 后仍需进入 main 的常规发布流程。首发阶段的消费验证属于发布前检查，不会代替本地 npm publish。
+已移除临时 npm 安装、双版本 tarball 和模拟 Changesets 发布脚本。接口检查不能证明 npm tarball 完整或 registry 安装成功；维护者仍需核对 `npm pack --dry-run` 列出的实际文件，并在发布后安装正式包复验。
+
+PR 合并到 dev 后仍需进入 main 的常规发布流程。首发阶段的接口与 Chrome 验证属于发布前检查，不会代替本地 npm publish。
 
 ## 发布完成确认（发布维护者操作）
 
 - `0.0.1` 确认同批 core npm 发布、本地 Milkdown npm 发布与 GitHub Release dist zip 均已完成。后续版本确认 CI 的 OIDC npm 发布和产物上传成功；失败时先核对 registry，避免重复发包。
 - 查询 `npm view @cherry-markdown/milkdown@0.0.1 version peerDependencies dist --json` 和 `npm view @cherry-markdown/milkdown dist-tags --json`，确认版本、Cherry 依赖下限、产物信息和预期 dist-tag。
-- 从 npm 安装正式包，在干净消费项目中复核样式、链接、图片、代码块及图表。发布前的本地 tarball 测试不能替代这一步。
+- 从 npm 安装正式包，在干净消费项目中复核样式、链接、图片、代码块及图表。发布前的接口检查不能替代这一步。
 - 完成 registry 安装验证后再宣布首发完成，并记录 Trusted Publisher 配置结果；后续首个自动发布版本需单独验证 OIDC 与 provenance。

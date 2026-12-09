@@ -26,7 +26,7 @@ test('Cherry syntax typed in inline code stays literal and undoable', async ({ p
   await expect(page.locator('.ProseMirror code')).toHaveText('!!red literal!');
 });
 
-test('double-clicking a code word replaces that word and remains undoable inside Shadow DOM', async ({ page }) => {
+test('double-clicking a code word replaces that word and remains undoable inside Shadow DOM', { tag: '@smoke' }, async ({ page }) => {
   const original = '```typescript\nconst answer = 42;\n```';
   await setMarkdown(page, original);
   const code = page.locator('.cherry-milkdown-code-block__content');
@@ -81,7 +81,7 @@ test('a space after literal backticks cannot convert the following effect text i
   await expect.poll(() => markdown(page)).toBe(original);
 });
 
-test('closing code fences allow trailing spaces and tabs without consuming the following paragraph', async ({
+test('closing code fences allow trailing spaces and tabs without consuming the following paragraph', { tag: '@smoke' }, async ({
   page,
 }) => {
   const original = '```markdown\n> Example\n``` \t\n\n**效果校验**\n\n> Following quote';
@@ -91,7 +91,7 @@ test('closing code fences allow trailing spaces and tabs without consuming the f
   expect(await markdown(page)).toBe(original);
 });
 
-test('image URLs, titles and Cherry decoration survive import and source editing', async ({ page }) => {
+test('image URLs, titles and Cherry decoration survive import and source editing', { tag: '@smoke' }, async ({ page }) => {
   const value = `![photo#border](<https://example.com/a)b.png> 'A "quote"')`;
   await setMarkdown(page, value);
   const image = page.locator('.ProseMirror img[src]');
@@ -162,7 +162,7 @@ test('image source validation preserves the document and accepts a corrected add
   await expect.poll(() => markdown(page)).toBe(original);
 });
 
-test('editing and unlinking a formatted link always affect the whole link', async ({ page }) => {
+test('editing and unlinking a formatted link always affect the whole link', { tag: '@smoke' }, async ({ page }) => {
   await setMarkdown(page, '[one **two** three](https://example.com){target=_blank}');
   await page
     .locator('.ProseMirror a')

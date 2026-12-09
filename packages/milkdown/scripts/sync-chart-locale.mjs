@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
 import locale from '../../cherry-markdown/src/locales/zh_CN.js';
 
-// The published 0.11.10 Engine does not export its locale data. Generate only
+// The published Engine does not export its locale data. Generate only
 // the messages used by the addon from Cherry's own source; never hand-maintain
 // another translation table. No Cherry editor or toolbar runtime is imported.
 const addon = readFileSync(

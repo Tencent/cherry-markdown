@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
 import defaultExport, {
@@ -42,11 +43,25 @@ describe('public API compatibility contract', () => {
     expect(tableChart).toBeTypeOf('function');
   });
 
-  it('keeps the published subpath exports stable', () => {
+  it('keeps the built public entries and declarations available', async () => {
     const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as {
-      exports: Record<string, unknown>;
+      exports: Record<string, string | { types: string; import: string }>;
     };
     expect(Object.keys(manifest.exports)).toEqual(expect.arrayContaining(['.', './echarts', './package.json']));
+    for (const name of ['.', './echarts']) {
+      const entry = manifest.exports[name];
+      if (typeof entry === 'string') throw new Error(`Missing typed entry ${name}`);
+      const root = resolve(import.meta.dirname, '..');
+      expect(existsSync(resolve(root, entry.types))).toBe(true);
+      const module = await import(/* @vite-ignore */ pathToFileURL(resolve(root, entry.import)).href);
+      if (name === '.') {
+        expect(module.default).toBe(module.cherryMilkdown);
+        expect(module.cherryMilkdown).toBeTypeOf('function');
+      } else {
+        for (const key of ['createEChartsRenderers', 'echarts', 'tableChart'])
+          expect(module[key]).toBeTypeOf('function');
+      }
+    }
   });
 
   it('accepts the stable option, callback and instance shapes', () => {

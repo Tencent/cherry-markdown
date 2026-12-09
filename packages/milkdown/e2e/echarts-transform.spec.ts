@@ -19,7 +19,7 @@ test('table chart labels retain the current dark theme on creation and export re
   await expect(page.locator('.milkdown-table-block td p')).toHaveText(['Sales', '8', '10']);
 });
 
-test('keeps the option and Markdown while replacing chart data across redraws', async ({ page }) => {
+test('keeps the option and Markdown while replacing chart data across redraws', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/?chart-transform=1');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   expect(await page.locator('[data-cherry-milkdown]').evaluate((el) => Boolean(el.shadowRoot))).toBe(true);
