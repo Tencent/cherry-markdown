@@ -298,13 +298,18 @@ export default class Cherry extends CherryStatic {
     this.$event.clearAll();
   }
 
+  /** @private */
+  formattedEventHandlers = new WeakMap();
+
   on(eventName, callback) {
     if (this.$event.Events[eventName]) {
       if (/^(afterInit|afterChange)$/.test(eventName)) {
-        // 做特殊处理
-        return this.$event.on(eventName, (msg) => {
-          callback(msg.markdownText, msg.html);
-        });
+        let handler = this.formattedEventHandlers.get(callback);
+        if (!handler) {
+          handler = (msg) => callback(msg.markdownText, msg.html);
+          this.formattedEventHandlers.set(callback, handler);
+        }
+        return this.$event.on(eventName, handler);
       }
       return this.$event.on(eventName, callback);
     }
@@ -319,7 +324,10 @@ export default class Cherry extends CherryStatic {
 
   off(eventName, callback) {
     if (this.$event.Events[eventName]) {
-      return this.$event.off(eventName, callback);
+      const handler = /^(afterInit|afterChange)$/.test(eventName)
+        ? this.formattedEventHandlers.get(callback) ?? callback
+        : callback;
+      return this.$event.off(eventName, handler);
     }
     this.options.callback[eventName] = () => {};
   }
