@@ -6,7 +6,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from '@milk
 import { $prose, $view } from '@milkdown/kit/utils';
 import {
   FOOTNOTE_CONTEXT_CHANGE,
-  footnoteOrder,
+  compareFootnoteLabels,
   readFootnoteContext,
   type FootnoteContext,
 } from '../footnote-context.js';
@@ -81,10 +81,8 @@ export const cherryFootnotes = $prose(
         const tail = last?.node.type.name === 'paragraph' && !last.node.content.size ? last : undefined;
         const body = entries.filter((entry) => entry !== tail && entry.node.type.name !== 'footnote_definition');
         const definitions = entries.filter(({ node }) => node.type.name === 'footnote_definition');
-        definitions.sort(
-          (left, right) =>
-            footnoteOrder(String(left.node.attrs.label), initialContext.numbers) -
-            footnoteOrder(String(right.node.attrs.label), initialContext.numbers),
+        definitions.sort((left, right) =>
+          compareFootnoteLabels(String(left.node.attrs.label), String(right.node.attrs.label), initialContext.numbers),
         );
         const ordered = [...body, ...definitions, ...(tail ? [tail] : [])];
         const reorder = ordered.some((entry, index) => entry.node !== entries[index]?.node);

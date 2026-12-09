@@ -1,5 +1,5 @@
 import type { MarkdownNode } from './markdown-tree.js';
-import { footnoteOrder } from './footnote-context.js';
+import { compareFootnoteLabels } from './footnote-context.js';
 
 /**
  * Capture document order before native blocks become opaque. Recursive
@@ -52,10 +52,12 @@ export function relocateFootnoteDefinitions(tree: MarkdownNode, numbers: Readonl
     }
     body.push(child);
   }
-  definitions.sort(
-    (left, right) =>
-      footnoteOrder(String(left.label ?? left.identifier ?? ''), numbers) -
-      footnoteOrder(String(right.label ?? right.identifier ?? ''), numbers),
+  definitions.sort((left, right) =>
+    compareFootnoteLabels(
+      String(left.label ?? left.identifier ?? ''),
+      String(right.label ?? right.identifier ?? ''),
+      numbers,
+    ),
   );
   tree.children = [...body, ...definitions];
 }

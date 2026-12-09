@@ -8,6 +8,35 @@ import { resolve } from 'node:path';
 import { createTestEditor, editorShadow } from './helpers/create-editor';
 
 const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
+
+it('preserves the full manual when deleting a later reference paragraph', async () => {
+  const manual = readFileSync(
+    resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'),
+    'utf8',
+  ).trimEnd();
+  const value = `${manual}\n\nReviewBoundaryStart\n\nAudit reference[^audit]\n\n[^audit]: Audit definition\n\nReviewBoundaryEnd`;
+  const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
+  instances.push(instance);
+  const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+  let from = -1;
+  let to = -1;
+  view.state.doc.forEach((node, position) => {
+    if (node.textContent === 'Audit reference') {
+      from = position;
+      to = position + node.nodeSize;
+    }
+  });
+  expect(from).toBeGreaterThan(0);
+  view.dispatch(view.state.tr.delete(from, to));
+  expect(instance.getMarkdown().startsWith(`${manual}\n\n`)).toBe(true);
+  expect(instance.getMarkdown()).not.toContain('Audit reference');
+  expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
+  const deleted = instance.getMarkdown();
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(instance.getMarkdown().trimEnd()).toBe(value);
+  expect(redo(view.state, view.dispatch)).toBe(true);
+  expect(instance.getMarkdown()).toBe(deleted);
+});
 afterEach(async () => {
   for (const instance of instances.splice(0)) await instance.destroy();
   document.body.replaceChildren();

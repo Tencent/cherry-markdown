@@ -9,8 +9,10 @@ export interface FootnoteContext {
 
 export const FOOTNOTE_CONTEXT_CHANGE = 'cherry-milkdown:footnote-context-change';
 
-export function footnoteOrder(label: string, numbers: ReadonlyMap<string, number>) {
-  return numbers.get(label) ?? Number.MAX_SAFE_INTEGER;
+/** Unused definitions also need deterministic order after a reference is removed. */
+export function compareFootnoteLabels(left: string, right: string, numbers: ReadonlyMap<string, number>) {
+  const order = (numbers.get(left) ?? Number.MAX_SAFE_INTEGER) - (numbers.get(right) ?? Number.MAX_SAFE_INTEGER);
+  return order || (left < right ? -1 : left > right ? 1 : 0);
 }
 
 const contexts = new WeakMap<ProseNode, FootnoteContext>();
