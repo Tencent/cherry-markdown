@@ -795,6 +795,13 @@ test('manual line table chart renders inside Cherry-owned columns without inject
   await expect(nativeBlock.getByRole('button', { name: '编辑当前表格图表源码', exact: true })).toHaveCount(0);
   await expect(nativeBlock.getByRole('button', { name: '编辑整个区块源码', exact: true })).toBeVisible();
   await expect(nativeBlock.locator('[role="alert"], [data-render-error="true"]')).toHaveCount(0);
+  // A replacement constructs NodeViews before insertion while ECharts is warm.
+  // Their staging width must come from the mounted editor, not detached DOM.
+  const value = await markdown(page);
+  await setMarkdown(page, 'Replacement');
+  await setMarkdown(page, value);
+  await expect(nativeBlock.locator('.cherry-echarts-wrapper svg')).toBeVisible();
+  expect((await nativeBlock.locator('.cherry-echarts-wrapper svg').boundingBox())!.width).toBeGreaterThan(100);
 });
 
 test('table chart nested in Cherry columns edits through the owned block source', async ({ page }) => {

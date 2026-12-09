@@ -30,7 +30,10 @@ export function isNativeInputCommit(input: HTMLElement) {
 }
 
 export function commitNativeInput<T>(input: HTMLElement, commit: () => T): T {
-  const state = nativeInputs.get(input) ?? { modelValue: nativeInputValue(input), committing: false };
+  const state = nativeInputs.get(input) ?? {
+    modelValue: nativeInputValue(input),
+    committing: false,
+  };
   nativeInputs.set(input, state);
   const previous = state.committing;
   state.committing = true;
@@ -66,15 +69,21 @@ export function selectSourceOwner(view: EditorView, position: number | undefined
   view.dispatch(closeHistory(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position))));
 }
 
-export function createNodeAction(label: string, title: string, action: () => void, readonly = false) {
+export function createNodeAction(
+  label: string,
+  title: string,
+  action: () => void,
+  readonly: boolean,
+  signal: AbortSignal,
+) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = label;
   button.title = title;
   button.setAttribute('aria-label', title);
   button.hidden = readonly;
-  button.addEventListener('mousedown', (event) => event.preventDefault());
-  button.addEventListener('click', action);
+  button.addEventListener('mousedown', (event) => event.preventDefault(), { signal });
+  button.addEventListener('click', action, { signal });
   return button;
 }
 
@@ -85,6 +94,7 @@ export function createEditableLabel(
   readonly: boolean,
   commit: (draft: string) => void,
   historyBoundary: () => void,
+  signal: AbortSignal,
 ) {
   const label = document.createElement('input');
   label.type = 'text';
@@ -95,33 +105,49 @@ export function createEditableLabel(
   label.readOnly = readonly;
   label.spellcheck = false;
   // ProseMirror must not turn native input selection into a NodeSelection.
-  label.addEventListener('pointerdown', (event) => {
-    event.stopImmediatePropagation();
-    if (!readonly && event.button === 0) label.focus();
-  });
-  label.addEventListener('mousedown', (event) => event.stopImmediatePropagation());
+  label.addEventListener(
+    'pointerdown',
+    (event) => {
+      event.stopImmediatePropagation();
+      if (!readonly && event.button === 0) label.focus();
+    },
+    { signal },
+  );
+  label.addEventListener('mousedown', (event) => event.stopImmediatePropagation(), { signal });
   // Keep the native draft/caret while typing; model synchronization records
   // the canonical value, which is reflected when editing ends.
-  label.addEventListener('input', () => {
-    commitNativeInput(label, () => commit(label.value));
-  });
+  label.addEventListener(
+    'input',
+    () => {
+      commitNativeInput(label, () => commit(label.value));
+    },
+    { signal },
+  );
   // Native title controls own a separate editing session. A following body
   // edit or node deletion must not be grouped with the last title keystroke.
   if (!readonly) {
-    label.addEventListener('focus', historyBoundary);
-    label.addEventListener('blur', () => {
-      // Input already committed the draft. Blur reflects the latest model;
-      // replaying a stale draft here could overwrite an external update.
-      label.value = nativeInputs.get(label)!.modelValue;
-      historyBoundary();
-    });
+    label.addEventListener('focus', historyBoundary, { signal });
+    label.addEventListener(
+      'blur',
+      () => {
+        // Input already committed the draft. Blur reflects the latest model;
+        // replaying a stale draft here could overwrite an external update.
+        label.value = nativeInputs.get(label)!.modelValue;
+        historyBoundary();
+      },
+      { signal },
+    );
   }
-  label.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      label.blur();
-    }
-  });
+  label.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        label.blur();
+      }
+    },
+    { signal },
+  );
   return label;
 }
 
