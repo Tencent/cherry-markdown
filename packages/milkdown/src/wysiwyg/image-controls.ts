@@ -1,6 +1,5 @@
 import { NodeSelection, Plugin } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
-import type { CherryMilkdownFileUploadParams } from '../types.js';
 import { isValidScheme } from '../generated/cherry-helpers.js';
 import { imageAltText, imageLayoutState, replaceImageAltText, updateImageLayout } from '../native-layout.js';
 import { cherryWysiwygConfigCtx } from './config.js';
@@ -54,6 +53,7 @@ export const cherryImageControls = $prose((ctx) => {
     view: (view) => {
       if (config.readonly) return {};
       const document = view.dom.ownerDocument;
+      const lifetime = new document.defaultView!.AbortController();
       const host = view.dom.closest('.cherry-milkdown') ?? document.body;
       const frame = document.createElement('div');
       frame.className = 'cherry-previewer-img-size-handler cherry-milkdown-image-frame';
@@ -163,12 +163,12 @@ export const cherryImageControls = $prose((ctx) => {
 
       let activePosition = -1;
       let activeTarget: HTMLImageElement | undefined;
+      let targetLifetime: AbortController | undefined;
       let sourceOpen = false;
       let resize: ResizeSession | undefined;
       let layoutTransitionPending = false;
       let uploadSession = 0;
       let uploadController: AbortController | undefined;
-      let pendingUploadParams: CherryMilkdownFileUploadParams | undefined;
       let targetObserver: ResizeObserver | undefined;
 
       const activeNode = () => (activePosition >= 0 ? view.state.doc.nodeAt(activePosition) : undefined);
@@ -187,11 +187,8 @@ export const cherryImageControls = $prose((ctx) => {
       };
       const releaseTarget = () => {
         layoutTransitionPending = false;
-        if (activeTarget) {
-          activeTarget.removeEventListener('transitionrun', trackTransitionPosition);
-          activeTarget.removeEventListener('transitionend', schedulePlace);
-          activeTarget.removeEventListener('transitioncancel', schedulePlace);
-        }
+        targetLifetime?.abort();
+        targetLifetime = undefined;
         targetObserver?.disconnect();
       };
       const setActiveTarget = (target: HTMLImageElement | undefined) => {
@@ -199,9 +196,10 @@ export const cherryImageControls = $prose((ctx) => {
         releaseTarget();
         activeTarget = target;
         if (!target) return;
-        target.addEventListener('transitionrun', trackTransitionPosition);
-        target.addEventListener('transitionend', schedulePlace);
-        target.addEventListener('transitioncancel', schedulePlace);
+        targetLifetime = new document.defaultView!.AbortController();
+        target.addEventListener('transitionrun', trackTransitionPosition, { signal: targetLifetime.signal });
+        target.addEventListener('transitionend', schedulePlace, { signal: targetLifetime.signal });
+        target.addEventListener('transitioncancel', schedulePlace, { signal: targetLifetime.signal });
         if (typeof ResizeObserver !== 'undefined') {
           targetObserver ??= new ResizeObserver(schedulePlace);
           targetObserver.observe(target);
@@ -306,7 +304,6 @@ export const cherryImageControls = $prose((ctx) => {
         toolbar.hidden = true;
         alt.value = imageAltText(String(node.attrs.alt ?? ''));
         source.value = String(node.attrs.src ?? '');
-        pendingUploadParams = undefined;
         uploadStatus.hidden = true;
         uploadStatus.textContent = '';
         choose.disabled = false;
@@ -323,7 +320,6 @@ export const cherryImageControls = $prose((ctx) => {
         sourceOpen = false;
         form.hidden = true;
         file.value = '';
-        pendingUploadParams = undefined;
         uploadStatus.hidden = true;
         uploadStatus.textContent = '';
         choose.disabled = false;
@@ -357,21 +353,7 @@ export const cherryImageControls = $prose((ctx) => {
           source.focus();
           return;
         }
-        let nextAlt = replaceImageAltText(String(node.attrs.alt ?? ''), alt.value);
-        if (pendingUploadParams?.width !== undefined || pendingUploadParams?.height !== undefined) {
-          nextAlt = updateImageLayout(nextAlt, {
-            width: pendingUploadParams.width ?? 'auto',
-            height: pendingUploadParams.height ?? 'auto',
-          });
-        }
-        const uploadDecorations = [
-          ['border', pendingUploadParams?.isBorder],
-          ['shadow', pendingUploadParams?.isShadow],
-          ['radius', pendingUploadParams?.isRadius],
-        ] as const;
-        uploadDecorations.forEach(([type, enabled]) => {
-          if (enabled && !imageLayoutState(nextAlt)[type]) nextAlt = updateImageLayout(nextAlt, { type });
-        });
+        const nextAlt = replaceImageAltText(String(node.attrs.alt ?? ''), alt.value);
         const transaction = view.state.tr.setNodeMarkup(activePosition, undefined, {
           ...node.attrs,
           alt: nextAlt,
@@ -382,52 +364,43 @@ export const cherryImageControls = $prose((ctx) => {
       };
       const onCancel = () => closeSource();
       const chooseImage = () => file.click();
-      const onFileChange = () => {
+      const onFileChange = async () => {
         const selected = file.files?.[0];
         file.value = '';
         if (!selected || !config.fileUpload || !sourceOpen) return;
         uploadSession += 1;
         uploadController?.abort();
-        uploadController = new AbortController();
-        const controller = uploadController;
+        const controller = new document.defaultView!.AbortController();
+        uploadController = controller;
         const session = uploadSession;
         const position = activePosition;
+        const current = () =>
+          !controller.signal.aborted &&
+          !lifetime.signal.aborted &&
+          sourceOpen &&
+          session === uploadSession &&
+          position === activePosition;
         choose.disabled = true;
         save.disabled = true;
         uploadStatus.hidden = false;
         uploadStatus.textContent = `正在上传 ${selected.name}`;
-        let settled = false;
-        const finish = (url: string, params: CherryMilkdownFileUploadParams = {}) => {
-          if (settled) return;
-          if (!validImageSource(url.trim())) {
-            fail();
-            return;
-          }
-          settled = true;
-          if (!sourceOpen || session !== uploadSession || position !== activePosition) return;
-          const node = activeNode();
-          if (node?.type.name !== 'image') return;
-          source.value = url.trim();
-          if (!alt.value.trim()) alt.value = params.name ?? selected.name.replace(/\.[^.]+$/, '');
-          pendingUploadParams = params;
-          uploadController = undefined;
-          choose.disabled = false;
-          save.disabled = false;
-          uploadStatus.textContent = '图片上传完成，保存后生效。';
-        };
-        const fail = () => {
-          if (settled) return;
-          settled = true;
-          if (!sourceOpen || session !== uploadSession || position !== activePosition) return;
-          choose.disabled = false;
-          save.disabled = false;
-          uploadController = undefined;
-          uploadStatus.textContent = '图片上传失败，请重试。';
-        };
         try {
-          void Promise.resolve(config.fileUpload(selected, finish, { signal: controller.signal })).catch(fail);
+          const url = await config.fileUpload(selected, { signal: controller.signal });
+          if (!current()) return;
+          if (typeof url !== 'string' || !validImageSource(url.trim()))
+            throw new TypeError('Expected a valid image URL.');
+          if (activeNode()?.type.name !== 'image') return;
+          source.value = url.trim();
+          if (!alt.value.trim()) alt.value = selected.name.replace(/\.[^.]+$/, '');
+          uploadStatus.textContent = '图片上传完成，保存后生效。';
         } catch {
-          fail();
+          if (current()) uploadStatus.textContent = '图片上传失败，请重试。';
+        } finally {
+          if (uploadController === controller) {
+            uploadController = undefined;
+            choose.disabled = false;
+            save.disabled = false;
+          }
         }
       };
       const beginResize = (event: PointerEvent) => {
@@ -496,45 +469,37 @@ export const cherryImageControls = $prose((ctx) => {
         schedulePlace();
       };
 
-      toolbar.addEventListener('pointerdown', preserveContextSelection);
-      actions.forEach(({ button }) => button.addEventListener('click', onAction));
-      frame.addEventListener('pointerdown', beginResize);
-      document.addEventListener('pointermove', moveResize, true);
-      document.addEventListener('pointerup', finishResize, true);
-      document.addEventListener('pointerdown', onOutside, true);
-      document.addEventListener('keydown', onKeyDown, true);
+      toolbar.addEventListener('pointerdown', preserveContextSelection, { signal: lifetime.signal });
+      actions.forEach(({ button }) => button.addEventListener('click', onAction, { signal: lifetime.signal }));
+      frame.addEventListener('pointerdown', beginResize, { signal: lifetime.signal });
+      document.addEventListener('pointermove', moveResize, { capture: true, signal: lifetime.signal });
+      document.addEventListener('pointerup', finishResize, { capture: true, signal: lifetime.signal });
+      document.addEventListener('pointerdown', onOutside, { capture: true, signal: lifetime.signal });
+      document.addEventListener('keydown', onKeyDown, { capture: true, signal: lifetime.signal });
       const releaseLayout = watchContextLayout(host, {
         controls: [frame, toolbar, form],
         anchor: () => (activeTarget?.isConnected ? activeTarget.getBoundingClientRect() : undefined),
         scroll: onViewportChange,
         layout: place,
       });
-      form.addEventListener('submit', onSubmit);
-      cancel.addEventListener('click', onCancel);
-      choose.addEventListener('click', chooseImage);
-      file.addEventListener('change', onFileChange);
+      form.addEventListener('submit', onSubmit, { signal: lifetime.signal });
+      cancel.addEventListener('click', onCancel, { signal: lifetime.signal });
+      choose.addEventListener('click', chooseImage, { signal: lifetime.signal });
+      file.addEventListener('change', onFileChange, { signal: lifetime.signal });
 
       return {
         update,
         destroy: () => {
-          actions.forEach(({ button }) => button.removeEventListener('click', onAction));
+          lifetime.abort();
           uploadSession += 1;
           uploadController?.abort();
           uploadController = undefined;
           placementFrame.cancel();
           releaseTarget();
           targetObserver?.disconnect();
-          toolbar.removeEventListener('pointerdown', preserveContextSelection);
-          frame.removeEventListener('pointerdown', beginResize);
-          document.removeEventListener('pointermove', moveResize, true);
-          document.removeEventListener('pointerup', finishResize, true);
-          document.removeEventListener('pointerdown', onOutside, true);
-          document.removeEventListener('keydown', onKeyDown, true);
+
           releaseLayout();
-          form.removeEventListener('submit', onSubmit);
-          cancel.removeEventListener('click', onCancel);
-          choose.removeEventListener('click', chooseImage);
-          file.removeEventListener('change', onFileChange);
+
           frame.remove();
           toolbar.remove();
           form.remove();

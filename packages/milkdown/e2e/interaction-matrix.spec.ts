@@ -1,7 +1,7 @@
 import { expect, markdown, setMarkdown, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'true');
 });
@@ -310,7 +310,7 @@ test('Milkdown interaction cannot restyle a native Cherry sibling', async ({ pag
     const native = document.createElement('div');
     native.dataset.isolationOracle = '';
     native.className = 'cherry cherry-markdown';
-    native.innerHTML = window.milkdownEditor!.engine.makeHtml(window.milkdownEditor!.getMarkdown());
+    native.innerHTML = window.renderNativeMarkdown(window.milkdownEditor!.getMarkdown());
     document.body.append(native);
     const read = () => {
       const heading = native.querySelector('h1')!;

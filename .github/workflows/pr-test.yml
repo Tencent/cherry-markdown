@@ -86,8 +86,8 @@ jobs:
               - 'examples/**'
               - '.github/workflows/pr-test.yml'
             full:
-              - 'packages/milkdown/src/{index,editor,shadow-host,document-update,markdown-*,composition-gate,types,options,option-contract,native-layout}.ts'
-              - 'packages/milkdown/src/wysiwyg/{index,editor-dom,native-selection,config,contextual-ui,render-lifecycle,node-view-utils,clipboard,plugin,transform,syntax-policy,input-rule-utils}.ts'
+              - 'packages/milkdown/src/{index,editor,shadow-host,document-*,markdown-*,composition-gate,types,options,option-contract,native-layout}.ts'
+              - 'packages/milkdown/src/wysiwyg/{index,editor-dom,native-selection,config,contextual-ui,render-lifecycle,node-view-utils,clipboard,plugin,transform*,markdown-*,syntax-policy,input-rule-utils}.ts'
               - 'packages/milkdown/src/wysiwyg/nodes/node-schemas.ts'
               - 'packages/milkdown/scripts/**'
               - 'packages/milkdown/src/generated/**'
@@ -109,7 +109,7 @@ jobs:
           cache: true
       - name: Build shared runtime and demo once
         if: steps.changes.outputs.milkdown == 'true'
-        run: vp run -F @cherry-markdown/milkdown build:demo
+        run: vp run -F @cherry-markdown/milkdown build:test
       - name: Milkdown unit and public entry tests
         if: steps.changes.outputs.milkdown == 'true'
         run: vp run -F @cherry-markdown/milkdown test:prepared

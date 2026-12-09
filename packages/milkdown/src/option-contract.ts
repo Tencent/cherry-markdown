@@ -62,7 +62,7 @@ export const OPTION_CONTRACT = {
   fileUpload: {
     default: '无',
     scope: '图片表单上传和地址回填',
-    dependencies: '函数；业务负责网络和存储，使用 AbortSignal 取消；用户保存后写入 Markdown',
+    dependencies: '函数 fileUpload(file, { signal }) => Promise<string>；业务负责上传并返回 URL；用户保存后写入 Markdown',
   },
   mathlive: {
     default: 'MathLive 默认行为',
@@ -73,11 +73,6 @@ export const OPTION_CONTRACT = {
     default: '空注册表',
     scope: '围栏语言及表格图表预览',
     dependencies: '值必须为函数；内置 Mermaid 懒加载对应 peer',
-  },
-  plugins: {
-    default: '空数组',
-    scope: '追加 Milkdown 插件',
-    dependencies: '插件函数数组，按传入顺序注册；替换 schema、NodeView、快捷键需由接入方评估组合行为',
   },
   engine: {
     default: '默认 Cherry Engine',

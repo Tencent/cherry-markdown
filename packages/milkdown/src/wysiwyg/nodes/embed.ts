@@ -339,7 +339,6 @@ function createEmbedView(
         mountStaging(staging);
         return renderer({
           container,
-          engine: config.engine,
           syntax: diagramType,
           source,
           signal: revision.signal,
@@ -428,8 +427,7 @@ function createEmbedView(
             if (!descriptor) throw new TypeError('Invalid Cherry table-chart descriptor.');
             const result = await renderer({
               container: mount,
-              engine: config.engine,
-              source: tableChartDescriptorSource(descriptor),
+                  source: tableChartDescriptorSource(descriptor),
               syntax: descriptor.type,
               signal: revision.signal,
               onError: createRenderErrorReporter(revision.signal, (error) => config.onError?.(error, 'render')),

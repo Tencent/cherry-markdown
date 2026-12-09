@@ -1,8 +1,6 @@
-import { test, expect, markdown, setMarkdown } from './fixtures';
+import { openEditor, test, expect, markdown, setMarkdown } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await page.route('https://example.com/**', (route) =>
     route.fulfill({
       contentType: 'image/svg+xml',
@@ -12,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Cherry syntax typed in inline code stays literal and undoable', async ({ page }) => {
-  await setMarkdown(page, '`!!red literal!`');
+  await openEditor(page, '`!!red literal!`');
   await page.locator('.ProseMirror code').click();
   await page.locator('.ProseMirror code').evaluate((element) => {
     element.ownerDocument.getSelection()?.collapse(element.firstChild, element.textContent?.length ?? 0);
@@ -26,20 +24,25 @@ test('Cherry syntax typed in inline code stays literal and undoable', async ({ p
   await expect(page.locator('.ProseMirror code')).toHaveText('!!red literal!');
 });
 
-test('double-clicking a code word replaces that word and remains undoable inside Shadow DOM', { tag: '@smoke' }, async ({ page }) => {
-  const original = '```typescript\nconst answer = 42;\n```';
-  await setMarkdown(page, original);
-  const code = page.locator('.cherry-milkdown-code-block__content');
-  await code.locator('.token.keyword').dblclick();
-  await page.keyboard.type('let');
-  await expect(code).toHaveText('let answer = 42;');
-  await expect.poll(() => markdown(page)).toContain('let answer = 42;');
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(code).toHaveText('const answer = 42;');
-  await expect.poll(() => markdown(page)).toBe(original);
-});
+test(
+  'double-clicking a code word replaces that word and remains undoable inside Shadow DOM',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const original = '```typescript\nconst answer = 42;\n```';
+    await openEditor(page, original);
+    const code = page.locator('.cherry-milkdown-code-block__content');
+    await code.locator('.token.keyword').dblclick();
+    await page.keyboard.type('let');
+    await expect(code).toHaveText('let answer = 42;');
+    await expect.poll(() => markdown(page)).toContain('let answer = 42;');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(code).toHaveText('const answer = 42;');
+    await expect.poll(() => markdown(page)).toBe(original);
+  },
+);
 
 test('a space after literal backticks cannot convert the following effect text into code', async ({ page }) => {
+  await openEditor(page);
   const manual = await markdown(page);
   const original = manual.replace(
     '**效果**\n\n> 野火烧不尽，春风吹又生',
@@ -81,35 +84,41 @@ test('a space after literal backticks cannot convert the following effect text i
   await expect.poll(() => markdown(page)).toBe(original);
 });
 
-test('closing code fences allow trailing spaces and tabs without consuming the following paragraph', { tag: '@smoke' }, async ({
-  page,
-}) => {
-  const original = '```markdown\n> Example\n``` \t\n\n**效果校验**\n\n> Following quote';
-  await setMarkdown(page, original);
-  await expect(page.locator('.cherry-milkdown-code-block__content')).toHaveText('> Example');
-  await expect(page.locator('.ProseMirror > p strong')).toHaveText('效果校验');
-  expect(await markdown(page)).toBe(original);
-});
+test(
+  'closing code fences allow trailing spaces and tabs without consuming the following paragraph',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const original = '```markdown\n> Example\n``` \t\n\n**效果校验**\n\n> Following quote';
+    await openEditor(page, original);
+    await expect(page.locator('.cherry-milkdown-code-block__content')).toHaveText('> Example');
+    await expect(page.locator('.ProseMirror > p strong')).toHaveText('效果校验');
+    expect(await markdown(page)).toBe(original);
+  },
+);
 
-test('image URLs, titles and Cherry decoration survive import and source editing', { tag: '@smoke' }, async ({ page }) => {
-  const value = `![photo#border](<https://example.com/a)b.png> 'A "quote"')`;
-  await setMarkdown(page, value);
-  const image = page.locator('.ProseMirror img[src]');
-  await expect(image).toHaveAttribute('src', 'https://example.com/a%29b.png');
-  await expect(image).toHaveAttribute('title', 'A "quote"');
-  await expect(image).toHaveClass(/cherry-img-deco-border/);
-  expect(await markdown(page)).toBe(value);
-  await image.click();
-  await page.getByRole('button', { name: '编辑图片' }).click();
-  const form = page.locator('.cherry-milkdown-image-source');
-  await form.locator('input[name="source"]').fill('https://example.com/new)image.png');
-  await form.getByRole('button', { name: '保存', exact: true }).click();
-  await expect(image).toHaveAttribute('src', 'https://example.com/new%29image.png');
-  await expect(image).toHaveClass(/cherry-img-deco-border/);
-});
+test(
+  'image URLs, titles and Cherry decoration survive import and source editing',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const value = `![photo#border](<https://example.com/a)b.png> 'A "quote"')`;
+    await openEditor(page, value);
+    const image = page.locator('.ProseMirror img[src]');
+    await expect(image).toHaveAttribute('src', 'https://example.com/a%29b.png');
+    await expect(image).toHaveAttribute('title', 'A "quote"');
+    await expect(image).toHaveClass(/cherry-img-deco-border/);
+    expect(await markdown(page)).toBe(value);
+    await image.click();
+    await page.getByRole('button', { name: '编辑图片' }).click();
+    const form = page.locator('.cherry-milkdown-image-source');
+    await form.locator('input[name="source"]').fill('https://example.com/new)image.png');
+    await form.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(image).toHaveAttribute('src', 'https://example.com/new%29image.png');
+    await expect(image).toHaveClass(/cherry-img-deco-border/);
+  },
+);
 
 test('typing an image creates an undoable node without consuming surrounding text', async ({ page }) => {
-  await setMarkdown(page, 'Before **image**\n\nInsert image\n\nAfter **image**');
+  await openEditor(page, 'Before **image**\n\nInsert image\n\nAfter **image**');
   const paragraph = page.locator('.ProseMirror > p').nth(1);
   expect(await paragraph.evaluate((element) => getComputedStyle(element).whiteSpace)).toMatch(
     /^(pre-wrap|break-spaces)$/,
@@ -135,7 +144,7 @@ test('typing an image creates an undoable node without consuming surrounding tex
 
 test('image source validation preserves the document and accepts a corrected address', async ({ page }) => {
   const original = '![photo#120px](https://example.com/photo.png)';
-  await setMarkdown(page, original);
+  await openEditor(page, original);
   await page.locator('.ProseMirror img[src]').click();
   await page.getByRole('button', { name: '编辑图片', exact: true }).click();
   const form = page.getByRole('dialog', { name: '编辑图片', exact: true });
@@ -163,7 +172,7 @@ test('image source validation preserves the document and accepts a corrected add
 });
 
 test('editing and unlinking a formatted link always affect the whole link', { tag: '@smoke' }, async ({ page }) => {
-  await setMarkdown(page, '[one **two** three](https://example.com){target=_blank}');
+  await openEditor(page, '[one **two** three](https://example.com){target=_blank}');
   await page
     .locator('.ProseMirror a')
     .last()
@@ -185,6 +194,7 @@ test('editing and unlinking a formatted link always affect the whole link', { ta
 });
 
 test('heading anchor navigation retains its pointer target after editing near the document end', async ({ page }) => {
+  await openEditor(page);
   const manual = await markdown(page);
   const headings = Array.from(
     { length: 6 },
@@ -202,6 +212,7 @@ test('heading anchor navigation retains its pointer target after editing near th
 });
 
 test('GFM alert bodies remain editable and typed markers keep literal Markdown boundaries', async ({ page }) => {
+  await openEditor(page);
   const manual = await markdown(page);
   const marker = '\n## 注释/说明';
   const fixture = manual.replace(
@@ -241,7 +252,7 @@ test('GFM alert bodies remain editable and typed markers keep literal Markdown b
 
 for (const syntax of ['![photo](https://example.com/photo.png)', '$x+1$']) {
   test(`typing ${syntax} inside inline code keeps literal syntax`, async ({ page }) => {
-    await setMarkdown(page, '`literal text`');
+    await openEditor(page, '`literal text`');
     const code = page.locator('.ProseMirror code');
     await code.click({ position: { x: 18, y: 10 } });
     await page.keyboard.type(syntax, { delay: 20 });
@@ -254,7 +265,7 @@ for (const syntax of ['![photo](https://example.com/photo.png)', '$x+1$']) {
 }
 
 test('a block math trigger before existing paragraph text cannot consume that content', async ({ page }) => {
-  await setMarkdown(page, 'Start\n**效果校验**\n\nAfter formula');
+  await openEditor(page, 'Start\n**效果校验**\n\nAfter formula');
   const paragraph = page.locator('.ProseMirror > p').first();
   await paragraph.click({ position: { x: 3, y: 8 } });
   await page.keyboard.type('$$ ', { delay: 30 });

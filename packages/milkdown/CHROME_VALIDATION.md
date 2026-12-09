@@ -7,7 +7,7 @@
 在仓库根目录执行，需要先安装 Google Chrome 和仓库依赖：
 
 ```sh
-vp run -F @cherry-markdown/milkdown build:demo
+vp run -F @cherry-markdown/milkdown build:test
 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --workers=1 --retries=0 --reporter=html,line
 ```
 
@@ -47,7 +47,7 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 
 ```sh
 vp run -F @cherry-markdown/milkdown test
-vp run -F @cherry-markdown/milkdown build:demo
+vp run -F @cherry-markdown/milkdown build:test
 MILKDOWN_CHROME=1 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:smoke
 ```
 

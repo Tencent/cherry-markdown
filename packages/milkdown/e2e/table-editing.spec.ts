@@ -1,7 +1,7 @@
 import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html?value=');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
 });
 

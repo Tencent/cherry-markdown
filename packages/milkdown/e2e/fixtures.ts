@@ -8,11 +8,27 @@ export const beijingMap = {
       properties: { name: '北京市' },
       geometry: {
         type: 'Polygon',
-        coordinates: [[[116, 39], [117, 39], [117, 40], [116, 40], [116, 39]]],
+        coordinates: [
+          [
+            [116, 39],
+            [117, 39],
+            [117, 40],
+            [116, 40],
+            [116, 39],
+          ],
+        ],
       },
     },
   ],
 };
+
+/** Create one isolated editor with its authored initial value through the public entry. */
+export async function openEditor(page: Page, value?: string, query = '') {
+  const params = new URLSearchParams(query);
+  if (value !== undefined) params.set('value', value);
+  await page.goto(`/test.html?${params}`);
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+}
 
 export async function markdown(page: Page) {
   return page.evaluate(() => window.milkdownEditor!.getMarkdown());
@@ -44,9 +60,8 @@ export const test = base.extend<{ runtimeErrors: string[] }>({
     async ({ page, browser }, use, info) => {
       const errors: string[] = [];
       // The manual contains live map URLs. Serve a fixed map so unrelated editing tests can run offline.
-      await page.route(
-        /^https:\/\/geo\.datav\.aliyun\.com\/areas_v3\/bound\/(?:100000|110000)_full\.json$/,
-        (route) => route.fulfill({ json: beijingMap }),
+      await page.route(/^https:\/\/geo\.datav\.aliyun\.com\/areas_v3\/bound\/(?:100000|110000)_full\.json$/, (route) =>
+        route.fulfill({ json: beijingMap }),
       );
       page.on('pageerror', (error) => errors.push(String(error)));
       page.on('console', (message) => {

@@ -1,7 +1,7 @@
 import { beijingMap, test, expect, markdown, replaceTableCell, setMarkdown } from './fixtures';
 import { cherryCompatibilityCases } from '../test/fixtures/compatibility';
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor), undefined, { timeout: 30_000 });
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'true');
 });
@@ -12,7 +12,7 @@ test('standalone editor boots without Cherry editor, Previewer or top toolbar', 
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.reload();
+  await page.goto('/');
   await expect(page.locator('.ProseMirror')).toHaveCount(1);
   await expect(page.locator('h1').filter({ hasText: 'Cherry Markdown' })).toBeVisible();
   await expect(page.locator('.cm-editor:visible,.cherry-toolbar:visible')).toHaveCount(0);
@@ -649,7 +649,7 @@ for (const directive of [
         .querySelector('[data-cherry-milkdown]')!
         .shadowRoot!.querySelector(`.cherry-embed__preview ${selector}`);
       const oracle = document.createElement('div');
-      oracle.innerHTML = window.milkdownEditor!.engine.makeHtml(markdown);
+      oracle.innerHTML = window.renderNativeMarkdown(markdown);
       const expected = oracle.querySelector(selector);
       const signature = (root: Element | null) =>
         root
@@ -1106,14 +1106,14 @@ test('table column guide responds to pure hover and can insert and undo in the f
 });
 
 test('native heading computed styles match without copying styles', async ({ page }) => {
-  await page.goto('/?native-preview');
+  await page.goto('/test.html?native-preview');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, '# Heading\n\n- [ ] Task');
   const result = await page.evaluate(() => {
     const editor = window.milkdownEditor!;
     const native = document.createElement('div');
     native.className = 'cherry-markdown';
-    native.innerHTML = editor.engine.makeHtml(editor.getMarkdown());
+    native.innerHTML = window.renderNativeMarkdown(editor.getMarkdown());
     const shell = document.createElement('div');
     shell.className = document
       .querySelector('[data-cherry-milkdown]')!
@@ -1135,9 +1135,27 @@ test('native heading computed styles match without copying styles', async ({ pag
   expect(result.actual).toEqual(result.expected);
 });
 
-test('destroy removes the owned editor and controls', async ({ page }) => {
+test('destroy removes the owned editor and controls', { tag: '@smoke' }, async ({ page }) => {
+  const manual = await markdown(page);
+  await setMarkdown(page, `---\ntitle: Retained\n---\n\n${manual}`);
+  const retainedInput = await page.locator('input[name="text"]').elementHandle();
+  const retainedToggle = await page.locator('.cherry-source-node--cherry_frontmatter button').elementHandle();
   await page.evaluate(() => window.milkdownEditor!.destroy());
   await expect(page.locator('.ProseMirror,.cherry-milkdown')).toHaveCount(0);
+  expect(await retainedInput!.evaluate((input) => {
+    const error = input.closest('form')!.querySelector<HTMLElement>('.cherry-milkdown-link-editor__error')!;
+    error.hidden = false;
+    error.textContent = 'Retired validation';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return { hidden: error.hidden, text: error.textContent };
+  })).toEqual({ hidden: false, text: 'Retired validation' });
+  expect(await retainedToggle!.evaluate((toggle) => {
+    const source = toggle.closest('section')!.querySelector('code')!;
+    const before = source.hidden;
+    (toggle as HTMLButtonElement).click();
+    return source.hidden === before;
+  })).toBe(true);
+  await page.evaluate(() => window.milkdownEditor!.destroy());
 });
 
 test('columns use every grid column for content, never for editing chrome', async ({ page }) => {

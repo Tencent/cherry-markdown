@@ -25,7 +25,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   webServer: {
-    command: `${demoIsPrebuilt ? '' : `vp run -F @cherry-markdown/milkdown build:demo && `}vp preview --config packages/milkdown/vite.demo.config.mjs --host 127.0.0.1 --port ${port}`,
+    command: `${demoIsPrebuilt ? '' : `vp run -F @cherry-markdown/milkdown build:test && `}vp preview --config packages/milkdown/vite.demo.config.mjs --host 127.0.0.1 --port ${port}`,
     cwd: workspaceRoot,
     url: `http://127.0.0.1:${port}/index.html`,
     reuseExistingServer: !process.env.CI,

@@ -63,5 +63,3 @@ export function createEChartsRenderers(options: EChartsRendererOptions = {}): {
     },
   };
 }
-
-export const { echarts, tableChart } = createEChartsRenderers();

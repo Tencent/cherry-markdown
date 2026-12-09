@@ -30,7 +30,7 @@ const cases = [
 
 for (const item of cases) {
   test(`native layout and focus stability: ${item.name}`, async ({ page }, info) => {
-    await page.goto('/?native-preview');
+    await page.goto('/test.html?native-preview');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     await page.evaluate(({ markdown }) => window.milkdownEditor!.setMarkdown(markdown), item);
     const actual = page
@@ -57,7 +57,7 @@ for (const item of cases) {
       // scrollable editor with a wider, non-scrollable fixture.
       oracle.style.boxSizing = 'border-box';
       oracle.style.width = `${actualPreview.getBoundingClientRect().width}px`;
-      oracle.innerHTML = window.milkdownEditor!.engine.makeHtml(markdown);
+      oracle.innerHTML = window.renderNativeMarkdown(markdown);
       const shell = document.createElement('div');
       const actualShell = actualPreview.closest<HTMLElement>('.cherry')!;
       for (const attribute of actualShell.attributes) shell.setAttribute(attribute.name, attribute.value);
@@ -160,7 +160,7 @@ for (const item of cases) {
       await page.keyboard.type(' edited');
       expect(await page.evaluate(() => window.milkdownEditor!.getMarkdown())).toContain(' edited');
       await page.evaluate(() => {
-        document.querySelector('[data-native-oracle]')!.innerHTML = window.milkdownEditor!.engine.makeHtml(
+        document.querySelector('[data-native-oracle]')!.innerHTML = window.renderNativeMarkdown(
           window.milkdownEditor!.getMarkdown(),
         );
       });

@@ -47,17 +47,16 @@ See [configuration scope](./CONFIGURATION.md) for defaults, dependencies and sup
 - `bubble` enables the selection Bubble (default `true`), with bold, italic, underline, strikethrough, inline code, highlight, and links.
 - `readonly` creates a read-only surface.
 - `theme` selects a Cherry theme and defaults to `default`; `dark`, `abyss`, `green`, `red`, `gray`, `violet`, and `blue` are supported.
-- `plugins` adds Milkdown plugins.
 - `renderers` registers optional renderers by fenced-code language. Matching fences automatically gain source expansion and live updates; `tableChart` is reserved for table-chart previews.
 - When formulas are enabled, import `mathlive/fonts.css` in the application. The base stylesheet does not require the optional MathLive peer.
-- `plugins` are applied alongside the built-in Milkdown plugins. Plugins that replace schemas, keymaps, or NodeViews may conflict; compatibility with arbitrary third-party plugins is not guaranteed.
-- `fileUpload` optionally uploads a selected image. The returned URL and image attributes are written only after the user confirms Save.
+- `fileUpload` optionally uploads a selected image. Resolve a URL from the returned Promise; Markdown changes only after the user confirms Save.
 
 Panel titles normalize whitespace according to their directive grammar. Detail item titles trim outside whitespace and retain the previous title when cleared. New items start with `新项目`; edit their title and body directly, and use the delete-item button to remove them. Native input drafts keep their caret while typing; Enter or blur ends the title edit.
 
 ```ts
-import { echarts, tableChart } from '@cherry-markdown/milkdown/echarts';
-await cherryMilkdown({ root: '#markdown', value: markdown, renderers: { echarts, tableChart } });
+import { createEChartsRenderers } from '@cherry-markdown/milkdown/echarts';
+const renderers = createEChartsRenderers();
+await cherryMilkdown({ root: '#markdown', value: markdown, renderers });
 ```
 
 Use `createEChartsRenderers({ transformOption })` to adjust ECharts previews for both fences and table charts. The synchronous callback receives a copy of the generated option and a context with `kind`, `type`, and `source`. Mutate the copy or return a complete option. For a data-only override, assign `series.data` or `dataset.source` on the relevant entries. Markdown stays intact, full redraws run the callback on fresh options, and theme changes preserve the resulting data.
@@ -80,8 +79,9 @@ await cherryMilkdown({
 await cherryMilkdown({
   root: '#markdown',
   value: markdown,
-  fileUpload(file, done, { signal }) {
-    upload(file, { signal }).then(({ url }) => done(url, { name: file.name, width: '100%' }));
+  async fileUpload(file, { signal }) {
+    const { url } = await upload(file, { signal });
+    return url;
   },
 });
 ```
@@ -118,3 +118,5 @@ Run the demo with `vp run -F @cherry-markdown/milkdown dev:demo`. The demo build
 Cherry Engine owns table-chart recognition, option parsing and column padding; Milkdown retains live cell editing, selection and undo. Prefer standard JSON such as `:line:{"title":"Trend"}`, without trailing commas. Cherry's deprecated legacy format, such as `:line:{title: My Chart}`, remains supported with upstream warnings. Table options no longer use a separate JSON5 dialect; invalid standard JSON follows Cherry's fallback and diagnostics. Fenced ECharts code still uses Cherry's data-only JSON5 parser and never executes JavaScript.
 
 Cell splitting and escaping follow Cherry: escape a cell pipe as `\|` rather than relying on backticks around a bare pipe. Full parsing runs after debounce and only for the current table; unchanged table nodes and header recognition use caches. Earlier edits retain unrelated chart mounts. Complete Engine parsing costs more than a lightweight splitter, so cold rendering of large tables is not promised to match the former adapter. See [ARCHITECTURE.md](./ARCHITECTURE.md#table-chart-parsing) for compatibility and performance verification.
+
+The public entries expose only `cherryMilkdown` and optional `createEChartsRenderers`. Instances provide `getMarkdown`, `setMarkdown`, `setTheme`, `focus` and `destroy`. Creation options are snapshotted; schema/plugins, raw Editor/View/Engine objects and internal DOM classes are not extension APIs. Use CSS variables, `::part`, renderers and upload callbacks for customization.

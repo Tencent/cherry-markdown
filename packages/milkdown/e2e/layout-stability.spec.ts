@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
 async function prepare(page: Page, value: string) {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, value);
   await page.locator('#markdown').evaluate((element) => {
@@ -208,7 +208,7 @@ for (const kind of ['链接', '图片'] as const) {
 }
 
 test('heading navigation does not pull the viewport back after the user scrolls away', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const source = `${(await markdown(page)).trimEnd()}\n\n# Navigation destination\n\nNavigation body`;
   await setMarkdown(page, source);
@@ -232,7 +232,7 @@ test('initial heading hash is restored when the editor is mounted', async ({ pag
 });
 
 test('typing after the full manual footer preserves source through undo, redo and reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const source = await markdown(page);
   const editor = page.locator('.ProseMirror');
@@ -254,7 +254,7 @@ test('typing after the full manual footer preserves source through undo, redo an
 });
 
 test('image alignment in the full manual keeps the next quote clear of floats', { tag: '@smoke' }, async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const source = await markdown(page);
   const editor = page.locator('.ProseMirror');
@@ -302,7 +302,7 @@ test('image alignment in the full manual keeps the next quote clear of floats', 
 });
 
 test('single line endings match Cherry while source serialization and literal code stay intact', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const value =
     'First line\n**Second line**\nThird line\n\n`inline code`\n\n```text\nCode line one\nCode line two\n```';
@@ -310,7 +310,7 @@ test('single line endings match Cherry while source serialization and literal co
   const paragraph = page.locator('.ProseMirror > p').first();
   const nativeBreaks = await page.evaluate((value) => {
     const native = document.createElement('div');
-    native.innerHTML = window.milkdownEditor!.engine.makeHtml(value);
+    native.innerHTML = window.renderNativeMarkdown(value);
     return native.querySelector('p')!.querySelectorAll('br').length;
   }, value);
   await expect(paragraph.locator('br')).toHaveCount(nativeBreaks);
@@ -333,7 +333,7 @@ test('single line endings match Cherry while source serialization and literal co
 });
 
 test('full manual images fit their paragraphs and wide tables scroll locally', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const source = await markdown(page);
   const editor = page.locator('.ProseMirror');
@@ -363,7 +363,7 @@ test('full manual images fit their paragraphs and wide tables scroll locally', a
 });
 
 test('block flow clears Mermaid before structural blocks in nested content', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const manual = (await markdown(page)).trimEnd();
   for (const wrap of [(body: string) => body, (body: string) => `::: warning Layout\n${body}\n:::`]) {
@@ -398,7 +398,7 @@ test('a locally scrolled table keeps column insertion, text editing and undo att
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const manual = (await markdown(page)).trimEnd();
   const tableSource =

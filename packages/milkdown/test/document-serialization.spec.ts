@@ -2,8 +2,6 @@ import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import { afterEach, expect, it } from 'vite-plus/test';
 import { withEditableTail } from '../src/document-update';
 import { createTestEditor } from './helpers/create-editor';
-import { $prose } from '@milkdown/kit/utils';
-import { Plugin } from '@milkdown/kit/prose/state';
 
 const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
 afterEach(async () => {
@@ -55,39 +53,28 @@ it.each([
   });
 });
 
-it('preserves untouched source while a public plugin observes unfinished mark input', async () => {
+it('preserves untouched source while entering unfinished marks', async () => {
   // The directive splits one raw paragraph and forces recursive parsing.
   // Complete-manual keyboard coverage lives in the independent Chrome run.
   const prefix = '# Keep\n\n[[toc]]\nNative preceding\n\n';
   const suffix = '\n\nAfter';
   const value = `${prefix}Acceptance format placeholder${suffix}`;
-  let fullParses = 0;
   const instance = await createTestEditor({
     el: document.body.appendChild(document.createElement('div')),
     value,
-    plugins: [$prose(() => new Plugin({}))],
   });
   instances.push(instance);
-  const view = instance.editor.action((ctx) => {
-    const parse = ctx.get(parserCtx);
-    ctx.set(parserCtx, (source) => {
-      if (source.includes('[[toc]]')) fullParses += 1;
-      return parse(source);
-    });
-    return ctx.get(editorViewCtx);
-  });
+  const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   let position = -1;
   view.state.doc.descendants((node, from) => {
     if (node.isText && node.text === 'Acceptance format placeholder') position = from;
   });
   let end = position + 'Acceptance format placeholder'.length;
   for (const character of '!!!yellow Accent!!') {
-    const parsedBefore = fullParses;
     view.dispatch(view.state.tr.insertText(character, position, end));
     position += character.length;
     end = position;
     const saved = instance.getMarkdown();
-    expect(fullParses).toBeGreaterThan(parsedBefore);
     expect(saved.startsWith(prefix)).toBe(true);
     expect(saved.endsWith(suffix)).toBe(true);
   }

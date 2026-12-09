@@ -81,10 +81,22 @@ export function validateOptions(input: CherryMilkdownOptions) {
     )
       invalid('mathlive.virtualKeyboardMode', 'expected auto, manual, onfocus or off');
   }
-  if (
-    options.plugins !== undefined &&
-    (!Array.isArray(options.plugins) || !options.plugins.every((plugin) => typeof plugin === 'function'))
-  )
-    invalid('plugins', 'expected an array of Milkdown plugin functions');
   if (options.renderers !== undefined) functions(configurationObject(options.renderers, 'renderers'), 'renderers');
+}
+
+/** Read creation configuration once; caller mutations cannot reconfigure a live editor. */
+export function readOptions(input: CherryMilkdownOptions): CherryMilkdownOptions {
+  validateOptions(input);
+  return {
+    ...input,
+    engineOptions: input.engineOptions && {
+      ...input.engineOptions,
+      callback: input.engineOptions.callback && { ...input.engineOptions.callback },
+    },
+    mathlive: input.mathlive && {
+      ...input.mathlive,
+      macros: input.mathlive.macros && { ...input.mathlive.macros },
+    },
+    renderers: input.renderers && { ...input.renderers },
+  };
 }

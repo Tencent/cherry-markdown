@@ -71,7 +71,7 @@
 运行 `vp run -F @cherry-markdown/milkdown test:coverage` 检查公开 API、实际构建入口及类型文件，再构建 Demo 并运行完整 Chrome 交互：
 
 ```sh
-vp run -F @cherry-markdown/milkdown build:demo
+vp run -F @cherry-markdown/milkdown build:test
 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --workers=1 --retries=0
 ```
 

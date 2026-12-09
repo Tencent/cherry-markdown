@@ -124,6 +124,7 @@ export const cherryLinkEditor = $prose((ctx) => {
     view: (view) => {
       if (config.readonly) return {};
       const document = view.dom.ownerDocument;
+      const lifetime = new document.defaultView!.AbortController();
       const inspector = createContextBubble(document, 'cherry-milkdown-link-bubble', '链接');
       inspector.setAttribute('aria-keyshortcuts', 'Alt+F10');
       inspector.title = 'Alt+F10 进入链接操作';
@@ -238,7 +239,7 @@ export const cherryLinkEditor = $prose((ctx) => {
       let returnSelection: SelectionBookmark | undefined;
       let uiVisible = false;
       let dismissedSelection: { from: number; to: number } | undefined;
-      let disposed = false;
+
       let copyFeedbackTimer: number | undefined;
 
       const notifyUi = (open: boolean) => {
@@ -425,10 +426,10 @@ export const cherryLinkEditor = $prose((ctx) => {
         if (copyFeedbackTimer !== undefined) window.clearTimeout(copyFeedbackTimer);
         try {
           await copyToClip(href);
-          if (disposed) return;
+          if (lifetime.signal.aborted) return;
           setCopyFeedback('success');
         } catch {
-          if (disposed) return;
+          if (lifetime.signal.aborted) return;
           setCopyFeedback('error');
         }
         copyFeedbackTimer = window.setTimeout(() => {
@@ -515,18 +516,18 @@ export const cherryLinkEditor = $prose((ctx) => {
         hideInspector();
         view.focus();
       };
-      view.dom.addEventListener('cherry-milkdown:edit-link', onEditRequest);
-      view.dom.addEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions);
-      view.dom.addEventListener('pointerdown', onEditorPointer);
-      inspector.addEventListener('pointerdown', preserveSelection);
+      view.dom.addEventListener('cherry-milkdown:edit-link', onEditRequest, { signal: lifetime.signal });
+      view.dom.addEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions, { signal: lifetime.signal });
+      view.dom.addEventListener('pointerdown', onEditorPointer, { signal: lifetime.signal });
+      inspector.addEventListener('pointerdown', preserveSelection, { signal: lifetime.signal });
       const onCopy = () => {
         void copyLink();
       };
-      copy.addEventListener('click', onCopy);
-      edit.addEventListener('click', onEdit);
-      unlink.addEventListener('click', removeLink);
-      inspector.addEventListener('keydown', onInspectorKeyDown);
-      document.addEventListener('pointerdown', onOutsidePointer, true);
+      copy.addEventListener('click', onCopy, { signal: lifetime.signal });
+      edit.addEventListener('click', onEdit, { signal: lifetime.signal });
+      unlink.addEventListener('click', removeLink, { signal: lifetime.signal });
+      inspector.addEventListener('keydown', onInspectorKeyDown, { signal: lifetime.signal });
+      document.addEventListener('pointerdown', onOutsidePointer, { capture: true, signal: lifetime.signal });
       const releaseLayout = watchContextLayout(overlayHost, {
         controls: [inspector, form],
         anchor: () => {
@@ -541,17 +542,25 @@ export const cherryLinkEditor = $prose((ctx) => {
           else if (!inspector.hidden) placeInspector();
         },
       });
-      form.addEventListener('submit', onSubmit);
-      textInput.addEventListener('input', () => {
-        error.hidden = true;
-        error.textContent = '';
-      });
-      hrefInput.addEventListener('input', () => {
-        error.hidden = true;
-        error.textContent = '';
-      });
-      form.addEventListener('keydown', onKeyDown);
-      cancel.addEventListener('click', onCancel);
+      form.addEventListener('submit', onSubmit, { signal: lifetime.signal });
+      textInput.addEventListener(
+        'input',
+        () => {
+          error.hidden = true;
+          error.textContent = '';
+        },
+        { signal: lifetime.signal },
+      );
+      hrefInput.addEventListener(
+        'input',
+        () => {
+          error.hidden = true;
+          error.textContent = '';
+        },
+        { signal: lifetime.signal },
+      );
+      form.addEventListener('keydown', onKeyDown, { signal: lifetime.signal });
+      cancel.addEventListener('click', onCancel, { signal: lifetime.signal });
 
       return {
         update: (_view, previousState) => {
@@ -559,24 +568,15 @@ export const cherryLinkEditor = $prose((ctx) => {
           showForSelection();
         },
         destroy: () => {
-          disposed = true;
+          lifetime.abort();
           if (uiVisible) notifyUi(false);
-          view.dom.removeEventListener('cherry-milkdown:edit-link', onEditRequest);
-          view.dom.removeEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions);
-          view.dom.removeEventListener('pointerdown', onEditorPointer);
-          inspector.removeEventListener('pointerdown', preserveSelection);
-          copy.removeEventListener('click', onCopy);
-          edit.removeEventListener('click', onEdit);
-          unlink.removeEventListener('click', removeLink);
-          inspector.removeEventListener('keydown', onInspectorKeyDown);
+
           if (copyFeedbackTimer !== undefined) window.clearTimeout(copyFeedbackTimer);
-          document.removeEventListener('pointerdown', onOutsidePointer, true);
+
           releaseLayout();
           inspectorFrame.cancel();
           selectionFrame.cancel();
-          form.removeEventListener('submit', onSubmit);
-          form.removeEventListener('keydown', onKeyDown);
-          cancel.removeEventListener('click', onCancel);
+
           inspector.remove();
           form.remove();
         },

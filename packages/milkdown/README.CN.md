@@ -47,19 +47,18 @@ export function Editor() {
 - `bubble`：是否启用文本选区浮层，默认 `true`。提供加粗、斜体、下划线、删除线、行内代码、高亮和链接。
 - `readonly`：只读展示。
 - `theme`：Cherry 主题，默认 `default`；支持 `dark`、`abyss`、`green`、`red`、`gray`、`violet` 和 `blue`。
-- `plugins`：附加 Milkdown 插件。
-- 附加插件与内置 Milkdown 插件共同运行；替换 schema、快捷键或 NodeView 的插件可能产生冲突，当前不保证任意第三方插件组合兼容。
 - `renderers`：按 fenced code 的语言名注册可选渲染器。匹配的代码围栏会自动获得源码展开和热更新能力；`tableChart` 保留给表格图表预览。
 - 使用公式时，请在应用中额外引入 `mathlive/fonts.css`；基础样式不强制依赖可选的 MathLive peer。
-- `fileUpload`：可选的图片文件上传函数。选择文件后仅回填地址和图片属性，用户点击“保存”后才写入 Markdown。
+- `fileUpload`：可选的图片文件上传函数。返回 Promise 中的图片 URL，用户点击“保存”后才写入 Markdown。
 
 光标进入链接时显示“打开链接 / 复制 / 编辑 / 取消链接”操作条，外观跟随 Cherry 主题。按 `Alt+F10` 可将焦点移入链接操作条，再用 Tab 切换操作、Escape 返回编辑器；编辑器中的 Tab 原有行为不变。取消链接保留文字和其他格式，可通过撤销恢复；编辑表单在滚动和调整窗口大小时保留未保存输入。`Ctrl/Cmd+K` 可编辑当前链接或为选中文字添加链接。
 
 面板标题按语法规则规范空白；手风琴项目标题去除首尾空白，清空后保留原标题。新增项目默认命名为“新项目”，可直接修改标题和正文；移除项目请使用“删除项目”按钮。标题输入期间保留原生光标，按 Enter 或移出输入框结束本次标题编辑。
 
 ```ts
-import { echarts, tableChart } from '@cherry-markdown/milkdown/echarts';
-await cherryMilkdown({ root: '#markdown', value: markdown, renderers: { echarts, tableChart } });
+import { createEChartsRenderers } from '@cherry-markdown/milkdown/echarts';
+const renderers = createEChartsRenderers();
+await cherryMilkdown({ root: '#markdown', value: markdown, renderers });
 ```
 
 用 `createEChartsRenderers` 可以同时覆盖代码块和表格图表的预览数据。下面只替换名为 `Sales` 的折线系列数据，标题、坐标轴等配置和 Markdown 都保持原样。
@@ -98,8 +97,9 @@ await cherryMilkdown({
 await cherryMilkdown({
   root: '#markdown',
   value: markdown,
-  fileUpload(file, done, { signal }) {
-    upload(file, { signal }).then(({ url }) => done(url, { name: file.name, width: '100%' }));
+  async fileUpload(file, { signal }) {
+    const { url } = await upload(file, { signal });
+    return url;
   },
 });
 ```
@@ -146,3 +146,5 @@ await cherryMilkdown({
 表格图表由 Cherry Engine 统一识别、解析参数和补齐缺列；Milkdown 继续负责单元格实时编辑、撤销与选区。推荐标准 JSON，例如 `:line:{"title":"趋势"}`；标准 JSON 不支持尾逗号。Cherry 的旧格式（例如 `:line:{title: 我的图表}`）继续兼容，但会给出上游弃用提示。不再将表格参数作为独立 JSON5 方言解析；非法标准 JSON 遵循 Cherry 的回退与诊断。代码围栏中的 ECharts 配置仍使用 Cherry 的数据型 JSON5 解析器，不执行 JavaScript。
 
 表格分隔与转义以 Cherry 为准，单元格中的竖线应写作 `\|`，不要依赖反引号保护裸竖线。解析只处理当前表格，完整解析在防抖后进行；未变化表格与表头识别使用缓存，修改前面的表格不会重建无关图表。完整 Cherry 解析比轻量拆分更有开销，不能保证大表格的冷渲染与旧适配器同速。兼容性和性能验证见 [ARCHITECTURE.md](./ARCHITECTURE.md#table-chart-parsing)。
+
+公开入口仅提供 `cherryMilkdown` 和可选的 `createEChartsRenderers`。实例只提供 `getMarkdown`、`setMarkdown`、`setTheme`、`focus`、`destroy`。创建配置按快照读取；schema、插件、内部 Editor/View/Engine 及内部 DOM 类名不属于扩展接口。二次开发使用 CSS 变量、`::part`、渲染器和上传函数。

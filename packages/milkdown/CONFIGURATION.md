@@ -32,17 +32,16 @@ const editor = await cherryMilkdown(options);
 | `debounce` | `30` 毫秒 | Markdown 变更通知及节点预览更新调度 | 大于等于零的有限数；不延迟 getMarkdown |
 | `onChange` | 无 | 接收防抖后的 `{ markdown }` | 函数；不因初始 value 通知；setMarkdown 默认通知，emit:false 静默外部写入 |
 | `onError` | 无 | 创建、解析、渲染错误，包括图表变换回调失败 | 函数，第二个参数为 create、parse 或 render；创建失败仍拒绝 Promise |
-| `fileUpload` | 无 | 图片表单上传和地址回填 | 函数；业务负责网络和存储，使用 AbortSignal 取消；用户保存后写入 Markdown |
+| `fileUpload` | 无 | 图片表单上传和地址回填 | 函数 fileUpload(file, { signal }) => Promise<string>；业务负责上传并返回 URL；用户保存后写入 Markdown |
 | `mathlive` | MathLive 默认行为 | 公式节点 | 安装可选 mathlive peer；使用公式时在应用引入 mathlive/fonts.css |
 | `renderers` | 空注册表 | 围栏语言及表格图表预览 | 值必须为函数；内置 Mermaid 懒加载对应 peer |
-| `plugins` | 空数组 | 追加 Milkdown 插件 | 插件函数数组，按传入顺序注册；替换 schema、NodeView、快捷键需由接入方评估组合行为 |
 | `engine` | 默认 Cherry Engine | Cherry 扩展块、HTML 和图片等渲染 | 对象必须提供 makeHtml；可提供 destroyRenderedContent；与 engineOptions 互斥 |
 | `engineOptions` | 空对象，使用 Cherry 默认行为 | 创建默认 Engine 时的渲染钩子 | 只开放下表列出的 callback；高级配置通过业务创建的 engine 注入 |
 <!-- milkdown-options:end -->
 
-`readonly`、`bubble`、`plugins` 等创建选项在挂载时读取。运行时更新使用 `setMarkdown()` 和 `setTheme()`。不支持的主题会抛出错误。
+`readonly`、`bubble` 等创建选项在挂载时读取。运行时更新使用 `setMarkdown()` 和 `setTheme()`。不支持的主题会抛出错误。
 
-设置 `plugins` 后，为保留扩展可能依赖的全文上下文，源码保留会执行完整文档解析校验。长文档接入插件后应使用实际内容复测输入延迟。CSS 变量、`::part` 和 ECharts `transformOption` 可通过各自的公开接口定制。
+配置在创建时读取快照；修改原配置对象不会重新配置现有实例。不接受 `plugins`，实例也不暴露内部 Engine 或 Editor。CSS 变量、`::part` 和 ECharts `transformOption` 是对应功能的公开定制入口。
 
 ## Engine 渲染钩子
 
@@ -59,7 +58,7 @@ const editor = await cherryMilkdown(options);
 | --------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
 | `mathlive.macros`                             | 未覆盖 MathLive 宏 | 字符串到字符串的映射，应用到公式组件                                                          |
 | `mathlive.virtualKeyboardMode`                | `auto`              | `auto` 由 MathLive 决定何时自动打开，`manual` 由用户打开，`onfocus` 聚焦公式即打开，`off` 禁用虚拟键盘并保留实体键盘输入。离开公式编辑时收起。 |
-| `renderers.<language>`                        | 未注册             | 对应语言的代码围栏；接收 container、source、syntax、engine、signal、onError；可返回清理函数            |
+| `renderers.<language>`                        | 未注册             | 对应语言的代码围栏；接收 container、source、syntax、signal、onError；可返回清理函数            |
 | `renderers.tableChart`                        | 未注册             | 表格图表预览；表格仍由 Milkdown 编辑                                                          |
 | `createEChartsRenderers({ transformOption })` | 无变换             | 安装可选 echarts peer；同步修改 option 副本或返回完整 option，context 提供 kind、type、source |
 
@@ -92,4 +91,6 @@ Shadow Root 自动加载正文和编辑态样式。在 root 容器上设置以�
 
 可以在业务接入文档中使用下面这段说明，并链接到当前版本随包发布的 CONFIGURATION.md。
 
-> Milkdown 的配置以 CherryMilkdownOptions 和 CONFIGURATION.md 为准。正文编辑、选区和撤销由 Milkdown 管理，Cherry Engine 提供扩展内容渲染。样式通过公开 CSS 变量和 ::part 定制，图表通过 renderers 和 transformOption 定制。配置错误会返回包含字段路径的 TypeError。自定义 Engine、插件和 renderer 的业务行为由接入方维护。
+> Milkdown 的配置以 CherryMilkdownOptions 和 CONFIGURATION.md 为准。正文编辑、选区和撤销由 Milkdown 管理，Cherry Engine 提供扩展内容渲染。样式通过公开 CSS 变量和 ::part 定制，图表通过 renderers 和 transformOption 定制。配置错误会返回包含字段路径的 TypeError。自定义 Engine 和 renderer 的业务行为由接入方维护。
+
+图片上传只使用 `fileUpload(file, { signal }) => Promise<string>`，返回图片 URL；取消未完成上传时 signal 中止。渲染回调收到 `container`、`source`、`syntax`、`signal`、`onError`，signal 和 onError 始终提供；回调返回 DOM 清理函数时，Milkdown 在替换或销毁时执行它。

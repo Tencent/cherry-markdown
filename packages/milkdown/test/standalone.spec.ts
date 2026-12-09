@@ -3,7 +3,8 @@ import { editorViewCtx } from '@milkdown/kit/core';
 import { redo, undo } from '@milkdown/kit/prose/history';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { supportsTextFormatting } from '../src/wysiwyg/text-bubble';
-import { echarts } from '../src/renderers/echarts';
+import { createEChartsRenderers } from '../src/renderers/echarts';
+const { echarts } = createEChartsRenderers();
 import {
   editorShadow,
   createTestEditor as cherryMilkdown,
@@ -563,7 +564,8 @@ describe('standalone contracts', () => {
         container,
         source: '({ title: (() => { throw new Error("executed") })() })',
         syntax: 'echarts',
-        engine: { makeHtml: () => '' },
+        signal: new window.AbortController().signal,
+        onError: vi.fn(),
       }),
     ).rejects.toThrow();
     expect(container.childElementCount).toBe(0);
@@ -641,11 +643,45 @@ describe('standalone contracts', () => {
     expect(surface?.classList.contains('theme__red')).toBe(true);
   });
 
+  it('retries failed uploads and saves a URL without changing image layout', async () => {
+    const value = '![dog#120px#border](dog.png)';
+    const upload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce('javascript:alert(1)')
+      .mockResolvedValueOnce('uploaded.png');
+    const instance = await create(value, { fileUpload: upload });
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let imagePosition = -1;
+    view.state.doc.descendants((node, position) => {
+      if (node.type.name === 'image') imagePosition = position;
+    });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, imagePosition)));
+    editorShadow().querySelector<HTMLButtonElement>('[aria-label="编辑图片"]')!.click();
+    const form = editorShadow().querySelector<HTMLFormElement>('.cherry-milkdown-image-source')!;
+    const input = form.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['image'], 'dog.png')] });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await vi.waitFor(() => expect(form.textContent).toContain(attempt < 2 ? '图片上传失败' : '图片上传完成'));
+      expect(instance.getMarkdown()).toBe(value);
+      expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+    }
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(instance.getMarkdown()).toBe('![dog#120px#border](uploaded.png)');
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toBe(value);
+  });
+
   it('aborts an in-flight image upload when its editor closes', async () => {
     let uploadSignal: AbortSignal | undefined;
+    let completeUpload: ((url: string) => void) | undefined;
     const instance = await create('![dog](dog.png)', {
-      fileUpload: (_file: File, _done: (url: string) => void, { signal }: { signal: AbortSignal }) => {
+      fileUpload: async (_file: File, { signal }: { signal: AbortSignal }) => {
         uploadSignal = signal;
+        return new Promise<string>((resolve) => {
+          completeUpload = resolve;
+        });
       },
     });
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
@@ -664,6 +700,8 @@ describe('standalone contracts', () => {
       .find((button) => button.textContent === '取消')
       ?.click();
     expect(uploadSignal?.aborted).toBe(true);
+    completeUpload?.('late.png');
+    await Promise.resolve();
     expect(instance.getMarkdown()).toBe('![dog](dog.png)');
   });
 

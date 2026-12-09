@@ -1,7 +1,7 @@
 import { expect, markdown, setMarkdown, test } from './fixtures';
 
 test('typing after the full manual preserves the source before the final paragraph', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const tail = 'Last paragraph after the manual';
   const original = `${(await markdown(page)).trimEnd()}\n\n${tail}`;
@@ -17,7 +17,7 @@ test('typing after the full manual preserves the source before the final paragra
 });
 
 test('a cold Mermaid diagram opens its source on the first click in the full manual', { tag: '@smoke' }, async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const diagram = page.locator('.cherry-embed[data-type="mermaid"]').nth(1);
   const preview = diagram.locator('.cherry-embed__preview');
@@ -50,7 +50,7 @@ test('Cherry media plays in the editor while its Markdown remains intact', { tag
   wav.write('data', 36);
   wav.writeUInt32LE(8000, 40);
   await page.route('**/audit.wav', (route) => route.fulfill({ contentType: 'audio/wav', body: wav }));
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const video = '!video[Clip](/assets/images/demo.mp4){poster=/images/demo-dog.png}';
   const audio = '!audio[Sample](/audit.wav)';
@@ -76,7 +76,7 @@ test('Cherry media plays in the editor while its Markdown remains intact', { tag
 
 for (const kind of ['audio', 'video']) {
   test(`${kind} source controls stay within their media box when the editor opens`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/test.html');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     const media = kind === 'audio'
       ? '!audio[Sample](/audit.wav)'
@@ -117,7 +117,7 @@ for (const fixture of [
   { name: 'Mermaid', selector: '.cherry-embed[data-type="mermaid"]', before: '```mermaid\ngraph LR\n A-->B\n```', after: '```mermaid\ngraph LR\n A-->C\n```', code: 'graph LR\n A-->C', preview: 'svg' },
 ]) {
   test(`external writes refresh a focused ${fixture.name} source owner`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/test.html');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     const manual = (await markdown(page)).trimEnd();
     await setMarkdown(page, `${manual}\n\n${fixture.before}\n\nAfter source node`);
@@ -155,7 +155,7 @@ for (const fixture of [
 
 test('opening a long native source brings its focused editor into view', async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 780 });
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const timeline = `:::timeline Source visibility\n${Array.from({ length: 5 }, (_, index) =>
     `:: [done] 2026-0${index + 1} Item ${index}\nBody ${index}`,
@@ -194,7 +194,7 @@ test('a cold fenced chart keeps the click target below it in place', async ({ pa
     await route.continue();
   });
   try {
-    await page.goto('/');
+    await page.goto('/test.html');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     await page.addStyleTag({
       content: '[data-cherry-milkdown] { --milkdown-chart-height: 180px }',
@@ -224,7 +224,7 @@ test('a cold fenced chart keeps the click target below it in place', async ({ pa
 test('bursts of external writes and redraws keep the latest data and subsequent native editing', async ({
   page,
 }, info) => {
-  await page.goto('/?chart-transform=1');
+  await page.goto('/test.html?chart-transform=1');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const started = Date.now();
   // Mix synchronous bursts with animation frames so both pending and mounted
@@ -271,7 +271,7 @@ test('bursts of external writes and redraws keep the latest data and subsequent 
 });
 
 test('destroy during pending renders removes owned controls and tolerates later global events', { tag: '@smoke' }, async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await page.evaluate(
     async (source) => {
@@ -288,7 +288,7 @@ test('destroy during pending renders removes owned controls and tolerates later 
 });
 
 test('typing a Chrome nonbreaking space in bold text preserves the full manual source', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const manual = await markdown(page);
   const marker = '\n## 注释/说明';
@@ -313,7 +313,7 @@ test('typing a Chrome nonbreaking space in bold text preserves the full manual s
 });
 
 test('pasting a formula in the full manual preserves the untouched source and footnote layout', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const manual = await markdown(page);
   const placeholder = 'Acceptance paste placeholder';
@@ -329,7 +329,7 @@ test('pasting a formula in the full manual preserves the untouched source and fo
 });
 
 test('typing a block formula creates an editable atom and leaves adjacent paragraphs intact', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, 'Before formula\n\nPlaceholder\n\nAfter formula');
   await page.locator('.ProseMirror > p').nth(1).click({ clickCount: 3 });
@@ -352,7 +352,7 @@ test('typing a block formula creates an editable atom and leaves adjacent paragr
 });
 
 test('each block formula owns its hover controls and source editor', { tag: '@smoke' }, async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, '# Formula controls\n\n$$\nx+1\n$$\n\nBetween formulas\n\n$$\ny+2\n$$\n\nAfter formulas');
   const blocks = page.locator('[data-cherry-math="block"]');
@@ -381,7 +381,7 @@ test('each block formula owns its hover controls and source editor', { tag: '@sm
 test('label-prefixed formulas render through the shared MathLive editor and retain editable labels', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const original = 'Before formula\n\n**Formula**:$$\nx+1\n$$\n\nAfter formula';
   await setMarkdown(page, original);
@@ -413,7 +413,7 @@ test('label-prefixed formulas render through the shared MathLive editor and reta
 });
 
 test('native rich clipboard preserves combined marks and keeps Ruby annotation separate', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, '**!!!yellow !!red Accent!!!!!**\n\n{字|zi}');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -441,7 +441,7 @@ test('native rich clipboard preserves combined marks and keeps Ruby annotation s
 });
 
 test('typed links and emoji convert at input boundaries and remain literal inside code', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, 'placeholder');
   const paragraph = page.locator('.ProseMirror > p').first();
@@ -470,7 +470,7 @@ test('typed links and emoji convert at input boundaries and remain literal insid
 });
 
 test('duplicate heading anchors follow native editing, rich paste and undo', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, '# Same\n\n# Same\n\nTail');
   const headings = page.locator('.ProseMirror > h1');

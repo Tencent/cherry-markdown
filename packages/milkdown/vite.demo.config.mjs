@@ -72,7 +72,7 @@ function sharedDemoAssets() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: examplesRoot,
   base: './',
   server: {
@@ -89,7 +89,8 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(examplesRoot, 'index.html'),
+        ...(mode === 'test' ? { test: resolve(examplesRoot, 'test.html') } : {}),
       },
     },
   },
-});
+}));

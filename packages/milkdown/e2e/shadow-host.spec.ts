@@ -5,7 +5,7 @@ import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixture
 test.use({ actionTimeout: 8_000 });
 
 async function openDemo(page: Page) {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   expect(await page.locator('[data-cherry-milkdown]').evaluate((element) => Boolean(element.shadowRoot))).toBe(true);
 }

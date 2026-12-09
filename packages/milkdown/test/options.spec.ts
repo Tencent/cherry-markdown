@@ -40,6 +40,7 @@ describe('public configuration boundary', () => {
     [{ theme: 'night' }, 'theme'],
     [{ value: 123 }, 'value'],
     [{ plugins: [{}] }, 'plugins'],
+    [{ plugins: [] }, 'plugins'],
     [{ renderers: { echarts: {} } }, 'renderers.echarts'],
     [{ engineOptions: { engine: {} } }, 'engineOptions.engine'],
     [{ engineOptions: { callback: { afterChange() {} } } }, 'engineOptions.callback.afterChange'],

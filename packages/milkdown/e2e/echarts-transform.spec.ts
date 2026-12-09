@@ -1,7 +1,7 @@
 import { expect, markdown, replaceTableCell, setMarkdown, test } from './fixtures';
 
 test('table chart labels retain the current dark theme on creation and export redraw', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html?value=');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await page.evaluate(() => window.milkdownEditor!.setTheme('dark'));
   const source = '| :line:{"title":"Dark creation"} | Jan | Feb |\n| --- | --- | --- |\n| Sales | 8 | 10 |';
@@ -20,7 +20,7 @@ test('table chart labels retain the current dark theme on creation and export re
 });
 
 test('keeps the option and Markdown while replacing chart data across redraws', { tag: '@smoke' }, async ({ page }) => {
-  await page.goto('/?chart-transform=1');
+  await page.goto('/test.html?chart-transform=1&value=');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   expect(await page.locator('[data-cherry-milkdown]').evaluate((el) => Boolean(el.shadowRoot))).toBe(true);
   const source = [
