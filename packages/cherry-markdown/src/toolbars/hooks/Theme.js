@@ -41,9 +41,12 @@ export default class Theme extends MenuBase {
    * @returns {number} 当前激活的子菜单索引
    */
   getActiveSubMenuIndex(subMenuDomPanel) {
-    const theme = this.$cherry.wrapperDom.className.match(/theme__([^\s]+)/)?.[1] || '';
-    return Array.from(subMenuDomPanel.querySelectorAll('.cherry-dropdown-item')).findIndex((item) =>
-      item.querySelector(`.ch-icon-${theme}`),
+    const theme = Array.from(this.$cherry.wrapperDom.classList).find((name) => name.startsWith('theme__'));
+    if (!theme) return -1;
+
+    const iconClass = 'ch-icon-' + theme.slice('theme__'.length);
+    return Array.from(subMenuDomPanel.querySelectorAll('.cherry-dropdown-item')).findIndex(
+      (item) => item.getElementsByClassName(iconClass).length > 0,
     );
   }
 
