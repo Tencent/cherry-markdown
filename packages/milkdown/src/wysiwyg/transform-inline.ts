@@ -240,6 +240,13 @@ function joinInlineHtml(children: MarkdownNode[], source: string) {
   return joined;
 }
 
+function endsWithLink(node: MarkdownNode | undefined): boolean {
+  // ProseMirror's mark order can serialize a formatted link inside its marks.
+  // Its following target still belongs to that final link, not ordinary text.
+  while (node && ['strong', 'emphasis', 'delete'].includes(node.type)) node = node.children?.at(-1);
+  return node?.type === 'link';
+}
+
 export function transformInline(node: MarkdownNode, source: string, root = false) {
   if (node.type === 'blockquote') {
     const first = node.children?.[0];
@@ -341,7 +348,7 @@ export function transformInline(node: MarkdownNode, source: string, root = false
       const value = child.value ?? '';
       if (!value) continue;
       const previous = next.at(-1);
-      const target = previous?.type === 'link' ? /^\{target\s*=\s*([^}\s]+)\}/.exec(value) : null;
+      const target = endsWithLink(previous) ? /^\{target\s*=\s*([^}\s]+)\}/.exec(value) : null;
       if (target) {
         const range = nodeRange(child);
         const rawValue = range ? source.slice(range.from, range.to) : value;

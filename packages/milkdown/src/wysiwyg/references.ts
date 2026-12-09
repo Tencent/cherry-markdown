@@ -4,7 +4,7 @@ import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin } from '@milkdown/kit/prose/state';
 import { imageSchema, linkSchema } from '@milkdown/kit/preset/commonmark';
 import { $prose } from '@milkdown/kit/utils';
-import { createDocumentUpdate, withEditableTail } from '../document-update.js';
+import { createDocumentUpdate, EXTERNAL_MARKDOWN_UPDATE, withEditableTail } from '../document-update.js';
 import { readLinkDefinitions } from './markdown-tree.js';
 
 /** Keep reference identity in the model; URLs are derived, never its source. */
@@ -81,6 +81,8 @@ export const cherryReferences = $prose(
     new Plugin({
       appendTransaction(transactions, before, state) {
         if (!transactions.some((transaction) => transaction.docChanged)) return;
+        // External values already passed through the complete document parser.
+        if (transactions.some((transaction) => transaction.getMeta(EXTERNAL_MARKDOWN_UPDATE))) return;
         const old = definitions(before.doc);
         const next = definitions(state.doc);
         if (

@@ -6,6 +6,40 @@ import { afterEach, expect, it } from 'vite-plus/test';
 import { createTestEditor, editorShadow } from './helpers/create-editor';
 
 const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
+
+it('does not reparse an already parsed external value when definitions disappear', async () => {
+  const { instance, view } = await fixture('[Audit][ref]\n\n[ref]: /before');
+  let parses = 0;
+  instance.editor.action((ctx) =>
+    ctx.update(parserCtx, (parse) => (value) => {
+      parses += 1;
+      return parse(value);
+    }),
+  );
+  instance.setMarkdown('Before [**Link**](https://example.com){target=_blank} after.');
+  expect(parses).toBe(1);
+  expect(view.state.doc.firstChild?.child(2).type.name).toBe('cherry_link_target');
+});
+
+it('removing a definition preserves formatted link metadata and restores references on undo', async () => {
+  const value = '[**Link**](https://example.com){target=_blank}\n\n[Audit][ref]\n\n[ref]: /before';
+  const { instance, view, shadow } = await fixture(value);
+  let from = -1;
+  let size = 0;
+  view.state.doc.forEach((node, position) => {
+    if (node.type.name === 'cherry_comment_definition') {
+      from = position;
+      size = node.nodeSize;
+    }
+  });
+  expect(from).toBeGreaterThan(0);
+  view.dispatch(view.state.tr.delete(from, from + size));
+  expect(shadow.querySelector('.cherry-link-target')?.getAttribute('data-target')).toBe('_blank');
+  expect(instance.getMarkdown()).toContain('[**Link**](https://example.com){target=_blank}');
+  expect(undo(view.state, view.dispatch)).toBe(true);
+  expect(instance.getMarkdown().trimEnd()).toBe(value);
+});
+
 afterEach(async () => {
   for (const instance of instances.splice(0)) await instance.destroy();
   document.body.replaceChildren();
