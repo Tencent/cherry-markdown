@@ -67,7 +67,10 @@ export function createDocumentController(
       const document = editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
       const sourceEdit =
         previousDocument &&
-        sourceEdits.reconcile(currentMarkdown, previousDocument, document, () => readMarkdownTree(currentMarkdown));
+        sourceEdits.reconcile(currentMarkdown, previousDocument, document, () => readMarkdownTree(currentMarkdown), {
+          before: serializedBaseline,
+          next: serialized,
+        });
       if (sourceEdit !== undefined && previousDocument && !previousDocument.eq(document)) {
         sourceIsParsed = false;
         validationScope.reset();

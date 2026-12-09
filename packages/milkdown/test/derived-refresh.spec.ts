@@ -1,4 +1,7 @@
-import { editorViewCtx } from '@milkdown/kit/core';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
+import { redo, undo } from '@milkdown/kit/prose/history';
 import { afterEach, expect, it } from 'vite-plus/test';
 import { createTestEditor, editorShadow } from './helpers/create-editor';
 
@@ -53,6 +56,73 @@ it('renders a newly inserted TOC even when heading metadata is unchanged', async
   expect(shadow.querySelector('.toc a')?.getAttribute('href')).toBe('#one');
 });
 
+it.each([false, true])(
+  'updates reference links and images with their definition in one undoable source edit (manual: %s)',
+  async (fullManual) => {
+    const fixtureValue =
+      '# Keep\n\n[**Audit** link][ref] and [Direct](/before.png)\n\n![photo][ref]\n\n[ref]: /before.png';
+    const manual = fullManual
+      ? readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8').trimEnd() +
+        '\n\n'
+      : '';
+    const value = manual + fixtureValue;
+    const { instance, view, shadow } = await fixture(value);
+    expect(
+      [...shadow.querySelectorAll('a')].find((link) => link.textContent?.includes('Audit'))?.getAttribute('href'),
+    ).toBe('/before.png');
+    const code = [...shadow.querySelectorAll<HTMLElement>('.cherry-source-node__source')].find(
+      (node) => node.textContent === '[ref]: /before.png',
+    )!;
+    code.tabIndex = 0;
+    code.focus();
+    expect(shadow.activeElement).toBe(code);
+    code.textContent = '[ref]: /after.png';
+    code.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(
+      [...shadow.querySelectorAll('a')].find((link) => link.textContent?.includes('Audit'))?.getAttribute('href'),
+    ).toBe('/after.png');
+    expect([...shadow.querySelectorAll('a')].find((link) => link.textContent === 'Direct')?.getAttribute('href')).toBe(
+      '/before.png',
+    );
+    expect(
+      shadow.querySelector('img[alt="photo"]')?.getAttribute('src') ??
+        shadow.querySelector('img[alt="photo"]')?.getAttribute('data-src'),
+    ).toBe('/after.png');
+    expect(shadow.activeElement).toBe(code);
+    expect(instance.getMarkdown()).toBe(value.replace('[ref]: /before.png', '[ref]: /after.png'));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(
+      [...shadow.querySelectorAll('a')].find((link) => link.textContent?.includes('Audit'))?.getAttribute('href'),
+    ).toBe('/before.png');
+    expect(
+      shadow.querySelector('img[alt="photo"]')?.getAttribute('src') ??
+        shadow.querySelector('img[alt="photo"]')?.getAttribute('data-src'),
+    ).toBe('/before.png');
+    expect(instance.getMarkdown().trimEnd()).toBe(value);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(
+      [...shadow.querySelectorAll('a')].find((link) => link.textContent?.includes('Audit'))?.getAttribute('href'),
+    ).toBe('/after.png');
+    expect(
+      shadow.querySelector('img[alt="photo"]')?.getAttribute('src') ??
+        shadow.querySelector('img[alt="photo"]')?.getAttribute('data-src'),
+    ).toBe('/after.png');
+    let fullParses = 0;
+    instance.editor.action((ctx) =>
+      ctx.update(parserCtx, (parse) => (source) => {
+        fullParses += 1;
+        return parse(source);
+      }),
+    );
+    for (let round = 0; round < 4; round += 1) {
+      code.textContent = `[ref]: /after-${round}.png`;
+      code.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(instance.getMarkdown()).toBe(value.replace('[ref]: /before.png', `[ref]: /after-${round}.png`));
+    }
+    expect(fullParses).toBe(0);
+  },
+);
+
 it('keeps footnote reference DOM unchanged while editing unrelated body text', async () => {
   const value = 'Text[^note]\n\nBody\n\n[^note]: Definition';
   const { instance, shadow, replace, settle } = await fixture(value);
@@ -64,4 +134,26 @@ it('keeps footnote reference DOM unchanged while editing unrelated body text', a
   expect(reference!.firstChild).toBe(label);
   expect(reference!.getAttribute('href')).toBe('#fnref:1');
   expect(instance.getMarkdown()).toBe(value.replace('Body', 'Updated body'));
+});
+
+it('retains an authored body edit alongside a definition and its derived URL changes', async () => {
+  const value = '# Keep\n\n[Audit][ref]\n\nBody\n\n[ref]: /before.png';
+  const { instance, view, shadow } = await fixture(value);
+  let source = -1;
+  let body = -1;
+  view.state.doc.forEach((node, position) => {
+    if (node.type.name === 'cherry_comment_definition') source = position;
+    if (node.textContent === 'Body') body = position + 1;
+  });
+  const owner = view.state.doc.nodeAt(source)!;
+  view.dispatch(
+    view.state.tr
+      .setNodeMarkup(source, undefined, { ...owner.attrs, source: '[ref]: /after.png' })
+      .insertText(' changed', body + 4),
+  );
+  expect(instance.getMarkdown()).toContain('Body changed');
+  expect(instance.getMarkdown()).toContain('[ref]: /after.png');
+  expect([...shadow.querySelectorAll('a')].find((link) => link.textContent === 'Audit')?.getAttribute('href')).toBe(
+    '/after.png',
+  );
 });

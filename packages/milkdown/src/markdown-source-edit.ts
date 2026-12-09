@@ -15,12 +15,14 @@ interface SourceEdit {
   before: ProseNode;
   next: ProseNode;
   path: number[];
+  isolated: boolean;
 }
 
-/** Exactly one source owner may change; its ancestors and siblings stay equal. */
+/** One source owner; other model changes need proof that serialized source is unchanged. */
 function findSourceEdit(before: ProseNode, next: ProseNode): SourceEdit | undefined {
   let edit: SourceEdit | undefined;
   let valid = true;
+  let isolated = true;
   const visit = (oldNode: ProseNode, newNode: ProseNode, path: number[]) => {
     if (!valid || oldNode.eq(newNode)) return;
     if (sourceTypes[oldNode.type.name] && oldNode.isAtom && oldNode.type === newNode.type) {
@@ -41,11 +43,11 @@ function findSourceEdit(before: ProseNode, next: ProseNode): SourceEdit | undefi
         valid = false;
         return;
       }
-      edit = { before: oldNode, next: newNode, path };
+      edit = { before: oldNode, next: newNode, path, isolated: true };
       return;
     }
     if (!oldNode.sameMarkup(newNode) || oldNode.childCount !== newNode.childCount || oldNode.isLeaf) {
-      valid = false;
+      isolated = false;
       return;
     }
     for (let index = 0; index < oldNode.childCount; index += 1) {
@@ -53,7 +55,7 @@ function findSourceEdit(before: ProseNode, next: ProseNode): SourceEdit | undefi
     }
   };
   visit(before, next, []);
-  return valid ? edit : undefined;
+  return valid && edit ? { ...edit, isolated } : undefined;
 }
 
 function sourceRange(raw: string, document: ProseNode, tree: MarkdownNode, edit: SourceEdit) {
@@ -114,7 +116,13 @@ export function createSourceEditReconciler() {
   };
   return {
     reset,
-    reconcile(raw: string, before: ProseNode, next: ProseNode, readTree: () => MarkdownNode) {
+    reconcile(
+      raw: string,
+      before: ProseNode,
+      next: ProseNode,
+      readTree: () => MarkdownNode,
+      serialized: { before: string; next: string },
+    ) {
       const reject = () => {
         reset();
         return undefined;
@@ -135,6 +143,24 @@ export function createSourceEditReconciler() {
       }
       const { source } = edit.next.attrs;
       const markdown = raw.slice(0, range.from) + source + raw.slice(range.to);
+      if (!edit.isolated) {
+        // Resolved URLs are derived model data. A single proven source-owner
+        // replacement must still explain the complete serialized difference.
+        const original = String(edit.before.attrs.source);
+        let index = original ? serialized.before.indexOf(original) : -1;
+        let matches = false;
+        while (index >= 0) {
+          if (
+            serialized.before.slice(0, index) + source + serialized.before.slice(index + original.length) ===
+            serialized.next
+          ) {
+            matches = true;
+            break;
+          }
+          index = serialized.before.indexOf(original, index + 1);
+        }
+        if (!matches) return reject();
+      }
       range = { ...range, to: range.from + source.length };
       return markdown;
     },

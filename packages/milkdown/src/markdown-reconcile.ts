@@ -179,22 +179,29 @@ export function reconcileSerializedMarkdown(
       if (candidate !== undefined) return candidate;
     }
   }
-  // Mark nesting, table padding and other syntax can change a complete block.
-  // Match that block through the document parser, then validate the full splice.
+  // Formatting or deletion can change a contiguous span of complete blocks.
+  // Match the span through the document parser, then validate the full splice.
   if (parse && canonicalize) {
     const previousBlocks = blockRanges(parse(previous));
-    const index = previousBlocks.findIndex((block) => block.from <= from && previousTo <= block.to);
-    const before = previousBlocks[index];
+    const index = previousBlocks.findIndex((block) => block.from <= from && from <= block.to);
+    const endIndex = previousBlocks.findIndex((block) => block.from <= previousTo && previousTo <= block.to);
+    const first = previousBlocks[index];
+    const last = previousBlocks[endIndex];
+    const before = first && last && endIndex >= index ? { ...first, to: last.to } : undefined;
     if (before) {
       const original = canonicalize(previous.slice(before.from, before.to));
       if (original !== undefined) {
         const rawBlocks = blockRanges(parse(raw));
+        const spans = rawBlocks.flatMap((block, start) => {
+          const end = rawBlocks[start + endIndex - index];
+          return end ? [{ ...block, to: end.to }] : [];
+        });
         // Text is only a search hint; mark/attribute equality and the complete
         // document still decide whether a proposed source replacement is valid.
         const text = blockText(before.node);
         const candidates = new Set([
-          ...rawBlocks.filter((block) => block.node.type === before.node.type && blockText(block.node) === text),
-          ...rawBlocks,
+          ...spans.filter((block) => block.node.type === before.node.type && blockText(block.node) === text),
+          ...spans,
         ]);
         const replacement = next.slice(before.from, before.to + next.length - previous.length);
         for (const block of candidates) {

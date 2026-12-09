@@ -19,6 +19,7 @@ import { cherryTableChartPreview } from './table-chart-plugin.js';
 import { escapeTableChartControl } from './table-chart-render-engine.js';
 import { cherryMarkText, cherryWysiwygMarkInputRules, cherryWysiwygMarkSchemas } from './marks.js';
 import { cherryStructureSchemas, cherryStructureViews } from './nodes.js';
+import { cherryReferences } from './references.js';
 import {
   CHERRY_FRAGMENT_CONTEXT,
   offsetPositions,
@@ -499,6 +500,7 @@ export const cherryWysiwyg: MilkdownPlugin[] = [
   ...cherryStructureSchemas,
   ...cherryStructureViews,
   cherryLinkEditor,
+  cherryReferences,
   cherryTextBubble,
   cherryAlertInputRule,
   cherryBlockquoteInputRule,

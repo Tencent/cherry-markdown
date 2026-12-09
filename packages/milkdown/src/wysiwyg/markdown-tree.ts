@@ -38,3 +38,16 @@ export function nodeRange(node: MarkdownNode) {
   const to = node.position?.end?.offset;
   return typeof from === 'number' && typeof to === 'number' ? { from, to } : null;
 }
+/** Document and live definition updates share the same reference grammar. */
+export function readLinkDefinitions(source: string, excluded: (offset: number) => boolean = () => false) {
+  const definitions = new Map<string, { url: string; title?: string }>();
+  for (const match of source.matchAll(/^\[(?!\^)([^\]\n]+)\]:\s*(\S+)(?:\s+["'(](.*?)["')])?\s*$/gm)) {
+    if (excluded(match.index)) continue;
+    const rawUrl = match[2] ?? '';
+    definitions.set(String(match[1]).toLowerCase(), {
+      url: rawUrl.startsWith('<') && rawUrl.endsWith('>') ? rawUrl.slice(1, -1) : rawUrl,
+      title: match[3],
+    });
+  }
+  return definitions;
+}

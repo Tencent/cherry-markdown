@@ -453,7 +453,11 @@ export const cherryLinkEditor = $prose((ctx) => {
         if (!linkType) return;
         const existingTarget = linkTargetAfter(view.state.doc, active.to);
         const desiredTarget = targetSelect.value;
-        const attrs = { ...active.mark?.attrs, href };
+        const attrs = {
+          ...active.mark?.attrs,
+          href,
+          reference: href === active.mark?.attrs.href ? (active.mark?.attrs.reference ?? '') : '',
+        };
         const link = linkType.create(attrs);
         let transaction = view.state.tr;
         const previousText = view.state.doc.textBetween(active.from, active.to, '', '');

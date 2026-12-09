@@ -18,12 +18,14 @@ import {
   hardbreakSchema,
   headingSchema,
   inlineCodeSchema,
+  remarkInlineLinkPlugin,
   remarkLineBreak,
   syncHeadingIdPlugin,
   wrapInBlockquoteInputRule,
 } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import CherryEngine from './cherry-engine.js';
+import { configureReferenceSchemas } from './wysiwyg/references.js';
 import { navigateToHeading } from './wysiwyg/nodes/source-nodes.js';
 import { CHERRY_THEMES, readOptions, validateTheme } from './options.js';
 import { OPTION_DEFAULTS } from './option-contract.js';
@@ -174,6 +176,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         onError: options.onError,
       });
       configureCherryBlockquote(ctx);
+      configureReferenceSchemas(ctx);
       configureLiteralInput(ctx);
       configureMarkdownClipboard(ctx);
       tableBlockComponent.configureTableCells(ctx);
@@ -207,6 +210,8 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         (plugin) =>
           plugin !== remarkLineBreak.plugin &&
           plugin !== remarkLineBreak.options &&
+          plugin !== remarkInlineLinkPlugin.plugin &&
+          plugin !== remarkInlineLinkPlugin.options &&
           plugin !== syncHeadingIdPlugin &&
           plugin !== createCodeBlockInputRule &&
           plugin !== wrapInBlockquoteInputRule,

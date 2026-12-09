@@ -117,6 +117,7 @@ it('resolves titled references throughout the full manual after native block seg
       expect(node.marks.find((mark) => mark.type.name === 'link')?.attrs).toEqual({
         href: 'https://example.com/reference',
         title: 'Reference title',
+        reference: 'acceptance-ref',
       });
     }
   });

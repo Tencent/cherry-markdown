@@ -1,5 +1,5 @@
 import type { MarkdownNode, ParseMarkdown } from './markdown-tree.js';
-import { nodeRange, offsetPositions } from './markdown-tree.js';
+import { nodeRange, offsetPositions, readLinkDefinitions } from './markdown-tree.js';
 import { transformInline } from './transform-inline.js';
 import { canonicalPanelKind, panelSyntaxHandling } from './syntax-policy.js';
 
@@ -311,17 +311,9 @@ export function replaceRootBlocks(
     ? Array.from(source.matchAll(/^\[(?:\^)?[^\]\n]+\]:[^\n]*/gm))
         .filter((match) => !containsOffset(protectedRanges, match.index))
         .map((match) => match[0])
-        .join('\n')
+        .join('\n\n')
     : '';
-  const linkDefinitions = new Map<string, { url: string; title?: string }>();
-  for (const match of source.matchAll(/^\[(?!\^)([^\]\n]+)\]:\s*(\S+)(?:\s+["'(](.*?)["')])?\s*$/gm)) {
-    if (containsOffset(protectedRanges, match.index)) continue;
-    const rawUrl = match[2] ?? '';
-    linkDefinitions.set(String(match[1]).toLowerCase(), {
-      url: rawUrl.startsWith('<') && rawUrl.endsWith('>') ? rawUrl.slice(1, -1) : rawUrl,
-      title: match[3],
-    });
-  }
+  const linkDefinitions = readLinkDefinitions(source, (offset) => containsOffset(protectedRanges, offset));
   const resolveReferences = (nodes: MarkdownNode[], segment: string) => {
     const visit = (node: MarkdownNode) => {
       if (node.type === 'definition') {

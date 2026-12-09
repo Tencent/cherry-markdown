@@ -358,6 +358,7 @@ export const cherryImageControls = $prose((ctx) => {
           ...node.attrs,
           alt: nextAlt,
           src: source.value.trim(),
+          reference: source.value.trim() === node.attrs.src ? node.attrs.reference : '',
         });
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, activePosition)));
         closeSource();

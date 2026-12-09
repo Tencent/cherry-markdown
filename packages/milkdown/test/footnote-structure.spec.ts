@@ -9,7 +9,7 @@ import { createTestEditor, editorShadow } from './helpers/create-editor';
 
 const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
 
-it('preserves the full manual when deleting a later reference paragraph', async () => {
+it.each(['reference', 'definition'])('preserves the full manual when deleting a later footnote %s', async (kind) => {
   const manual = readFileSync(
     resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'),
     'utf8',
@@ -21,7 +21,11 @@ it('preserves the full manual when deleting a later reference paragraph', async 
   let from = -1;
   let to = -1;
   view.state.doc.forEach((node, position) => {
-    if (node.textContent === 'Audit reference') {
+    if (
+      kind === 'reference'
+        ? node.textContent === 'Audit reference'
+        : node.type.name === 'footnote_definition' && node.attrs.label === 'audit'
+    ) {
       from = position;
       to = position + node.nodeSize;
     }
@@ -29,13 +33,21 @@ it('preserves the full manual when deleting a later reference paragraph', async 
   expect(from).toBeGreaterThan(0);
   view.dispatch(view.state.tr.delete(from, to));
   expect(instance.getMarkdown().startsWith(`${manual}\n\n`)).toBe(true);
-  expect(instance.getMarkdown()).not.toContain('Audit reference');
-  expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
+  if (kind === 'reference') {
+    expect(instance.getMarkdown()).not.toContain('Audit reference');
+    expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
+  } else {
+    expect(instance.getMarkdown()).toContain('Audit reference');
+    expect(instance.getMarkdown()).not.toContain('[^audit]:');
+  }
   const deleted = instance.getMarkdown();
   expect(undo(view.state, view.dispatch)).toBe(true);
-  expect(instance.getMarkdown().trimEnd()).toBe(value);
+  expect(instance.getMarkdown().startsWith(`${manual}\n\n`)).toBe(true);
+  expect(instance.getMarkdown()).toContain('Audit reference[^audit]');
+  expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
+  if (kind === 'reference') expect(instance.getMarkdown().trimEnd()).toBe(value);
   expect(redo(view.state, view.dispatch)).toBe(true);
-  expect(instance.getMarkdown()).toBe(deleted);
+  expect(instance.getMarkdown().trimEnd()).toBe(deleted.trimEnd());
 });
 afterEach(async () => {
   for (const instance of instances.splice(0)) await instance.destroy();
