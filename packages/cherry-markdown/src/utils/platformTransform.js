@@ -19,6 +19,7 @@ function convertImgToBase64(url, callback, outputFormat) {
       resolve(dataURL);
       canvas = null;
     };
+    img.onerror = () => resolve(url);
     img.src = url;
   });
 }
