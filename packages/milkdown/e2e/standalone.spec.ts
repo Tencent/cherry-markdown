@@ -838,6 +838,8 @@ test('Mermaid source edits preserve width and alignment and can be closed', asyn
   const source = node.locator('.cherry-embed__source code');
   await source.fill('graph LR\n A-->C');
   expect(await markdown(page)).toContain('mermaid #300px#180px#center');
+  await expect(node.locator('svg .nodeLabel')).toHaveText(['A', 'C']);
+  await expect(node.locator('svg')).toBeVisible();
   expect(Math.abs((await node.locator('svg').boundingBox())!.height - 180)).toBeLessThan(1);
   const sourceBox = (await node.locator('.cherry-embed__source').boundingBox())!;
   const followingBox = (await page
@@ -859,8 +861,8 @@ test('multiple Mermaid nodes render independently while one source changes', asy
   await expect(diagrams.nth(1).locator('svg')).toBeVisible();
   await diagrams.nth(0).getByRole('button', { name: '在节点内编辑源码', exact: true }).click();
   await diagrams.nth(0).locator('.cherry-embed__source code').fill('graph LR\nA-->E');
-  await expect(diagrams.nth(0).locator('svg')).toContainText('E');
-  await expect(diagrams.nth(1).locator('svg')).toContainText('D');
+  await expect(diagrams.nth(0).locator('svg .nodeLabel')).toHaveText(['A', 'E']);
+  await expect(diagrams.nth(1).locator('svg .nodeLabel')).toHaveText(['C', 'D']);
   await expect(page.locator('[data-cherry-milkdown-mermaid-canvas]')).toHaveCount(0);
 });
 

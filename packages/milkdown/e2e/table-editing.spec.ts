@@ -315,6 +315,7 @@ test('explicit header alignment remains distinct from the native default through
     await expect(headers.nth(1)).toHaveCSS('text-align', alignment);
     await expect(table.locator('td').nth(1)).toHaveCSS('text-align', alignment);
     await expect(headers.first()).toHaveCSS('text-align', 'center');
+    expect(await headers.first().evaluate((element) => (element as HTMLElement).style.textAlign)).toBe('');
     const saved = await markdown(page);
     await setMarkdown(page, saved);
     await expect(headers.nth(1)).toHaveCSS('text-align', alignment);

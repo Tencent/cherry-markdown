@@ -101,6 +101,12 @@ class MilkdownTableView extends TableNodeView {
     return updated;
   }
 
+  override stopEvent(event: Event) {
+    // The component owns its controls' complete event sequence. ProseMirror's
+    // click handling must not replace a row/column selection after it opens.
+    return Boolean(this.ownedControl(event.target)) || super.stopEvent(event);
+  }
+
   override destroy() {
     this.endDrag();
     this.dom.removeEventListener('pointerdown', this.captureHandle, true);
@@ -158,6 +164,14 @@ class MilkdownTableView extends TableNodeView {
     if (!this.view.editable || event.button !== 0) return;
     const handle = this.ownedControl(event.target);
     if (!handle || !['row-drag-handle', 'col-drag-handle'].includes(handle.dataset.role ?? '')) return;
+    // Menu buttons own their pointer sequence. Capturing it on the parent
+    // retargets pointerup/click to the drag handle and changes cell selection
+    // after the button's pointerdown command has already run.
+    if (event.target instanceof Element && event.target.closest('button')) return;
+    // A grip is UI, not an editable caret target. Native focus outside the
+    // content prevents selectionchange from replacing the command's CellSelection.
+    handle.tabIndex = -1;
+    handle.focus({ preventScroll: true });
     // Retain the grabbed handle until native dragstart, even when the first
     // pointer move crosses its edge before Chrome begins the drag.
     handle.setPointerCapture(event.pointerId);
