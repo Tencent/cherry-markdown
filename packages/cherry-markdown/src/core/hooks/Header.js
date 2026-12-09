@@ -54,10 +54,8 @@ export default class Header extends ParagraphBase {
    * @returns
    */
   $generateId(headerText, toLowerCase = true) {
-    const len = headerText.length;
     let id = '';
-    for (let i = 0; i < len; i++) {
-      const c = headerText.charAt(i);
+    for (const c of headerText) {
       if (alphabetic.test(c)) {
         id += toLowerCase ? c.toLowerCase() : c;
       } else if (numeric.test(c)) {
