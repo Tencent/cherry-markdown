@@ -40,8 +40,26 @@ describe('public API contract', () => {
   it('keeps the built public entries and declarations available', async () => {
     const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as {
       exports: Record<string, string | { types: string; import: string }>;
+      dependencies: Record<string, string>;
+      peerDependencies: Record<string, string>;
     };
     expect(Object.keys(manifest.exports)).toEqual(['.', './echarts', './package.json']);
+    expect(Object.keys(await import('cherry-markdown/shared.js')).sort()).toEqual([
+      'chartLocale',
+      'copyToClip',
+      'encodeURIOnce',
+      'imageLayoutState',
+      'imagePatterns',
+      'inlineRules',
+      'isValidScheme',
+    ]);
+    expect(Object.keys(await import('cherry-markdown/prism.js')).sort()).toEqual([
+      'highlightCode',
+      'resolveCodeLanguage',
+      'tokenizeCode',
+    ]);
+    expect(manifest.peerDependencies).not.toHaveProperty('@milkdown/kit');
+    expect(manifest.dependencies['@milkdown/kit']).toMatch(/^\d+\.\d+\.\d+$/);
     for (const name of ['.', './echarts']) {
       const entry = manifest.exports[name];
       if (typeof entry === 'string') throw new Error(`Missing typed entry ${name}`);

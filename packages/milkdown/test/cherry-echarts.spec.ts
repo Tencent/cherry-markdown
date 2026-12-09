@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mountCherryChart } from '../src/cherry-echarts';
-import { cherryChartLocale } from '../src/cherry-chart-locale';
-import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { chartLocale as cherryChartLocale } from '../src/cherry-shared';
+import { chartLocale } from 'cherry-markdown/shared.js';
 import { util } from 'echarts';
 
 const table = { header: ['', 'Jan'], rows: [['Sales', '1']], colLength: 2, rowLength: 1 };
@@ -138,11 +137,9 @@ describe('Cherry chart mounting boundary', () => {
     );
   });
 
-  it('derives chart messages from Cherry instead of a second translation table', () => {
-    expect(() =>
-      execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/sync-chart-locale.mjs'), '--check']),
-    ).not.toThrow();
-    expect(Object.keys(cherryChartLocale).length).toBeGreaterThan(0);
+  it('uses the published Cherry locale without a generated translation table', () => {
+    expect(cherryChartLocale).toBe(chartLocale);
+    expect(cherryChartLocale.chartRenderError).toBeTypeOf('string');
   });
   it.each(['table', 'codeblock'])('owns only its %s mount and releases it once', (kind) => {
     const { container, sibling, library, mount, charts, registry, observers } = fixture();

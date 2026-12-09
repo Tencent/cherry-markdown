@@ -1,87 +1,53 @@
 # Milkdown 发布
 
-本包沿用仓库的 Changesets 与 `.github/workflows/release.yml`。首个 `0.0.1` 由维护者在本地发布；后续版本由 CI 使用 npm OIDC 发布，不配置 npm token secret。
+Milkdown 使用仓库现有的 Changesets 和 `.github/workflows/release.yml` 发布。版本以目标提交的 `packages/milkdown/package.json` 和 Changesets 版本 PR 为准；本文不维护另一份当前版本号，也不预设下一个版本。
 
-## 版本与顺序
+## 发布顺序
 
-- Milkdown 当前开发版本为 `0.0.0`；合并到 main 后，由 Changesets 的版本 PR 生成首个正式版本 `0.0.1`。不要在功能 PR 中提前消费 changeset 或手动改成正式版本。
-- `stable-milkdown-boundaries.md` 声明 Milkdown patch，`fix-injected-echarts-map-registry.md` 声明 Cherry core patch。Changesets 根据合并时的 core 基线计算补丁版本，并同步更新 Milkdown 的 peer 范围；最终版本以版本 PR 生成的 manifest 为准。
-- 正式发布任务先等待同批 Cherry core 发布成功，再处理 Milkdown；只发布 Milkdown 时允许 core 任务跳过，core 发布失败时阻止 Milkdown 任务。
-- 对 `0.0.1`，CI 显式跳过 npm publish，仍构建并上传 dist zip 到 `@cherry-markdown/milkdown@0.0.1` 的 GitHub Release。工作流摘要会提示需要手动发布；CI 全绿及 GitHub Release 存在均不代表 npm 首发完成。
-- 后续版本自动通过 OIDC 公开发布并生成 provenance，再上传 dist zip。不保留 npm token 回退。
+1. 将审核后的功能 PR 合入 dev，再按仓库流程进入 main。接口删除、签名变更和其他不兼容修改应在 changeset 中说明；开发阶段不添加旧接口回退来掩盖这些变化。
+2. 审核 Changesets 生成的版本 PR，确认 Milkdown 版本、Cherry peer 下限和变更说明一致。不要在功能 PR 中手动消费 changeset。
+3. 版本 PR 合入后，发布工作流按生成的包名和版本构建、发布 npm 包并上传对应标签的 dist zip。同批 Cherry core 发布必须先成功；Milkdown 单独发布时允许 core 任务跳过。
+4. 核对 npm registry、GitHub Release 和实际安装结果。CI 成功、标签或 zip 存在，均不能单独证明 npm 发布成功。
 
-## 发布前维护者待办
+现有工作流只对历史首发版本 `0.0.1` 设置了手动 npm 发布分支，其余版本走 npm OIDC。不要把这个历史条件套用到后续版本，也不要为重构恢复兼容发布路径。若需更改发布编排，应直接修改工作流并同步本文。
 
-| 项目 | 责任人与处理方式 |
-| --- | --- |
-| PR 审核与发布分支 | 仓库维护者按分支保护规则审核，将 dev 的变更推进 main，并审核 Changesets 版本 PR |
-| 首次 npm 发布 | npm scope 维护者确认拥有 `@cherry-markdown` 下创建和公开发布 `milkdown` 包的权限；按下文本地发布 `0.0.1` |
-| 后续 OIDC 发布 | npm 包维护者在首发后配置 Trusted Publisher；未配置前不合并下一次 Milkdown 版本 PR |
-| 版本 PR 权限 | 仓库管理员确认 `BOT_TOKEN` 未过期，并有创建版本 PR、推送版本提交及标签所需权限；secret 存在不代表权限有效 |
-| VS Code Marketplace | [已发现的主分支发布失败](https://github.com/Tencent/cherry-markdown/actions/runs/39394989643)源于 PAT 过期，需 VS Code 发布维护者更新 `VSCE_PAT`；该任务不是 Milkdown 的前置依赖，发布前需另行复核其最新状态 |
+## 发布前验收
 
-不需要添加 `MILKDOWN_NPM_TOKEN`。代码与 PR CI 验收不能替代 npm scope 权限、首次发布及 Trusted Publisher 的实际验证。
-
-## 本地首次发布 `0.0.1`（npm scope 维护者）
-
-1. 等待 main 的 Changesets 版本 PR 生成并合并，确认 Milkdown 为 `0.0.1`，peer 下限包含地图注册表修复。以本轮 core `0.11.11` 基线计算，预期 core 为 `0.11.12`、Milkdown peer 为 `^0.11.12`；实际以版本 PR 为准。
-2. 等待同批 Cherry core 在 npm 发布成功。首发前确认 registry 中尚无 Milkdown `0.0.1`；若已经存在，直接核对产物，不重复发布，也不通过手动升版绕过。
-3. 在干净的本地 checkout 中检出正式标签，使用仓库 `.node-version` 指定的 Node 版本，安装并构建，再检查公开入口。以下命令在**本地电脑、仓库根目录**执行：
-
-   ```sh
-   git fetch origin --tags
-   git switch --detach '@cherry-markdown/milkdown@0.0.1'
-   yarn install --frozen-lockfile
-   yarn build:core
-   yarn build:milkdown
-   vp run -F @cherry-markdown/milkdown test:coverage
-   ```
-
-4. 在同一 checkout 中检查待发布文件和实际版本，再以自己的 npm 账号交互登录，按账号策略完成 2FA 并发布：
-
-   ```sh
-   cd packages/milkdown
-   npm pkg get name version peerDependencies --workspaces=false
-   npm pack --dry-run --json --workspaces=false
-   npm login --registry=https://registry.npmjs.org
-   npm publish --access public --no-workspaces --registry=https://registry.npmjs.org
-   ```
-
-   发布前应看到包名 `@cherry-markdown/milkdown`、版本 `0.0.1` 及正确的 Cherry peer。发布成功信号为 npm 返回 `+ @cherry-markdown/milkdown@0.0.1`，并能从 registry 查询和安装该版本。不要从仍为 `0.0.0` 的功能分支发包；本地首发不添加 `--provenance`，它不具备 GitHub Actions 的 provenance 环境。
-
-## 配置后续 npm OIDC（npm 包维护者）
-
-首发成功后，在 npm 包设置中添加 Trusted Publisher：
-
-| 字段 | 配置 |
-| --- | --- |
-| Provider | GitHub Actions |
-| Organization or user | `Tencent` |
-| Repository | `cherry-markdown` |
-| Workflow filename | `release.yml`，只填文件名 |
-| Environment | 当前工作流未使用 environment，留空；将来引入时与工作流保持一致 |
-| Allowed actions | 允许直接执行 `npm publish`，不能仅允许 staged publishing |
-
-发布命令位于可复用工作流，但信任配置绑定调用方入口 `release.yml`。CI 使用 GitHub-hosted runner，保留 `id-token: write`；运行环境需满足 npm CLI 11.5.1+、Node.js 22.14.0+，当前使用 Node.js 24。无需设置 `NODE_AUTH_TOKEN` 或 npm token secret。若此前另行创建过临时发布 token，应撤销并清理。
-
-首发后、合并下一次 Milkdown 版本 PR 前完成此配置；后续实际发布再确认 OIDC 和 provenance 成功。配置要求以 [npm Trusted Publishers 文档](https://docs.npmjs.com/trusted-publishers/) 为准。
-
-## 发布前验证
-
-运行 `vp run -F @cherry-markdown/milkdown test:coverage` 检查公开 API、实际构建入口及类型文件，再构建 Demo 并运行完整 Chrome 交互：
+在目标发布提交的干净 checkout 中，使用 `.node-version` 指定的 Node 和仓库配置的 Vite+：
 
 ```sh
+vp install --frozen-lockfile
+vp run -F @cherry-markdown/milkdown typecheck
+vp run -F @cherry-markdown/milkdown test:coverage
 vp run -F @cherry-markdown/milkdown build:test
 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --workers=1 --retries=0
 ```
 
-已移除临时 npm 安装、双版本 tarball 和模拟 Changesets 发布脚本。接口检查不能证明 npm tarball 完整或 registry 安装成功；维护者仍需核对 `npm pack --dry-run` 列出的实际文件，并在发布后安装正式包复验。
+现有 PR CI 按变更范围选择浏览器回归，发布前运行完整 Chrome 套件。验收不新增 CI job，也不维护第二套产物测试框架。
 
-PR 合并到 dev 后仍需进入 main 的常规发布流程。首发阶段的接口与 Chrome 验证属于发布前检查，不会代替本地 npm publish。
+## 干净项目安装验收
 
-## 发布完成确认（发布维护者操作）
+构建入口测试不等于 npm 消费测试。发布前做一次本地 tarball 安装，发布后再使用 registry 中的实际版本复验：
 
-- `0.0.1` 确认同批 core npm 发布、本地 Milkdown npm 发布与 GitHub Release dist zip 均已完成。后续版本确认 CI 的 OIDC npm 发布和产物上传成功；失败时先核对 registry，避免重复发包。
-- 查询 `npm view @cherry-markdown/milkdown@0.0.1 version peerDependencies dist --json` 和 `npm view @cherry-markdown/milkdown dist-tags --json`，确认版本、Cherry 依赖下限、产物信息和预期 dist-tag。
-- 从 npm 安装正式包，在干净消费项目中复核样式、链接、图片、代码块及图表。发布前的接口检查不能替代这一步。
-- 完成 registry 安装验证后再宣布首发完成，并记录 Trusted Publisher 配置结果；后续首个自动发布版本需单独验证 OIDC 与 provenance。
+1. 在构建完成的 `packages/milkdown` 中运行 `npm pack --dry-run --json --workspaces=false`，核对清单只包含 manifest、dist、许可证和发布文档。随后用 `npm pack --pack-destination <临时目录> --workspaces=false` 生成 tarball。
+2. 在仓库外的新目录创建消费项目，通过 npm 安装该 tarball、声明的必需 peer 和需要验收的可选 peer。若依赖同批 Cherry 新增的共享入口，发布前同时安装该 Cherry 构建的 tarball；版本 PR 必须将 Cherry peer 下限提升到提供这些入口的版本。Kit 由 Milkdown 的精确运行时依赖安装，不由消费项目指定。不要使用 workspace 链接、源码 alias、仓库 node_modules 或 Vite `dedupe` 来掩盖缺失依赖。
+3. 通过 `@cherry-markdown/milkdown` 和 `@cherry-markdown/milkdown/echarts` 导入，构建并预览正式产物。确认正文样式、CSS 变量与 `::part`、选区和撤销、图片、公式以及两种 ECharts 数据覆盖均正常。确认网络请求不依赖仓库源码、测试夹具或 dev server。
+4. 发布后，将 tarball 依赖替换为 registry 中的确切 Milkdown 版本，再安装、构建和冷启动。记录所用 Milkdown、Cherry 和可选 peer 版本、浏览器版本及结果。
+
+本地 tarball 可以证明本次构建的打包与消费路径，不能证明尚未发布的 registry 版本或 npm 账号权限。临时消费项目和验收记录不纳入运行时包，也不加入日常 CI。
+
+## npm 权限与 OIDC
+
+发布维护者确认拥有 `@cherry-markdown/milkdown` 的公开发布权限，并在 npm 包设置中配置 Trusted Publisher：仓库 `Tencent/cherry-markdown`、入口工作流 `release.yml`。权限、运行环境和 provenance 配置以发布时的 npm 要求及实际工作流为准。
+
+现有发布流程使用 GitHub-hosted runner 和 `id-token: write`，不配置 npm token 回退。不要将登录凭据、临时 token 或消费项目的 npm 配置提交到仓库。发布失败后先查询 registry，确认目标版本是否已存在，再处理失败步骤，避免重复发布。
+
+## 发布完成确认
+
+从正式标签读取 manifest，使用其中的版本核对以下结果：
+
+- npm 中的包版本、peer 范围、dist 信息和预期 dist-tag 正确。
+- 对应 GitHub Release 的 dist zip 上传成功。
+- 干净项目从 registry 安装该确切版本后，构建和 Chrome 冷启动验收通过。
+
+公开契约仅包含根入口与可选 `./echarts` 入口的声明、文档列出的 CSS 变量与 `::part`。内部模块、DOM 类名和 Milkdown SDK 对象不属于兼容承诺；功能扩展沿用渲染器、上传回调及 `transformOption`，不新增内部对象出口。

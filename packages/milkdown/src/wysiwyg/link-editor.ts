@@ -2,7 +2,7 @@ import { editorSelectionRange } from './editor-dom.js';
 import type { Mark, Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin, TextSelection, type SelectionBookmark } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { copyToClip, isValidScheme } from '../generated/cherry-helpers.js';
+import { copyToClip, isValidScheme } from '../cherry-shared.js';
 import { sanitizeLinkHref } from '@milkdown/kit/preset/commonmark';
 import { $prose } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx } from './config.js';

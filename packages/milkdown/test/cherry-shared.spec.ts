@@ -1,6 +1,6 @@
 import { editorShadow } from './helpers/create-editor';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { copyToClip, image, isValidScheme } from '../src/generated/cherry-helpers.js';
+import { copyToClip, isValidScheme } from '../src/cherry-shared';
 import { imageLayoutState, imageAltText, replaceImageAltText } from '../src/native-layout';
 import { findCherryInlineMatches } from '../src/wysiwyg/transform';
 
@@ -24,8 +24,6 @@ describe('shared Cherry behavior', () => {
 
   it('reads image state from Cherry helpers and preserves unrelated alt text', () => {
     const alt = 'dog#60%#auto#border#R#float-left';
-    const classes = image.processExtendStyleInAlt(alt).extendClasses;
-    expect(classes).toContain('cherry-img-deco-border');
     expect(imageLayoutState(alt)).toEqual({ alignment: 'float-left', border: true, shadow: false, radius: true });
     expect(imageAltText(alt)).toBe('dog');
     expect(replaceImageAltText(alt, 'cat')).toBe('cat#60%#auto#border#R#float-left');

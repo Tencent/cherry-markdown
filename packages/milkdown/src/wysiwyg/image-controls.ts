@@ -1,6 +1,6 @@
 import { NodeSelection, Plugin } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
-import { isValidScheme } from '../generated/cherry-helpers.js';
+import { isValidScheme } from '../cherry-shared.js';
 import { imageAltText, imageLayoutState, replaceImageAltText, updateImageLayout } from '../native-layout.js';
 import { cherryWysiwygConfigCtx } from './config.js';
 import {

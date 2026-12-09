@@ -1,6 +1,6 @@
 import EChartsTableEngine from 'cherry-markdown/dist/addons/advance/cherry-table-echarts-plugin.esm.js';
 import type { EChartsOption } from 'echarts';
-import { cherryChartLocale } from './cherry-chart-locale.js';
+import { chartLocale as cherryChartLocale } from './cherry-shared.js';
 import { createMapOptions } from './cherry-map.js';
 import { reportRendererError } from './wysiwyg/renderer-cleanup.js';
 

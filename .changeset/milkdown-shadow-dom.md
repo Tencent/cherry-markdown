@@ -7,3 +7,7 @@
 新增 `createEChartsRenderers({ transformOption })`，代码块和表格图表都可以覆盖预览数据，原配置和 Markdown 按原样保存。
 
 收紧公开配置和 Engine 渲染钩子的类型与运行时校验。未知字段、非法值和冲突配置返回明确错误，随包提供配置范围说明。
+
+统一公开 API：根入口仅提供具名 `cherryMilkdown`，图表入口仅提供 `createEChartsRenderers`；移除默认导出、预创建图表渲染器及重复类型别名。实例仅保留 `getMarkdown`、`setMarkdown`、`setTheme`、`focus`、`destroy`，不再暴露 Engine 或接受任意 Milkdown 插件。上传统一为 `fileUpload(file, { signal }) => Promise<string>`；渲染回调不再接收内部 Engine。不保留这些旧接口的兼容层。
+
+将 Milkdown Kit 从 peer 改为精确的内部运行时依赖，接入方不再需要单独安装 Kit；本包自行管理并验证 SDK 升级。

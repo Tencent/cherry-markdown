@@ -2238,7 +2238,7 @@
   dependencies:
     tslib "^2.5.0"
 
-"@milkdown/kit@^7.21.3":
+"@milkdown/kit@7.23.0", "@milkdown/kit@^7.21.3":
   version "7.23.0"
   resolved "https://registry.npmjs.org/@milkdown/kit/-/kit-7.23.0.tgz#150e14ed2d5a0b5c682e1f28b044896d003cc8a1"
   integrity sha512-WNu4cZXY33l224gLuyRWaQdPDotsPJ3yBn0+FGobaqH6aEt8G/QxIC1MIUV8Uxj07lMP6aIfaW4ilNLTjAMCmw==

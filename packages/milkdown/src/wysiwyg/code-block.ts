@@ -1,4 +1,4 @@
-import { copyToClip } from '../generated/cherry-helpers.js';
+import { copyToClip } from '../cherry-shared.js';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
@@ -6,8 +6,7 @@ import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
-import Prism from '../generated/cherry-prism.js';
-import type { TokenEnvironment } from 'prismjs';
+import { tokenizeCode } from 'cherry-markdown/prism.js';
 import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 const CODE_LANGUAGES = [
@@ -39,22 +38,6 @@ function languageName(value: unknown) {
     .toLowerCase();
 }
 
-function prismTokens(source: string, language: string) {
-  const name = Prism.languages[language] ? language : 'javascript';
-  const environment: TokenEnvironment = {
-    code: source,
-    grammar: Prism.languages[name],
-    language: name,
-  };
-  if (!environment.grammar) return [];
-  // Match Prism.highlight's public token hooks, including Cherry's template
-  // and embedded-language components, while keeping ProseMirror decorations.
-  Prism.hooks.run('before-tokenize', environment);
-  environment.tokens = Prism.tokenize(environment.code, environment.grammar);
-  Prism.hooks.run('after-tokenize', environment);
-  return environment.tokens;
-}
-
 function tokenDecorations(token: PrismToken, position: number, decorations: Decoration[]): number {
   if (typeof token === 'string') return position + token.length;
   const from = position;
@@ -75,7 +58,7 @@ function buildHighlights(doc: ProseNode) {
     if (node.type.name !== 'code_block' || !node.textContent) return;
     let cursor = position + 1;
     try {
-      for (const token of prismTokens(node.textContent, languageName(node.attrs.language)))
+      for (const token of tokenizeCode(node.textContent, languageName(node.attrs.language)))
         cursor = tokenDecorations(token, cursor, decorations);
     } catch {
       // Highlighting is progressive enhancement; editing and source fidelity
