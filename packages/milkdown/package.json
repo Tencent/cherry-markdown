@@ -61,7 +61,7 @@
     "test:e2e": "playwright test --config playwright.config.ts",
     "test:e2e:chrome": "MILKDOWN_CHROME=1 vp run test:e2e",
     "docs:configuration": "node ./scripts/sync-configuration.mjs",
-    "typecheck": "node ./scripts/sync-configuration.mjs --check && node ./scripts/sync-cherry-helpers.mjs --check && tsc --project tsconfig.json --noEmit && vp run build:types && tsc --project examples/react/tsconfig.json --noEmit",
+    "typecheck": "node ./scripts/sync-configuration.mjs --check && node ./scripts/sync-cherry-helpers.mjs --check && vp run build:types && tsc --project tsconfig.json --noEmit && tsc --project examples/react/tsconfig.json --noEmit",
     "test:prepared": "vp test run --config vitest.config.ts",
     "test:e2e:smoke": "vp run test:e2e --grep @smoke",
     "build:test": "vp run build:cherry-runtime && vp run build:test:prepared",

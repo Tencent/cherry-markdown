@@ -266,8 +266,8 @@ test('lazy chart loading cannot move the focused table cell before its next keys
   try {
     await page.reload();
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
-    await expect.poll(() => requests).toBeGreaterThan(0);
     await setMarkdown(page, '| :line:{"title":"Lazy"} | Jan |\n| --- | --- |\n| Sales revenue | 1 |');
+    await expect.poll(() => requests).toBeGreaterThan(0);
     const chart = page.locator('.cherry-table-chart');
     const paragraph = page.locator('.milkdown-table-block td p').first();
     await expect(chart.locator('> .cherry-table-chart__preview')).toBeVisible();
