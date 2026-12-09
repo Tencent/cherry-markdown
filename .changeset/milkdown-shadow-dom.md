@@ -1,5 +1,5 @@
 ---
-'@cherry-markdown/milkdown': minor
+'@cherry-markdown/milkdown': patch
 ---
 
 `cherryMilkdown()` 现在统一使用 Shadow DOM 并自动加载样式。移除 `@cherry-markdown/milkdown/style.css` 入口，接入方可以通过 CSS 变量和 `::part()` 定制编辑区。
