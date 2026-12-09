@@ -291,7 +291,8 @@ const cherryBlockDragDrop = $prose((ctx) => {
                 handle.title = '拖动移动内容块';
                 return handle;
               },
-              { side: -1 },
+              // Static widgets retain their DOM across unrelated transactions.
+              { side: -1, key: 'cherry-block-drag-handle' },
             ),
           );
         });
@@ -471,7 +472,8 @@ const cherryTaskListPresentation = $prose(
                   fragment.append(icon, document.createTextNode(' '));
                   return fragment;
                 },
-                { side: -1 },
+                // Checked state owns the icon/ARIA content; position does not.
+                { side: -1, key: `cherry-task-checkbox-${Boolean(node.attrs.checked)}` },
               ),
             );
           });

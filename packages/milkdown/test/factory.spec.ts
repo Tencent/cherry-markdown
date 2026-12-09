@@ -324,6 +324,18 @@ describe('cherryMilkdown WYSIWYG', () => {
       expect.stringContaining('ch-icon-square'),
       expect.stringContaining('ch-icon-check'),
     ]);
+    const checkbox = items[0]!.querySelector('[data-cherry-task-checkbox]');
+    const view = replaceText(instance, 'todo', 'updated todo');
+    expect(items[0]!.querySelector('[data-cherry-task-checkbox]')).toBe(checkbox);
+    let task = -1;
+    view.state.doc.descendants((node, position) => {
+      if (task < 0 && node.type.name === 'list_item') task = position;
+    });
+    const node = view.state.doc.nodeAt(task)!;
+    view.dispatch(view.state.tr.setNodeMarkup(task, undefined, { ...node.attrs, checked: true }));
+    const updated = editorShadow(element).querySelector('li[data-item-type="task"]')!;
+    expect(updated.querySelector('[data-cherry-task-checkbox]')?.getAttribute('aria-checked')).toBe('true');
+    expect(updated.querySelector('.ch-icon')?.className).toContain('ch-icon-check');
   });
 
   it('keeps task pointer handling isolated across multiple preview editors', async () => {
@@ -1251,6 +1263,16 @@ describe('cherryMilkdown WYSIWYG', () => {
     const instance = await cherryMilkdown({ el: root(), value });
     instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const parse = instance.editor.action((ctx) => {
+      const tracked = vi.fn(ctx.get(parserCtx));
+      ctx.set(parserCtx, tracked);
+      return tracked;
+    });
+    const widgets = () => [
+      ...editorShadow().querySelectorAll('[data-cherry-block-drag-handle], [data-cherry-task-checkbox]'),
+    ];
+    const originalWidgets = widgets();
+    expect(originalWidgets.length).toBeGreaterThan(0);
     let position = -1;
     view.state.doc.descendants((node, from) => {
       if (node.isText && node.text === originalLabel) position = from;
@@ -1259,6 +1281,7 @@ describe('cherryMilkdown WYSIWYG', () => {
     let label = '';
     const started = Date.now();
     for (const character of 'Acceptance edited formula:') {
+      parse.mockClear();
       view.dispatch(
         view.state.tr
           .setTime(started + label.length * 30)
@@ -1266,6 +1289,9 @@ describe('cherryMilkdown WYSIWYG', () => {
       );
       label += character;
       const saved = instance.getMarkdown();
+      expect(parse.mock.calls.every(([source]) => source.length < 1500)).toBe(true);
+      expect(widgets().every((element, index) => element === originalWidgets[index])).toBe(true);
+      expect(widgets()).toHaveLength(originalWidgets.length);
       expect(saved.startsWith(fullManual.slice(0, fullManual.indexOf(marker)))).toBe(true);
       expect(saved.endsWith(fullManual.slice(fullManual.indexOf(marker)))).toBe(true);
       // Only the space-ending drafts exercise the formerly lossy boundary.

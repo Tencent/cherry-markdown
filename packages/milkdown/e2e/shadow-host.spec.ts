@@ -165,6 +165,8 @@ test('an editable formula retains pointer focus inside a restored draggable bloc
   await expect(field).toBeVisible();
   await setMarkdown(page, value);
   await expect(block).toHaveAttribute('draggable', 'true');
+  const widgets = await page.locator('[data-cherry-block-drag-handle], [data-cherry-task-checkbox]').elementHandles();
+  expect(widgets.length).toBeGreaterThan(0);
   await field.locator('.ML__content').click();
   await expect(field.locator('[part="keyboard-sink"]')).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
@@ -187,6 +189,7 @@ test('an editable formula retains pointer focus inside a restored draggable bloc
   await expect(block.locator(':scope > p')).toHaveText(nextLabel);
   const saved = edited.replace('Focus after reload:', () => nextLabel);
   expect(await markdown(page)).toBe(saved);
+  expect(await page.evaluate((elements) => elements.every((element) => element.isConnected), widgets)).toBe(true);
   await setMarkdown(page, saved);
   await expect(block.locator(':scope > p')).toHaveText(nextLabel);
   await expect.poll(() => field.evaluate((element) => (element as MathfieldElement).getValue())).toBe('x+2');
