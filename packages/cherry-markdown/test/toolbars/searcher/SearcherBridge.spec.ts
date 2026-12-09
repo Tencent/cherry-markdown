@@ -1,3 +1,5 @@
+import { history, undo } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
 import { describe, expect, it, vi, afterEach } from 'vite-plus/test';
 import {
   destroySearcherBridge,
@@ -143,6 +145,39 @@ describe('SearcherBridge', () => {
     cherry.$event?.emit('afterChange', {});
     expect(bridge?.panel.state.matches).toHaveLength(1);
     vi.useRealTimers();
+  });
+
+  it('undoes Replace All in one step even when matches are far apart', () => {
+    const original = 'foo with unrelated text in between foo';
+    const view = new EditorView({ doc: original, extensions: [history()], parent: document.body });
+    const editorDom = document.createElement('div');
+    const cherry = createMockCherry({
+      editor: {
+        options: { editorDom, wrapperDom: document.body },
+        editor: {
+          view,
+          getOption: () => false,
+          setSelection: vi.fn(),
+          setSearchQuery: vi.fn(),
+          clearSearchQuery: vi.fn(),
+          replaceRange: (insert: string, from: number, to: number) => view.dispatch({ changes: { from, to, insert } }),
+        },
+      },
+    });
+    try {
+      initSearcherBridge(cherry);
+      const panel = getSearcherBridge(cherry)!.panel;
+      panel.show('foo', { expandReplace: true });
+      panel.replaceInput!.value = 'bar';
+      panel.replaceAll();
+
+      expect(view.state.doc.toString()).toBe('bar with unrelated text in between bar');
+      expect(undo(view)).toBe(true);
+      expect(view.state.doc.toString()).toBe(original);
+    } finally {
+      destroySearcherBridge(cherry);
+      view.destroy();
+    }
   });
 
   it('工具栏按钮可打开搜索面板', () => {
