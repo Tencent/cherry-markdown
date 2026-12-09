@@ -81,6 +81,19 @@ Every editor owns its overlays, observers, timers, NodeViews, and renderer insta
 
 `test/dom-boundary.spec.ts` parses every handwritten runtime TypeScript module and rejects direct root-sensitive API access outside its owner. It checks property, optional, literal bracket and destructured access; generated Cherry assets are excluded. This guards accidental architectural drift, not adversarial JavaScript. `test/editor-dom.spec.ts` covers ownership across roots and sibling controls, selection direction and source navigation; Chrome interaction regressions cover the native browser behavior.
 
+## NodeView construction and lifecycle
+
+Use pure functions for calculations and source transformations. New or migrated Milkdown-owned interactive views use module-local `create…View` factories returning ProseMirror's `NodeView` interface. A factory owns one node instance; its current immutable ProseMirror node and interaction state live in its closure. Do not export factory internals or introduce a second public configuration surface.
+
+- Create `dom` and any `contentDOM` once. An accepted `update(next)` retains their identity; reject an incompatible node type before changing closure state. Do not mutate ProseMirror node attributes or rewrite editable `contentDOM` children: ProseMirror owns those children, selection and history.
+- Read current document context through `view.state` when updating. Features that dispatch transactions resolve their supplied `getPos()` at the action boundary rather than retaining a document position across edits.
+- Route root-sensitive selection, focus and hit testing through `editor-dom.ts`. A view's `stopEvent` and `ignoreMutation` describe only its actual owned controls or presentation DOM; editable content and selection mutations continue to ProseMirror.
+- The owner that acquires listeners, observers, timers, frame subscriptions or external renderer resources releases them in `destroy()`. Destruction must tolerate repeated cleanup and invalidate late asynchronous results. Reuse `createContextFrame` and `createRenderLifecycle` where those responsibilities already apply.
+- Passive views that acquire no external resources need no empty `destroy()`, disposed flag or resource wrapper. ProseMirror owns removal of their DOM; a closure alone does not require explicit cleanup. Image controls, footnote navigation and document link handling keep their existing plugin-owned listeners and teardown.
+- Keep thin classes at upstream component/constructor boundaries when they directly reuse required lifecycle behavior. The table adapter and Cherry table-chart Engine bridge remain such boundaries; ordinary feature factories do not inherit from them. Extract shared behavior only when there is a concrete shared responsibility, without introducing a generic NodeView framework.
+
+The first factory migration covers images, footnote definitions and link-target markers. Their markup, classes, data attributes, selection behavior, schema registrations and Markdown output stay the same. Image selection styling remains on the retained image; footnote bodies retain their separate editable content hole, and link-target markers remain noneditable. New construction style does not transfer ownership of their surrounding controls or navigation plugins.
+
 ## Reuse boundaries
 
 | Surface           | Shared Cherry logic                                                 | Milkdown-owned interaction                                        |

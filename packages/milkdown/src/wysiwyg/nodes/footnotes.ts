@@ -25,53 +25,46 @@ function syncReference(reference: HTMLAnchorElement, label: string, context: Foo
   }
 }
 
-class CherryFootnoteDefinitionView implements NodeView {
-  readonly dom: HTMLElement;
-  readonly contentDOM: HTMLElement;
-  private node: ProseNode;
-  private readonly reference: HTMLAnchorElement;
+function createFootnoteDefinitionView(initialNode: ProseNode, view: EditorView): NodeView {
+  let node = initialNode;
+  const dom = document.createElement('div');
+  dom.className = 'footnote cherry-footnote-definition';
+  dom.dataset.type = 'footnote_definition';
+  const item = document.createElement('div');
+  item.className = 'one-footnote';
+  const reference = document.createElement('a');
+  reference.className = 'footnote-ref';
+  reference.contentEditable = 'false';
+  const contentDOM = document.createElement('div');
+  contentDOM.className = 'cherry-footnote-definition__content';
+  item.append(reference, contentDOM);
+  dom.append(item);
 
-  constructor(
-    node: ProseNode,
-    private readonly view: EditorView,
-  ) {
-    this.node = node;
-    this.dom = document.createElement('div');
-    this.dom.className = 'footnote cherry-footnote-definition';
-    this.dom.dataset.type = 'footnote_definition';
-    const item = document.createElement('div');
-    item.className = 'one-footnote';
-    this.reference = document.createElement('a');
-    this.reference.className = 'footnote-ref';
-    this.reference.contentEditable = 'false';
-    this.contentDOM = document.createElement('div');
-    this.contentDOM.className = 'cherry-footnote-definition__content';
-    item.append(this.reference, this.contentDOM);
-    this.dom.append(item);
-    this.sync();
+  function sync() {
+    const label = String(node.attrs.label ?? '');
+    dom.dataset.label = label;
+    syncReference(reference, label, readFootnoteContext(view.state.doc));
   }
 
-  update(node: ProseNode) {
-    if (node.type !== this.node.type) return false;
-    this.node = node;
-    this.sync();
-    return true;
-  }
-
-  stopEvent(event: Event) {
-    return event.target === this.reference;
-  }
-
-  private sync() {
-    const label = String(this.node.attrs.label ?? '');
-    this.dom.dataset.label = label;
-    syncReference(this.reference, label, readFootnoteContext(this.view.state.doc));
-  }
+  sync();
+  return {
+    dom,
+    contentDOM,
+    update(next) {
+      if (next.type !== node.type) return false;
+      node = next;
+      sync();
+      return true;
+    },
+    stopEvent(event) {
+      return event.target === reference;
+    },
+  };
 }
 
 export const cherryFootnoteDefinitionView = $view(
   footnoteDefinitionSchema.node,
-  () => (node, view) => new CherryFootnoteDefinitionView(node, view),
+  () => (node, view) => createFootnoteDefinitionView(node, view),
 );
 
 export const cherryFootnotes = $prose(

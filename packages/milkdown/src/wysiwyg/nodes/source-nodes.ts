@@ -19,32 +19,29 @@ import {
   cherryLinkTargetSchema,
 } from './node-schemas.js';
 
-class LinkTargetView implements NodeView {
-  dom: HTMLElement;
-  private node: ProseNode;
+function createLinkTargetView(initialNode: ProseNode): NodeView {
+  let node = initialNode;
+  const dom = document.createElement('span');
+  dom.className = 'cherry-link-target';
+  dom.contentEditable = 'false';
 
-  constructor(node: ProseNode) {
-    this.node = node;
-    this.dom = document.createElement('span');
-    this.dom.className = 'cherry-link-target';
-    this.dom.contentEditable = 'false';
-    this.sync();
+  function sync() {
+    dom.dataset.target = String(node.attrs.target ?? '');
   }
 
-  update(node: ProseNode) {
-    if (node.type !== this.node.type) return false;
-    this.node = node;
-    this.sync();
-    return true;
-  }
-
-  ignoreMutation() {
-    return true;
-  }
-
-  private sync() {
-    this.dom.dataset.target = String(this.node.attrs.target ?? '');
-  }
+  sync();
+  return {
+    dom,
+    update(next) {
+      if (next.type !== node.type) return false;
+      node = next;
+      sync();
+      return true;
+    },
+    ignoreMutation() {
+      return true;
+    },
+  };
 }
 
 function headingId(node: ProseNode, usedIds: Map<string, number>) {
@@ -303,7 +300,7 @@ export const cherryCommentDefinitionView = $view(
   (ctx) => (node, view, getPos) => new SourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
 );
 
-export const cherryLinkTargetView = $view(cherryLinkTargetSchema.node, () => (node) => new LinkTargetView(node));
+export const cherryLinkTargetView = $view(cherryLinkTargetSchema.node, () => (node) => createLinkTargetView(node));
 
 // Applying target during NodeView construction mutates DOM owned by
 // ProseMirror. With many links that mutation is observed as an edit, redraws
