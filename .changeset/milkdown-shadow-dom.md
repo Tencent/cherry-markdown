@@ -10,4 +10,4 @@
 
 统一公开 API：根入口仅提供具名 `cherryMilkdown`，图表入口仅提供 `createEChartsRenderers`；移除默认导出、预创建图表渲染器及重复类型别名。实例仅保留 `getMarkdown`、`setMarkdown`、`setTheme`、`focus`、`destroy`，不再暴露 Engine 或接受任意 Milkdown 插件。上传统一为 `fileUpload(file, { signal }) => Promise<string>`；渲染回调不再接收内部 Engine。不保留这些旧接口的兼容层。
 
-将 Milkdown Kit 从 peer 改为精确的内部运行时依赖，接入方不再需要单独安装 Kit；本包自行管理并验证 SDK 升级。
+将 Cherry 和 Milkdown Kit 改为精确的内部运行时依赖，接入方不再单独管理底层 SDK 和渲染引擎版本；本包统一验证升级，预览包自动使用同批 Cherry 运行时。

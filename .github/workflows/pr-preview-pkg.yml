@@ -39,4 +39,4 @@ jobs:
           vp run -F @cherry-markdown/milkdown build
       - name: Publish preview package
         run: |
-          npx pkg-pr-new publish './packages/cherry-markdown' './packages/miniProgram' './packages/milkdown' --compact --packageManager=pnpm,npm,yarn --previewVersion --peerDeps
+          npx pkg-pr-new publish './packages/cherry-markdown' './packages/miniProgram' './packages/milkdown' --compact --packageManager=pnpm,npm,yarn --previewVersion

@@ -2,7 +2,7 @@
 
 基于 Milkdown/ProseMirror 的开箱即用 Markdown 即见即所得编辑器。它复用 Cherry Markdown 的解析语义、渲染结果和视觉样式，但不创建 Cherry 编辑器、Previewer 或顶部工具栏，也不依赖 Cherry 的编辑器模式。
 
-需要 Node.js 22+；Cherry 和可选能力依赖的版本范围以 [package.json](./package.json) 为准。Milkdown Kit 是本包管理的精确内部依赖，接入方无需单独安装或配置 Kit。版本管理和 npm 发布配置见[发布说明](./RELEASING.md)。
+需要 Node.js 22+；Cherry 和 Milkdown Kit 都是本包管理的精确内部依赖，接入方无需单独安装或配置。可选能力的 peer 范围以 [package.json](./package.json) 为准。版本管理和 npm 发布配置见[发布说明](./RELEASING.md)。
 
 ## React 最小接入
 
@@ -140,7 +140,6 @@ await cherryMilkdown({
 
 运行 Demo 使用 `vp run -F @cherry-markdown/milkdown dev:demo`。Demo 会先构建工作区包，再导入 npm 用户使用的同一套 ESM 入口。修改 Milkdown 包源码后，重新运行命令即可更新构建产物。
 
-
 ### 表格图表语法与性能边界
 
 表格图表由 Cherry Engine 统一识别、解析参数和补齐缺列；Milkdown 继续负责单元格实时编辑、撤销与选区。推荐标准 JSON，例如 `:line:{"title":"趋势"}`；标准 JSON 不支持尾逗号。Cherry 的旧格式（例如 `:line:{title: 我的图表}`）继续兼容，但会给出上游弃用提示。不再将表格参数作为独立 JSON5 方言解析；非法标准 JSON 遵循 Cherry 的回退与诊断。代码围栏中的 ECharts 配置仍使用 Cherry 的数据型 JSON5 解析器，不执行 JavaScript。
@@ -149,4 +148,4 @@ await cherryMilkdown({
 
 公开入口仅提供 `cherryMilkdown` 和可选的 `createEChartsRenderers`。实例只提供 `getMarkdown`、`setMarkdown`、`setTheme`、`focus`、`destroy`。创建配置按快照读取；schema、插件、内部 Editor/View/Engine 及内部 DOM 类名不属于扩展接口。二次开发使用 CSS 变量、`::part`、渲染器和上传函数。
 
-PR 预览使用同一提交的 Cherry 和 Milkdown 两个 pkg.pr.new 包一起安装。预览发布会同步两者的 peer 版本；不要将新的 Milkdown 预览与 npm 上的旧 Cherry 混用，因为旧版可能尚未提供共享入口。正式发布沿用 Changesets 生成的 peer 范围。
+PR 预览发布将内部 Cherry 依赖改写为同一提交的预览地址，安装 Milkdown 预览时自动安装配套 Cherry 运行时。正式发布使用 Changesets 版本 PR 生成的精确内部依赖版本。

@@ -58,8 +58,10 @@ describe('public API contract', () => {
       'resolveCodeLanguage',
       'tokenizeCode',
     ]);
-    expect(manifest.peerDependencies).not.toHaveProperty('@milkdown/kit');
-    expect(manifest.dependencies['@milkdown/kit']).toMatch(/^\d+\.\d+\.\d+$/);
+    for (const dependency of ['@milkdown/kit', 'cherry-markdown']) {
+      expect(manifest.peerDependencies).not.toHaveProperty(dependency);
+      expect(manifest.dependencies[dependency]).toMatch(/^\d+\.\d+\.\d+$/);
+    }
     for (const name of ['.', './echarts']) {
       const entry = manifest.exports[name];
       if (typeof entry === 'string') throw new Error(`Missing typed entry ${name}`);

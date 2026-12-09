@@ -5,7 +5,7 @@ Milkdown 使用仓库现有的 Changesets 和 `.github/workflows/release.yml` �
 ## 发布顺序
 
 1. 将审核后的功能 PR 合入 dev，再按仓库流程进入 main。接口删除、签名变更和其他不兼容修改应在 changeset 中说明；开发阶段不添加旧接口回退来掩盖这些变化。
-2. 审核 Changesets 生成的版本 PR，确认 Milkdown 版本、Cherry peer 下限和变更说明一致。不要在功能 PR 中手动消费 changeset。
+2. 审核 Changesets 生成的版本 PR，确认 Milkdown 版本、Cherry 内部依赖版本和变更说明一致。不要在功能 PR 中手动消费 changeset。
 3. 版本 PR 合入后，发布工作流按生成的包名和版本构建、发布 npm 包并上传对应标签的 dist zip。同批 Cherry core 发布必须先成功；Milkdown 单独发布时允许 core 任务跳过。
 4. 核对 npm registry、GitHub Release 和实际安装结果。CI 成功、标签或 zip 存在，均不能单独证明 npm 发布成功。
 
@@ -30,11 +30,11 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 构建入口测试不等于 npm 消费测试。发布前做一次本地 tarball 安装，发布后再使用 registry 中的实际版本复验：
 
 1. 在构建完成的 `packages/milkdown` 中运行 `npm pack --dry-run --json --workspaces=false`，核对清单只包含 manifest、dist、许可证和发布文档。随后用 `npm pack --pack-destination <临时目录> --workspaces=false` 生成 tarball。
-2. 在仓库外的新目录创建消费项目，通过 npm 安装该 tarball、声明的必需 peer 和需要验收的可选 peer。若依赖同批 Cherry 新增的共享入口，发布前同时安装该 Cherry 构建的 tarball；版本 PR 必须将 Cherry peer 下限提升到提供这些入口的版本。Kit 由 Milkdown 的精确运行时依赖安装，不由消费项目指定。不要使用 workspace 链接、源码 alias、仓库 node_modules 或 Vite `dedupe` 来掩盖缺失依赖。
+2. 在仓库外的新目录创建消费项目，通过 npm 安装该 tarball、需要验收的可选 peer。若依赖同批 Cherry 新增的共享入口，发布前同时安装该 Cherry 构建的 tarball；版本 PR 必须将 Cherry 内部依赖版本更新到提供这些入口的版本。Cherry 和 Kit 均由 Milkdown 管理，消费项目无需单独指定；本地未发布的双 tarball 验收不使用 registry 中的旧 Cherry 替代新构建。不要使用 workspace 链接、源码 alias、仓库 node_modules 或 Vite `dedupe` 来掩盖缺失依赖。
 3. 通过 `@cherry-markdown/milkdown` 和 `@cherry-markdown/milkdown/echarts` 导入，构建并预览正式产物。确认正文样式、CSS 变量与 `::part`、选区和撤销、图片、公式以及两种 ECharts 数据覆盖均正常。确认网络请求不依赖仓库源码、测试夹具或 dev server。
 4. 发布后，将 tarball 依赖替换为 registry 中的确切 Milkdown 版本，再安装、构建和冷启动。记录所用 Milkdown、Cherry 和可选 peer 版本、浏览器版本及结果。
 
-PR 预览发布使用 `--previewVersion --peerDeps` 同步同批包的预览版本和 peer；消费时同时安装同一提交的 Cherry 与 Milkdown 预览地址，不使用忽略 peer 冲突的安装参数。
+PR 预览发布使用现有 `--previewVersion`，由 pkg.pr.new 将内部 Cherry 依赖改写为同一提交的预览地址。通过 Milkdown 预览地址安装时，应自动得到配套 Cherry 运行时；不要通过源码 alias 或忽略依赖冲突的参数替代这条真实安装路径。
 
 本地 tarball 可以证明本次构建的打包与消费路径，不能证明尚未发布的 registry 版本或 npm 账号权限。临时消费项目和验收记录不纳入运行时包，也不加入日常 CI。
 
@@ -48,7 +48,7 @@ PR 预览发布使用 `--previewVersion --peerDeps` 同步同批包的预览版�
 
 从正式标签读取 manifest，使用其中的版本核对以下结果：
 
-- npm 中的包版本、peer 范围、dist 信息和预期 dist-tag 正确。
+- npm 中的包版本、内部依赖版本、可选 peer 范围、dist 信息和预期 dist-tag 正确。
 - 对应 GitHub Release 的 dist zip 上传成功。
 - 干净项目从 registry 安装该确切版本后，构建和 Chrome 冷启动验收通过。
 

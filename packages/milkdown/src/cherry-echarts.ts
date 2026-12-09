@@ -76,8 +76,8 @@ function acquireChartEngine(root: HTMLElement, echarts: ChartMountOptions['echar
 /**
  * Cherry owns conversion/themes and expects one chart engine per preview root.
  * Milkdown owns that shared scope and each mount's cancellation and teardown.
- * Keep Cherry's internal API boundary here and test both the published minimum
- * and workspace build when upgrading it.
+ * Keep this version-local integration boundary here and validate the exact
+ * internal Cherry dependency when upgrading it.
  */
 export function mountCherryChart(
   container: HTMLElement,

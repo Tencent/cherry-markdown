@@ -68,7 +68,6 @@
     "build:test:prepared": "vp run build && vp build --mode test --config vite.demo.config.mjs"
   },
   "peerDependencies": {
-    "cherry-markdown": "^0.11.14",
     "echarts": "^6.0.0",
     "mathlive": "^0.110.0",
     "mermaid": "^12.3.0"
@@ -90,7 +89,6 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^6.0.5",
-    "cherry-markdown": "*",
     "echarts": "^6.0.0",
     "mathlive": "^0.110.0",
     "mermaid": "^12.3.0",
@@ -103,6 +101,7 @@
   },
   "dependencies": {
     "@milkdown/kit": "7.23.0",
+    "cherry-markdown": "0.11.14",
     "remark-math": "^6.0.0"
   },
   "engines": {
