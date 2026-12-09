@@ -32,6 +32,7 @@ export const SEARCH_HOOK_NAME = 'search';
  * @property {(from: number, to: number, options?: object) => void} setSelection
  * @property {(ranges: Array<{ from: number; to: number }>, options?: object) => void} setSelections
  * @property {(text: string, from: number, to: number) => void} replaceRange
+ * @property {(text: string, ranges: Array<{ from: number, to: number }>) => void} replaceRanges
  * @property {(pattern: string, caseSensitive: boolean, asRegex: boolean) => void} setSearchQuery
  * @property {() => void} clearSearchQuery
  * @property {() => void} focus
@@ -143,6 +144,17 @@ export function createEditorAdapter(cherry) {
     },
     replaceRange(text, from, to) {
       editor?.replaceRange(text, from, to);
+    },
+    replaceRanges(insert, ranges) {
+      const view = editor?.view;
+      if (!view) return;
+      const length = view.state.doc.length;
+      const changes = ranges.map(({ from, to }) => ({
+        from: Math.min(from, length),
+        to: Math.min(to, length),
+        insert,
+      }));
+      view.dispatch({ changes });
     },
     setSearchQuery(pattern, caseSensitive, asRegex) {
       editor?.setSearchQuery(pattern, caseSensitive, asRegex);
