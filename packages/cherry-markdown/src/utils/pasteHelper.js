@@ -301,4 +301,7 @@ const pasteHelper = {
   },
 };
 
-export default pasteHelper;
+/** @returns {typeof pasteHelper} */
+export default function createPasteHelper() {
+  return { ...pasteHelper };
+}

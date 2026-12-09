@@ -5,11 +5,14 @@ import { handleNewlineIndentList } from '../../src/utils/autoindent';
 const createAdapter = (
   doc: string,
   ranges: Array<{ anchor: number; head?: number }>,
-  options: { readOnly?: boolean } = {},
+  options: { readOnly?: boolean; mainIndex?: number } = {},
 ) => {
   let state = EditorState.create({
     doc,
-    selection: EditorSelection.create(ranges.map(({ anchor, head = anchor }) => EditorSelection.range(anchor, head))),
+    selection: EditorSelection.create(
+      ranges.map(({ anchor, head = anchor }) => EditorSelection.range(anchor, head)),
+      options.mainIndex,
+    ),
     extensions: EditorState.allowMultipleSelections.of(true),
   });
   const dispatch = vi.fn((spec) => {
@@ -55,6 +58,16 @@ describe('utils/autoindent', () => {
     expect(handleNewlineIndentList(context.adapter as never)).toBe(true);
     expect(context.getState().doc.toString()).toBe('  一.  item\n  I.  ');
     expect(context.getState().selection.main.head).toBe(17);
+    expect(context.dispatch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps each cursor after its new marker and preserves the primary cursor', () => {
+    const context = createAdapter('I. item\n一. next', [{ anchor: 7 }, { anchor: 15 }], { mainIndex: 1 });
+
+    expect(handleNewlineIndentList(context.adapter as never)).toBe(true);
+    expect(context.getState().doc.toString()).toBe('I. item\nI. \n一. next\nI. ');
+    expect(context.getState().selection.ranges.map(({ head }) => head)).toEqual([11, 23]);
+    expect(context.getState().selection.main.head).toBe(23);
     expect(context.dispatch).toHaveBeenCalledOnce();
   });
 

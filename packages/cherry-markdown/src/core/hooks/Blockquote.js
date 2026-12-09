@@ -75,7 +75,7 @@ export default class Blockquote extends ParagraphBase {
       return { alertType: null, alertTitle: '', content: rawContent };
     }
     // 跳过首部空行后再匹配
-    const match = rawContent.match(/^\s*\[!([A-Za-z]+)\][ \t]*\r?\n?/);
+    const match = rawContent.match(/^\s*\[!([A-Za-z]+)\][ \t]*(?:\r?\n|$)/);
     if (!match) {
       return { alertType: null, alertTitle: '', content: rawContent };
     }

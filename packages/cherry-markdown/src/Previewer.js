@@ -1399,13 +1399,20 @@ export default class Previewer {
   }
 
   changePreviewToMobile(isMobile = true) {
-    // TODO：是否可以只通过修改外层class的方式来实现移动端预览效果的展示，而不是增加删除dom结构的方式
-    const previewerDom = this.getDomContainer();
-    if (isMobile) {
-      previewerDom.innerHTML = `<div class='cherry-mobile-previewer-content'>${previewerDom.innerHTML}</div>`;
-    } else {
-      // @ts-ignore
-      previewerDom.parentNode.innerHTML = previewerDom.innerHTML;
+    const previewerDom = this.getDom();
+    const mobileContainer = previewerDom.querySelector(':scope > .cherry-mobile-previewer-content');
+    if (isMobile && !mobileContainer) {
+      const wrapper = previewerDom.ownerDocument.createElement('div');
+      wrapper.className = 'cherry-mobile-previewer-content';
+      while (previewerDom.firstChild) {
+        wrapper.appendChild(previewerDom.firstChild);
+      }
+      previewerDom.appendChild(wrapper);
+    } else if (!isMobile && mobileContainer) {
+      while (mobileContainer.firstChild) {
+        previewerDom.insertBefore(mobileContainer.firstChild, mobileContainer);
+      }
+      mobileContainer.remove();
     }
     this.isMobilePreview = isMobile;
   }

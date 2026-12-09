@@ -151,11 +151,23 @@ describe('Previewer rendering pipeline', () => {
     const { previewer, previewerDom } = createPreviewer();
     previewer.refresh('<p>desktop</p>');
 
+    const paragraph = previewerDom.firstElementChild;
+    const root = previewerDom.parentElement;
+    const peer = document.createElement('div');
+    root.appendChild(peer);
+
     expect(previewer.getDom()).toBe(previewerDom);
     previewer.changePreviewToMobile();
+    expect(previewer.getDomContainer().firstElementChild).toBe(paragraph);
+    previewer.changePreviewToMobile();
+    expect(previewer.getDomContainer().firstElementChild).toBe(paragraph);
+    previewer.changePreviewToMobile(false);
     previewer.changePreviewToMobile(false);
 
     expect(previewer.getDomContainer()).toBe(previewerDom);
+    expect(root.contains(previewerDom)).toBe(true);
+    expect(root.contains(peer)).toBe(true);
+    expect(previewerDom.firstElementChild).toBe(paragraph);
     expect(previewerDom.innerHTML).toBe('<p>desktop</p>');
   });
 });
