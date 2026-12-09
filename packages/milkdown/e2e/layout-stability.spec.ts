@@ -207,6 +207,30 @@ for (const kind of ['链接', '图片'] as const) {
   });
 }
 
+test('heading navigation does not pull the viewport back after the user scrolls away', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  const source = `${(await markdown(page)).trimEnd()}\n\n# Navigation destination\n\nNavigation body`;
+  await setMarkdown(page, source);
+  await page.locator('.cherry-source-node--cherry_toc').getByRole('link', { name: 'Navigation destination', exact: true }).first().click();
+  const destination = page.locator('.ProseMirror > h1').filter({ hasText: 'Navigation destination' });
+  await expect(destination).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // Cover the old delayed retries; an explicit user scroll must stay authoritative.
+  await page.waitForTimeout(450);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await markdown(page)).toBe(source);
+});
+
+test('initial heading hash is restored when the editor is mounted', async ({ page }) => {
+  await page.goto(`/#${encodeURIComponent('功能特性')}`);
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
+  await expect(page.locator('.ProseMirror > h2').filter({ hasText: /^功能特性$/ })).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(450);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('typing after the full manual footer preserves source through undo, redo and reload', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));

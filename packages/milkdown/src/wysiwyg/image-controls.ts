@@ -165,7 +165,6 @@ export const cherryImageControls = $prose((ctx) => {
       let activeTarget: HTMLImageElement | undefined;
       let sourceOpen = false;
       let resize: ResizeSession | undefined;
-      let transitionFrame: number | undefined;
       let layoutTransitionPending = false;
       let uploadSession = 0;
       let uploadController: AbortController | undefined;
@@ -187,8 +186,6 @@ export const cherryImageControls = $prose((ctx) => {
         });
       };
       const releaseTarget = () => {
-        if (transitionFrame !== undefined) cancelAnimationFrame(transitionFrame);
-        transitionFrame = undefined;
         layoutTransitionPending = false;
         if (activeTarget) {
           activeTarget.removeEventListener('transitionrun', trackTransitionPosition);
@@ -228,13 +225,14 @@ export const cherryImageControls = $prose((ctx) => {
       const place = () => {
         if (!activeTarget?.isConnected || layoutTransitionPending) return;
         if (sourceOpen) return placeForm();
+        // Resolve the transaction's styles before inspecting native transitions.
+        const rect = activeTarget.getBoundingClientRect();
         if (!resize && activeTarget.getAnimations().some((animation) => animation.playState === 'running')) {
           frame.hidden = true;
           toolbar.hidden = true;
           return;
         }
         revealContextLayer(frame);
-        const rect = activeTarget.getBoundingClientRect();
         const viewportWidth = document.documentElement.clientWidth;
         const viewportHeight = document.documentElement.clientHeight;
         if (rect.bottom <= 0 || rect.top >= viewportHeight || rect.right <= 0 || rect.left >= viewportWidth) {
@@ -252,43 +250,22 @@ export const cherryImageControls = $prose((ctx) => {
         });
         placeContextBubble(toolbar, rect, { bounds: 'both' });
       };
-      const placementFrame = createContextFrame(place);
+      const placementFrame = createContextFrame(() => {
+        layoutTransitionPending = false;
+        place();
+      });
       function schedulePlace() {
         placementFrame.schedule();
       }
       function trackTransitionPosition() {
         if (!activeTarget) return;
-        // Cherry transitions image layout changes. Keep stale fixed controls
-        // non-interactive until the image reaches its final viewport position.
+        // Hide stale handles until the committed styles are sampled on the
+        // existing placement frame. Native transition end/cancel schedules the
+        // final placement; no separate polling loop or stable-frame count.
         layoutTransitionPending = true;
         frame.hidden = true;
         toolbar.hidden = true;
-        if (transitionFrame !== undefined) return;
-        const target = activeTarget;
-        let stableFrames = 0;
-        const sync = () => {
-          transitionFrame = undefined;
-          if (activeTarget !== target || !target.isConnected) {
-            layoutTransitionPending = false;
-            place();
-            return;
-          }
-          if (target.getAnimations().some((animation) => animation.playState === 'running')) {
-            stableFrames = 0;
-            transitionFrame = requestAnimationFrame(sync);
-          } else {
-            stableFrames += 1;
-            if (stableFrames < 2) {
-              // Give the browser a frame to materialize transitions scheduled by
-              // the just-dispatched Milkdown transaction before exposing handles.
-              transitionFrame = requestAnimationFrame(sync);
-            } else {
-              layoutTransitionPending = false;
-              place();
-            }
-          }
-        };
-        transitionFrame = requestAnimationFrame(sync);
+        schedulePlace();
       }
       const update = () => {
         if (!(view.state.selection instanceof NodeSelection) || view.state.selection.node.type.name !== 'image') {

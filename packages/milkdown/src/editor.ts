@@ -34,6 +34,7 @@ import CherryEngine from './cherry-engine.js';
 import { reconcileSerializedMarkdown } from './markdown-reconcile.js';
 import { createMarkdownSourceCache } from './markdown-source-cache.js';
 import { createSourceEditReconciler } from './markdown-source-edit.js';
+import { navigateToHeading } from './wysiwyg/nodes/source-nodes.js';
 import { createMarkdownValidationScope } from './markdown-validation-scope.js';
 import { CHERRY_THEMES, validateOptions, validateTheme } from './options.js';
 import { OPTION_DEFAULTS } from './option-contract.js';
@@ -404,7 +405,14 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
   acceptingChanges = true;
 
   root.append(shadow.host);
-  editor.action((ctx) => ctx.get(editorViewCtx).updateRoot());
+  editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx);
+    view.updateRoot();
+    // The mounted view owns initial hash navigation; plugin construction runs
+    // before this DOM is connected and must not guess when mounting will finish.
+    const id = root.ownerDocument.defaultView!.location.hash.slice(1);
+    if (id) navigateToHeading(view, id);
+  });
 
   const composition = createCompositionGate(
     editor.action((ctx) => ctx.get(editorViewCtx).dom),

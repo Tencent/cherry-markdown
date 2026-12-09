@@ -70,16 +70,22 @@ function reconcileFootnoteDefinitions(
       .filter((block) => !isDefinition(block))
       .map((block) => source.slice(block.from, block.to))
       .join('\n\n')}\n`;
+  let accepted: string | undefined;
   const reconciled = reconcileSerializedMarkdown(
     masked,
     body(previous, before),
     body(next, after),
-    (candidate) => matchesDocument(materialize(candidate)),
+    (body) => {
+      const candidate = materialize(body);
+      if (!matchesDocument(candidate)) return false;
+      accepted = candidate;
+      return true;
+    },
     parse,
     canonicalize,
   );
   const candidate = materialize(reconciled);
-  return matchesDocument(candidate) ? candidate : undefined;
+  return candidate === accepted || matchesDocument(candidate) ? candidate : undefined;
 }
 
 /**
@@ -114,7 +120,11 @@ export function reconcileSerializedMarkdown(
   const changedBefore = previous.slice(from, previousTo);
   const changedAfter = next.slice(from, next.length - suffix);
   const touchesFootnotes = changedBefore.includes('[^') || changedAfter.includes('[^');
-  if (parse && touchesFootnotes) {
+  // Footers are rendered in reference order, independently of their source
+  // positions. Establish that ownership before searching body-text neighbors;
+  // otherwise a footer edit repeatedly validates impossible whole-document splices.
+  const hasDefinitions = /(?:^|\n)\[\^[^\]\n]+\]:/.test(previous) || /(?:^|\n)\[\^[^\]\n]+\]:/.test(next);
+  if (parse && (touchesFootnotes || hasDefinitions)) {
     const footnotes = reconcileFootnoteDefinitions(raw, previous, next, matchesDocument, parse, canonicalize);
     if (footnotes !== undefined) return footnotes;
   }
@@ -195,13 +205,6 @@ export function reconcileSerializedMarkdown(
         }
       }
     }
-  }
-  // Even unchanged definitions can separate a visual footer insertion from
-  // its original source neighbor. Reconcile the body independently, retaining
-  // definition ownership, before falling back to whole-document serialization.
-  if (parse && !touchesFootnotes && (previous.includes('\n[^') || next.includes('\n[^'))) {
-    const footnotes = reconcileFootnoteDefinitions(raw, previous, next, matchesDocument, parse, canonicalize);
-    if (footnotes !== undefined) return footnotes;
   }
   // Canonical serialization is safer than guessing an ambiguous source range.
   return next;

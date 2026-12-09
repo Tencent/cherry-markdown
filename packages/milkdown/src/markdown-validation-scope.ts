@@ -17,7 +17,8 @@ interface Binding {
   index: number;
   from: number;
   to: number;
-  block: ProseNode;
+  block?: ProseNode;
+  preceding?: { source: string; node: ProseNode };
 }
 
 /** The complete block and blank boundaries must belong to the same source range. */
@@ -68,35 +69,42 @@ export function createMarkdownValidationScope() {
         reset();
         return undefined;
       };
-      if (!before.sameMarkup(next) || before.childCount !== next.childCount) return reject();
-      let index = -1;
-      for (let position = 0; position < before.childCount; position += 1) {
-        if (before.child(position).eq(next.child(position))) continue;
-        if (
-          index >= 0 ||
-          !rootTypes.has(before.child(position).type.name) ||
-          before.child(position).type !== next.child(position).type
-        )
-          return reject();
-        index = position;
-      }
-      if (index < 0) return reject();
+      if (!before.sameMarkup(next)) return reject();
+      const inserting = next.childCount === before.childCount + 1;
+      if (!inserting && before.childCount !== next.childCount) return reject();
+      let index = 0;
+      while (index < before.childCount && before.child(index).eq(next.child(index))) index += 1;
+      if (index === next.childCount) return reject();
+      if (inserting && index === before.childCount) return reject();
       const block = next.child(index);
+      if (!rootTypes.has(block.type.name) || (!inserting && before.child(index).type !== block.type)) return reject();
+      for (let position = index + (inserting ? 0 : 1); position < before.childCount; position += 1) {
+        if (!before.child(position).eq(next.child(position + (inserting ? 1 : 0)))) return reject();
+      }
+      // The footer plugin inserts typed body content before unchanged definitions
+      // and retains the editor-only landing paragraph after them.
+      if (inserting && (before.child(index)?.type.name !== 'footnote_definition' ||
+        Array.from({ length: before.childCount - index }, (_, offset) => before.child(index + offset)).some(
+          (node, offset) => node.type.name !== 'footnote_definition' &&
+            !(index + offset === before.childCount - 1 && node.type.name === 'paragraph' && !node.content.size),
+        ))) return reject();
       if (!independentBlock(block)) return reject();
       let definitions: ProseNode[] | undefined;
-      const matchesBlock = (source: string, target: ProseNode) => {
+      const matchesBlock = (source: string, target: ProseNode | undefined, preceding?: Binding['preceding']) => {
         try {
           // A second block proves that an unfinished fence/comment cannot
           // consume the untouched suffix outside this range.
           const boundary = 'milkdown-validation-boundary';
           const prove = (context: ProseNode[]) => {
             const prefix = context.map((node) => String(node.attrs.source)).join('\n\n');
-            const parsed = parse(`${prefix ? `${prefix}\n\n` : ''}${source}\n\n${boundary}`);
+            const nodes = [...context, ...(preceding ? [preceding.node] : [])];
+            // A synthetic empty tail has no Markdown node until input starts.
+            if (target) nodes.push(target);
+            const parsed = parse(`${prefix ? `${prefix}\n\n` : ''}${preceding?.source ?? ''}${source}\n\n${boundary}`);
             const tail = parsed?.lastChild;
             return (
-              parsed?.childCount === context.length + 2 &&
-              context.every((node, position) => parsed.child(position).eq(node)) &&
-              parsed.child(context.length).eq(target) &&
+              parsed?.childCount === nodes.length + 1 &&
+              nodes.every((node, position) => parsed.child(position).eq(node)) &&
               tail?.type.name === 'paragraph' &&
               tail.childCount === 1 &&
               tail.firstChild?.isText === true &&
@@ -114,7 +122,7 @@ export function createMarkdownValidationScope() {
           return false;
         }
       };
-      if (binding?.raw !== raw || binding.index !== index || !binding.block.eq(before.child(index))) {
+      if (binding?.raw !== raw || binding.index !== index || !binding.block?.eq(before.child(index))) {
         try {
           const children = readTree().children ?? [];
           const tail = before.lastChild;
@@ -122,22 +130,39 @@ export function createMarkdownValidationScope() {
             before.childCount === children.length + 1 && tail?.type.name === 'paragraph' && !tail.content.size;
           if (before.childCount !== children.length && !extraTail) return reject();
           const owner = children[index];
-          const from = owner?.position?.start?.offset;
-          const to = owner?.position?.end?.offset;
-          if (
-            owner?.type !== rootTypes.get(block.type.name) ||
-            from === undefined ||
-            to === undefined ||
-            !separatedBlock(raw, from, to) ||
-            !matchesBlock(raw.slice(from, to), before.child(index))
-          )
-            return reject();
-          binding = { raw, index, from, to, block: before.child(index) };
+          if (inserting || (!owner && extraTail && index === before.childCount - 1 && block.type.name === 'paragraph')) {
+            // The editable tail is a real model node with an empty source range.
+            // Parse it with the final source block so unfinished syntax cannot
+            // absorb the new text. All other roots remain immutable.
+            const last = children.reduce((found, node, position) =>
+              (node.position?.end?.offset ?? -1) > (children[found]?.position?.end?.offset ?? -1) ? position : found, -1);
+            const context = children[last];
+            const start = context?.position?.start?.offset;
+            const end = context?.position?.end?.offset;
+            const node = last >= 0 ? before.child(last) : undefined;
+            if (start === undefined || end === undefined || raw.slice(end).trim() || !node || !independentBlock(node))
+              return reject();
+            const preceding = { source: raw.slice(start), node };
+            if (!matchesBlock('', undefined, preceding)) return reject();
+            binding = { raw, index, from: raw.length, to: raw.length, block: inserting ? undefined : before.child(index), preceding };
+          } else {
+            const from = owner?.position?.start?.offset;
+            const to = owner?.position?.end?.offset;
+            if (
+              owner?.type !== rootTypes.get(block.type.name) ||
+              from === undefined ||
+              to === undefined ||
+              !separatedBlock(raw, from, to) ||
+              !matchesBlock(raw.slice(from, to), before.child(index))
+            )
+              return reject();
+            binding = { raw, index, from, to, block: before.child(index) };
+          }
         } catch {
           return reject();
         }
       }
-      const { from, to } = binding;
+      const { from, to, preceding } = binding;
       const prefix = raw.slice(0, from);
       const suffix = raw.slice(to);
       let accepted: Binding | undefined;
@@ -150,8 +175,8 @@ export function createMarkdownValidationScope() {
         )
           return;
         const end = candidate.length - suffix.length;
-        if (!separatedBlock(candidate, from, end) || !matchesBlock(candidate.slice(from, end), block)) return;
-        accepted = { raw: candidate, index, from, to: end, block };
+        if ((!preceding && !separatedBlock(candidate, from, end)) || !matchesBlock(candidate.slice(from, end), block, preceding)) return;
+        accepted = { raw: candidate, index, from, to: end, block, preceding };
         return true;
       };
       return {
@@ -168,9 +193,12 @@ export function createMarkdownValidationScope() {
             serialized,
             (candidate) => matches(candidate) === true,
           );
-          const candidate = matches(proposed)
-            ? proposed
-            : prefix + serialize(next.copy(Fragment.from(block))).trimEnd() + suffix;
+          let candidate = proposed;
+          if (!matches(candidate)) {
+            const separator = preceding ? (prefix.endsWith('\n\n') ? '' : prefix.endsWith('\n') ? '\n' : '\n\n') : '';
+            const replacement = serialize(next.copy(Fragment.from(block)));
+            candidate = prefix + separator + (preceding ? replacement : replacement.trimEnd()) + suffix;
+          }
           if (!matches(candidate)) return;
           binding = accepted;
           return candidate;

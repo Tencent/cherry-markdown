@@ -1,4 +1,4 @@
-import { editableSurfaceOwnsNode } from '../editor-dom.js';
+import { activeElementFor, editableSurfaceOwnsNode } from '../editor-dom.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
@@ -18,11 +18,6 @@ import {
   cherryCommentDefinitionSchema,
   cherryLinkTargetSchema,
 } from './node-schemas.js';
-
-const headingNavigationTasks = new WeakMap<
-  EditorView,
-  { frames: number[]; timers: Array<ReturnType<typeof setTimeout>> }
->();
 
 class LinkTargetView implements NodeView {
   dom: HTMLElement;
@@ -89,45 +84,29 @@ function readHeadings(doc: ProseNode) {
   return headings;
 }
 
-function navigateToHeading(view: EditorView, id: string) {
+export function navigateToHeading(view: EditorView, id: string) {
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // A literal percent sign is also a valid heading id.
+  }
   const target = Array.from(view.dom.querySelectorAll<HTMLElement>('[id]')).find((element) => element.id === id);
-  if (!target) return false;
-  view.dom.blur();
-  const scroll = () => {
-    if (!target.isConnected) return;
-    let container = target.parentElement;
-    while (container && container !== document.body) {
-      const style = getComputedStyle(container);
-      if (/^(?:auto|scroll)$/.test(style.overflowY) && container.scrollHeight > container.clientHeight) {
-        const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top;
-        container.scrollTop += offset - (Number.parseFloat(style.paddingTop) || 0);
-        return;
-      }
-      container = container.parentElement;
+  if (!target?.isConnected) return false;
+  const active = activeElementFor(view.dom);
+  if (active instanceof HTMLElement) active.blur();
+  const document = view.dom.ownerDocument;
+  let container = target.parentElement;
+  while (container && container !== document.body) {
+    const style = document.defaultView!.getComputedStyle(container);
+    if (/^(?:auto|scroll)$/.test(style.overflowY) && container.scrollHeight > container.clientHeight) {
+      const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      container.scrollTop += offset - (Number.parseFloat(style.paddingTop) || 0);
+      return true;
     }
-    target.scrollIntoView({ block: 'start' });
-  };
-  const previous = headingNavigationTasks.get(view);
-  previous?.frames.forEach(cancelAnimationFrame);
-  previous?.timers.forEach(clearTimeout);
-  const task: { frames: number[]; timers: Array<ReturnType<typeof setTimeout>> } = { frames: [], timers: [] };
-  headingNavigationTasks.set(view, task);
-  scroll();
-  task.frames.push(
-    requestAnimationFrame(() => {
-      scroll();
-      task.frames.push(requestAnimationFrame(scroll));
-    }),
-  );
-  task.timers.push(setTimeout(scroll, 100), setTimeout(scroll, 350));
+    container = container.parentElement;
+  }
+  target.scrollIntoView({ block: 'start' });
   return true;
-}
-
-function cancelHeadingNavigation(view: EditorView) {
-  const task = headingNavigationTasks.get(view);
-  task?.frames.forEach(cancelAnimationFrame);
-  task?.timers.forEach(clearTimeout);
-  headingNavigationTasks.delete(view);
 }
 
 function renderToc(view: EditorView) {
@@ -142,7 +121,7 @@ function renderToc(view: EditorView) {
     item.className = 'toc-li';
     const link = document.createElement('a');
     link.className = `level-${level}`;
-    link.setAttribute('href', id ? `#${encodeURIComponent(id)}` : '#');
+    link.setAttribute('href', id ? `#${id}` : '#');
     link.target = '_self';
     link.textContent = text;
     item.append(link);
@@ -281,11 +260,11 @@ class SourceLeafView implements NodeView {
     if (!(link instanceof HTMLAnchorElement)) return;
     event.preventDefault();
     event.stopPropagation();
-    const id = decodeURIComponent(link.hash.slice(1));
+    const id = link.hash.slice(1);
     if (!id) return;
     if (!navigateToHeading(this.view, id)) return;
     try {
-      window.location.hash = encodeURIComponent(id);
+      window.history.pushState(null, '', `#${id}`);
     } catch {
       // Navigation is still complete when history is unavailable (for example,
       // an embedded file preview with an opaque origin).
@@ -374,10 +353,10 @@ export const cherryLinkTargetClickPlugin = $prose(
             event.preventDefault();
             if (!/^(?:https?:|mailto:|tel:)/i.test(rawHref)) {
               if (event.metaKey || event.ctrlKey) return true;
-              const id = decodeURIComponent(link.hash.slice(1));
+              const id = link.hash.slice(1);
               if (!id || !navigateToHeading(view, id)) return true;
               try {
-                window.location.hash = encodeURIComponent(id);
+                window.history.pushState(null, '', `#${id}`);
               } catch {
                 // Embedded opaque-origin previews can still scroll without a hash.
               }
@@ -391,19 +370,6 @@ export const cherryLinkTargetClickPlugin = $prose(
             return true;
           },
         },
-      },
-      view: (view) => {
-        const restoreHash = () => {
-          const id = decodeURIComponent(window.location.hash.slice(1));
-          if (id) navigateToHeading(view, id);
-        };
-        const restoreTimer = setTimeout(restoreHash, 350);
-        return {
-          destroy: () => {
-            clearTimeout(restoreTimer);
-            cancelHeadingNavigation(view);
-          },
-        };
       },
     }),
 );

@@ -3,6 +3,7 @@ import { CellSelection } from '@milkdown/kit/prose/tables';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { withEditableTail } from '../src/document-update';
 import { createMarkdownValidationScope } from '../src/markdown-validation-scope';
 import type { MarkdownNode } from '../src/wysiwyg/transform';
 import { createTestEditor, editorShadow } from './helpers/create-editor';
@@ -66,6 +67,44 @@ it('validates an isolated full-manual Detail disclosure without reparsing unrela
   expect(saved.endsWith(manual.slice(manual.indexOf(marker)))).toBe(true);
   instance.setMarkdown(saved);
   expect(instance.getMarkdown()).toBe(saved);
+});
+
+it.each(['# Last heading\n', 'Last paragraph\n', '```text\nLiteral\n```\n'])(
+  'proves an editor-only footer paragraph against its preceding source block: %s',
+  async (ending) => {
+    const raw = `[^note]: Definition\n\nReference[^note]\n\n${ending}`;
+    const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value: raw });
+    instances.push(instance);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    const before = view.state.doc;
+    expect(before.lastChild?.textContent).toBe('');
+    const next = view.state.applyTransaction(view.state.tr.insertText('Appended', before.content.size - 1)).state.doc;
+    instance.editor.action((ctx) => {
+      const parse = ctx.get(parserCtx);
+      const remark = ctx.get(remarkCtx);
+      const scope = createMarkdownValidationScope().prepare(
+        raw, before, next, () => remark.runSync(remark.parse(raw), raw) as MarkdownNode, parse,
+      );
+      const candidate = `${raw}\nAppended`;
+      expect(scope?.matches(candidate)).toBe(true);
+      expect(withEditableTail(parse(candidate)!).eq(next)).toBe(true);
+    });
+  },
+);
+
+it('rejects a synthetic footer when an unfinished fence would absorb its input', async () => {
+  const raw = '[^note]: Definition\n\nReference[^note]\n\n```text\nLiteral';
+  const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value: raw });
+  instances.push(instance);
+  const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+  const before = view.state.doc;
+  const next = view.state.applyTransaction(view.state.tr.insertText('Appended', before.content.size - 1)).state.doc;
+  instance.editor.action((ctx) => {
+    const remark = ctx.get(remarkCtx);
+    expect(createMarkdownValidationScope().prepare(
+      raw, before, next, () => remark.runSync(remark.parse(raw), raw) as MarkdownNode, ctx.get(parserCtx),
+    )).toBeUndefined();
+  });
 });
 
 it('rejects an unterminated fence even when its isolated code value would match', async () => {

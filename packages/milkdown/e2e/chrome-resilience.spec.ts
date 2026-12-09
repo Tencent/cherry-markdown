@@ -134,11 +134,22 @@ for (const fixture of [
     await expect(node.locator('.cherry-embed__preview').locator(fixture.preview).first()).toBeVisible();
     if (fixture.name === 'HTML') await expect(node.locator('.cherry-embed__preview')).toHaveText('After source update');
     if (fixture.name === 'media') await expect(node.locator('audio')).toHaveCount(0);
-    if (fixture.name === 'Mermaid') await expect(node.locator('svg')).toContainText('C');
+    if (fixture.name === 'Mermaid')
+      await expect.poll(() => node.locator('svg .nodeLabel').allTextContents()).toEqual(['A', 'C']);
     expect(await markdown(page)).toBe(next);
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type(fixture.code);
     expect(await markdown(page)).toBe(next);
+    if (fixture.name === 'Mermaid') {
+      // Keep the focus checks above, then end the native editing session.
+      // Blur flushes the current source and replaces this exact preview; an old
+      // valid SVG must not let the test finish while a draft render is pending.
+      const previousPreview = await node.locator('.cherry-embed__preview').elementHandle();
+      await page.getByText('After source node', { exact: true }).click();
+      await expect.poll(() => previousPreview!.evaluate((element) => element.isConnected)).toBe(false);
+      await expect.poll(() => node.locator('svg .nodeLabel').allTextContents()).toEqual(['A', 'C']);
+      await expect(node.locator('[role="alert"], [data-render-error="true"]')).toHaveCount(0);
+    }
   });
 }
 

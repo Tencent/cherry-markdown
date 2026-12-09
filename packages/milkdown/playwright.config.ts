@@ -27,8 +27,8 @@ const browserProjects = browserMatrix
   : [
       {
         name: useChrome ? 'google-chrome' : 'chromium',
-        // Installed Chrome must report its real platform to native keyboard handlers.
-        use: { ...devices['Desktop Chrome'], ...(useChrome ? { channel: 'chrome', userAgent: undefined } : {}) },
+        // Native keyboard handlers must see the real platform in both local Chrome and CI Chromium.
+        use: { ...devices['Desktop Chrome'], userAgent: undefined, ...(useChrome ? { channel: 'chrome' } : {}) },
       },
     ];
 

@@ -461,6 +461,11 @@ describe('cherryMilkdown WYSIWYG', () => {
     instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const original = view.state.doc;
+    const parse = instance.editor.action((ctx) => {
+      const tracked = vi.fn(ctx.get(parserCtx));
+      ctx.set(parserCtx, tracked);
+      return tracked;
+    });
     const position = original.content.size - 1;
     expect(original.lastChild?.type.name).toBe('paragraph');
     expect(original.lastChild?.textContent).toBe('');
@@ -469,8 +474,11 @@ describe('cherryMilkdown WYSIWYG', () => {
     );
     const saved = instance.getMarkdown();
 
+    expect(parse.mock.calls.length).toBeGreaterThan(0);
+    expect(parse.mock.calls.every(([source]) => source.length < 1500)).toBe(true);
     expect(saved).toContain('Acceptance true document end');
     expect(saved.startsWith(fullManual.trimEnd())).toBe(true);
+    expect(instance.editor.action((ctx) => withEditableTail(ctx.get(parserCtx)(saved)!).eq(view.state.doc))).toBe(true);
     expect(undo(view.state, view.dispatch)).toBe(true);
     expect(instance.getMarkdown()).toBe(fullManual);
     expect(redo(view.state, view.dispatch)).toBe(true);
