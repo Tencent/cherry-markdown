@@ -73,6 +73,8 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: changes
         with:
+          # PRs use their base; branch pushes compare only the pushed commits.
+          base: ${{ github.ref }}
           filters: |
             milkdown:
               - 'packages/milkdown/{src,scripts,test,e2e,examples}/**'
