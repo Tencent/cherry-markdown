@@ -1,5 +1,39 @@
 import { expect, markdown, setMarkdown, test } from './fixtures';
 
+test(
+  'whole-footnote selection cannot expand into a hidden neighboring definition',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await page.goto('/test.html');
+    await page.waitForFunction(() => Boolean(window.milkdownEditor));
+    const manual = (await markdown(page)).trimEnd();
+    await setMarkdown(page, `${manual}\n\nAudit reference[^audit]\n\n[^audit]: Audit definition\n\nAfter audit`);
+    const definition = page.locator('.cherry-footnote-definition[data-label="audit"]');
+    const untouched = page.locator('.cherry-footnote-definition[data-label="注释摘要"]');
+    await expect(untouched).toBeHidden();
+    const before = await untouched.textContent();
+    await definition.locator('p').click();
+    await definition.evaluate((element) => {
+      const range = element.ownerDocument.createRange();
+      range.selectNode(element);
+      const selection = element.ownerDocument.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      element.ownerDocument.dispatchEvent(new Event('selectionchange'));
+    });
+    await expect(definition).toHaveClass(/ProseMirror-selectednode/);
+    await expect(untouched).toBeHidden();
+    await page.keyboard.press('Backspace');
+    await expect(definition).toHaveCount(0);
+    expect(await untouched.textContent()).toBe(before);
+    expect((await markdown(page)).startsWith(`${manual}\n\n`)).toBe(true);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(definition).toBeVisible();
+    expect(await untouched.textContent()).toBe(before);
+    expect((await markdown(page)).startsWith(`${manual}\n\n`)).toBe(true);
+  },
+);
+
 test('typing after the full manual preserves the source before the final paragraph', async ({ page }) => {
   await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));

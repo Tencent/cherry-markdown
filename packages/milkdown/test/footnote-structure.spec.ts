@@ -9,7 +9,8 @@ import { createTestEditor, editorShadow } from './helpers/create-editor';
 
 const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
 
-it.each(['reference', 'definition'])('preserves the full manual when deleting a later footnote %s', async (kind) => {
+// Full-manual parsing plus delete/undo/redo exceeds the unit default on CI runners.
+it.each(['reference', 'definition'])('preserves the full manual when deleting a later footnote %s', { timeout: 15_000 }, async (kind) => {
   const manual = readFileSync(
     resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'),
     'utf8',

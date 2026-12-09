@@ -38,7 +38,7 @@ import { configureLiteralInput } from './wysiwyg/inline-input.js';
 import { configureMarkdownClipboard } from './wysiwyg/clipboard.js';
 import { cherryTableFocusPlugin } from './wysiwyg/table-focus.js';
 import { CHERRY_THEME_CHANGE } from './wysiwyg/theme.js';
-import { cherryNativeSelection } from './wysiwyg/native-selection.js';
+import { cherryNativeSelection, nativeSelectionBetween } from './wysiwyg/native-selection.js';
 import { createDocumentController } from './document-controller.js';
 
 const CHERRY_THEME_CLASSES = CHERRY_THEMES.map((theme) => `theme__${theme}`);
@@ -199,6 +199,8 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
       ctx.update(editorViewOptionsCtx, (previous) => ({
         ...previous,
         editable: () => !readonly,
+        createSelectionBetween: (view, anchor, head) =>
+          nativeSelectionBetween(view, anchor) ?? previous.createSelectionBetween?.(view, anchor, head) ?? null,
         attributes: {
           class: `cherry-previewer cherry-previewer--full cherry-markdown theme__${currentTheme} cherry-milkdown__editor`,
           part: 'content',

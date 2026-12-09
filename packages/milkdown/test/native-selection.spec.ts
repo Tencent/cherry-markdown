@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { Schema } from '@milkdown/kit/prose/model';
 import { EditorState, NodeSelection, TextSelection, type Transaction } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { syncNativeTextSelection } from '../src/wysiwyg/native-selection';
+import { nativeBlockSelection, nativeSelectionBetween, syncNativeTextSelection } from '../src/wysiwyg/native-selection';
 
 const schema = new Schema({
   nodes: {
@@ -73,5 +73,51 @@ it('leaves readonly preview text selection to its native owner', () => {
   range.selectNodeContents(dom.querySelector('section')!);
   syncNativeTextSelection(view);
   expect(view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(dispatch).not.toHaveBeenCalled();
+});
+
+it('uses the composed whole-block range rather than already-snapped parser positions', () => {
+  const { dom, view, range } = fixture();
+  range.selectNode(dom.querySelector('section')!);
+  const parsed = schema.node('doc', null, view.state.doc.content);
+  const selection = nativeSelectionBetween(view, parsed.resolve(3));
+  expect(selection).toBeInstanceOf(NodeSelection);
+  expect(selection?.from).toBe(0);
+  expect(selection?.to).toBe(1);
+  expect(selection?.$from.doc).toBe(parsed);
+});
+
+it('leaves prose ranges and changed parsed documents with their existing handlers', () => {
+  const { dom, view, range } = fixture();
+  const text = dom.querySelector('p')!.firstChild!;
+  range.setStart(text, 0);
+  range.setEnd(text, 3);
+  expect(nativeSelectionBetween(view, view.state.doc.resolve(3))).toBeNull();
+  range.selectNode(dom.querySelector('section')!);
+  const changed = schema.node('doc', null, [schema.node('paragraph', null, schema.text('Changed'))]);
+  expect(nativeSelectionBetween(view, changed.resolve(0))).toBeNull();
+});
+
+it('recognizes complete root content blocks in either direction without absorbing a neighbor', () => {
+  const { view } = fixture();
+  const doc = view.state.doc;
+  for (const [from, to] of [
+    [1, doc.content.size],
+    [doc.content.size, 1],
+  ]) {
+    const selection = nativeBlockSelection(doc, doc.resolve(from), doc.resolve(to));
+    expect(selection).toBeInstanceOf(NodeSelection);
+    expect(selection?.from).toBe(1);
+    expect(selection?.to).toBe(doc.content.size);
+  }
+  expect(nativeBlockSelection(doc, doc.resolve(0), doc.resolve(doc.content.size))).toBeNull();
+});
+
+it('leaves composition-owned ranges with the input method', () => {
+  const { dom, view, range, dispatch } = fixture();
+  range.selectNode(dom.querySelector('section')!);
+  Object.defineProperty(view, 'composing', { value: true });
+  expect(nativeSelectionBetween(view, view.state.doc.resolve(0))).toBeNull();
+  syncNativeTextSelection(view);
   expect(dispatch).not.toHaveBeenCalled();
 });
