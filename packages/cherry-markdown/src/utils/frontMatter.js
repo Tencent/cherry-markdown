@@ -26,14 +26,15 @@
 
 /**
  * 构造用于匹配 front-matter 块的正则
- * 与 FrontMatter hook 的 rule() 保持一致：
+ * 使用 FrontMatter hook 的分隔线格式，同时允许更新或移除空块：
  *  - 位于文档最开头
  *  - 分隔线必须恰好 3 个连字符
  *  - 允许前后出现水平空白，但不允许跨行
  * @returns {RegExp}
  */
 export function getFrontMatterRegExp() {
-  return /^[ \t]*-{3}[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*-{3}[ \t]*(?:\r?\n|$)/;
+  // 优先匹配紧邻的闭合分隔线，避免把后面的分隔线误认成空块边界。
+  return /^[ \t]*-{3}[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??[ \t]*-{3}[ \t]*(?:\r?\n|$)/;
 }
 
 /**
