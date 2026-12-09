@@ -95,6 +95,19 @@ describe('toolbars/hooks configuration controls', () => {
     expect(theme.getActiveSubMenuIndex(panel)).toBe(-1);
   });
 
+
+  it('finds a custom theme by its literal class token', () => {
+    const context = createMenuContext();
+    const wrapperDom = document.createElement('div');
+    wrapperDom.className = 'cherry theme__brand:dark';
+    Object.assign(context.cherry, { wrapperDom, options: { theme: [{ className: 'brand:dark', label: 'Brand' }] } });
+    const theme = new Theme(context.cherry as never);
+    const panel = document.createElement('div');
+    panel.innerHTML = '<button class="cherry-dropdown-item"><i class="ch-icon-brand:dark"></i></button>';
+
+    expect(theme.getActiveSubMenuIndex(panel)).toBe(0);
+  });
+
   it('falls back to themeSettings when no direct theme list is configured', () => {
     const context = createMenuContext();
     Object.assign(context.cherry, {
