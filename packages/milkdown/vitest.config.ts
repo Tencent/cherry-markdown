@@ -1,5 +1,4 @@
 import { coverageConfigDefaults } from 'vite-plus';
-import { availableParallelism } from 'node:os';
 import { createBrowserTestConfig } from '../../build/test.mjs';
 
 const coverageThresholds = process.env.COVERAGE_THRESHOLDS
@@ -13,9 +12,9 @@ const coverageThresholds = process.env.COVERAGE_THRESHOLDS
 
 export default createBrowserTestConfig({
   test: {
-    // Full-document DOM tests contend when every logical CPU gets a worker.
-    // Bound this package's peak load without oversubscribing smaller runners.
-    maxWorkers: Math.min(4, availableParallelism()),
+    // Complete-manual DOM fixtures and coverage share a bounded CPU/memory budget.
+    // Run this package serially; the other packages keep their own concurrency.
+    maxWorkers: 1,
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.spec.ts'],
     coverage: {
