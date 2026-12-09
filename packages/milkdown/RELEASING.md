@@ -34,6 +34,8 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 3. 通过 `@cherry-markdown/milkdown` 和 `@cherry-markdown/milkdown/echarts` 导入，构建并预览正式产物。确认正文样式、CSS 变量与 `::part`、选区和撤销、图片、公式以及两种 ECharts 数据覆盖均正常。确认网络请求不依赖仓库源码、测试夹具或 dev server。
 4. 发布后，将 tarball 依赖替换为 registry 中的确切 Milkdown 版本，再安装、构建和冷启动。记录所用 Milkdown、Cherry 和可选 peer 版本、浏览器版本及结果。
 
+PR 预览发布使用 `--previewVersion --peerDeps` 同步同批包的预览版本和 peer；消费时同时安装同一提交的 Cherry 与 Milkdown 预览地址，不使用忽略 peer 冲突的安装参数。
+
 本地 tarball 可以证明本次构建的打包与消费路径，不能证明尚未发布的 registry 版本或 npm 账号权限。临时消费项目和验收记录不纳入运行时包，也不加入日常 CI。
 
 ## npm 权限与 OIDC

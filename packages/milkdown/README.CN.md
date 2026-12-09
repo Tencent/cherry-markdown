@@ -148,3 +148,5 @@ await cherryMilkdown({
 表格分隔与转义以 Cherry 为准，单元格中的竖线应写作 `\|`，不要依赖反引号保护裸竖线。解析只处理当前表格，完整解析在防抖后进行；未变化表格与表头识别使用缓存，修改前面的表格不会重建无关图表。完整 Cherry 解析比轻量拆分更有开销，不能保证大表格的冷渲染与旧适配器同速。兼容性和性能验证见 [ARCHITECTURE.md](./ARCHITECTURE.md#table-chart-parsing)。
 
 公开入口仅提供 `cherryMilkdown` 和可选的 `createEChartsRenderers`。实例只提供 `getMarkdown`、`setMarkdown`、`setTheme`、`focus`、`destroy`。创建配置按快照读取；schema、插件、内部 Editor/View/Engine 及内部 DOM 类名不属于扩展接口。二次开发使用 CSS 变量、`::part`、渲染器和上传函数。
+
+PR 预览使用同一提交的 Cherry 和 Milkdown 两个 pkg.pr.new 包一起安装。预览发布会同步两者的 peer 版本；不要将新的 Milkdown 预览与 npm 上的旧 Cherry 混用，因为旧版可能尚未提供共享入口。正式发布沿用 Changesets 生成的 peer 范围。
