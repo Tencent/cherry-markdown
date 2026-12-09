@@ -9,6 +9,8 @@ Milkdown 使用仓库现有的 Changesets 和 `.github/workflows/release.yml` �
 3. 版本 PR 合入后，发布工作流按生成的包名和版本构建、发布 npm 包并上传对应标签的 dist zip。同批 Cherry core 发布必须先成功；Milkdown 单独发布时允许 core 任务跳过。
 4. 核对 npm registry、GitHub Release 和实际安装结果。CI 成功、标签或 zip 存在，均不能单独证明 npm 发布成功。
 
+Milkdown 发布 job 在全新 workspace 中先运行已有 `build:cherry-runtime`，生成配套共享入口、引擎、图表 addon、CSS 和字体，再构建 Milkdown。跨 job 的先后顺序只保证 npm 发布顺序，不会传递本地构建目录；不能依赖前一个 job 留下 dist。
+
 现有工作流只对历史首发版本 `0.0.1` 设置了手动 npm 发布分支，其余版本走 npm OIDC。不要把这个历史条件套用到后续版本，也不要为重构恢复兼容发布路径。若需更改发布编排，应直接修改工作流并同步本文。
 
 ## 发布前验收
