@@ -71,7 +71,7 @@ export function parseFrontMatterContent(content) {
  * 将对象序列化为 front-matter 内容字符串（不含 `---` 分隔符）
  * 规则：
  *  - 全部为简单键（value 是单行 string/number/boolean/null）→ 使用 k:v 多行格式，可读性更好
- *  - 存在复杂值（数组/对象）或多行字符串→ 使用 JSON 格式，保证 round-trip 不丢数据
+ *  - 键含冒号/换行、存在复杂值（数组/对象）或多行字符串→ 使用 JSON 格式，保证 round-trip 不丢数据
  * @param {Record<string, any>} data
  * @returns {string}
  */
@@ -79,6 +79,7 @@ export function stringifyFrontMatter(data) {
   const keys = Object.keys(data || {});
   if (keys.length === 0) return '';
   const isSimple = keys.every((k) => {
+    if (/[:\r\n]/.test(k)) return false;
     const v = data[k];
     if (typeof v === 'string') return !/[\r\n]/.test(v);
     return v === null || typeof v === 'number' || typeof v === 'boolean';
