@@ -11,6 +11,28 @@ export default class Editor {
      * @param {Partial<EditorConfiguration>} options
      */
     constructor(options: Partial<EditorConfiguration>);
+    pasteHelper: {
+        showSwitchBtnAfterPasteHtml(cherry: any, currentCursor: number, editorView: any, html: string, md: string): void;
+        init(cherry: any, currentCursor: number, editorView: any, html: string, md: string): void;
+        getTypeFromLocalStorage(): string;
+        setTypeToLocalStorage(type: any): void;
+        replacePasteContent(after: string, before: string): void;
+        bindListener(): boolean;
+        isHidden(): boolean;
+        toggleBubbleDisplay(): void;
+        hideBubble(): boolean;
+        updatePositionWhenScroll(): void;
+        getScrollTop(): any;
+        showBubble(): void;
+        initBubble(): boolean;
+        switchMDClick(event: any): void;
+        switchTextClick(event: any): void;
+        getLastSelectedPosition(): {
+            top?: undefined;
+        } | {
+            top: number;
+        };
+    };
     /**
      * @property
      * @type {EditorConfiguration}

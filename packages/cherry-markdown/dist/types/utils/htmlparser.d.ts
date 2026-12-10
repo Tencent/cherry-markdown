@@ -325,7 +325,7 @@ declare namespace htmlParser {
         function convertTable(str: any): string;
         function convertLi(str: any): string;
         function convertUl(str: any): string;
-        function convertOl(str: any): string;
+        function convertOl(str: any, start: any): string;
         function convertStrong(str: any): string;
         function convertStrike(str: any): string;
         function convertDel(str: any): string;

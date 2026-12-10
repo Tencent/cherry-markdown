@@ -7,7 +7,11 @@
  */
 export default class TapdHtmlTagPlugin extends ParagraphBase {
     constructor();
-    makeHtml(html: any, sentenceMakeFunc: any): any;
+    /** @param {string} html */
+    makeHtml(html: string, sentenceMakeFunc?: (md: any) => {
+        sign: string;
+        html: any;
+    }): string;
     rule(): {
         begin: string;
         end: string;

@@ -45,6 +45,10 @@ export type SearcherEditorAdapter = {
         to: number;
     }>, options?: object) => void;
     replaceRange: (text: string, from: number, to: number) => void;
+    replaceRanges: (text: string, ranges: Array<{
+        from: number;
+        to: number;
+    }>) => void;
     setSearchQuery: (pattern: string, caseSensitive: boolean, asRegex: boolean) => void;
     clearSearchQuery: () => void;
     focus: () => void;

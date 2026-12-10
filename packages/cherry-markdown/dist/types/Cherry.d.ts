@@ -1358,6 +1358,8 @@ export default class Cherry extends CherryStatic {
     restoreDocumentScroll(): void;
     destroy(): void;
     isDestroyed: boolean;
+    /** @private */
+    private formattedEventHandlers;
     on(eventName: any, callback: any): void;
     off(eventName: any, callback: any): void;
     createToc(): void;

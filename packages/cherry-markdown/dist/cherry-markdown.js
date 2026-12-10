@@ -4,14 +4,14 @@
   Object.defineProperty(exports, "__esModule", {
     value: true
   });
-  function _typeof$381(o) {
+  function _typeof$382(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$381 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$382 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$381(o);
+    }, _typeof$382(o);
   }
   var __create$1 = Object.create;
   var __defProp$3 = Object.defineProperty;
@@ -48,7 +48,7 @@
     return target;
   };
   var __copyProps$1 = function __copyProps(to, from, except, desc) {
-    if (from && _typeof$381(from) === "object" || typeof from === "function") for (var keys = __getOwnPropNames$1(from), i = 0, n = keys.length, key; i < n; i++) {
+    if (from && _typeof$382(from) === "object" || typeof from === "function") for (var keys = __getOwnPropNames$1(from), i = 0, n = keys.length, key; i < n; i++) {
       key = keys[i];
       if (!__hasOwnProp$1.call(to, key) && key !== except) __defProp$3(to, key, {
         get: function (k) {
@@ -95,6 +95,20 @@
     if (typeof require !== "undefined") return require.apply(this, arguments);
     throw Error("Calling `require` for \"" + x + "\" in an environment that doesn't expose the `require` function. See https://rolldown.rs/in-depth/bundling-cjs#require-external-modules for more details.");
   });
+  function _typeof$381(o) {
+    "@babel/helpers - typeof";
+
+    return _typeof$381 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+      return typeof o;
+    } : function (o) {
+      return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+    }, _typeof$381(o);
+  }
+  function isPlainObject$4(value) {
+    if (value === null || _typeof$381(value) !== "object") return false;
+    var proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  }
   function _typeof$380(o) {
     "@babel/helpers - typeof";
 
@@ -104,22 +118,8 @@
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
     }, _typeof$380(o);
   }
-  function isPlainObject$4(value) {
-    if (value === null || _typeof$380(value) !== "object") return false;
-    var proto = Object.getPrototypeOf(value);
-    return proto === Object.prototype || proto === null;
-  }
-  function _typeof$379(o) {
-    "@babel/helpers - typeof";
-
-    return _typeof$379 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
-      return typeof o;
-    } : function (o) {
-      return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$379(o);
-  }
   function mergeWithDeep$1(target, source, customizer) {
-    if (source === null || source === void 0 || _typeof$379(source) !== "object") return;
+    if (source === null || source === void 0 || _typeof$380(source) !== "object") return;
     var keys = Object.keys(source);
     for (var i = 0; i < keys.length; i++) {
       var key = keys[i];
@@ -142,22 +142,22 @@
     if (typeof args[args.length - 1] === "function") customizer = args.pop();
     for (var i = 0; i < args.length; i++) {
       var source = args[i];
-      if (source !== null && source !== void 0 && _typeof$379(source) === "object") mergeWithDeep$1(object, source, customizer);
+      if (source !== null && source !== void 0 && _typeof$380(source) === "object") mergeWithDeep$1(object, source, customizer);
     }
     return object;
   }
-  function _typeof$378(o) {
+  function _typeof$379(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$378 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$379 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$378(o);
+    }, _typeof$379(o);
   }
   function cloneDeep$2(value) {
     var stack = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : new WeakMap();
-    if (value === null || _typeof$378(value) !== "object") return value;
+    if (value === null || _typeof$379(value) !== "object") return value;
     if (typeof value === "function") return value;
     if (stack.has(value)) return stack.get(value);
     if (value instanceof Date) return new Date(value.getTime());
@@ -254,10 +254,10 @@
     })();
     ZWJ = 8205;
   });
-  function _createForOfIteratorHelper$132(r, e) {
+  function _createForOfIteratorHelper$133(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$220(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$221(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -306,7 +306,7 @@
     return o = _getPrototypeOf$156(o), _possibleConstructorReturn$156(t, _isNativeReflectConstruct$164() ? Reflect.construct(o, e || [], _getPrototypeOf$156(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$156(t, e) {
-    if (e && ("object" == _typeof$377(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$378(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$156(t);
   }
@@ -363,34 +363,34 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$166(t, e);
   }
-  function _typeof$377(o) {
+  function _typeof$378(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$377 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$378 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$377(o);
+    }, _typeof$378(o);
   }
-  function _slicedToArray$94(r, e) {
-    return _arrayWithHoles$97(r) || _iterableToArrayLimit$94(r, e) || _unsupportedIterableToArray$220(r, e) || _nonIterableRest$97();
+  function _slicedToArray$95(r, e) {
+    return _arrayWithHoles$98(r) || _iterableToArrayLimit$95(r, e) || _unsupportedIterableToArray$221(r, e) || _nonIterableRest$98();
   }
-  function _nonIterableRest$97() {
+  function _nonIterableRest$98() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _unsupportedIterableToArray$220(r, a) {
+  function _unsupportedIterableToArray$221(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$220(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$221(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$220(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$221(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$220(r, a) {
+  function _arrayLikeToArray$221(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _iterableToArrayLimit$94(r, l) {
+  function _iterableToArrayLimit$95(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -417,7 +417,7 @@
       return a;
     }
   }
-  function _arrayWithHoles$97(r) {
+  function _arrayWithHoles$98(r) {
     if (Array.isArray(r)) return r;
   }
   function _classCallCheck$247(a, n) {
@@ -426,7 +426,7 @@
   function _defineProperties$247(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$295(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$296(o.key), o);
     }
   }
   function _createClass$247(e, r, t) {
@@ -434,23 +434,23 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$295(t) {
-    var i = _toPrimitive$295(t, "string");
-    return "symbol" == _typeof$377(i) ? i : i + "";
+  function _toPropertyKey$296(t) {
+    var i = _toPrimitive$296(t, "string");
+    return "symbol" == _typeof$378(i) ? i : i + "";
   }
-  function _toPrimitive$295(t, e) {
-    if ("object" != _typeof$377(t) || !t) return t;
+  function _toPrimitive$296(t, e) {
+    if ("object" != _typeof$378(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$377(i)) return i;
+      if ("object" != _typeof$378(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
   }
   function textLength(text) {
     var length = -1;
-    var _iterator9 = _createForOfIteratorHelper$132(text),
+    var _iterator9 = _createForOfIteratorHelper$133(text),
       _step9;
     try {
       for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
@@ -632,7 +632,7 @@
     }
   }
   function checkSelection(selection, docLength) {
-    var _iterator1 = _createForOfIteratorHelper$132(selection.ranges),
+    var _iterator1 = _createForOfIteratorHelper$133(selection.ranges),
       _step1;
     try {
       for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) if (_step1.value.to > docLength) throw new RangeError("Selection points outside of document");
@@ -654,7 +654,7 @@
   }
   function ensureAll(state, addrs) {
     var changed = false;
-    var _iterator11 = _createForOfIteratorHelper$132(addrs),
+    var _iterator11 = _createForOfIteratorHelper$133(addrs),
       _step11;
     try {
       for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
@@ -684,7 +684,7 @@
       for (var i = 0; i < providerAddrs.length; i++) {
         var value = getAddr(state, providerAddrs[i]);
         if (providerTypes[i] == 2) {
-          var _iterator12 = _createForOfIteratorHelper$132(value),
+          var _iterator12 = _createForOfIteratorHelper$133(value),
             _step12;
           try {
             for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
@@ -702,7 +702,7 @@
     }
     return {
       create: function create(state) {
-        var _iterator13 = _createForOfIteratorHelper$132(providerAddrs),
+        var _iterator13 = _createForOfIteratorHelper$133(providerAddrs),
           _step13;
         try {
           for (_iterator13.s(); !(_step13 = _iterator13.n()).done;) {
@@ -760,7 +760,7 @@
       }
       seen.set(ext, prec);
       if (Array.isArray(ext)) {
-        var _iterator16 = _createForOfIteratorHelper$132(ext),
+        var _iterator16 = _createForOfIteratorHelper$133(ext),
           _step16;
         try {
           for (_iterator16.s(); !(_step16 = _iterator16.n()).done;) {
@@ -869,7 +869,7 @@
   function filterTransaction(tr) {
     var state = tr.startState;
     var result = true;
-    var _iterator19 = _createForOfIteratorHelper$132(state.facet(changeFilter)),
+    var _iterator19 = _createForOfIteratorHelper$133(state.facet(changeFilter)),
       _step19;
     try {
       for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
@@ -937,7 +937,7 @@
   function combineConfig(configs, defaults) {
     var combine = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : {};
     var result = {};
-    var _iterator24 = _createForOfIteratorHelper$132(configs),
+    var _iterator24 = _createForOfIteratorHelper$133(configs),
       _step24;
     try {
       for (_iterator24.s(); !(_step24 = _iterator24.n()).done;) {
@@ -976,7 +976,7 @@
   }
   function findSharedChunks(a, b, textDiff) {
     var inA = new Map();
-    var _iterator27 = _createForOfIteratorHelper$132(a),
+    var _iterator27 = _createForOfIteratorHelper$133(a),
       _step27;
     try {
       for (_iterator27.s(); !(_step27 = _iterator27.n()).done;) {
@@ -989,7 +989,7 @@
       _iterator27.f();
     }
     var shared = new Set();
-    var _iterator28 = _createForOfIteratorHelper$132(b),
+    var _iterator28 = _createForOfIteratorHelper$133(b),
       _step28;
     try {
       for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
@@ -1115,7 +1115,7 @@
       }, {
         key: "replace",
         value: function replace(from, to, text) {
-          var _clip2 = _slicedToArray$94(clip$1(this, from, to), 2);
+          var _clip2 = _slicedToArray$95(clip$1(this, from, to), 2);
           from = _clip2[0];
           to = _clip2[1];
           var parts = [];
@@ -1133,7 +1133,7 @@
         key: "slice",
         value: function slice(from) {
           var to = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : this.length;
-          var _clip4 = _slicedToArray$94(clip$1(this, from, to), 2);
+          var _clip4 = _slicedToArray$95(clip$1(this, from, to), 2);
           from = _clip4[0];
           to = _clip4[1];
           var parts = [];
@@ -1251,7 +1251,7 @@
         key: "replace",
         value: function replace(from, to, text) {
           if (!(text instanceof TextLeaf)) return _superPropGet$18(TextLeaf, "replace", this, 3)([from, to, text]);
-          var _clip6 = _slicedToArray$94(clip$1(this, from, to), 2);
+          var _clip6 = _slicedToArray$95(clip$1(this, from, to), 2);
           from = _clip6[0];
           to = _clip6[1];
           var lines = appendText(this.text, appendText(text.text, sliceText(this.text, 0, from)), to);
@@ -1264,7 +1264,7 @@
         value: function sliceString(from) {
           var to = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : this.length;
           var lineSep = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : "\n";
-          var _clip8 = _slicedToArray$94(clip$1(this, from, to), 2);
+          var _clip8 = _slicedToArray$95(clip$1(this, from, to), 2);
           from = _clip8[0];
           to = _clip8[1];
           var result = "";
@@ -1280,7 +1280,7 @@
       }, {
         key: "flatten",
         value: function flatten(target) {
-          var _iterator = _createForOfIteratorHelper$132(this.text),
+          var _iterator = _createForOfIteratorHelper$133(this.text),
             _step;
           try {
             for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -1303,7 +1303,7 @@
         value: function split(text, target) {
           var part = [],
             len = -1;
-          var _iterator2 = _createForOfIteratorHelper$132(text),
+          var _iterator2 = _createForOfIteratorHelper$133(text),
             _step2;
           try {
             for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -1334,7 +1334,7 @@
         _this2.children = children;
         _this2.length = length;
         _this2.lines = 0;
-        var _iterator3 = _createForOfIteratorHelper$132(children),
+        var _iterator3 = _createForOfIteratorHelper$133(children),
           _step3;
         try {
           for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -1377,7 +1377,7 @@
       }, {
         key: "replace",
         value: function replace(from, to, text) {
-          var _clip0 = _slicedToArray$94(clip$1(this, from, to), 2);
+          var _clip0 = _slicedToArray$95(clip$1(this, from, to), 2);
           from = _clip0[0];
           to = _clip0[1];
           if (text.lines < this.lines) for (var i = 0, pos = 0; i < this.children.length; i++) {
@@ -1402,7 +1402,7 @@
         value: function sliceString(from) {
           var to = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : this.length;
           var lineSep = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : "\n";
-          var _clip10 = _slicedToArray$94(clip$1(this, from, to), 2);
+          var _clip10 = _slicedToArray$95(clip$1(this, from, to), 2);
           from = _clip10[0];
           to = _clip10[1];
           var result = "";
@@ -1418,7 +1418,7 @@
       }, {
         key: "flatten",
         value: function flatten(target) {
-          var _iterator4 = _createForOfIteratorHelper$132(this.children),
+          var _iterator4 = _createForOfIteratorHelper$133(this.children),
             _step4;
           try {
             for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) _step4.value.flatten(target);
@@ -1433,7 +1433,7 @@
         value: function scanIdentical(other, dir) {
           if (!(other instanceof TextNode)) return 0;
           var length = 0;
-          var _ref2 = _slicedToArray$94(dir > 0 ? [0, 0, this.children.length, other.children.length] : [this.children.length - 1, other.children.length - 1, -1, -1], 4),
+          var _ref2 = _slicedToArray$95(dir > 0 ? [0, 0, this.children.length, other.children.length] : [this.children.length - 1, other.children.length - 1, -1, -1], 4),
             iA = _ref2[0],
             iB = _ref2[1],
             eA = _ref2[2],
@@ -1453,7 +1453,7 @@
             return l + ch.length + 1;
           }, -1);
           var lines = 0;
-          var _iterator5 = _createForOfIteratorHelper$132(children),
+          var _iterator5 = _createForOfIteratorHelper$133(children),
             _step5;
           try {
             for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -1467,7 +1467,7 @@
           }
           if (lines < 32) {
             var flat = [];
-            var _iterator6 = _createForOfIteratorHelper$132(children),
+            var _iterator6 = _createForOfIteratorHelper$133(children),
               _step6;
             try {
               for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) _step6.value.flatten(flat);
@@ -1488,7 +1488,7 @@
           function add(child) {
             var last;
             if (child.lines > maxChunk && child instanceof TextNode) {
-              var _iterator7 = _createForOfIteratorHelper$132(child.children),
+              var _iterator7 = _createForOfIteratorHelper$133(child.children),
                 _step7;
               try {
                 for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -1520,7 +1520,7 @@
             currentLen = -1;
             currentLines = currentChunk.length = 0;
           }
-          var _iterator8 = _createForOfIteratorHelper$132(children),
+          var _iterator8 = _createForOfIteratorHelper$133(children),
             _step8;
           try {
             for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
@@ -1986,7 +1986,7 @@
           }
           function process(spec) {
             if (Array.isArray(spec)) {
-              var _iterator0 = _createForOfIteratorHelper$132(spec),
+              var _iterator0 = _createForOfIteratorHelper$133(spec),
                 _step0;
               try {
                 for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
@@ -2407,7 +2407,7 @@
           var depDoc = false,
             depSel = false,
             depAddrs = [];
-          var _iterator10 = _createForOfIteratorHelper$132(this.dependencies),
+          var _iterator10 = _createForOfIteratorHelper$133(this.dependencies),
             _step10;
           try {
             for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
@@ -2630,7 +2630,7 @@
           var fields = [];
           var facets = Object.create(null);
           var newCompartments = new Map();
-          var _iterator14 = _createForOfIteratorHelper$132(flatten$6(base, compartments, newCompartments)),
+          var _iterator14 = _createForOfIteratorHelper$133(flatten$6(base, compartments, newCompartments)),
             _step14;
           try {
             for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
@@ -2669,7 +2669,7 @@
                 staticValues.push(oldState && facet.compare(value, oldState.facet(facet)) ? oldState.facet(facet) : value);
               }
             } else {
-              var _iterator15 = _createForOfIteratorHelper$132(providers),
+              var _iterator15 = _createForOfIteratorHelper$133(providers),
                 _step15;
               try {
                 var _loop3 = function _loop3() {
@@ -2792,7 +2792,7 @@
         value: function mapEffects(effects, mapping) {
           if (!effects.length) return effects;
           var result = [];
-          var _iterator17 = _createForOfIteratorHelper$132(effects),
+          var _iterator17 = _createForOfIteratorHelper$133(effects),
             _step17;
           try {
             for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
@@ -2845,7 +2845,7 @@
       }, {
         key: "annotation",
         value: function annotation(type) {
-          var _iterator18 = _createForOfIteratorHelper$132(this.annotations),
+          var _iterator18 = _createForOfIteratorHelper$133(this.annotations),
             _step18;
           try {
             for (_iterator18.s(); !(_step18 = _iterator18.n()).done;) {
@@ -2935,7 +2935,7 @@
             _conf = conf,
             base = _conf.base,
             compartments = _conf.compartments;
-          var _iterator20 = _createForOfIteratorHelper$132(tr.effects),
+          var _iterator20 = _createForOfIteratorHelper$133(tr.effects),
             _step20;
           try {
             for (_iterator20.s(); !(_step20 = _iterator20.n()).done;) {
@@ -3074,7 +3074,7 @@
         key: "phrase",
         value: function phrase(_phrase) {
           for (var _len5 = arguments.length, insert = new Array(_len5 > 1 ? _len5 - 1 : 0), _key2 = 1; _key2 < _len5; _key2++) insert[_key2 - 1] = arguments[_key2];
-          var _iterator21 = _createForOfIteratorHelper$132(this.facet(EditorState.phrases)),
+          var _iterator21 = _createForOfIteratorHelper$133(this.facet(EditorState.phrases)),
             _step21;
           try {
             for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
@@ -3101,12 +3101,12 @@
         value: function languageDataAt(name, pos) {
           var side = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : -1;
           var values = [];
-          var _iterator22 = _createForOfIteratorHelper$132(this.facet(languageData)),
+          var _iterator22 = _createForOfIteratorHelper$133(this.facet(languageData)),
             _step22;
           try {
             for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
               var provider = _step22.value;
-              var _iterator23 = _createForOfIteratorHelper$132(provider(this, pos, side)),
+              var _iterator23 = _createForOfIteratorHelper$133(provider(this, pos, side)),
                 _step23;
               try {
                 for (_iterator23.s(); !(_step23 = _iterator23.n()).done;) {
@@ -3358,7 +3358,7 @@
         get: function get() {
           if (this.isEmpty) return 0;
           var size = this.nextLayer.size;
-          var _iterator25 = _createForOfIteratorHelper$132(this.chunk),
+          var _iterator25 = _createForOfIteratorHelper$133(this.chunk),
             _step25;
           try {
             for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
@@ -3433,7 +3433,7 @@
               chunks.push(chunk);
               chunkPos.push(changes.mapPos(start));
             } else if (touch === true) {
-              var _ref4 = _slicedToArray$94(!chunks.length ? [-1, -1] : [last$3(chunkPos) + last$3(chunks).length, last$3(last$3(chunks).value).endSide], 2),
+              var _ref4 = _slicedToArray$95(!chunks.length ? [-1, -1] : [last$3(chunkPos) + last$3(chunks).length, last$3(last$3(chunks).value).endSide], 2),
                 prevPos = _ref4[0],
                 prevSide = _ref4[1];
               var _chunk$map = chunk.map(start, changes, prevPos, prevSide, spill),
@@ -3553,7 +3553,7 @@
         value: function of(ranges) {
           var sort = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : false;
           var build = new RangeSetBuilder();
-          var _iterator26 = _createForOfIteratorHelper$132(ranges instanceof Range$1 ? [ranges] : sort ? lazySort(ranges) : ranges),
+          var _iterator26 = _createForOfIteratorHelper$133(ranges instanceof Range$1 ? [ranges] : sort ? lazySort(ranges) : ranges),
             _step26;
           try {
             for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
@@ -3768,7 +3768,7 @@
         key: "goto",
         value: function goto(pos) {
           var side = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : -1e9;
-          var _iterator29 = _createForOfIteratorHelper$132(this.heap),
+          var _iterator29 = _createForOfIteratorHelper$133(this.heap),
             _step29;
           try {
             for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) _step29.value.goto(pos, side);
@@ -3784,7 +3784,7 @@
       }, {
         key: "forward",
         value: function forward(pos, side) {
-          var _iterator30 = _createForOfIteratorHelper$132(this.heap),
+          var _iterator30 = _createForOfIteratorHelper$133(this.heap),
             _step30;
           try {
             for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) _step30.value.forward(pos, side);
@@ -3950,37 +3950,37 @@
     }();
   });
   function _toConsumableArray$109(r) {
-    return _arrayWithoutHoles$109(r) || _iterableToArray$111(r) || _unsupportedIterableToArray$219(r) || _nonIterableSpread$109();
+    return _arrayWithoutHoles$109(r) || _iterableToArray$111(r) || _unsupportedIterableToArray$220(r) || _nonIterableSpread$109();
   }
   function _nonIterableSpread$109() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _unsupportedIterableToArray$219(r, a) {
+  function _unsupportedIterableToArray$220(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$219(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$220(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$219(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$220(r, a) : void 0;
     }
   }
   function _iterableToArray$111(r) {
     if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
   }
   function _arrayWithoutHoles$109(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray$219(r);
+    if (Array.isArray(r)) return _arrayLikeToArray$220(r);
   }
-  function _arrayLikeToArray$219(r, a) {
+  function _arrayLikeToArray$220(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _typeof$376(o) {
+  function _typeof$377(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$376 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$377 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$376(o);
+    }, _typeof$377(o);
   }
   function _classCallCheck$246(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -3988,7 +3988,7 @@
   function _defineProperties$246(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$294(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$295(o.key), o);
     }
   }
   function _createClass$246(e, r, t) {
@@ -3996,16 +3996,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$294(t) {
-    var i = _toPrimitive$294(t, "string");
-    return "symbol" == _typeof$376(i) ? i : i + "";
+  function _toPropertyKey$295(t) {
+    var i = _toPrimitive$295(t, "string");
+    return "symbol" == _typeof$377(i) ? i : i + "";
   }
-  function _toPrimitive$294(t, e) {
-    if ("object" != _typeof$376(t) || !t) return t;
+  function _toPrimitive$295(t, e) {
+    if ("object" != _typeof$377(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$376(i)) return i;
+      if ("object" != _typeof$377(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -4054,7 +4054,7 @@
               });
             }).reduce(function (a, b) {
               return a.concat(b);
-            }), value, target);else if (value && _typeof$376(value) == "object") {
+            }), value, target);else if (value && _typeof$377(value) == "object") {
               if (!isAt) throw new RangeError("The value of a property (" + prop + ") should be a primitive value.");
               render(splitSelector(prop), value, local, keyframes);
             } else if (value != null) {
@@ -4256,21 +4256,21 @@
     }
     for (var code$1 in base) if (!shift.hasOwnProperty(code$1)) shift[code$1] = base[code$1];
   });
-  function _typeof$375(o) {
+  function _typeof$376(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$375 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$376 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$375(o);
+    }, _typeof$376(o);
   }
   function crelt() {
     var elt = arguments[0];
     if (typeof elt == "string") elt = document.createElement(elt);
     var i = 1,
       next = arguments[1];
-    if (next && _typeof$375(next) == "object" && next.nodeType == null && !Array.isArray(next)) {
+    if (next && _typeof$376(next) == "object" && next.nodeType == null && !Array.isArray(next)) {
       for (var name in next) if (Object.prototype.hasOwnProperty.call(next, name)) {
         var value = next[name];
         if (typeof value == "string") elt.setAttribute(name, value);else if (value != null) elt[name] = value;
@@ -4284,7 +4284,7 @@
     if (typeof child == "string") elt.appendChild(document.createTextNode(child));else if (child == null) {} else if (child.nodeType != null) elt.appendChild(child);else if (Array.isArray(child)) for (var i = 0; i < child.length; i++) add$4(elt, child[i]);else throw new RangeError("Unsupported child node: " + child);
   }
   var init_crelt = __esmMin$1(function () {});
-  function ownKeys$80(e, r) {
+  function ownKeys$81(e, r) {
     var t = Object.keys(e);
     if (Object.getOwnPropertySymbols) {
       var o = Object.getOwnPropertySymbols(e);
@@ -4294,19 +4294,19 @@
     }
     return t;
   }
-  function _objectSpread$80(e) {
+  function _objectSpread$81(e) {
     for (var r = 1; r < arguments.length; r++) {
       var t = null != arguments[r] ? arguments[r] : {};
-      r % 2 ? ownKeys$80(Object(t), !0).forEach(function (r) {
-        _defineProperty$154(e, r, t[r]);
-      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$80(Object(t)).forEach(function (r) {
+      r % 2 ? ownKeys$81(Object(t), !0).forEach(function (r) {
+        _defineProperty$155(e, r, t[r]);
+      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$81(Object(t)).forEach(function (r) {
         Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
       });
     }
     return e;
   }
-  function _defineProperty$154(e, r, t) {
-    return (r = _toPropertyKey$293(r)) in e ? Object.defineProperty(e, r, {
+  function _defineProperty$155(e, r, t) {
+    return (r = _toPropertyKey$294(r)) in e ? Object.defineProperty(e, r, {
       value: t,
       enumerable: !0,
       configurable: !0,
@@ -4314,7 +4314,7 @@
     }) : e[r] = t, e;
   }
   function _toConsumableArray$108(r) {
-    return _arrayWithoutHoles$108(r) || _iterableToArray$110(r) || _unsupportedIterableToArray$218(r) || _nonIterableSpread$108();
+    return _arrayWithoutHoles$108(r) || _iterableToArray$110(r) || _unsupportedIterableToArray$219(r) || _nonIterableSpread$108();
   }
   function _nonIterableSpread$108() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
@@ -4323,12 +4323,12 @@
     if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
   }
   function _arrayWithoutHoles$108(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray$218(r);
+    if (Array.isArray(r)) return _arrayLikeToArray$219(r);
   }
-  function _createForOfIteratorHelper$131(r, e) {
+  function _createForOfIteratorHelper$132(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$218(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$219(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -4373,14 +4373,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$218(r, a) {
+  function _unsupportedIterableToArray$219(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$218(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$219(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$218(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$219(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$218(r, a) {
+  function _arrayLikeToArray$219(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -4408,7 +4408,7 @@
     return o = _getPrototypeOf$155(o), _possibleConstructorReturn$155(t, _isNativeReflectConstruct$163() ? Reflect.construct(o, e || [], _getPrototypeOf$155(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$155(t, e) {
-    if (e && ("object" == _typeof$374(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$375(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$155(t);
   }
@@ -4446,14 +4446,14 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$165(t, e);
   }
-  function _typeof$374(o) {
+  function _typeof$375(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$374 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$375 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$374(o);
+    }, _typeof$375(o);
   }
   function _classCallCheck$245(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -4461,7 +4461,7 @@
   function _defineProperties$245(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$293(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$294(o.key), o);
     }
   }
   function _createClass$245(e, r, t) {
@@ -4469,16 +4469,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$293(t) {
-    var i = _toPrimitive$293(t, "string");
-    return "symbol" == _typeof$374(i) ? i : i + "";
+  function _toPropertyKey$294(t) {
+    var i = _toPrimitive$294(t, "string");
+    return "symbol" == _typeof$375(i) ? i : i + "";
   }
-  function _toPrimitive$293(t, e) {
-    if ("object" != _typeof$374(t) || !t) return t;
+  function _toPrimitive$294(t, e) {
+    if ("object" != _typeof$375(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$374(i)) return i;
+      if ("object" != _typeof$375(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -4754,7 +4754,7 @@
   }
   function restoreScrollStack(stack) {
     var vert = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : true;
-    var _iterator = _createForOfIteratorHelper$131(stack),
+    var _iterator = _createForOfIteratorHelper$132(stack),
       _step;
     try {
       for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -5138,7 +5138,7 @@
     return resolveIsolates(line.text, result);
   }
   function resolveIsolates(text, isolates) {
-    var _iterator2 = _createForOfIteratorHelper$131(isolates),
+    var _iterator2 = _createForOfIteratorHelper$132(isolates),
       _step2;
     try {
       for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -5170,7 +5170,7 @@
       right = 0,
       top = 0,
       bottom = 0;
-    var _iterator3 = _createForOfIteratorHelper$131(view.state.facet(scrollMargins)),
+    var _iterator3 = _createForOfIteratorHelper$132(view.state.facet(scrollMargins)),
       _step3;
     try {
       for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -5213,7 +5213,7 @@
   }
   function hasContent(tile, requireText) {
     var _scan = function scan(tile) {
-      var _iterator9 = _createForOfIteratorHelper$131(tile.children),
+      var _iterator9 = _createForOfIteratorHelper$132(tile.children),
         _step9;
       try {
         for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
@@ -5262,7 +5262,7 @@
     var r = reused === null || reused === void 0 ? void 0 : reused.get(tile);
     if (r != 1) {
       if (r == null) tile.destroy();
-      var _iterator14 = _createForOfIteratorHelper$131(tile.children),
+      var _iterator14 = _createForOfIteratorHelper$132(tile.children),
         _step14;
       try {
         for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
@@ -5378,7 +5378,7 @@
     var line = view.lineBlockAt(pos);
     if (Array.isArray(line.type)) {
       var best;
-      var _iterator15 = _createForOfIteratorHelper$131(line.type),
+      var _iterator15 = _createForOfIteratorHelper$132(line.type),
         _step15;
       try {
         for (_iterator15.s(); !(_step15 = _iterator15.n()).done;) {
@@ -5476,7 +5476,7 @@
   function skipAtomicRanges(atoms, pos, bias) {
     var _loop3 = function _loop3() {
         var moved = 0;
-        var _iterator16 = _createForOfIteratorHelper$131(atoms),
+        var _iterator16 = _createForOfIteratorHelper$132(atoms),
           _step16;
         try {
           for (_iterator16.s(); !(_step16 = _iterator16.n()).done;) _step16.value.between(pos - 1, pos + 1, function (from, to, value) {
@@ -5578,7 +5578,7 @@
       if (view) (widgets || (widgets = [])).push(view);
     }
     if (widgets) {
-      var _iterator21 = _createForOfIteratorHelper$131(widgets),
+      var _iterator21 = _createForOfIteratorHelper$132(widgets),
         _step21;
       try {
         for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
@@ -5865,7 +5865,7 @@
         handlers: []
       });
     }
-    var _iterator24 = _createForOfIteratorHelper$131(plugins),
+    var _iterator24 = _createForOfIteratorHelper$132(plugins),
       _step24;
     try {
       for (_iterator24.s(); !(_step24 = _iterator24.n()).done;) {
@@ -5935,7 +5935,7 @@
     }, 50);
   }
   function textFilter(state, facet, text) {
-    var _iterator25 = _createForOfIteratorHelper$131(state.facet(facet)),
+    var _iterator25 = _createForOfIteratorHelper$132(state.facet(facet)),
       _step25;
     try {
       for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
@@ -6095,7 +6095,7 @@
     var content = [],
       ranges = [],
       linewise = false;
-    var _iterator27 = _createForOfIteratorHelper$131(state.selection.ranges),
+    var _iterator27 = _createForOfIteratorHelper$132(state.selection.ranges),
       _step27;
     try {
       for (_iterator27.s(); !(_step27 = _iterator27.n()).done;) {
@@ -6112,7 +6112,7 @@
     }
     if (!content.length) {
       var upto = -1;
-      var _iterator28 = _createForOfIteratorHelper$131(state.selection.ranges),
+      var _iterator28 = _createForOfIteratorHelper$132(state.selection.ranges),
         _step28;
       try {
         for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
@@ -6142,7 +6142,7 @@
   }
   function focusChangeTransaction(state, focus) {
     var effects = [];
-    var _iterator29 = _createForOfIteratorHelper$131(state.facet(focusChangeEffect)),
+    var _iterator29 = _createForOfIteratorHelper$132(state.facet(focusChangeEffect)),
       _step29;
     try {
       for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) {
@@ -6278,7 +6278,7 @@
   }
   function findFraction(structure, pos) {
     var counted = 0;
-    var _iterator36 = _createForOfIteratorHelper$131(structure.ranges),
+    var _iterator36 = _createForOfIteratorHelper$132(structure.ranges),
       _step36;
     try {
       for (_iterator36.s(); !(_step36 = _iterator36.n()).done;) {
@@ -6299,7 +6299,7 @@
     return counted / structure.total;
   }
   function find$6(array, f) {
-    var _iterator37 = _createForOfIteratorHelper$131(array),
+    var _iterator37 = _createForOfIteratorHelper$132(array),
       _step37;
     try {
       for (_iterator37.s(); !(_step37 = _iterator37.n()).done;) {
@@ -6474,14 +6474,14 @@
       if (preventDefault) binding.preventDefault = true;
       if (stopPropagation) binding.stopPropagation = true;
     };
-    var _iterator64 = _createForOfIteratorHelper$131(bindings),
+    var _iterator64 = _createForOfIteratorHelper$132(bindings),
       _step64;
     try {
       for (_iterator64.s(); !(_step64 = _iterator64.n()).done;) {
         var b = _step64.value;
         var scopes = b.scope ? b.scope.split(" ") : ["editor"];
         if (b.any) {
-          var _iterator65 = _createForOfIteratorHelper$131(scopes),
+          var _iterator65 = _createForOfIteratorHelper$132(scopes),
             _step65;
           try {
             var _loop7 = function _loop7() {
@@ -6506,7 +6506,7 @@
         }
         var name = b[platform] || b.key;
         if (!name) continue;
-        var _iterator66 = _createForOfIteratorHelper$131(scopes),
+        var _iterator66 = _createForOfIteratorHelper$132(scopes),
           _step66;
         try {
           for (_iterator66.s(); !(_step66 = _iterator66.n()).done;) {
@@ -6545,7 +6545,7 @@
     var ran = new Set();
     var runFor = function runFor(binding) {
       if (binding) {
-        var _iterator67 = _createForOfIteratorHelper$131(binding.run),
+        var _iterator67 = _createForOfIteratorHelper$132(binding.run),
           _step67;
         try {
           for (_iterator67.s(); !(_step67 = _iterator67.n()).done;) {
@@ -6660,14 +6660,14 @@
       }
       var start = from !== null && from !== void 0 ? from : line.from,
         end = to !== null && to !== void 0 ? to : line.to;
-      var _iterator68 = _createForOfIteratorHelper$131(view.visibleRanges),
+      var _iterator68 = _createForOfIteratorHelper$132(view.visibleRanges),
         _step68;
       try {
         for (_iterator68.s(); !(_step68 = _iterator68.n()).done;) {
           var _r2 = _step68.value;
           if (_r2.to > start && _r2.from < end) for (var pos = Math.max(_r2.from, start), endPos = Math.min(_r2.to, end);;) {
             var docLine = view.state.doc.lineAt(pos);
-            var _iterator69 = _createForOfIteratorHelper$131(view.bidiSpans(docLine)),
+            var _iterator69 = _createForOfIteratorHelper$132(view.bidiSpans(docLine)),
               _step69;
             try {
               for (_iterator69.s(); !(_step69 = _iterator69.n()).done;) {
@@ -6739,7 +6739,7 @@
     var visible = view.visibleRanges;
     if (visible.length == 1 && visible[0].from == view.viewport.from && visible[0].to == view.viewport.to) return visible;
     var result = [];
-    var _iterator77 = _createForOfIteratorHelper$131(visible),
+    var _iterator77 = _createForOfIteratorHelper$132(visible),
       _step77;
     try {
       for (_iterator77.s(); !(_step77 = _iterator77.n()).done;) {
@@ -6977,7 +6977,7 @@
     };
   }
   function getDialog(view, className) {
-    var _iterator105 = _createForOfIteratorHelper$131(view.state.field(dialogField, false) || []),
+    var _iterator105 = _createForOfIteratorHelper$132(view.state.field(dialogField, false) || []),
       _step105;
     try {
       for (_iterator105.s(); !(_step105 = _iterator105.n()).done;) {
@@ -7057,7 +7057,7 @@
     };
   }
   function gutter(config) {
-    return [gutters(), activeGutters.of(_objectSpread$80(_objectSpread$80({}, defaults$13), config))];
+    return [gutters(), activeGutters.of(_objectSpread$81(_objectSpread$81({}, defaults$13), config))];
   }
   function gutters(config) {
     var result = [gutterView];
@@ -7762,7 +7762,7 @@
         this.flags = 0;
         this.startState = view.state;
         this.changes = ChangeSet.empty(this.startState.doc.length);
-        var _iterator4 = _createForOfIteratorHelper$131(transactions),
+        var _iterator4 = _createForOfIteratorHelper$132(transactions),
           _step4;
         try {
           for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -7925,7 +7925,7 @@
         key: "posBefore",
         value: function posBefore(tile) {
           var pos = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : this.posAtStart;
-          var _iterator5 = _createForOfIteratorHelper$131(this.children),
+          var _iterator5 = _createForOfIteratorHelper$132(this.children),
             _step5;
           try {
             for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -8027,7 +8027,7 @@
             next;
           var tracking = (track === null || track === void 0 ? void 0 : track.node) == parent ? track : null;
           var length = 0;
-          var _iterator6 = _createForOfIteratorHelper$131(this.children),
+          var _iterator6 = _createForOfIteratorHelper$132(this.children),
             _step6;
           try {
             for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -8242,7 +8242,7 @@
             }
             var parent = found.tile.parent,
               saw = false;
-            var _iterator7 = _createForOfIteratorHelper$131(parent.children),
+            var _iterator7 = _createForOfIteratorHelper$132(parent.children),
               _step7;
             try {
               for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -8720,7 +8720,7 @@
           var _a;
           this.updateBlockWrappers();
           var parent = this.root;
-          var _iterator8 = _createForOfIteratorHelper$131(this.wrappers),
+          var _iterator8 = _createForOfIteratorHelper$132(this.wrappers),
             _step8;
           try {
             var _loop2 = function _loop2() {
@@ -9248,7 +9248,7 @@
           });
           var gaps = [];
           if (this.view.viewport.from || this.view.viewport.to < this.view.state.doc.length) {
-            var _iterator0 = _createForOfIteratorHelper$131(this.tile.children),
+            var _iterator0 = _createForOfIteratorHelper$132(this.tile.children),
               _step0;
             try {
               for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
@@ -9267,12 +9267,12 @@
         key: "updateEditContextFormatting",
         value: function updateEditContextFormatting(update) {
           this.editContextFormatting = this.editContextFormatting.map(update.changes);
-          var _iterator1 = _createForOfIteratorHelper$131(update.transactions),
+          var _iterator1 = _createForOfIteratorHelper$132(update.transactions),
             _step1;
           try {
             for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
               var tr = _step1.value;
-              var _iterator10 = _createForOfIteratorHelper$131(tr.effects),
+              var _iterator10 = _createForOfIteratorHelper$132(tr.effects),
                 _step10;
               try {
                 for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
@@ -9495,7 +9495,7 @@
           if (!tile.isLine()) return null;
           function scan(tile, offset) {
             if (tile.isComposite()) {
-              var _iterator11 = _createForOfIteratorHelper$131(tile.children),
+              var _iterator11 = _createForOfIteratorHelper$132(tile.children),
                 _step11;
               try {
                 for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
@@ -9587,7 +9587,7 @@
             if (tile.isLine() && tile.children.length && tile.length <= 20) {
               var totalWidth = 0,
                 _textHeight;
-              var _iterator12 = _createForOfIteratorHelper$131(tile.children),
+              var _iterator12 = _createForOfIteratorHelper$132(tile.children),
                 _step12;
               try {
                 for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
@@ -9688,7 +9688,7 @@
             this.view.scrollDOM.scrollLeft = target.xMargin;
             return;
           }
-          var _iterator13 = _createForOfIteratorHelper$131(this.view.state.facet(scrollHandler)),
+          var _iterator13 = _createForOfIteratorHelper$132(this.view.state.facet(scrollHandler)),
             _step13;
           try {
             for (_iterator13.s(); !(_step13 = _iterator13.n()).done;) {
@@ -10046,7 +10046,7 @@
         key: "readTextNode",
         value: function readTextNode(node) {
           var text = node.nodeValue;
-          var _iterator17 = _createForOfIteratorHelper$131(this.points),
+          var _iterator17 = _createForOfIteratorHelper$132(this.points),
             _step17;
           try {
             for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
@@ -10073,7 +10073,7 @@
             if (nextBreak < 0) break;
             this.lineBreak();
             if (breakSize > 1) {
-              var _iterator18 = _createForOfIteratorHelper$131(this.points),
+              var _iterator18 = _createForOfIteratorHelper$132(this.points),
                 _step18;
               try {
                 for (_iterator18.s(); !(_step18 = _iterator18.n()).done;) {
@@ -10104,7 +10104,7 @@
       }, {
         key: "findPointBefore",
         value: function findPointBefore(node, next) {
-          var _iterator19 = _createForOfIteratorHelper$131(this.points),
+          var _iterator19 = _createForOfIteratorHelper$132(this.points),
             _step19;
           try {
             for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
@@ -10120,7 +10120,7 @@
       }, {
         key: "findPointInside",
         value: function findPointInside(node, length) {
-          var _iterator20 = _createForOfIteratorHelper$131(this.points),
+          var _iterator20 = _createForOfIteratorHelper$132(this.points),
             _step20;
           try {
             for (_iterator20.s(); !(_step20 = _iterator20.n()).done;) {
@@ -10239,7 +10239,7 @@
         value: function runHandlers(type, event) {
           var handlers = this.handlers[type];
           if (handlers) {
-            var _iterator22 = _createForOfIteratorHelper$131(handlers.observers),
+            var _iterator22 = _createForOfIteratorHelper$132(handlers.observers),
               _step22;
             try {
               for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
@@ -10251,7 +10251,7 @@
             } finally {
               _iterator22.f();
             }
-            var _iterator23 = _createForOfIteratorHelper$131(handlers.handlers),
+            var _iterator23 = _createForOfIteratorHelper$132(handlers.handlers),
               _step23;
             try {
               for (_iterator23.s(); !(_step23 = _iterator23.n()).done;) {
@@ -10552,7 +10552,7 @@
       view.observer.flush();
       if (view.inputState.lastTouchTime > Date.now() - 2e3) return false;
       var style = null;
-      var _iterator26 = _createForOfIteratorHelper$131(view.state.facet(mouseSelectionStyle)),
+      var _iterator26 = _createForOfIteratorHelper$132(view.state.facet(mouseSelectionStyle)),
         _step26;
       try {
         for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
@@ -11333,7 +11333,7 @@
           var result = [];
           if (from > 0) this.decomposeLeft(from, result);
           var left = result.length;
-          var _iterator30 = _createForOfIteratorHelper$131(nodes),
+          var _iterator30 = _createForOfIteratorHelper$132(nodes),
             _step30;
           try {
             for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) {
@@ -11515,7 +11515,7 @@
           var last = this.nodes.length == 0 ? null : this.nodes[this.nodes.length - 1];
           if (this.lineStart > -1 && !(last instanceof HeightMapText) && !this.isCovered) this.nodes.push(new HeightMapText(0, -1, 0));else if (this.writtenTo < this.pos || last == null) this.nodes.push(this.blankContent(this.writtenTo, this.pos));
           var pos = from;
-          var _iterator31 = _createForOfIteratorHelper$131(this.nodes),
+          var _iterator31 = _createForOfIteratorHelper$132(this.nodes),
             _step31;
           try {
             for (_iterator31.s(); !(_step31 = _iterator31.n()).done;) {
@@ -11821,7 +11821,7 @@
             }
             if (dTop > 0 && dBottom > 0) bias = Math.max(dTop, dBottom);else if (dTop < 0 && dBottom < 0) bias = Math.min(dTop, dBottom);
             clearHeightChangeFlag();
-            var _iterator32 = _createForOfIteratorHelper$131(this.viewports),
+            var _iterator32 = _createForOfIteratorHelper$132(this.viewports),
               _step32;
             try {
               for (_iterator32.s(); !(_step32 = _iterator32.n()).done;) {
@@ -11907,7 +11907,7 @@
         value: function mapLineGaps(gaps, changes) {
           if (!gaps.length || changes.empty) return gaps;
           var mapped = [];
-          var _iterator33 = _createForOfIteratorHelper$131(gaps),
+          var _iterator33 = _createForOfIteratorHelper$132(gaps),
             _step33;
           try {
             for (_iterator33.s(); !(_step33 = _iterator33.n()).done;) {
@@ -11986,7 +11986,7 @@
               var marginWidth = margin * _this34.heightOracle.charWidth;
               var horizOffset = 0;
               if (totalWidth > 2e6) {
-                var _iterator34 = _createForOfIteratorHelper$131(current),
+                var _iterator34 = _createForOfIteratorHelper$132(current),
                   _step34;
                 try {
                   for (_iterator34.s(); !(_step34 = _iterator34.n()).done;) {
@@ -12017,7 +12017,7 @@
             if (viewFrom > line.from) _addGap(line.from, viewFrom, line, structure);
             if (viewTo < line.to) _addGap(viewTo, line.to, line, structure);
           };
-          var _iterator35 = _createForOfIteratorHelper$131(this.viewportLines),
+          var _iterator35 = _createForOfIteratorHelper$132(this.viewportLines),
             _step35;
           try {
             for (_iterator35.s(); !(_step35 = _iterator35.n()).done;) {
@@ -12193,7 +12193,7 @@
           });
           if (heightMap.height - vpHeight < 10) return IdScaler;
           var scale = (7e6 - vpHeight) / (heightMap.height - vpHeight);
-          var _iterator38 = _createForOfIteratorHelper$131(vps),
+          var _iterator38 = _createForOfIteratorHelper$132(vps),
             _step38;
           try {
             for (_iterator38.s(); !(_step38 = _iterator38.n()).done;) {
@@ -12578,7 +12578,7 @@
         this.parentCheck = -1;
         this.dom = view.contentDOM;
         this.observer = new MutationObserver(function (mutations) {
-          var _iterator39 = _createForOfIteratorHelper$131(mutations),
+          var _iterator39 = _createForOfIteratorHelper$132(mutations),
             _step39;
           try {
             for (_iterator39.s(); !(_step39 = _iterator39.n()).done;) {
@@ -12679,7 +12679,7 @@
             return g != gaps[i];
           }))) {
             this.gapIntersection.disconnect();
-            var _iterator40 = _createForOfIteratorHelper$131(gaps),
+            var _iterator40 = _createForOfIteratorHelper$132(gaps),
               _step40;
             try {
               for (_iterator40.s(); !(_step40 = _iterator40.n()).done;) {
@@ -12751,7 +12751,7 @@
           } else if (dom.nodeType == 11) dom = dom.host;else break;
           if (i < this.scrollTargets.length && !changed) changed = this.scrollTargets.slice(0, i);
           if (changed) {
-            var _iterator41 = _createForOfIteratorHelper$131(this.scrollTargets),
+            var _iterator41 = _createForOfIteratorHelper$132(this.scrollTargets),
               _step41;
             try {
               for (_iterator41.s(); !(_step41 = _iterator41.n()).done;) _step41.value.removeEventListener("scroll", this.onScroll);
@@ -12760,7 +12760,7 @@
             } finally {
               _iterator41.f();
             }
-            var _iterator42 = _createForOfIteratorHelper$131(this.scrollTargets = changed),
+            var _iterator42 = _createForOfIteratorHelper$132(this.scrollTargets = changed),
               _step42;
             try {
               for (_iterator42.s(); !(_step42 = _iterator42.n()).done;) _step42.value.addEventListener("scroll", this.onScroll);
@@ -12857,7 +12857,7 @@
       }, {
         key: "pendingRecords",
         value: function pendingRecords() {
-          var _iterator43 = _createForOfIteratorHelper$131(this.observer.takeRecords()),
+          var _iterator43 = _createForOfIteratorHelper$132(this.observer.takeRecords()),
             _step43;
           try {
             for (_iterator43.s(); !(_step43 = _iterator43.n()).done;) {
@@ -12879,7 +12879,7 @@
           var from = -1,
             to = -1,
             typeOver = false;
-          var _iterator44 = _createForOfIteratorHelper$131(records),
+          var _iterator44 = _createForOfIteratorHelper$132(records),
             _step44;
           try {
             for (_iterator44.s(); !(_step44 = _iterator44.n()).done;) {
@@ -13006,7 +13006,7 @@
           (_a = this.intersection) === null || _a === void 0 || _a.disconnect();
           (_b = this.gapIntersection) === null || _b === void 0 || _b.disconnect();
           (_c = this.resizeScroll) === null || _c === void 0 || _c.disconnect();
-          var _iterator45 = _createForOfIteratorHelper$131(this.scrollTargets),
+          var _iterator45 = _createForOfIteratorHelper$132(this.scrollTargets),
             _step45;
           try {
             for (_iterator45.s(); !(_step45 = _iterator45.n()).done;) _step45.value.removeEventListener("scroll", this.onScroll);
@@ -13097,7 +13097,7 @@
         };
         this.handlers.textformatupdate = function (e) {
           var deco = [];
-          var _iterator46 = _createForOfIteratorHelper$131(e.getTextFormats()),
+          var _iterator46 = _createForOfIteratorHelper$132(e.getTextFormats()),
             _step46;
           try {
             for (_iterator46.s(); !(_step46 = _iterator46.n()).done;) {
@@ -13304,7 +13304,7 @@
         this.plugins = this.state.facet(viewPlugin).map(function (spec) {
           return new PluginInstance(spec);
         });
-        var _iterator47 = _createForOfIteratorHelper$131(this.plugins),
+        var _iterator47 = _createForOfIteratorHelper$132(this.plugins),
           _step47;
         try {
           for (_iterator47.s(); !(_step47 = _iterator47.n()).done;) _step47.value.update(this);
@@ -13383,7 +13383,7 @@
             attrsChanged = false,
             update;
           var state = this.state;
-          var _iterator48 = _createForOfIteratorHelper$131(transactions),
+          var _iterator48 = _createForOfIteratorHelper$132(transactions),
             _step48;
           try {
             for (_iterator48.s(); !(_step48 = _iterator48.n()).done;) {
@@ -13426,7 +13426,7 @@
           var scrollTarget = this.viewState.scrollTarget;
           try {
             this.updateState = 2;
-            var _iterator49 = _createForOfIteratorHelper$131(transactions),
+            var _iterator49 = _createForOfIteratorHelper$132(transactions),
               _step49;
             try {
               for (_iterator49.s(); !(_step49 = _iterator49.n()).done;) {
@@ -13439,7 +13439,7 @@
                     y = _this$state$facet.y;
                   scrollTarget = new ScrollTarget(main.empty ? main : EditorSelection.cursor(main.head, main.head > main.anchor ? -1 : 1), "nearest", "nearest", y, x);
                 }
-                var _iterator50 = _createForOfIteratorHelper$131(tr.effects),
+                var _iterator50 = _createForOfIteratorHelper$132(tr.effects),
                   _step50;
                 try {
                   for (_iterator50.s(); !(_step50 = _iterator50.n()).done;) {
@@ -13477,7 +13477,7 @@
           if (redrawn || attrsChanged || scrollTarget || this.viewState.mustEnforceCursorAssoc || this.viewState.mustMeasureContent) this.requestMeasure();
           if (redrawn) this.docViewUpdate();
           if (!update.empty) {
-            var _iterator51 = _createForOfIteratorHelper$131(this.state.facet(updateListener)),
+            var _iterator51 = _createForOfIteratorHelper$132(this.state.facet(updateListener)),
               _step51;
             try {
               for (_iterator51.s(); !(_step51 = _iterator51.n()).done;) {
@@ -13512,7 +13512,7 @@
           this.updateState = 2;
           var hadFocus = this.hasFocus;
           try {
-            var _iterator52 = _createForOfIteratorHelper$131(this.plugins),
+            var _iterator52 = _createForOfIteratorHelper$132(this.plugins),
               _step52;
             try {
               for (_iterator52.s(); !(_step52 = _iterator52.n()).done;) _step52.value.destroy(this);
@@ -13526,7 +13526,7 @@
               return new PluginInstance(spec);
             });
             this.pluginMap.clear();
-            var _iterator53 = _createForOfIteratorHelper$131(this.plugins),
+            var _iterator53 = _createForOfIteratorHelper$132(this.plugins),
               _step53;
             try {
               for (_iterator53.s(); !(_step53 = _iterator53.n()).done;) _step53.value.update(this);
@@ -13554,7 +13554,7 @@
             specs = update.state.facet(viewPlugin);
           if (prevSpecs != specs) {
             var newPlugins = [];
-            var _iterator54 = _createForOfIteratorHelper$131(specs),
+            var _iterator54 = _createForOfIteratorHelper$132(specs),
               _step54;
             try {
               for (_iterator54.s(); !(_step54 = _iterator54.n()).done;) {
@@ -13571,7 +13571,7 @@
             } finally {
               _iterator54.f();
             }
-            var _iterator55 = _createForOfIteratorHelper$131(this.plugins),
+            var _iterator55 = _createForOfIteratorHelper$132(this.plugins),
               _step55;
             try {
               for (_iterator55.s(); !(_step55 = _iterator55.n()).done;) {
@@ -13586,7 +13586,7 @@
             this.plugins = newPlugins;
             this.pluginMap.clear();
           } else {
-            var _iterator56 = _createForOfIteratorHelper$131(this.plugins),
+            var _iterator56 = _createForOfIteratorHelper$132(this.plugins),
               _step56;
             try {
               for (_iterator56.s(); !(_step56 = _iterator56.n()).done;) {
@@ -13605,7 +13605,7 @@
       }, {
         key: "docViewUpdate",
         value: function docViewUpdate() {
-          var _iterator57 = _createForOfIteratorHelper$131(this.plugins),
+          var _iterator57 = _createForOfIteratorHelper$132(this.plugins),
             _step57;
           try {
             for (_iterator57.s(); !(_step57 = _iterator57.n()).done;) {
@@ -13723,7 +13723,7 @@
             this.measureScheduled = -1;
           }
           if (updated && !updated.empty) {
-            var _iterator58 = _createForOfIteratorHelper$131(this.state.facet(updateListener)),
+            var _iterator58 = _createForOfIteratorHelper$132(this.state.facet(updateListener)),
               _step58;
             try {
               for (_iterator58.s(); !(_step58 = _iterator58.n()).done;) {
@@ -13777,12 +13777,12 @@
         value: function showAnnouncements(trs) {
           var _this48 = this;
           var first = true;
-          var _iterator59 = _createForOfIteratorHelper$131(trs),
+          var _iterator59 = _createForOfIteratorHelper$132(trs),
             _step59;
           try {
             for (_iterator59.s(); !(_step59 = _iterator59.n()).done;) {
               var tr = _step59.value;
-              var _iterator60 = _createForOfIteratorHelper$131(tr.effects),
+              var _iterator60 = _createForOfIteratorHelper$132(tr.effects),
                 _step60;
               try {
                 for (_iterator60.s(); !(_step60 = _iterator60.n()).done;) {
@@ -14018,7 +14018,7 @@
           if (line.length > MaxBidiLine) return trivialOrder(line.length);
           var dir = this.textDirectionAt(line.from),
             isolates;
-          var _iterator61 = _createForOfIteratorHelper$131(this.bidiCache),
+          var _iterator61 = _createForOfIteratorHelper$132(this.bidiCache),
             _step61;
           try {
             for (_iterator61.s(); !(_step61 = _iterator61.n()).done;) {
@@ -14063,7 +14063,7 @@
         key: "destroy",
         value: function destroy() {
           if (this.root.activeElement == this.contentDOM) this.contentDOM.blur();
-          var _iterator62 = _createForOfIteratorHelper$131(this.plugins),
+          var _iterator62 = _createForOfIteratorHelper$132(this.plugins),
             _step62;
           try {
             for (_iterator62.s(); !(_step62 = _iterator62.n()).done;) _step62.value.destroy(this);
@@ -14165,7 +14165,7 @@
       combine: function combine(inputs) {
         var x = 5,
           y = 5;
-        var _iterator63 = _createForOfIteratorHelper$131(inputs),
+        var _iterator63 = _createForOfIteratorHelper$132(inputs),
           _step63;
         try {
           for (_iterator63.s(); !(_step63 = _iterator63.n()).done;) {
@@ -14359,7 +14359,7 @@
           })) {
             var old = this.dom.firstChild,
               oldI = 0;
-            var _iterator70 = _createForOfIteratorHelper$131(markers),
+            var _iterator70 = _createForOfIteratorHelper$132(markers),
               _step70;
             try {
               for (_iterator70.s(); !(_step70 = _iterator70.n()).done;) {
@@ -14415,7 +14415,7 @@
         var state = view.state,
           conf = state.facet(selectionConfig);
         var cursors = [];
-        var _iterator71 = _createForOfIteratorHelper$131(state.selection.ranges),
+        var _iterator71 = _createForOfIteratorHelper$132(state.selection.ranges),
           _step71;
         try {
           for (_iterator71.s(); !(_step71 = _iterator71.n()).done;) {
@@ -14424,7 +14424,7 @@
             if (_r3.empty || conf.drawRangeCursor && !(prim && browser$1.ios && conf.iosSelectionHandles)) {
               var className = prim ? "cm-cursor cm-cursor-primary" : "cm-cursor cm-cursor-secondary";
               var cursor = _r3.empty ? _r3 : EditorSelection.cursor(_r3.head, _r3.assoc);
-              var _iterator72 = _createForOfIteratorHelper$131(RectangleMarker.forRange(view, className, cursor)),
+              var _iterator72 = _createForOfIteratorHelper$132(RectangleMarker.forRange(view, className, cursor)),
                 _step72;
               try {
                 for (_iterator72.s(); !(_step72 = _iterator72.n()).done;) {
@@ -14465,13 +14465,13 @@
           _view$state$selection = view.state.selection,
           main = _view$state$selection.main,
           ranges = _view$state$selection.ranges;
-        var _iterator73 = _createForOfIteratorHelper$131(ranges),
+        var _iterator73 = _createForOfIteratorHelper$132(ranges),
           _step73;
         try {
           for (_iterator73.s(); !(_step73 = _iterator73.n()).done;) {
             var _r4 = _step73.value;
             if (!_r4.empty && (drawMainRange || _r4 != main)) {
-              var _iterator76 = _createForOfIteratorHelper$131(RectangleMarker.forRange(view, "cm-selectionBackground", _r4)),
+              var _iterator76 = _createForOfIteratorHelper$132(RectangleMarker.forRange(view, "cm-selectionBackground", _r4)),
                 _step76;
               try {
                 for (_iterator76.s(); !(_step76 = _iterator76.n()).done;) {
@@ -14491,7 +14491,7 @@
           _iterator73.f();
         }
         if (browser$1.ios && !main.empty && view.state.facet(selectionConfig).iosSelectionHandles) {
-          var _iterator74 = _createForOfIteratorHelper$131(RectangleMarker.forRange(view, "cm-selectionHandle cm-selectionHandle-start", EditorSelection.cursor(main.from, 1))),
+          var _iterator74 = _createForOfIteratorHelper$132(RectangleMarker.forRange(view, "cm-selectionHandle cm-selectionHandle-start", EditorSelection.cursor(main.from, 1))),
             _step74;
           try {
             for (_iterator74.s(); !(_step74 = _iterator74.n()).done;) {
@@ -14503,7 +14503,7 @@
           } finally {
             _iterator74.f();
           }
-          var _iterator75 = _createForOfIteratorHelper$131(RectangleMarker.forRange(view, "cm-selectionHandle cm-selectionHandle-end", EditorSelection.cursor(main.to, 1))),
+          var _iterator75 = _createForOfIteratorHelper$132(RectangleMarker.forRange(view, "cm-selectionHandle cm-selectionHandle-end", EditorSelection.cursor(main.to, 1))),
             _step75;
           try {
             for (_iterator75.s(); !(_step75 = _iterator75.n()).done;) {
@@ -14525,7 +14525,7 @@
     });
     selectionBg = browser$1.gecko && browser$1.gecko_version == 153 ? "#ffffff01" : "transparent";
     hideNativeSelection$1 = Prec.highest(EditorView.theme({
-      ".cm-line": _objectSpread$80(_objectSpread$80({}, drawMainRange ? {
+      ".cm-line": _objectSpread$81(_objectSpread$81({}, drawMainRange ? {
         "& ::selection, &::selection": {
           backgroundColor: "".concat(selectionBg, " !important")
         }
@@ -14534,7 +14534,7 @@
       }),
       ".cm-content": {
         caretColor: "transparent !important",
-        "& :focus": _objectSpread$80({
+        "& :focus": _objectSpread$81({
           caretColor: "initial !important"
         }, drawMainRange ? {
           "&::selection, & ::selection": {
@@ -14675,7 +14675,7 @@
           var _this53 = this;
           var build = new RangeSetBuilder(),
             add = build.add.bind(build);
-          var _iterator78 = _createForOfIteratorHelper$131(matchRanges(view, this.maxLength)),
+          var _iterator78 = _createForOfIteratorHelper$132(matchRanges(view, this.maxLength)),
             _step78;
           try {
             for (_iterator78.s(); !(_step78 = _iterator78.n()).done;) {
@@ -14712,7 +14712,7 @@
         key: "updateRange",
         value: function updateRange(view, deco, updateFrom, updateTo) {
           var _this54 = this;
-          var _iterator79 = _createForOfIteratorHelper$131(view.visibleRanges),
+          var _iterator79 = _createForOfIteratorHelper$132(view.visibleRanges),
             _step79;
           try {
             var _loop8 = function _loop8() {
@@ -14910,7 +14910,7 @@
         value: function getDeco(view) {
           var lastLineStart = -1,
             deco = [];
-          var _iterator80 = _createForOfIteratorHelper$131(view.state.selection.ranges),
+          var _iterator80 = _createForOfIteratorHelper$132(view.state.selection.ranges),
             _step80;
           try {
             for (_iterator80.s(); !(_step80 = _iterator80.n()).done;) {
@@ -15002,7 +15002,7 @@
             return x;
           });
           if (input === this.input) {
-            var _iterator81 = _createForOfIteratorHelper$131(this.tooltipViews),
+            var _iterator81 = _createForOfIteratorHelper$132(this.tooltipViews),
               _step81;
             try {
               for (_iterator81.s(); !(_step81 = _iterator81.n()).done;) {
@@ -15035,7 +15035,7 @@
               if (tooltipView.update) tooltipView.update(_update15);
             }
           }
-          var _iterator82 = _createForOfIteratorHelper$131(this.tooltipViews),
+          var _iterator82 = _createForOfIteratorHelper$132(this.tooltipViews),
             _step82;
           try {
             for (_iterator82.s(); !(_step82 = _iterator82.n()).done;) {
@@ -15136,7 +15136,7 @@
         value: function observeIntersection() {
           if (this.intersectionObserver) {
             this.intersectionObserver.disconnect();
-            var _iterator83 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+            var _iterator83 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
               _step83;
             try {
               for (_iterator83.s(); !(_step83 = _iterator83.n()).done;) {
@@ -15169,7 +15169,7 @@
           var newConfig = _update16.state.facet(tooltipConfig);
           if (newConfig.position != this.position && !this.madeAbsolute) {
             this.position = newConfig.position;
-            var _iterator84 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+            var _iterator84 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
               _step84;
             try {
               for (_iterator84.s(); !(_step84 = _iterator84.n()).done;) {
@@ -15187,7 +15187,7 @@
             if (this.parent) this.container.remove();
             this.parent = newConfig.parent;
             this.createContainer();
-            var _iterator85 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+            var _iterator85 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
               _step85;
             try {
               for (_iterator85.s(); !(_step85 = _iterator85.n()).done;) {
@@ -15227,7 +15227,7 @@
         value: function destroy() {
           var _a, _b, _c;
           this.view.win.removeEventListener("resize", this.measureSoon);
-          var _iterator86 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+          var _iterator86 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
             _step86;
           try {
             for (_iterator86.s(); !(_step86 = _iterator86.n()).done;) {
@@ -15304,7 +15304,7 @@
           if (measured.makeAbsolute) {
             this.madeAbsolute = true;
             this.position = "absolute";
-            var _iterator87 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+            var _iterator87 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
               _step87;
             try {
               for (_iterator87.s(); !(_step87 = _iterator87.n()).done;) {
@@ -15353,7 +15353,7 @@
             var top = above ? pos.top - height - arrowHeight - offset.y : pos.bottom + arrowHeight + offset.y;
             var right = left + width;
             if (tView.overlap !== true) {
-              var _iterator88 = _createForOfIteratorHelper$131(others),
+              var _iterator88 = _createForOfIteratorHelper$132(others),
                 _step88;
               try {
                 for (_iterator88.s(); !(_step88 = _iterator88.n()).done;) {
@@ -15396,7 +15396,7 @@
             if (this.inView != this.view.inView) {
               this.inView = this.view.inView;
               if (!this.inView) {
-                var _iterator89 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+                var _iterator89 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
                   _step89;
                 try {
                   for (_iterator89.s(); !(_step89 = _iterator89.n()).done;) {
@@ -15522,7 +15522,7 @@
       }, {
         key: "mount",
         value: function mount(view) {
-          var _iterator90 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+          var _iterator90 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
             _step90;
           try {
             for (_iterator90.s(); !(_step90 = _iterator90.n()).done;) {
@@ -15539,7 +15539,7 @@
       }, {
         key: "positioned",
         value: function positioned(space) {
-          var _iterator91 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+          var _iterator91 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
             _step91;
           try {
             for (_iterator91.s(); !(_step91 = _iterator91.n()).done;) {
@@ -15561,7 +15561,7 @@
         key: "destroy",
         value: function destroy() {
           var _a;
-          var _iterator92 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+          var _iterator92 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
             _step92;
           try {
             for (_iterator92.s(); !(_step92 = _iterator92.n()).done;) {
@@ -15578,7 +15578,7 @@
         key: "passProp",
         value: function passProp(name) {
           var value = void 0;
-          var _iterator93 = _createForOfIteratorHelper$131(this.manager.tooltipViews),
+          var _iterator93 = _createForOfIteratorHelper$132(this.manager.tooltipViews),
             _step93;
           try {
             for (_iterator93.s(); !(_step93 = _iterator93.n()).done;) {
@@ -15813,7 +15813,7 @@
     panelConfig = Facet.define({
       combine: function combine(configs) {
         var topContainer, bottomContainer;
-        var _iterator97 = _createForOfIteratorHelper$131(configs),
+        var _iterator97 = _createForOfIteratorHelper$132(configs),
           _step97;
         try {
           for (_iterator97.s(); !(_step97 = _iterator97.n()).done;) {
@@ -15851,7 +15851,7 @@
         this.bottom.sync(this.panels.filter(function (p) {
           return !p.top;
         }));
-        var _iterator98 = _createForOfIteratorHelper$131(this.panels),
+        var _iterator98 = _createForOfIteratorHelper$132(this.panels),
           _step98;
         try {
           for (_iterator98.s(); !(_step98 = _iterator98.n()).done;) {
@@ -15888,7 +15888,7 @@
               top = [],
               bottom = [],
               mount = [];
-            var _iterator99 = _createForOfIteratorHelper$131(specs),
+            var _iterator99 = _createForOfIteratorHelper$132(specs),
               _step99;
             try {
               for (_iterator99.s(); !(_step99 = _iterator99.n()).done;) {
@@ -15920,7 +15920,7 @@
               if (_p3.mount) _p3.mount();
             }
           } else {
-            var _iterator100 = _createForOfIteratorHelper$131(this.panels),
+            var _iterator100 = _createForOfIteratorHelper$132(this.panels),
               _step100;
             try {
               for (_iterator100.s(); !(_step100 = _iterator100.n()).done;) {
@@ -15966,7 +15966,7 @@
       return _createClass$245(PanelGroup, [{
         key: "sync",
         value: function sync(panels) {
-          var _iterator101 = _createForOfIteratorHelper$131(this.panels),
+          var _iterator101 = _createForOfIteratorHelper$132(this.panels),
             _step101;
           try {
             for (_iterator101.s(); !(_step101 = _iterator101.n()).done;) {
@@ -15998,7 +15998,7 @@
             parent.insertBefore(this.dom, this.top ? parent.firstChild : null);
           }
           var curDOM = this.dom.firstChild;
-          var _iterator102 = _createForOfIteratorHelper$131(this.panels),
+          var _iterator102 = _createForOfIteratorHelper$132(this.panels),
             _step102;
           try {
             for (_iterator102.s(); !(_step102 = _iterator102.n()).done;) {
@@ -16024,7 +16024,7 @@
         key: "syncClasses",
         value: function syncClasses() {
           if (!this.container || this.classes == this.view.themeClasses) return;
-          var _iterator103 = _createForOfIteratorHelper$131(this.classes.split(" ")),
+          var _iterator103 = _createForOfIteratorHelper$132(this.classes.split(" ")),
             _step103;
           try {
             for (_iterator103.s(); !(_step103 = _iterator103.n()).done;) {
@@ -16036,7 +16036,7 @@
           } finally {
             _iterator103.f();
           }
-          var _iterator104 = _createForOfIteratorHelper$131((this.classes = this.view.themeClasses).split(" ")),
+          var _iterator104 = _createForOfIteratorHelper$132((this.classes = this.view.themeClasses).split(" ")),
             _step104;
           try {
             for (_iterator104.s(); !(_step104 = _iterator104.n()).done;) {
@@ -16059,7 +16059,7 @@
         return [];
       },
       update: function update(dialogs, tr) {
-        var _iterator106 = _createForOfIteratorHelper$131(tr.effects),
+        var _iterator106 = _createForOfIteratorHelper$132(tr.effects),
           _step106;
         try {
           var _loop9 = function _loop9() {
@@ -16153,7 +16153,7 @@
           return new SingleGutterView(view, conf);
         });
         this.fixed = !view.state.facet(unfixGutters);
-        var _iterator107 = _createForOfIteratorHelper$131(this.gutters),
+        var _iterator107 = _createForOfIteratorHelper$132(this.gutters),
           _step107;
         try {
           for (_iterator107.s(); !(_step107 = _iterator107.n()).done;) {
@@ -16217,7 +16217,7 @@
           var contexts = this.gutters.map(function (gutter) {
             return new UpdateContext(gutter, _this66.view.viewport, -_this66.view.documentPadding.top);
           });
-          var _iterator108 = _createForOfIteratorHelper$131(this.view.viewportLineBlocks),
+          var _iterator108 = _createForOfIteratorHelper$132(this.view.viewportLineBlocks),
             _step108;
           try {
             for (_iterator108.s(); !(_step108 = _iterator108.n()).done;) {
@@ -16225,14 +16225,14 @@
               if (classSet.length) classSet = [];
               if (Array.isArray(line.type)) {
                 var first = true;
-                var _iterator110 = _createForOfIteratorHelper$131(line.type),
+                var _iterator110 = _createForOfIteratorHelper$132(line.type),
                   _step110;
                 try {
                   for (_iterator110.s(); !(_step110 = _iterator110.n()).done;) {
                     var b = _step110.value;
                     if (b.type == BlockType.Text && first) {
                       advanceCursor(lineClasses, classSet, b.from);
-                      var _iterator111 = _createForOfIteratorHelper$131(contexts),
+                      var _iterator111 = _createForOfIteratorHelper$132(contexts),
                         _step111;
                       try {
                         for (_iterator111.s(); !(_step111 = _iterator111.n()).done;) _step111.value.line(this.view, b, classSet);
@@ -16243,7 +16243,7 @@
                       }
                       first = false;
                     } else if (b.widget) {
-                      var _iterator112 = _createForOfIteratorHelper$131(contexts),
+                      var _iterator112 = _createForOfIteratorHelper$132(contexts),
                         _step112;
                       try {
                         for (_iterator112.s(); !(_step112 = _iterator112.n()).done;) _step112.value.widget(this.view, b);
@@ -16261,7 +16261,7 @@
                 }
               } else if (line.type == BlockType.Text) {
                 advanceCursor(lineClasses, classSet, line.from);
-                var _iterator113 = _createForOfIteratorHelper$131(contexts),
+                var _iterator113 = _createForOfIteratorHelper$132(contexts),
                   _step113;
                 try {
                   for (_iterator113.s(); !(_step113 = _iterator113.n()).done;) _step113.value.line(this.view, line, classSet);
@@ -16271,7 +16271,7 @@
                   _iterator113.f();
                 }
               } else if (line.widget) {
-                var _iterator114 = _createForOfIteratorHelper$131(contexts),
+                var _iterator114 = _createForOfIteratorHelper$132(contexts),
                   _step114;
                 try {
                   for (_iterator114.s(); !(_step114 = _iterator114.n()).done;) _step114.value.widget(this.view, line);
@@ -16287,7 +16287,7 @@
           } finally {
             _iterator108.f();
           }
-          var _iterator109 = _createForOfIteratorHelper$131(contexts),
+          var _iterator109 = _createForOfIteratorHelper$132(contexts),
             _step109;
           try {
             for (_iterator109.s(); !(_step109 = _iterator109.n()).done;) _step109.value.finish();
@@ -16308,7 +16308,7 @@
             cur = update.state.facet(activeGutters);
           var change = update.docChanged || update.heightChanged || update.viewportChanged || !RangeSet.eq(update.startState.facet(gutterLineClass), update.state.facet(gutterLineClass), update.view.viewport.from, update.view.viewport.to);
           if (prev == cur) {
-            var _iterator115 = _createForOfIteratorHelper$131(this.gutters),
+            var _iterator115 = _createForOfIteratorHelper$132(this.gutters),
               _step115;
             try {
               for (_iterator115.s(); !(_step115 = _iterator115.n()).done;) if (_step115.value.update(update)) change = true;
@@ -16320,7 +16320,7 @@
           } else {
             change = true;
             var _gutters = [];
-            var _iterator116 = _createForOfIteratorHelper$131(cur),
+            var _iterator116 = _createForOfIteratorHelper$132(cur),
               _step116;
             try {
               for (_iterator116.s(); !(_step116 = _iterator116.n()).done;) {
@@ -16336,7 +16336,7 @@
             } finally {
               _iterator116.f();
             }
-            var _iterator117 = _createForOfIteratorHelper$131(this.gutters),
+            var _iterator117 = _createForOfIteratorHelper$132(this.gutters),
               _step117;
             try {
               for (_iterator117.s(); !(_step117 = _iterator117.n()).done;) {
@@ -16360,7 +16360,7 @@
       }, {
         key: "destroy",
         value: function destroy() {
-          var _iterator118 = _createForOfIteratorHelper$131(this.gutters),
+          var _iterator118 = _createForOfIteratorHelper$132(this.gutters),
             _step118;
           try {
             for (_iterator118.s(); !(_step118 = _iterator118.n()).done;) _step118.value.destroy();
@@ -16429,7 +16429,7 @@
         value: function widget(view, block) {
           var marker = this.gutter.config.widgetMarker(view, block.widget, block),
             markers = marker ? [marker] : null;
-          var _iterator119 = _createForOfIteratorHelper$131(view.state.facet(gutterWidgetClass)),
+          var _iterator119 = _createForOfIteratorHelper$132(view.state.facet(gutterWidgetClass)),
             _step119;
           try {
             for (_iterator119.s(); !(_step119 = _iterator119.n()).done;) {
@@ -16502,7 +16502,7 @@
       }, {
         key: "destroy",
         value: function destroy() {
-          var _iterator120 = _createForOfIteratorHelper$131(this.elements),
+          var _iterator120 = _createForOfIteratorHelper$132(this.elements),
             _step120;
           try {
             for (_iterator120.s(); !(_step120 = _iterator120.n()).done;) _step120.value.destroy();
@@ -16635,7 +16635,7 @@
           return new NumberMarker(formatNumber(view, view.state.doc.lineAt(line.from).number));
         },
         widgetMarker: function widgetMarker(view, widget, block) {
-          var _iterator121 = _createForOfIteratorHelper$131(view.state.facet(lineNumberWidgetMarker)),
+          var _iterator121 = _createForOfIteratorHelper$132(view.state.facet(lineNumberWidgetMarker)),
             _step121;
           try {
             for (_iterator121.s(); !(_step121 = _iterator121.n()).done;) {
@@ -16678,7 +16678,7 @@
     activeLineGutterHighlighter = gutterLineClass.compute(["selection"], function (state) {
       var marks = [],
         last = -1;
-      var _iterator122 = _createForOfIteratorHelper$131(state.selection.ranges),
+      var _iterator122 = _createForOfIteratorHelper$132(state.selection.ranges),
         _step122;
       try {
         for (_iterator122.s(); !(_step122 = _iterator122.n()).done;) {
@@ -16716,20 +16716,20 @@
       })
     }));
   });
-  function _typeof$373(o) {
+  function _typeof$374(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$373 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$374 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$373(o);
+    }, _typeof$374(o);
   }
   function _callSuper$154(t, o, e) {
     return o = _getPrototypeOf$154(o), _possibleConstructorReturn$154(t, _isNativeReflectConstruct$162() ? Reflect.construct(o, e || [], _getPrototypeOf$154(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$154(t, e) {
-    if (e && ("object" == _typeof$373(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$374(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$154(t);
   }
@@ -16767,13 +16767,13 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$164(t, e);
   }
-  function _slicedToArray$92(r, e) {
-    return _arrayWithHoles$95(r) || _iterableToArrayLimit$92(r, e) || _unsupportedIterableToArray$217(r, e) || _nonIterableRest$95();
+  function _slicedToArray$93(r, e) {
+    return _arrayWithHoles$96(r) || _iterableToArrayLimit$93(r, e) || _unsupportedIterableToArray$218(r, e) || _nonIterableRest$96();
   }
-  function _nonIterableRest$95() {
+  function _nonIterableRest$96() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _iterableToArrayLimit$92(r, l) {
+  function _iterableToArrayLimit$93(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -16800,13 +16800,13 @@
       return a;
     }
   }
-  function _arrayWithHoles$95(r) {
+  function _arrayWithHoles$96(r) {
     if (Array.isArray(r)) return r;
   }
-  function _createForOfIteratorHelper$130(r, e) {
+  function _createForOfIteratorHelper$131(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$217(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$218(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -16851,14 +16851,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$217(r, a) {
+  function _unsupportedIterableToArray$218(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$217(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$218(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$217(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$218(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$217(r, a) {
+  function _arrayLikeToArray$218(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -16866,7 +16866,7 @@
   function _defineProperties$244(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$292(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$293(o.key), o);
     }
   }
   function _createClass$244(e, r, t) {
@@ -16874,16 +16874,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$292(t) {
-    var i = _toPrimitive$292(t, "string");
-    return "symbol" == _typeof$373(i) ? i : i + "";
+  function _toPropertyKey$293(t) {
+    var i = _toPrimitive$293(t, "string");
+    return "symbol" == _typeof$374(i) ? i : i + "";
   }
-  function _toPrimitive$292(t, e) {
-    if ("object" != _typeof$373(t) || !t) return t;
+  function _toPrimitive$293(t, e) {
+    if ("object" != _typeof$374(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$373(i)) return i;
+      if ("object" != _typeof$374(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -17206,7 +17206,7 @@
     var size = nodeSizeCache.get(node);
     if (size == null) {
       size = 1;
-      var _iterator8 = _createForOfIteratorHelper$130(node.children),
+      var _iterator8 = _createForOfIteratorHelper$131(node.children),
         _step8;
       try {
         for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
@@ -17271,7 +17271,7 @@
     })) throw new RangeError("Invalid inner parse ranges given: " + JSON.stringify(ranges));
   }
   function checkCover(covered, from, to) {
-    var _iterator10 = _createForOfIteratorHelper$130(covered),
+    var _iterator10 = _createForOfIteratorHelper$131(covered),
       _step10;
     try {
       for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
@@ -17385,7 +17385,7 @@
   }
   function enterFragments(mounts, ranges) {
     var result = [];
-    var _iterator11 = _createForOfIteratorHelper$130(mounts),
+    var _iterator11 = _createForOfIteratorHelper$131(mounts),
       _step11;
     try {
       var _loop2 = function _loop2() {
@@ -17549,7 +17549,7 @@
           var flags = (spec.top ? 1 : 0) | (spec.skipped ? 2 : 0) | (spec.error ? 4 : 0) | (spec.name == null ? 8 : 0);
           var type = new NodeType(spec.name || "", props, spec.id, flags);
           if (spec.props) {
-            var _iterator = _createForOfIteratorHelper$130(spec.props),
+            var _iterator = _createForOfIteratorHelper$131(spec.props),
               _step;
             try {
               for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -17573,7 +17573,7 @@
         value: function match(map) {
           var direct = Object.create(null);
           for (var prop in map) {
-            var _iterator2 = _createForOfIteratorHelper$130(prop.split(" ")),
+            var _iterator2 = _createForOfIteratorHelper$131(prop.split(" ")),
               _step2;
             try {
               for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -17607,13 +17607,13 @@
         value: function extend() {
           var newTypes = [];
           for (var _len = arguments.length, props = new Array(_len), _key = 0; _key < _len; _key++) props[_key] = arguments[_key];
-          var _iterator3 = _createForOfIteratorHelper$130(this.types),
+          var _iterator3 = _createForOfIteratorHelper$131(this.types),
             _step3;
           try {
             for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
               var type = _step3.value;
               var newProps = null;
-              var _iterator4 = _createForOfIteratorHelper$130(props),
+              var _iterator4 = _createForOfIteratorHelper$131(props),
                 _step4;
               try {
                 for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -17662,11 +17662,11 @@
         this.props = null;
         if (props && props.length) {
           this.props = Object.create(null);
-          var _iterator5 = _createForOfIteratorHelper$130(props),
+          var _iterator5 = _createForOfIteratorHelper$131(props),
             _step5;
           try {
             for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
-              var _step5$value = _slicedToArray$92(_step5.value, 2),
+              var _step5$value = _slicedToArray$93(_step5.value, 2),
                 prop = _step5$value[0],
                 value = _step5$value[1];
               this.props[typeof prop == "number" ? prop : prop.id] = value;
@@ -17684,7 +17684,7 @@
           var mounted = MountedTree.get(this);
           if (mounted && !mounted.overlay) return mounted.tree.toString();
           var children = "";
-          var _iterator6 = _createForOfIteratorHelper$130(this.children),
+          var _iterator6 = _createForOfIteratorHelper$131(this.children),
             _step6;
           try {
             for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -18067,7 +18067,7 @@
           if (!(mode & IterMode.IgnoreOverlays) && (mounted = MountedTree.get(this._tree)) && mounted.overlay) {
             var rPos = pos - this.from,
               enterBracketed = mode & IterMode.EnterBracketed && mounted.bracketed;
-            var _iterator7 = _createForOfIteratorHelper$130(mounted.overlay),
+            var _iterator7 = _createForOfIteratorHelper$131(mounted.overlay),
               _step7;
             try {
               for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -18582,7 +18582,7 @@
           var fragments = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : [];
           var partial = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : false;
           var result = [new TreeFragment(0, tree.length, tree, 0, false, partial)];
-          var _iterator9 = _createForOfIteratorHelper$130(fragments),
+          var _iterator9 = _createForOfIteratorHelper$131(fragments),
             _step9;
           try {
             for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
@@ -18725,7 +18725,7 @@
             this.baseTree = _done;
             this.startInner();
             if (this.stoppedAt != null) {
-              var _iterator0 = _createForOfIteratorHelper$130(this.inner),
+              var _iterator0 = _createForOfIteratorHelper$131(this.inner),
                 _step0;
               try {
                 for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) _step0.value.parse.stopAt(this.stoppedAt);
@@ -18781,7 +18781,7 @@
                   return m.frag.from <= cursor.from && m.frag.to >= cursor.to && m.mount.overlay;
                 });
                 if (match) {
-                  var _iterator1 = _createForOfIteratorHelper$130(match.mount.overlay),
+                  var _iterator1 = _createForOfIteratorHelper$131(match.mount.overlay),
                     _step1;
                   try {
                     var _loop = function _loop() {
@@ -18936,19 +18936,19 @@
       }]);
     }();
   });
-  function _typeof$372(o) {
+  function _typeof$373(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$372 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$373 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$372(o);
+    }, _typeof$373(o);
   }
-  function _createForOfIteratorHelper$129(r, e) {
+  function _createForOfIteratorHelper$130(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$216(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$217(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -18993,14 +18993,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$216(r, a) {
+  function _unsupportedIterableToArray$217(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$216(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$217(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$216(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$217(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$216(r, a) {
+  function _arrayLikeToArray$217(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -19011,7 +19011,7 @@
   function _defineProperties$243(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$291(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$292(o.key), o);
     }
   }
   function _createClass$243(e, r, t) {
@@ -19019,16 +19019,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$291(t) {
-    var i = _toPrimitive$291(t, "string");
-    return "symbol" == _typeof$372(i) ? i : i + "";
+  function _toPropertyKey$292(t) {
+    var i = _toPrimitive$292(t, "string");
+    return "symbol" == _typeof$373(i) ? i : i + "";
   }
-  function _toPrimitive$291(t, e) {
-    if ("object" != _typeof$372(t) || !t) return t;
+  function _toPrimitive$292(t, e) {
+    if ("object" != _typeof$373(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$372(i)) return i;
+      if ("object" != _typeof$373(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -19050,7 +19050,7 @@
     for (var prop in spec) {
       var _tags = spec[prop];
       if (!Array.isArray(_tags)) _tags = [_tags];
-      var _iterator6 = _createForOfIteratorHelper$129(prop.split(" ")),
+      var _iterator6 = _createForOfIteratorHelper$130(prop.split(" ")),
         _step6;
       try {
         for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -19093,13 +19093,13 @@
   }
   function tagHighlighter(tags, options) {
     var map = Object.create(null);
-    var _iterator7 = _createForOfIteratorHelper$129(tags),
+    var _iterator7 = _createForOfIteratorHelper$130(tags),
       _step7;
     try {
       for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
         var style = _step7.value;
         if (!Array.isArray(style.tag)) map[style.tag.id] = style.class;else {
-          var _iterator0 = _createForOfIteratorHelper$129(style.tag),
+          var _iterator0 = _createForOfIteratorHelper$130(style.tag),
             _step0;
           try {
             for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
@@ -19125,12 +19125,12 @@
     return {
       style: function style(tags) {
         var cls = all;
-        var _iterator8 = _createForOfIteratorHelper$129(tags),
+        var _iterator8 = _createForOfIteratorHelper$130(tags),
           _step8;
         try {
           for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
             var tag = _step8.value;
-            var _iterator9 = _createForOfIteratorHelper$129(tag.set),
+            var _iterator9 = _createForOfIteratorHelper$130(tag.set),
               _step9;
             try {
               for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
@@ -19158,7 +19158,7 @@
   }
   function highlightTags(highlighters, tags) {
     var result = null;
-    var _iterator1 = _createForOfIteratorHelper$129(highlighters),
+    var _iterator1 = _createForOfIteratorHelper$130(highlighters),
       _step1;
     try {
       for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
@@ -19201,7 +19201,7 @@
         key: "toString",
         value: function toString() {
           var name = this.name;
-          var _iterator = _createForOfIteratorHelper$129(this.modified),
+          var _iterator = _createForOfIteratorHelper$130(this.modified),
             _step;
           try {
             for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -19224,7 +19224,7 @@
           var tag = new Tag(name, [], null, []);
           tag.set.push(tag);
           if (parent) {
-            var _iterator2 = _createForOfIteratorHelper$129(parent.set),
+            var _iterator2 = _createForOfIteratorHelper$130(parent.set),
               _step2;
             try {
               for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -19270,7 +19270,7 @@
           if (exists) return exists;
           var set = [],
             tag = new Tag$1(base.name, set, base, mods);
-          var _iterator3 = _createForOfIteratorHelper$129(mods),
+          var _iterator3 = _createForOfIteratorHelper$130(mods),
             _step3;
           try {
             for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) _step3.value.instances.push(tag);
@@ -19280,13 +19280,13 @@
             _iterator3.f();
           }
           var configs = powerSet(mods);
-          var _iterator4 = _createForOfIteratorHelper$129(base.set),
+          var _iterator4 = _createForOfIteratorHelper$130(base.set),
             _step4;
           try {
             for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
               var parent = _step4.value;
               if (!parent.modified.length) {
-                var _iterator5 = _createForOfIteratorHelper$129(configs),
+                var _iterator5 = _createForOfIteratorHelper$130(configs),
                   _step5;
                 try {
                   for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -19641,14 +19641,14 @@
       class: "tok-punctuation"
     }]);
   });
-  function _typeof$371(o) {
+  function _typeof$372(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$371 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$372 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$371(o);
+    }, _typeof$372(o);
   }
   function _classCallCheck$242(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -19656,7 +19656,7 @@
   function _defineProperties$242(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$290(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$291(o.key), o);
     }
   }
   function _createClass$242(e, r, t) {
@@ -19664,16 +19664,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$290(t) {
-    var i = _toPrimitive$290(t, "string");
-    return "symbol" == _typeof$371(i) ? i : i + "";
+  function _toPropertyKey$291(t) {
+    var i = _toPrimitive$291(t, "string");
+    return "symbol" == _typeof$372(i) ? i : i + "";
   }
-  function _toPrimitive$290(t, e) {
-    if ("object" != _typeof$371(t) || !t) return t;
+  function _toPrimitive$291(t, e) {
+    if ("object" != _typeof$372(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$371(i)) return i;
+      if ("object" != _typeof$372(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -19808,13 +19808,13 @@
       }]);
     }();
   });
-  function _slicedToArray$91(r, e) {
-    return _arrayWithHoles$94(r) || _iterableToArrayLimit$91(r, e) || _unsupportedIterableToArray$215(r, e) || _nonIterableRest$94();
+  function _slicedToArray$92(r, e) {
+    return _arrayWithHoles$95(r) || _iterableToArrayLimit$92(r, e) || _unsupportedIterableToArray$216(r, e) || _nonIterableRest$95();
   }
-  function _nonIterableRest$94() {
+  function _nonIterableRest$95() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _iterableToArrayLimit$91(r, l) {
+  function _iterableToArrayLimit$92(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -19841,10 +19841,10 @@
       return a;
     }
   }
-  function _arrayWithHoles$94(r) {
+  function _arrayWithHoles$95(r) {
     if (Array.isArray(r)) return r;
   }
-  function ownKeys$79(e, r) {
+  function ownKeys$80(e, r) {
     var t = Object.keys(e);
     if (Object.getOwnPropertySymbols) {
       var o = Object.getOwnPropertySymbols(e);
@@ -19854,19 +19854,19 @@
     }
     return t;
   }
-  function _objectSpread$79(e) {
+  function _objectSpread$80(e) {
     for (var r = 1; r < arguments.length; r++) {
       var t = null != arguments[r] ? arguments[r] : {};
-      r % 2 ? ownKeys$79(Object(t), !0).forEach(function (r) {
-        _defineProperty$153(e, r, t[r]);
-      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$79(Object(t)).forEach(function (r) {
+      r % 2 ? ownKeys$80(Object(t), !0).forEach(function (r) {
+        _defineProperty$154(e, r, t[r]);
+      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$80(Object(t)).forEach(function (r) {
         Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
       });
     }
     return e;
   }
-  function _defineProperty$153(e, r, t) {
-    return (r = _toPropertyKey$289(r)) in e ? Object.defineProperty(e, r, {
+  function _defineProperty$154(e, r, t) {
+    return (r = _toPropertyKey$290(r)) in e ? Object.defineProperty(e, r, {
       value: t,
       enumerable: !0,
       configurable: !0,
@@ -19877,7 +19877,7 @@
     return o = _getPrototypeOf$153(o), _possibleConstructorReturn$153(t, _isNativeReflectConstruct$161() ? Reflect.construct(o, e || [], _getPrototypeOf$153(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$153(t, e) {
-    if (e && ("object" == _typeof$370(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$371(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$153(t);
   }
@@ -19915,19 +19915,19 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$163(t, e);
   }
-  function _typeof$370(o) {
+  function _typeof$371(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$370 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$371 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$370(o);
+    }, _typeof$371(o);
   }
-  function _createForOfIteratorHelper$128(r, e) {
+  function _createForOfIteratorHelper$129(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$215(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$216(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -19972,14 +19972,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$215(r, a) {
+  function _unsupportedIterableToArray$216(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$215(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$216(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$215(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$216(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$215(r, a) {
+  function _arrayLikeToArray$216(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -19990,7 +19990,7 @@
   function _defineProperties$241(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$289(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$290(o.key), o);
     }
   }
   function _createClass$241(e, r, t) {
@@ -19998,16 +19998,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$289(t) {
-    var i = _toPrimitive$289(t, "string");
-    return "symbol" == _typeof$370(i) ? i : i + "";
+  function _toPropertyKey$290(t) {
+    var i = _toPrimitive$290(t, "string");
+    return "symbol" == _typeof$371(i) ? i : i + "";
   }
-  function _toPrimitive$289(t, e) {
-    if ("object" != _typeof$370(t) || !t) return t;
+  function _toPrimitive$290(t, e) {
+    if ("object" != _typeof$371(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$370(i)) return i;
+      if ("object" != _typeof$371(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -20073,7 +20073,7 @@
   }
   function getIndentation(context, pos) {
     if (context instanceof EditorState) context = new IndentContext(context);
-    var _iterator1 = _createForOfIteratorHelper$128(context.state.facet(indentService)),
+    var _iterator1 = _createForOfIteratorHelper$129(context.state.facet(indentService)),
       _step1;
     try {
       for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
@@ -20199,7 +20199,7 @@
       var state = tr.state,
         last = -1,
         changes = [];
-      var _iterator10 = _createForOfIteratorHelper$128(state.selection.ranges),
+      var _iterator10 = _createForOfIteratorHelper$129(state.selection.ranges),
         _step10;
       try {
         for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
@@ -20258,7 +20258,7 @@
     return ch && ch.to == node.to && ch.type.isError;
   }
   function foldable(state, lineStart, lineEnd) {
-    var _iterator11 = _createForOfIteratorHelper$128(state.facet(foldService)),
+    var _iterator11 = _createForOfIteratorHelper$129(state.facet(foldService)),
       _step11;
     try {
       for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
@@ -20283,7 +20283,7 @@
   }
   function selectedLines(view) {
     var lines = [];
-    var _iterator12 = _createForOfIteratorHelper$128(view.state.selection.ranges),
+    var _iterator12 = _createForOfIteratorHelper$129(view.state.selection.ranges),
       _step12;
     try {
       var _loop = function _loop() {
@@ -20369,7 +20369,7 @@
   }
   function foldGutter() {
     var config = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {};
-    var fullConfig = _objectSpread$79(_objectSpread$79({}, foldGutterDefaults), config);
+    var fullConfig = _objectSpread$80(_objectSpread$80({}, foldGutterDefaults), config);
     var canFold = new FoldMarker(fullConfig, true),
       canUnfold = new FoldMarker(fullConfig, false);
     var _markers = ViewPlugin.fromClass(function () {
@@ -20387,7 +20387,7 @@
         key: "buildMarkers",
         value: function buildMarkers(view) {
           var builder = new RangeSetBuilder();
-          var _iterator17 = _createForOfIteratorHelper$128(view.viewportLineBlocks),
+          var _iterator17 = _createForOfIteratorHelper$129(view.viewportLineBlocks),
             _step17;
           try {
             for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
@@ -20414,7 +20414,7 @@
       initialSpacer: function initialSpacer() {
         return new FoldMarker(fullConfig, false);
       },
-      domEventHandlers: _objectSpread$79(_objectSpread$79({}, domEventHandlers), {}, {
+      domEventHandlers: _objectSpread$80(_objectSpread$80({}, domEventHandlers), {}, {
         click: function click(view, line, event) {
           if (domEventHandlers.click && domEventHandlers.click(view, line, event)) return true;
           var folded = findFold(view.state, line.from, line.to);
@@ -20462,7 +20462,7 @@
   function bracketDeco(state) {
     var decorations = [];
     var config = state.facet(bracketMatchingConfig);
-    var _iterator20 = _createForOfIteratorHelper$128(state.selection.ranges),
+    var _iterator20 = _createForOfIteratorHelper$129(state.selection.ranges),
       _step20;
     try {
       for (_iterator20.s(); !(_step20 = _iterator20.n()).done;) {
@@ -20597,7 +20597,7 @@
     };
   }
   function defaultCopyState(state) {
-    if (_typeof$370(state) != "object") return state;
+    if (_typeof$371(state) != "object") return state;
     var newState = {};
     for (var prop in state) {
       var val = state[prop];
@@ -20634,7 +20634,7 @@
     return null;
   }
   function findStartInFragments(lang, fragments, startPos, endPos, editorState) {
-    var _iterator21 = _createForOfIteratorHelper$128(fragments),
+    var _iterator21 = _createForOfIteratorHelper$129(fragments),
       _step21;
     try {
       for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
@@ -20673,13 +20673,13 @@
   }
   function createTokenType(extra, tagStr) {
     var tags$1 = [];
-    var _iterator22 = _createForOfIteratorHelper$128(tagStr.split(" ")),
+    var _iterator22 = _createForOfIteratorHelper$129(tagStr.split(" ")),
       _step22;
     try {
       for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
         var _name = _step22.value;
         var found = [];
-        var _iterator23 = _createForOfIteratorHelper$128(_name.split(".")),
+        var _iterator23 = _createForOfIteratorHelper$129(_name.split(".")),
           _step23;
         try {
           for (_iterator23.s(); !(_step23 = _iterator23.n()).done;) {
@@ -20694,7 +20694,7 @@
         } finally {
           _iterator23.f();
         }
-        var _iterator24 = _createForOfIteratorHelper$128(found),
+        var _iterator24 = _createForOfIteratorHelper$129(found),
           _step24;
         try {
           for (_iterator24.s(); !(_step24 = _iterator24.n()).done;) {
@@ -20722,7 +20722,7 @@
     var type = byTag[key] = NodeType.define({
       id: typeArray.length,
       name: name,
-      props: [styleTags(_defineProperty$153({}, name, tags$1))]
+      props: [styleTags(_defineProperty$154({}, name, tags$1))]
     });
     typeArray.push(type);
     return type.id;
@@ -20761,7 +20761,7 @@
     var deco = new RangeSetBuilder();
     var ranges = view.visibleRanges;
     if (!always) ranges = clipRTLLines(ranges, view.state.doc);
-    var _iterator25 = _createForOfIteratorHelper$128(ranges),
+    var _iterator25 = _createForOfIteratorHelper$129(ranges),
       _step25;
     try {
       for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
@@ -20789,7 +20789,7 @@
       pos = 0,
       result = [],
       last = null;
-    var _iterator26 = _createForOfIteratorHelper$128(ranges),
+    var _iterator26 = _createForOfIteratorHelper$129(ranges),
       _step26;
     try {
       for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
@@ -20856,7 +20856,7 @@
             sub = top.type.prop(sublanguageProp);
           if (sub) {
             var innerNode = top.resolve(pos - top.from, side);
-            var _iterator = _createForOfIteratorHelper$128(sub),
+            var _iterator = _createForOfIteratorHelper$129(sub),
               _step;
             try {
               for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -20903,7 +20903,7 @@
             if (mount) {
               if (mount.tree.prop(languageDataProp) == _this.data) {
                 if (mount.overlay) {
-                  var _iterator2 = _createForOfIteratorHelper$128(mount.overlay),
+                  var _iterator2 = _createForOfIteratorHelper$129(mount.overlay),
                     _step2;
                   try {
                     for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -21134,7 +21134,7 @@
             };
             if (this.skipped.length) {
               skipped = [];
-              var _iterator3 = _createForOfIteratorHelper$128(this.skipped),
+              var _iterator3 = _createForOfIteratorHelper$129(this.skipped),
                 _step3;
               try {
                 for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -21221,7 +21221,7 @@
                   advance: function advance() {
                     var cx = currentContext;
                     if (cx) {
-                      var _iterator4 = _createForOfIteratorHelper$128(ranges),
+                      var _iterator4 = _createForOfIteratorHelper$129(ranges),
                         _step4;
                       try {
                         for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -21283,7 +21283,7 @@
     Language.state = StateField.define({
       create: LanguageState.init,
       update: function update(value, tr) {
-        var _iterator5 = _createForOfIteratorHelper$128(tr.effects),
+        var _iterator5 = _createForOfIteratorHelper$129(tr.effects),
           _step5;
         try {
           for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -21476,7 +21476,7 @@
       }, {
         key: "matchFilename",
         value: function matchFilename(descs, filename) {
-          var _iterator6 = _createForOfIteratorHelper$128(descs),
+          var _iterator6 = _createForOfIteratorHelper$129(descs),
             _step6;
           try {
             for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -21490,7 +21490,7 @@
           }
           var ext = /\.([^.]+)$/.exec(filename);
           if (ext) {
-            var _iterator7 = _createForOfIteratorHelper$128(descs),
+            var _iterator7 = _createForOfIteratorHelper$129(descs),
               _step7;
             try {
               for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -21510,7 +21510,7 @@
         value: function matchLanguageName(descs, name) {
           var fuzzy = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : true;
           name = name.toLowerCase();
-          var _iterator8 = _createForOfIteratorHelper$128(descs),
+          var _iterator8 = _createForOfIteratorHelper$129(descs),
             _step8;
           try {
             for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
@@ -21525,12 +21525,12 @@
             _iterator8.f();
           }
           if (fuzzy) {
-            var _iterator9 = _createForOfIteratorHelper$128(descs),
+            var _iterator9 = _createForOfIteratorHelper$129(descs),
               _step9;
             try {
               for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
                 var d = _step9.value;
-                var _iterator0 = _createForOfIteratorHelper$128(d.alias),
+                var _iterator0 = _createForOfIteratorHelper$129(d.alias),
                   _step0;
                 try {
                   for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
@@ -21717,7 +21717,7 @@
         });
         folded = folded.map(tr.changes);
         var rangesToFold = [];
-        var _iterator13 = _createForOfIteratorHelper$128(tr.effects),
+        var _iterator13 = _createForOfIteratorHelper$129(tr.effects),
           _step13;
         try {
           var _loop2 = function _loop2() {
@@ -21773,7 +21773,7 @@
       }
     });
     foldCode = function foldCode(view) {
-      var _iterator14 = _createForOfIteratorHelper$128(selectedLines(view)),
+      var _iterator14 = _createForOfIteratorHelper$129(selectedLines(view)),
         _step14;
       try {
         for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
@@ -21963,7 +21963,7 @@
           var _this0 = this;
           if (!highlighters || !this.tree.length) return Decoration.none;
           var builder = new RangeSetBuilder();
-          var _iterator19 = _createForOfIteratorHelper$128(view.visibleRanges),
+          var _iterator19 = _createForOfIteratorHelper$129(view.visibleRanges),
             _step19;
           try {
             for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
@@ -22351,7 +22351,7 @@
     byTag = Object.create(null);
     defaultTable = Object.create(null);
     for (_i$2 = 0, _arr = [["variable", "variableName"], ["variable-2", "variableName.special"], ["string-2", "string.special"], ["def", "variableName.definition"], ["tag", "tagName"], ["attribute", "attributeName"], ["type", "typeName"], ["builtin", "variableName.standard"], ["qualifier", "modifier"], ["error", "invalid"], ["header", "heading"], ["property", "propertyName"]]; _i$2 < _arr.length; _i$2++) {
-      _arr$_i = _slicedToArray$91(_arr[_i$2], 2), legacyName = _arr$_i[0], name$2 = _arr$_i[1];
+      _arr$_i = _slicedToArray$92(_arr[_i$2], 2), legacyName = _arr$_i[0], name$2 = _arr$_i[1];
       defaultTable[legacyName] = createTokenType(noTokens, name$2);
     }
     TokenTable = function () {
@@ -22440,7 +22440,7 @@
     return o = _getPrototypeOf$152(o), _possibleConstructorReturn$152(t, _isNativeReflectConstruct$160() ? Reflect.construct(o, e || [], _getPrototypeOf$152(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$152(t, e) {
-    if (e && ("object" == _typeof$369(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$370(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$152(t);
   }
@@ -22479,7 +22479,7 @@
     }, _setPrototypeOf$162(t, e);
   }
   function _toConsumableArray$107(r) {
-    return _arrayWithoutHoles$107(r) || _iterableToArray$109(r) || _unsupportedIterableToArray$214(r) || _nonIterableSpread$107();
+    return _arrayWithoutHoles$107(r) || _iterableToArray$109(r) || _unsupportedIterableToArray$215(r) || _nonIterableSpread$107();
   }
   function _nonIterableSpread$107() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
@@ -22488,9 +22488,9 @@
     if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
   }
   function _arrayWithoutHoles$107(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray$214(r);
+    if (Array.isArray(r)) return _arrayLikeToArray$215(r);
   }
-  function ownKeys$78(e, r) {
+  function ownKeys$79(e, r) {
     var t = Object.keys(e);
     if (Object.getOwnPropertySymbols) {
       var o = Object.getOwnPropertySymbols(e);
@@ -22500,32 +22500,32 @@
     }
     return t;
   }
-  function _objectSpread$78(e) {
+  function _objectSpread$79(e) {
     for (var r = 1; r < arguments.length; r++) {
       var t = null != arguments[r] ? arguments[r] : {};
-      r % 2 ? ownKeys$78(Object(t), !0).forEach(function (r) {
-        _defineProperty$152(e, r, t[r]);
-      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$78(Object(t)).forEach(function (r) {
+      r % 2 ? ownKeys$79(Object(t), !0).forEach(function (r) {
+        _defineProperty$153(e, r, t[r]);
+      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$79(Object(t)).forEach(function (r) {
         Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
       });
     }
     return e;
   }
-  function _defineProperty$152(e, r, t) {
-    return (r = _toPropertyKey$288(r)) in e ? Object.defineProperty(e, r, {
+  function _defineProperty$153(e, r, t) {
+    return (r = _toPropertyKey$289(r)) in e ? Object.defineProperty(e, r, {
       value: t,
       enumerable: !0,
       configurable: !0,
       writable: !0
     }) : e[r] = t, e;
   }
-  function _slicedToArray$90(r, e) {
-    return _arrayWithHoles$93(r) || _iterableToArrayLimit$90(r, e) || _unsupportedIterableToArray$214(r, e) || _nonIterableRest$93();
+  function _slicedToArray$91(r, e) {
+    return _arrayWithHoles$94(r) || _iterableToArrayLimit$91(r, e) || _unsupportedIterableToArray$215(r, e) || _nonIterableRest$94();
   }
-  function _nonIterableRest$93() {
+  function _nonIterableRest$94() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _iterableToArrayLimit$90(r, l) {
+  function _iterableToArrayLimit$91(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -22552,13 +22552,13 @@
       return a;
     }
   }
-  function _arrayWithHoles$93(r) {
+  function _arrayWithHoles$94(r) {
     if (Array.isArray(r)) return r;
   }
-  function _createForOfIteratorHelper$127(r, e) {
+  function _createForOfIteratorHelper$128(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$214(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$215(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -22603,26 +22603,26 @@
       }
     };
   }
-  function _unsupportedIterableToArray$214(r, a) {
+  function _unsupportedIterableToArray$215(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$214(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$215(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$214(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$215(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$214(r, a) {
+  function _arrayLikeToArray$215(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _typeof$369(o) {
+  function _typeof$370(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$369 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$370 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$369(o);
+    }, _typeof$370(o);
   }
   function _classCallCheck$240(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -22630,7 +22630,7 @@
   function _defineProperties$240(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$288(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$289(o.key), o);
     }
   }
   function _createClass$240(e, r, t) {
@@ -22638,16 +22638,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$288(t) {
-    var i = _toPrimitive$288(t, "string");
-    return "symbol" == _typeof$369(i) ? i : i + "";
+  function _toPropertyKey$289(t) {
+    var i = _toPrimitive$289(t, "string");
+    return "symbol" == _typeof$370(i) ? i : i + "";
   }
-  function _toPrimitive$288(t, e) {
-    if ("object" != _typeof$369(t) || !t) return t;
+  function _toPrimitive$289(t, e) {
+    if ("object" != _typeof$370(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$369(i)) return i;
+      if ("object" != _typeof$370(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -22711,7 +22711,7 @@
   function prefixMatch(options) {
     var first = Object.create(null),
       rest = Object.create(null);
-    var _iterator = _createForOfIteratorHelper$127(options),
+    var _iterator = _createForOfIteratorHelper$128(options),
       _step;
     try {
       for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -22733,7 +22733,7 @@
         label: o
       } : o;
     });
-    var _ref2 = _slicedToArray$90(options.every(function (o) {
+    var _ref2 = _slicedToArray$91(options.every(function (o) {
         return /^\w+$/.test(o.label);
       }) ? [/\w*$/, /\w+$/] : prefixMatch(options), 2),
       validFor = _ref2[0],
@@ -22779,7 +22779,7 @@
     var main = state.selection.main,
       fromOff = from - main.from,
       toOff = to - main.from;
-    return _objectSpread$78(_objectSpread$78({}, state.changeByRange(function (range) {
+    return _objectSpread$79(_objectSpread$79({}, state.changeByRange(function (range) {
       if (range != main && from != to && state.sliceDoc(range.from + fromOff, range.from + toOff) != state.sliceDoc(from, to)) return {
         range: range
       };
@@ -22904,7 +22904,7 @@
       value: function result(score, positions, word) {
         var result = [],
           i = 0;
-        var _iterator2 = _createForOfIteratorHelper$127(positions),
+        var _iterator2 = _createForOfIteratorHelper$128(positions),
           _step2;
         try {
           for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -23204,7 +23204,7 @@
       value: function updateTooltipClass(state) {
         var cls = this.tooltipClass(state);
         if (cls != this.currentClass) {
-          var _iterator3 = _createForOfIteratorHelper$127(this.currentClass.split(" ")),
+          var _iterator3 = _createForOfIteratorHelper$128(this.currentClass.split(" ")),
             _step3;
           try {
             for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -23216,7 +23216,7 @@
           } finally {
             _iterator3.f();
           }
-          var _iterator4 = _createForOfIteratorHelper$127(cls.split(" ")),
+          var _iterator4 = _createForOfIteratorHelper$128(cls.split(" ")),
             _step4;
           try {
             for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -23363,7 +23363,7 @@
           li.setAttribute("role", "option");
           var cls = this.optionClass(completion);
           if (cls) li.className = cls;
-          var _iterator5 = _createForOfIteratorHelper$127(this.optionContent),
+          var _iterator5 = _createForOfIteratorHelper$128(this.optionContent),
             _step5;
           try {
             for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -23429,7 +23429,7 @@
       }
     };
     var conf = state.facet(completionConfig);
-    var _iterator6 = _createForOfIteratorHelper$127(active),
+    var _iterator6 = _createForOfIteratorHelper$128(active),
       _step6;
     try {
       for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -23437,7 +23437,7 @@
         if (a.hasResult()) {
           var getMatch = a.result.getMatch;
           if (a.result.filter === false) {
-            var _iterator0 = _createForOfIteratorHelper$127(a.result.options),
+            var _iterator0 = _createForOfIteratorHelper$128(a.result.options),
               _step0;
             try {
               for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
@@ -23453,7 +23453,7 @@
             var pattern = state.sliceDoc(a.from, a.to),
               match = void 0;
             var matcher = conf.filterStrict ? new StrictMatcher(pattern) : new FuzzyMatcher(pattern);
-            var _iterator1 = _createForOfIteratorHelper$127(a.result.options),
+            var _iterator1 = _createForOfIteratorHelper$128(a.result.options),
               _step1;
             try {
               for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
@@ -23462,7 +23462,7 @@
                   var matched = !_option2.displayLabel ? match.matched : getMatch ? getMatch(_option2, match.matched) : [];
                   var _score2 = match.score + (_option2.boost || 0);
                   addOption(new Option$3(_option2, a.source, matched, _score2));
-                  if (_typeof$369(_option2.section) == "object" && _option2.section.rank === "dynamic") {
+                  if (_typeof$370(_option2.section) == "object" && _option2.section.rank === "dynamic") {
                     var name = _option2.section.name;
                     if (!dynamicSectionScore) dynamicSectionScore = Object.create(null);
                     dynamicSectionScore[name] = Math.max(_score2, dynamicSectionScore[name] || -1e9);
@@ -23485,7 +23485,7 @@
     if (sections) {
       var sectionOrder = Object.create(null),
         pos = 0;
-      var _iterator7 = _createForOfIteratorHelper$127(sections.sort(function cmp(a, b) {
+      var _iterator7 = _createForOfIteratorHelper$128(sections.sort(function cmp(a, b) {
           return (a.rank === "dynamic" && b.rank === "dynamic" ? dynamicSectionScore[b.name] - dynamicSectionScore[a.name] : 0) || (typeof a.rank == "number" ? a.rank : 1e9) - (typeof b.rank == "number" ? b.rank : 1e9) || (a.name < b.name ? -1 : 1);
         })),
         _step7;
@@ -23500,7 +23500,7 @@
       } finally {
         _iterator7.f();
       }
-      var _iterator8 = _createForOfIteratorHelper$127(options),
+      var _iterator8 = _createForOfIteratorHelper$128(options),
         _step8;
       try {
         for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
@@ -23517,7 +23517,7 @@
     var result = [],
       prev = null;
     var compare = conf.compareCompletions;
-    var _iterator9 = _createForOfIteratorHelper$127(options.sort(function (a, b) {
+    var _iterator9 = _createForOfIteratorHelper$128(options.sort(function (a, b) {
         return b.score - a.score || compare(a.completion, b.completion);
       })),
       _step9;
@@ -23553,7 +23553,7 @@
     }, {
       key: "map",
       value: function map(changes) {
-        return new CompletionDialog(this.options, this.attrs, _objectSpread$78(_objectSpread$78({}, this.tooltip), {}, {
+        return new CompletionDialog(this.options, this.attrs, _objectSpread$79(_objectSpread$79({}, this.tooltip), {}, {
           pos: changes.mapPos(this.tooltip.pos)
         }), this.timestamp, this.selected, this.disabled);
       }
@@ -23630,7 +23630,7 @@
         })) active = active.map(function (a) {
           return a.hasResult() ? new ActiveSource(a.source, 0) : a;
         });
-        var _iterator10 = _createForOfIteratorHelper$127(tr.effects),
+        var _iterator10 = _createForOfIteratorHelper$128(tr.effects),
           _step10;
         try {
           for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
@@ -23720,13 +23720,13 @@
         if (type & 8 || type & 16 && this.touches(tr)) value = new ActiveSource(value.source, 0);
         if (type & 4 && value.state == 0) value = new ActiveSource(this.source, 1);
         value = value.updateFor(tr, type);
-        var _iterator11 = _createForOfIteratorHelper$127(tr.effects),
+        var _iterator11 = _createForOfIteratorHelper$128(tr.effects),
           _step11;
         try {
           for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
             var effect = _step11.value;
             if (effect.is(startCompletionEffect)) value = new ActiveSource(value.source, 1, effect.value);else if (effect.is(closeCompletionEffect)) value = new ActiveSource(value.source, 0);else if (effect.is(setActiveEffect)) {
-              var _iterator12 = _createForOfIteratorHelper$127(effect.value),
+              var _iterator12 = _createForOfIteratorHelper$128(effect.value),
                 _step12;
               try {
                 for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
@@ -23845,7 +23845,7 @@
       return a.source == option.source;
     });
     if (!(result instanceof ActiveResult)) return false;
-    if (typeof apply == "string") view.dispatch(_objectSpread$78(_objectSpread$78({}, insertCompletionText(view.state, apply, result.from, result.to)), {}, {
+    if (typeof apply == "string") view.dispatch(_objectSpread$79(_objectSpread$79({}, insertCompletionText(view.state, apply, result.from, result.to)), {}, {
       annotations: pickedCompletion.of(option.completion)
     }));else apply(view, option.completion, result.from, result.to);
     return true;
@@ -23909,7 +23909,7 @@
       this.debounceAccept = -1;
       this.pendingStart = false;
       this.composing = 0;
-      var _iterator13 = _createForOfIteratorHelper$127(view.state.field(completionState).active),
+      var _iterator13 = _createForOfIteratorHelper$128(view.state.field(completionState).active),
         _step13;
       try {
         for (_iterator13.s(); !(_step13 = _iterator13.n()).done;) {
@@ -23936,7 +23936,7 @@
         for (var i = 0; i < this.running.length; i++) {
           var query = this.running[i];
           if (doesReset || query.context.abortOnDocChange && _update2.docChanged || query.updates.length + _update2.transactions.length > MaxUpdateCount && Date.now() - query.time > MinAbortTime) {
-            var _iterator14 = _createForOfIteratorHelper$127(query.context.abortListeners),
+            var _iterator14 = _createForOfIteratorHelper$128(query.context.abortListeners),
               _step14;
             try {
               for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
@@ -23974,7 +23974,7 @@
           return _this6.startUpdate();
         }, delay) : -1;
         if (this.composing != 0) {
-          var _iterator15 = _createForOfIteratorHelper$127(_update2.transactions),
+          var _iterator15 = _createForOfIteratorHelper$128(_update2.transactions),
             _step15;
           try {
             for (_iterator15.s(); !(_step15 = _iterator15.n()).done;) {
@@ -23995,7 +23995,7 @@
         this.debounceUpdate = -1;
         this.pendingStart = false;
         var cState = this.view.state.field(completionState);
-        var _iterator16 = _createForOfIteratorHelper$127(cState.active),
+        var _iterator16 = _createForOfIteratorHelper$128(cState.active),
           _step16;
         try {
           var _loop = function _loop() {
@@ -24065,7 +24065,7 @@
               var pos = cur(query.updates.length ? query.updates[0].startState : _this0.view.state);
               var limit = Math.min(pos, query.done.from + (query.active.explicit ? 0 : 1));
               var active = new ActiveResult(query.active.source, query.active.explicit, limit, query.done, query.done.from, (_a = query.done.to) !== null && _a !== void 0 ? _a : pos);
-              var _iterator17 = _createForOfIteratorHelper$127(query.updates),
+              var _iterator17 = _createForOfIteratorHelper$128(query.updates),
                 _step17;
               try {
                 for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
@@ -24089,7 +24089,7 @@
             if (current && current.isPending) {
               if (query.done == null) {
                 var _active = new ActiveSource(query.active.source, 0);
-                var _iterator18 = _createForOfIteratorHelper$127(query.updates),
+                var _iterator18 = _createForOfIteratorHelper$128(query.updates),
                   _step18;
                 try {
                   for (_iterator18.s(); !(_step18 = _iterator18.n()).done;) {
@@ -24144,7 +24144,7 @@
       }
     }
   });
-  var windows = (typeof navigator === "undefined" ? "undefined" : _typeof$369(navigator)) == "object" && /Win/.test(navigator.platform);
+  var windows = (typeof navigator === "undefined" ? "undefined" : _typeof$370(navigator)) == "object" && /Win/.test(navigator.platform);
   Prec.highest(EditorView.domEventHandlers({
     keydown: function keydown(event, view) {
       var field = view.state.field(completionState, false);
@@ -24354,7 +24354,7 @@
           lineStart = [pos];
         var lineObj = state.doc.lineAt(pos),
           baseIndent = /^\s*/.exec(lineObj.text)[0];
-        var _iterator19 = _createForOfIteratorHelper$127(this.lines),
+        var _iterator19 = _createForOfIteratorHelper$128(this.lines),
           _step19;
         try {
           for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
@@ -24388,7 +24388,7 @@
         var lines = [],
           positions = [],
           m;
-        var _iterator20 = _createForOfIteratorHelper$127(template.split(/\r\n?|\n/)),
+        var _iterator20 = _createForOfIteratorHelper$128(template.split(/\r\n?|\n/)),
           _step20;
         try {
           for (_iterator20.s(); !(_step20 = _iterator20.n()).done;) {
@@ -24410,7 +24410,7 @@
                   name: name
                 });
                 found = _i3;
-                var _iterator21 = _createForOfIteratorHelper$127(positions),
+                var _iterator21 = _createForOfIteratorHelper$128(positions),
                   _step21;
                 try {
                   for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
@@ -24423,7 +24423,7 @@
                   _iterator21.f();
                 }
               }
-              var _iterator22 = _createForOfIteratorHelper$127(positions),
+              var _iterator22 = _createForOfIteratorHelper$128(positions),
                 _step22;
               try {
                 for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
@@ -24443,7 +24443,7 @@
               line = line.slice(0, m.index) + rawName + line.slice(m.index + m[0].length);
             }
             line = line.replace(/\\([{}])/g, function (_, brace, index) {
-              var _iterator23 = _createForOfIteratorHelper$127(positions),
+              var _iterator23 = _createForOfIteratorHelper$128(positions),
                 _step23;
               try {
                 for (_iterator23.s(); !(_step23 = _iterator23.n()).done;) {
@@ -24509,7 +24509,7 @@
       key: "map",
       value: function map(changes) {
         var ranges = [];
-        var _iterator24 = _createForOfIteratorHelper$127(this.ranges),
+        var _iterator24 = _createForOfIteratorHelper$128(this.ranges),
           _step24;
         try {
           for (_iterator24.s(); !(_step24 = _iterator24.n()).done;) {
@@ -24547,7 +24547,7 @@
       return null;
     },
     update: function update(value, tr) {
-      var _iterator25 = _createForOfIteratorHelper$127(tr.effects),
+      var _iterator25 = _createForOfIteratorHelper$128(tr.effects),
         _step25;
       try {
         for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
@@ -24647,7 +24647,7 @@
     return state.facet(snippetKeymap);
   }));
   function snippetCompletion(template, completion) {
-    return _objectSpread$78(_objectSpread$78({}, completion), {}, {
+    return _objectSpread$79(_objectSpread$79({}, completion), {}, {
       apply: snippet$1(template)
     });
   }
@@ -24708,7 +24708,7 @@
           }
         });
       }
-      var _iterator28 = _createForOfIteratorHelper$127(tr.effects),
+      var _iterator28 = _createForOfIteratorHelper$128(tr.effects),
         _step28;
       try {
         for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
@@ -24736,7 +24736,7 @@
   function config$2(state, pos) {
     return state.languageDataAt("closeBrackets", pos)[0] || defaults$12;
   }
-  var android$1 = (typeof navigator === "undefined" ? "undefined" : _typeof$369(navigator)) == "object" && /Android\b/.test(navigator.userAgent);
+  var android$1 = (typeof navigator === "undefined" ? "undefined" : _typeof$370(navigator)) == "object" && /Android\b/.test(navigator.userAgent);
   var inputHandler = EditorView.inputHandler.of(function (view, from, to, insert) {
     if ((android$1 ? view.composing : view.compositionStarted) || view.state.readOnly) return false;
     var sel = view.state.selection.main;
@@ -24757,7 +24757,7 @@
         changes = state.changeByRange(function (range) {
           if (range.empty) {
             var before = prevChar(state.doc, range.head);
-            var _iterator29 = _createForOfIteratorHelper$127(tokens),
+            var _iterator29 = _createForOfIteratorHelper$128(tokens),
               _step29;
             try {
               for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) {
@@ -24790,7 +24790,7 @@
   function insertBracket(state, bracket) {
     var conf = config$2(state, state.selection.main.head);
     var tokens = conf.brackets || defaults$12.brackets;
-    var _iterator30 = _createForOfIteratorHelper$127(tokens),
+    var _iterator30 = _createForOfIteratorHelper$128(tokens),
       _step30;
     try {
       for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) {
@@ -24965,7 +24965,7 @@
   function canStartStringAt(state, pos, prefixes) {
     var charCat = state.charCategorizer(pos);
     if (charCat(state.sliceDoc(pos - 1, pos)) != CharCategory.Word) return pos;
-    var _iterator31 = _createForOfIteratorHelper$127(prefixes),
+    var _iterator31 = _createForOfIteratorHelper$128(prefixes),
       _step31;
     try {
       for (_iterator31.s(); !(_step31 = _iterator31.n()).done;) {
@@ -25017,7 +25017,7 @@
     return o = _getPrototypeOf$151(o), _possibleConstructorReturn$151(t, _isNativeReflectConstruct$159() ? Reflect.construct(o, e || [], _getPrototypeOf$151(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$151(t, e) {
-    if (e && ("object" == _typeof$368(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$369(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$151(t);
   }
@@ -25056,7 +25056,7 @@
     }, _setPrototypeOf$161(t, e);
   }
   function _toConsumableArray$106(r) {
-    return _arrayWithoutHoles$106(r) || _iterableToArray$108(r) || _unsupportedIterableToArray$213(r) || _nonIterableSpread$106();
+    return _arrayWithoutHoles$106(r) || _iterableToArray$108(r) || _unsupportedIterableToArray$214(r) || _nonIterableSpread$106();
   }
   function _nonIterableSpread$106() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
@@ -25065,12 +25065,12 @@
     if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
   }
   function _arrayWithoutHoles$106(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray$213(r);
+    if (Array.isArray(r)) return _arrayLikeToArray$214(r);
   }
-  function _createForOfIteratorHelper$126(r, e) {
+  function _createForOfIteratorHelper$127(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$213(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$214(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -25115,34 +25115,34 @@
       }
     };
   }
-  function _unsupportedIterableToArray$213(r, a) {
+  function _unsupportedIterableToArray$214(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$213(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$214(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$213(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$214(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$213(r, a) {
+  function _arrayLikeToArray$214(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _defineProperty$151(e, r, t) {
-    return (r = _toPropertyKey$287(r)) in e ? Object.defineProperty(e, r, {
+  function _defineProperty$152(e, r, t) {
+    return (r = _toPropertyKey$288(r)) in e ? Object.defineProperty(e, r, {
       value: t,
       enumerable: !0,
       configurable: !0,
       writable: !0
     }) : e[r] = t, e;
   }
-  function _typeof$368(o) {
+  function _typeof$369(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$368 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$369 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$368(o);
+    }, _typeof$369(o);
   }
   function _classCallCheck$239(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -25150,7 +25150,7 @@
   function _defineProperties$239(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$287(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$288(o.key), o);
     }
   }
   function _createClass$239(e, r, t) {
@@ -25158,16 +25158,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$287(t) {
-    var i = _toPrimitive$287(t, "string");
-    return "symbol" == _typeof$368(i) ? i : i + "";
+  function _toPropertyKey$288(t) {
+    var i = _toPrimitive$288(t, "string");
+    return "symbol" == _typeof$369(i) ? i : i + "";
   }
-  function _toPrimitive$287(t, e) {
-    if ("object" != _typeof$368(t) || !t) return t;
+  function _toPrimitive$288(t, e) {
+    if ("object" != _typeof$369(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$368(i)) return i;
+      if ("object" != _typeof$369(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -25353,7 +25353,7 @@
     var size = (bl.type == Type$4.OrderedList ? isOrderedList : isBulletList)(line, cx, false);
     return size > 0 && (bl.type != Type$4.BulletList || isHorizontalRule(line, cx, false) < 0) && line.text.charCodeAt(line.pos + size - 1) == bl.value;
   }
-  var DefaultSkipMarkup = _defineProperty$151(_defineProperty$151(_defineProperty$151(_defineProperty$151(_defineProperty$151({}, Type$4.Blockquote, function (bl, cx, line) {
+  var DefaultSkipMarkup = _defineProperty$152(_defineProperty$152(_defineProperty$152(_defineProperty$152(_defineProperty$152({}, Type$4.Blockquote, function (bl, cx, line) {
     if (line.next != 62) return false;
     line.markers.push(_elt(Type$4.QuoteMark, cx.lineStart + line.pos, cx.lineStart + line.pos + 1));
     line.moveBase(line.pos + (space$2(line.text.charCodeAt(line.pos + 1)) ? 2 : 1));
@@ -25468,7 +25468,7 @@
       addCodeText(marks, from, to);
       while (cx.nextLine() && line.depth >= cx.stack.length) if (line.pos == line.text.length) {
         addCodeText(pendingMarks, cx.lineStart - 1, cx.lineStart);
-        var _iterator = _createForOfIteratorHelper$126(line.markers),
+        var _iterator = _createForOfIteratorHelper$127(line.markers),
           _step;
         try {
           for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -25482,7 +25482,7 @@
         }
       } else if (line.indent < base) break;else {
         if (pendingMarks.length) {
-          var _iterator2 = _createForOfIteratorHelper$126(pendingMarks),
+          var _iterator2 = _createForOfIteratorHelper$127(pendingMarks),
             _step2;
           try {
             for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -25497,7 +25497,7 @@
           pendingMarks = [];
         }
         addCodeText(marks, cx.lineStart - 1, cx.lineStart);
-        var _iterator3 = _createForOfIteratorHelper$126(line.markers),
+        var _iterator3 = _createForOfIteratorHelper$127(line.markers),
           _step3;
         try {
           for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -25536,7 +25536,7 @@
         var i = line.pos;
         if (line.indent - line.baseIndent < 4) while (i < line.text.length && line.text.charCodeAt(i) == ch) i++;
         if (i - line.pos >= len && line.skipSpace(i) == line.text.length) {
-          var _iterator4 = _createForOfIteratorHelper$126(line.markers),
+          var _iterator4 = _createForOfIteratorHelper$127(line.markers),
             _step4;
           try {
             for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -25558,7 +25558,7 @@
             addCodeText(marks, cx.lineStart - 1, cx.lineStart);
             empty = false;
           }
-          var _iterator5 = _createForOfIteratorHelper$126(line.markers),
+          var _iterator5 = _createForOfIteratorHelper$127(line.markers),
             _step5;
           try {
             for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -25646,7 +25646,7 @@
           trailing = false;
           break;
         }
-        var _iterator6 = _createForOfIteratorHelper$126(line.markers),
+        var _iterator6 = _createForOfIteratorHelper$127(line.markers),
           _step6;
         try {
           for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -25838,7 +25838,7 @@
         }
         if (this.fragments && this.reuseFragment(line.basePos)) return null;
         start: for (;;) {
-          var _iterator7 = _createForOfIteratorHelper$126(this.parser.blockParsers),
+          var _iterator7 = _createForOfIteratorHelper$127(this.parser.blockParsers),
             _step7;
           try {
             for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -25861,7 +25861,7 @@
         }
         if (line.pos == line.text.length) return this.nextLine() ? null : this.finish();
         var leaf = new LeafBlock(this.lineStart + line.pos, line.text.slice(line.pos));
-        var _iterator8 = _createForOfIteratorHelper$126(this.parser.leafBlockParsers),
+        var _iterator8 = _createForOfIteratorHelper$127(this.parser.leafBlockParsers),
           _step8;
         try {
           for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
@@ -25879,7 +25879,7 @@
         lines: while (this.nextLine()) {
           if (line.pos == line.text.length) break;
           if (line.indent < line.baseIndent + 4) {
-            var _iterator9 = _createForOfIteratorHelper$126(this.parser.endLeafBlock),
+            var _iterator9 = _createForOfIteratorHelper$127(this.parser.endLeafBlock),
               _step9;
             try {
               for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
@@ -25892,7 +25892,7 @@
               _iterator9.f();
             }
           }
-          var _iterator0 = _createForOfIteratorHelper$126(leaf.parsers),
+          var _iterator0 = _createForOfIteratorHelper$127(leaf.parsers),
             _step0;
           try {
             for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) if (_step0.value.nextLine(this, line, leaf)) return null;
@@ -25902,7 +25902,7 @@
             _iterator0.f();
           }
           leaf.content += "\n" + line.scrub();
-          var _iterator1 = _createForOfIteratorHelper$126(line.markers),
+          var _iterator1 = _createForOfIteratorHelper$127(line.markers),
             _step1;
           try {
             for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
@@ -26096,7 +26096,7 @@
     }, {
       key: "finishLeaf",
       value: function finishLeaf(leaf) {
-        var _iterator10 = _createForOfIteratorHelper$126(leaf.parsers),
+        var _iterator10 = _createForOfIteratorHelper$127(leaf.parsers),
           _step10;
         try {
           for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) if (_step10.value.finish(this, leaf)) return;
@@ -26165,7 +26165,7 @@
       _this2.inlineNames = inlineNames;
       _this2.wrappers = wrappers;
       _this2.nodeTypes = Object.create(null);
-      var _iterator11 = _createForOfIteratorHelper$126(nodeSet.types),
+      var _iterator11 = _createForOfIteratorHelper$127(nodeSet.types),
         _step11;
       try {
         for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
@@ -26184,7 +26184,7 @@
       key: "createParse",
       value: function createParse(input, fragments, ranges) {
         var parse = new BlockContext(this, input, fragments, ranges);
-        var _iterator12 = _createForOfIteratorHelper$126(this.wrappers),
+        var _iterator12 = _createForOfIteratorHelper$127(this.wrappers),
           _step12;
         try {
           for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
@@ -26217,7 +26217,7 @@
           skipContextMarkup = Object.assign({}, skipContextMarkup);
           var _nodeTypes = nodeSet.types.slice(),
             styles;
-          var _iterator13 = _createForOfIteratorHelper$126(config.defineNodes),
+          var _iterator13 = _createForOfIteratorHelper$127(config.defineNodes),
             _step13;
           try {
             var _loop = function _loop() {
@@ -26258,7 +26258,7 @@
         }
         if (nonEmpty(config.props)) nodeSet = (_nodeSet = nodeSet).extend.apply(_nodeSet, _toConsumableArray$106(config.props));
         if (nonEmpty(config.remove)) {
-          var _iterator14 = _createForOfIteratorHelper$126(config.remove),
+          var _iterator14 = _createForOfIteratorHelper$127(config.remove),
             _step14;
           try {
             for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
@@ -26275,7 +26275,7 @@
           }
         }
         if (nonEmpty(config.parseBlock)) {
-          var _iterator15 = _createForOfIteratorHelper$126(config.parseBlock),
+          var _iterator15 = _createForOfIteratorHelper$127(config.parseBlock),
             _step15;
           try {
             for (_iterator15.s(); !(_step15 = _iterator15.n()).done;) {
@@ -26299,7 +26299,7 @@
           }
         }
         if (nonEmpty(config.parseInline)) {
-          var _iterator16 = _createForOfIteratorHelper$126(config.parseInline),
+          var _iterator16 = _createForOfIteratorHelper$127(config.parseInline),
             _step16;
           try {
             for (_iterator16.s(); !(_step16 = _iterator16.n()).done;) {
@@ -26333,7 +26333,7 @@
         var cx = new InlineContext(this, text, offset);
         outer: for (var pos = offset; pos < cx.end;) {
           var next = cx.char(pos);
-          var _iterator17 = _createForOfIteratorHelper$126(this.inlineParsers),
+          var _iterator17 = _createForOfIteratorHelper$127(this.inlineParsers),
             _step17;
           try {
             for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
@@ -26414,7 +26414,7 @@
       key: "writeElements",
       value: function writeElements(elts) {
         var offset = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 0;
-        var _iterator18 = _createForOfIteratorHelper$126(elts),
+        var _iterator18 = _createForOfIteratorHelper$127(elts),
           _step18;
         try {
           for (_iterator18.s(); !(_step18 = _iterator18.n()).done;) _step18.value.writeTo(this, offset);
@@ -26823,7 +26823,7 @@
     if (!elements.length) return marks;
     var elts = elements.slice(),
       eI = 0;
-    var _iterator19 = _createForOfIteratorHelper$126(marks),
+    var _iterator19 = _createForOfIteratorHelper$127(marks),
       _step19;
     try {
       for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
@@ -27303,7 +27303,7 @@
   };
   init_dist$7();
   function _toConsumableArray$105(r) {
-    return _arrayWithoutHoles$105(r) || _iterableToArray$107(r) || _unsupportedIterableToArray$212(r) || _nonIterableSpread$105();
+    return _arrayWithoutHoles$105(r) || _iterableToArray$107(r) || _unsupportedIterableToArray$213(r) || _nonIterableSpread$105();
   }
   function _nonIterableSpread$105() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
@@ -27312,13 +27312,13 @@
     if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
   }
   function _arrayWithoutHoles$105(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray$212(r);
+    if (Array.isArray(r)) return _arrayLikeToArray$213(r);
   }
   function _callSuper$150(t, o, e) {
     return o = _getPrototypeOf$150(o), _possibleConstructorReturn$150(t, _isNativeReflectConstruct$158() ? Reflect.construct(o, e || [], _getPrototypeOf$150(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$150(t, e) {
-    if (e && ("object" == _typeof$367(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$368(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$150(t);
   }
@@ -27356,13 +27356,13 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$160(t, e);
   }
-  function _slicedToArray$89(r, e) {
-    return _arrayWithHoles$92(r) || _iterableToArrayLimit$89(r, e) || _unsupportedIterableToArray$212(r, e) || _nonIterableRest$92();
+  function _slicedToArray$90(r, e) {
+    return _arrayWithHoles$93(r) || _iterableToArrayLimit$90(r, e) || _unsupportedIterableToArray$213(r, e) || _nonIterableRest$93();
   }
-  function _nonIterableRest$92() {
+  function _nonIterableRest$93() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _iterableToArrayLimit$89(r, l) {
+  function _iterableToArrayLimit$90(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -27389,13 +27389,13 @@
       return a;
     }
   }
-  function _arrayWithHoles$92(r) {
+  function _arrayWithHoles$93(r) {
     if (Array.isArray(r)) return r;
   }
-  function _createForOfIteratorHelper$125(r, e) {
+  function _createForOfIteratorHelper$126(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$212(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$213(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -27440,26 +27440,26 @@
       }
     };
   }
-  function _unsupportedIterableToArray$212(r, a) {
+  function _unsupportedIterableToArray$213(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$212(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$213(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$212(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$213(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$212(r, a) {
+  function _arrayLikeToArray$213(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _typeof$367(o) {
+  function _typeof$368(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$367 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$368 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$367(o);
+    }, _typeof$368(o);
   }
   function _classCallCheck$238(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -27467,7 +27467,7 @@
   function _defineProperties$238(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$286(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$287(o.key), o);
     }
   }
   function _createClass$238(e, r, t) {
@@ -27475,16 +27475,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$286(t) {
-    var i = _toPrimitive$286(t, "string");
-    return "symbol" == _typeof$367(i) ? i : i + "";
+  function _toPropertyKey$287(t) {
+    var i = _toPrimitive$287(t, "string");
+    return "symbol" == _typeof$368(i) ? i : i + "";
   }
-  function _toPrimitive$286(t, e) {
-    if ("object" != _typeof$367(t) || !t) return t;
+  function _toPrimitive$287(t, e) {
+    if ("object" != _typeof$368(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$367(i)) return i;
+      if ("object" != _typeof$368(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -28015,7 +28015,7 @@
       key: "clipPos",
       value: function clipPos(pos) {
         if (pos >= this.range.from && pos < this.range.to) return pos;
-        var _iterator = _createForOfIteratorHelper$125(this.ranges),
+        var _iterator = _createForOfIteratorHelper$126(this.ranges),
           _step;
         try {
           for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -28154,7 +28154,7 @@
         if (from >= this.chunk2Pos && to <= this.chunk2Pos + this.chunk2.length) return this.chunk2.slice(from - this.chunk2Pos, to - this.chunk2Pos);
         if (from >= this.range.from && to <= this.range.to) return this.input.read(from, to);
         var result = "";
-        var _iterator2 = _createForOfIteratorHelper$125(this.ranges),
+        var _iterator2 = _createForOfIteratorHelper$126(this.ranges),
           _step2;
         try {
           for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -28512,7 +28512,7 @@
         var newStacks = this.stacks = [];
         var stopped, stoppedTokens;
         if (this.bigReductionCount > 300 && stacks.length == 1) {
-          var s = _slicedToArray$89(stacks, 1)[0];
+          var s = _slicedToArray$90(stacks, 1)[0];
           while (s.forceReduce() && s.stack.length && s.stack[s.stack.length - 2] >= this.lastBigReductionStart);
           this.bigReductionCount = this.lastBigReductionSize = 0;
         }
@@ -28681,7 +28681,7 @@
             if (this.advanceFully(force, newStacks)) break;
             if (verbose) forceBase = this.stackID(force) + " -> ";
           }
-          var _iterator3 = _createForOfIteratorHelper$125(stack.recoverByInsert(token)),
+          var _iterator3 = _createForOfIteratorHelper$126(stack.recoverByInsert(token)),
             _step3;
           try {
             for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -28788,7 +28788,7 @@
         nodeProps[nodeID].push([prop, prop.deserialize(String(value))]);
       }
       if (spec.nodeProps) {
-        var _iterator4 = _createForOfIteratorHelper$125(spec.nodeProps),
+        var _iterator4 = _createForOfIteratorHelper$126(spec.nodeProps),
           _step4;
         try {
           for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -28851,7 +28851,7 @@
       key: "createParse",
       value: function createParse(input, fragments, ranges) {
         var parse = new Parse(this, input, fragments, ranges);
-        var _iterator5 = _createForOfIteratorHelper$125(this.wrappers),
+        var _iterator5 = _createForOfIteratorHelper$126(this.wrappers),
           _step5;
         try {
           for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -29017,7 +29017,7 @@
             return false;
           });
         if (dialect) {
-          var _iterator6 = _createForOfIteratorHelper$125(dialect.split(" ")),
+          var _iterator6 = _createForOfIteratorHelper$126(dialect.split(" ")),
             _step6;
           try {
             for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -29047,7 +29047,7 @@
   }
   function findFinished(stacks) {
     var best = null;
-    var _iterator7 = _createForOfIteratorHelper$125(stacks),
+    var _iterator7 = _createForOfIteratorHelper$126(stacks),
       _step7;
     try {
       for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -29073,10 +29073,10 @@
   }
   init_dist$6();
   init_dist$7();
-  function _createForOfIteratorHelper$124(r, e) {
+  function _createForOfIteratorHelper$125(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$211(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$212(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n2 = 0,
           F = function F() {};
@@ -29121,14 +29121,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$211(r, a) {
+  function _unsupportedIterableToArray$212(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$211(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$212(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$211(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$212(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$211(r, a) {
+  function _arrayLikeToArray$212(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -29438,7 +29438,7 @@
   });
   function getAttrs(openTag, input) {
     var attrs = Object.create(null);
-    var _iterator = _createForOfIteratorHelper$124(openTag.getChildren(Attribute)),
+    var _iterator = _createForOfIteratorHelper$125(openTag.getChildren(Attribute)),
       _step;
     try {
       for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -29460,7 +29460,7 @@
   }
   function maybeNest(node, input, tags) {
     var attrs;
-    var _iterator2 = _createForOfIteratorHelper$124(tags),
+    var _iterator2 = _createForOfIteratorHelper$125(tags),
       _step2;
     try {
       for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -29484,7 +29484,7 @@
       style = [],
       textarea = [],
       other = [];
-    var _iterator3 = _createForOfIteratorHelper$124(tags),
+    var _iterator3 = _createForOfIteratorHelper$125(tags),
       _step3;
     try {
       for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -29497,7 +29497,7 @@
       _iterator3.f();
     }
     var attrs = attributes.length ? Object.create(null) : null;
-    var _iterator4 = _createForOfIteratorHelper$124(attributes),
+    var _iterator4 = _createForOfIteratorHelper$125(attributes),
       _step4;
     try {
       for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -29540,7 +29540,7 @@
         if (nameNode = _n.firstChild) {
           var matches = attrs[input.read(nameNode.from, nameNode.to)];
           if (matches) {
-            var _iterator5 = _createForOfIteratorHelper$124(matches),
+            var _iterator5 = _createForOfIteratorHelper$125(matches),
               _step5;
             try {
               for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -29795,10 +29795,10 @@
   });
   init_dist$4();
   init_dist$7();
-  function _createForOfIteratorHelper$123(r, e) {
+  function _createForOfIteratorHelper$124(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$210(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$211(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -29843,30 +29843,30 @@
       }
     };
   }
-  function _unsupportedIterableToArray$210(r, a) {
+  function _unsupportedIterableToArray$211(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$210(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$211(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$210(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$211(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$210(r, a) {
+  function _arrayLikeToArray$211(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _typeof$366(o) {
+  function _typeof$367(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$366 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$367 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$366(o);
+    }, _typeof$367(o);
   }
   var _properties = null;
   function properties() {
-    if (!_properties && (typeof document === "undefined" ? "undefined" : _typeof$366(document)) == "object" && document.body) {
+    if (!_properties && (typeof document === "undefined" ? "undefined" : _typeof$367(document)) == "object" && document.body) {
       var style = document.body.style,
         names = [],
         seen = new Set();
@@ -29946,7 +29946,7 @@
         seen = new Set(),
         cursor = node.cursor(IterMode.IncludeAnonymous);
       if (cursor.firstChild()) do {
-        var _iterator = _createForOfIteratorHelper$123(variableNames(doc, cursor.node, isVariable)),
+        var _iterator = _createForOfIteratorHelper$124(variableNames(doc, cursor.node, isVariable)),
           _step;
         try {
           for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -30377,19 +30377,19 @@
   init_dist$9();
   init_dist$8();
   init_dist$7();
-  function _typeof$365(o) {
+  function _typeof$366(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$365 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$366 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$365(o);
+    }, _typeof$366(o);
   }
-  function _createForOfIteratorHelper$122(r, e) {
+  function _createForOfIteratorHelper$123(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$209(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$210(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -30434,14 +30434,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$209(r, a) {
+  function _unsupportedIterableToArray$210(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$209(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$210(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$209(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$210(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$209(r, a) {
+  function _arrayLikeToArray$210(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -30548,7 +30548,7 @@
         var gather = gatherCompletions[node.name];
         if (gather && gather(node, def) || ScopeNodes.has(node.name)) return false;
       } else if (node.to - node.from > 8192) {
-        var _iterator = _createForOfIteratorHelper$122(getScope(doc, node.node)),
+        var _iterator = _createForOfIteratorHelper$123(getScope(doc, node.node)),
           _step;
         try {
           for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -30723,7 +30723,7 @@
     for (var ch = tree === null || tree === void 0 ? void 0 : tree.firstChild; ch; ch = ch.nextSibling) if (ch.name == "JSXIdentifier" || ch.name == "JSXBuiltin" || ch.name == "JSXNamespacedName" || ch.name == "JSXMemberExpression") return doc.sliceString(ch.from, Math.min(ch.to, max));
     return "";
   }
-  var android = (typeof navigator === "undefined" ? "undefined" : _typeof$365(navigator)) == "object" && /Android\b/.test(navigator.userAgent);
+  var android = (typeof navigator === "undefined" ? "undefined" : _typeof$366(navigator)) == "object" && /Android\b/.test(navigator.userAgent);
   var autoCloseTags$1 = EditorView.inputHandler.of(function (view, from, to, text, defaultInsert) {
     if ((android ? view.composing : view.compositionStarted) || view.state.readOnly || from != to || text != ">" && text != "/" || !javascriptLanguage.isActiveAt(view.state, from, -1)) return false;
     var base = defaultInsert(),
@@ -30777,16 +30777,16 @@
   init_dist$8();
   init_dist$9();
   init_dist$4();
-  function _typeof$364(o) {
+  function _typeof$365(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$364 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$365 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$364(o);
+    }, _typeof$365(o);
   }
-  function ownKeys$77(e, r) {
+  function ownKeys$78(e, r) {
     var t = Object.keys(e);
     if (Object.getOwnPropertySymbols) {
       var o = Object.getOwnPropertySymbols(e);
@@ -30796,19 +30796,19 @@
     }
     return t;
   }
-  function _objectSpread$77(e) {
+  function _objectSpread$78(e) {
     for (var r = 1; r < arguments.length; r++) {
       var t = null != arguments[r] ? arguments[r] : {};
-      r % 2 ? ownKeys$77(Object(t), !0).forEach(function (r) {
-        _defineProperty$150(e, r, t[r]);
-      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$77(Object(t)).forEach(function (r) {
+      r % 2 ? ownKeys$78(Object(t), !0).forEach(function (r) {
+        _defineProperty$151(e, r, t[r]);
+      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$78(Object(t)).forEach(function (r) {
         Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
       });
     }
     return e;
   }
-  function _defineProperty$150(e, r, t) {
-    return (r = _toPropertyKey$285(r)) in e ? Object.defineProperty(e, r, {
+  function _defineProperty$151(e, r, t) {
+    return (r = _toPropertyKey$286(r)) in e ? Object.defineProperty(e, r, {
       value: t,
       enumerable: !0,
       configurable: !0,
@@ -30818,7 +30818,7 @@
   function _defineProperties$237(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$285(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$286(o.key), o);
     }
   }
   function _createClass$237(e, r, t) {
@@ -30826,16 +30826,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$285(t) {
-    var i = _toPrimitive$285(t, "string");
-    return "symbol" == _typeof$364(i) ? i : i + "";
+  function _toPropertyKey$286(t) {
+    var i = _toPrimitive$286(t, "string");
+    return "symbol" == _typeof$365(i) ? i : i + "";
   }
-  function _toPrimitive$285(t, e) {
-    if ("object" != _typeof$364(t) || !t) return t;
+  function _toPrimitive$286(t, e) {
+    if ("object" != _typeof$365(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$364(i)) return i;
+      if ("object" != _typeof$365(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -30843,10 +30843,10 @@
   function _classCallCheck$237(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
   }
-  function _createForOfIteratorHelper$121(r, e) {
+  function _createForOfIteratorHelper$122(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$208(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$209(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -30891,14 +30891,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$208(r, a) {
+  function _unsupportedIterableToArray$209(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$208(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$209(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$208(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$209(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$208(r, a) {
+  function _arrayLikeToArray$209(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -31468,7 +31468,7 @@
   var eventAttributes = "beforeunload copy cut dragstart dragover dragleave dragenter dragend drag paste focus blur change click load mousedown mouseenter mouseleave mouseup keydown keyup resize scroll unload".split(" ").map(function (n) {
     return "on" + n;
   });
-  var _iterator = _createForOfIteratorHelper$121(eventAttributes);
+  var _iterator = _createForOfIteratorHelper$122(eventAttributes);
   var _step;
   try {
     for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -31482,8 +31482,8 @@
   }
   var Schema$1 = _createClass$237(function Schema(extraTags, extraAttrs) {
     _classCallCheck$237(this, Schema);
-    this.tags = _objectSpread$77(_objectSpread$77({}, Tags), extraTags);
-    this.globalAttrs = _objectSpread$77(_objectSpread$77({}, GlobalAttrs), extraAttrs);
+    this.tags = _objectSpread$78(_objectSpread$78({}, Tags), extraTags);
+    this.globalAttrs = _objectSpread$78(_objectSpread$78({}, GlobalAttrs), extraAttrs);
     this.allTags = Object.keys(this.tags);
     this.globalAttrNames = Object.keys(this.globalAttrs);
   });
@@ -31557,7 +31557,7 @@
   function completeStartTag(state, schema, tree, pos) {
     var options = [],
       level = 0;
-    var _iterator2 = _createForOfIteratorHelper$121(allowedChildren(state.doc, tree, schema)),
+    var _iterator2 = _createForOfIteratorHelper$122(allowedChildren(state.doc, tree, schema)),
       _step2;
     try {
       for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -31572,7 +31572,7 @@
     } finally {
       _iterator2.f();
     }
-    var _iterator3 = _createForOfIteratorHelper$121(openTags(state.doc, tree)),
+    var _iterator3 = _createForOfIteratorHelper$122(openTags(state.doc, tree)),
       _step3;
     try {
       for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -31635,7 +31635,7 @@
           base = base.slice(1);
           from++;
         } else token = /^[^\s<>='"]*$/;
-        var _iterator4 = _createForOfIteratorHelper$121(attrs),
+        var _iterator4 = _createForOfIteratorHelper$122(attrs),
           _step4;
         try {
           for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -31866,14 +31866,14 @@
   init_dist$8();
   init_dist$4();
   init_dist$7();
-  function _typeof$363(o) {
+  function _typeof$364(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$363 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$364 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$363(o);
+    }, _typeof$364(o);
   }
   function _classCallCheck$236(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -31881,7 +31881,7 @@
   function _defineProperties$236(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$284(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$285(o.key), o);
     }
   }
   function _createClass$236(e, r, t) {
@@ -31889,16 +31889,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$284(t) {
-    var i = _toPrimitive$284(t, "string");
-    return "symbol" == _typeof$363(i) ? i : i + "";
+  function _toPropertyKey$285(t) {
+    var i = _toPrimitive$285(t, "string");
+    return "symbol" == _typeof$364(i) ? i : i + "";
   }
-  function _toPrimitive$284(t, e) {
-    if ("object" != _typeof$363(t) || !t) return t;
+  function _toPrimitive$285(t, e) {
+    if ("object" != _typeof$364(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$363(i)) return i;
+      if ("object" != _typeof$364(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -32386,7 +32386,7 @@
     }
   });
   function _toConsumableArray$104(r) {
-    return _arrayWithoutHoles$104(r) || _iterableToArray$106(r) || _unsupportedIterableToArray$207(r) || _nonIterableSpread$104();
+    return _arrayWithoutHoles$104(r) || _iterableToArray$106(r) || _unsupportedIterableToArray$208(r) || _nonIterableSpread$104();
   }
   function _nonIterableSpread$104() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
@@ -32395,13 +32395,13 @@
     if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
   }
   function _arrayWithoutHoles$104(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray$207(r);
+    if (Array.isArray(r)) return _arrayLikeToArray$208(r);
   }
   function _callSuper$149(t, o, e) {
     return o = _getPrototypeOf$149(o), _possibleConstructorReturn$149(t, _isNativeReflectConstruct$157() ? Reflect.construct(o, e || [], _getPrototypeOf$149(t).constructor) : o.apply(t, e));
   }
   function _possibleConstructorReturn$149(t, e) {
-    if (e && ("object" == _typeof$362(e) || "function" == typeof e)) return e;
+    if (e && ("object" == _typeof$363(e) || "function" == typeof e)) return e;
     if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined");
     return _assertThisInitialized$149(t);
   }
@@ -32439,10 +32439,10 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$159(t, e);
   }
-  function _createForOfIteratorHelper$120(r, e) {
+  function _createForOfIteratorHelper$121(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$207(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$208(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -32487,25 +32487,25 @@
       }
     };
   }
-  function _slicedToArray$88(r, e) {
-    return _arrayWithHoles$91(r) || _iterableToArrayLimit$88(r, e) || _unsupportedIterableToArray$207(r, e) || _nonIterableRest$91();
+  function _slicedToArray$89(r, e) {
+    return _arrayWithHoles$92(r) || _iterableToArrayLimit$89(r, e) || _unsupportedIterableToArray$208(r, e) || _nonIterableRest$92();
   }
-  function _nonIterableRest$91() {
+  function _nonIterableRest$92() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _unsupportedIterableToArray$207(r, a) {
+  function _unsupportedIterableToArray$208(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$207(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$208(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$207(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$208(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$207(r, a) {
+  function _arrayLikeToArray$208(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _iterableToArrayLimit$88(r, l) {
+  function _iterableToArrayLimit$89(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -32532,17 +32532,17 @@
       return a;
     }
   }
-  function _arrayWithHoles$91(r) {
+  function _arrayWithHoles$92(r) {
     if (Array.isArray(r)) return r;
   }
-  function _typeof$362(o) {
+  function _typeof$363(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$362 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$363 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$362(o);
+    }, _typeof$363(o);
   }
   function _classCallCheck$235(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -32550,7 +32550,7 @@
   function _defineProperties$235(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$283(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$284(o.key), o);
     }
   }
   function _createClass$235(e, r, t) {
@@ -32558,16 +32558,16 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$283(t) {
-    var i = _toPrimitive$283(t, "string");
-    return "symbol" == _typeof$362(i) ? i : i + "";
+  function _toPropertyKey$284(t) {
+    var i = _toPrimitive$284(t, "string");
+    return "symbol" == _typeof$363(i) ? i : i + "";
   }
-  function _toPrimitive$283(t, e) {
-    if ("object" != _typeof$362(t) || !t) return t;
+  function _toPrimitive$284(t, e) {
+    if ("object" != _typeof$363(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$362(i)) return i;
+      if ("object" != _typeof$363(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
@@ -33047,7 +33047,7 @@
           return;
         }
         var startLine = state.doc.lineAt(state.selection.main.head);
-        var _match = _slicedToArray$88(match, 5),
+        var _match = _slicedToArray$89(match, 5),
           sign = _match[1],
           ln = _match[2],
           cl = _match[3],
@@ -33132,7 +33132,7 @@
             }
           }
           var deco = [];
-          var _iterator = _createForOfIteratorHelper$120(view.visibleRanges),
+          var _iterator = _createForOfIteratorHelper$121(view.visibleRanges),
             _step;
           try {
             for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -33397,7 +33397,7 @@
         return new SearchState(defaultQuery(state).create(), null);
       },
       update: function update(value, tr) {
-        var _iterator2 = _createForOfIteratorHelper$120(tr.effects),
+        var _iterator2 = _createForOfIteratorHelper$121(tr.effects),
           _step2;
         try {
           for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -33572,7 +33572,7 @@
       var query = _ref9.query;
       if (view.state.readOnly) return false;
       var changes = [];
-      var _iterator3 = _createForOfIteratorHelper$120(query.matchAll(view.state, 1e9)),
+      var _iterator3 = _createForOfIteratorHelper$121(query.matchAll(view.state, 1e9)),
         _step3;
       try {
         for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -33769,12 +33769,12 @@
       }, {
         key: "update",
         value: function update(_update3) {
-          var _iterator4 = _createForOfIteratorHelper$120(_update3.transactions),
+          var _iterator4 = _createForOfIteratorHelper$121(_update3.transactions),
             _step4;
           try {
             for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
               var tr = _step4.value;
-              var _iterator5 = _createForOfIteratorHelper$120(tr.effects),
+              var _iterator5 = _createForOfIteratorHelper$121(tr.effects),
                 _step5;
               try {
                 for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -33862,14 +33862,14 @@
     });
     searchExtensions = [searchState, Prec.low(searchHighlighter), baseTheme];
   });
-  function _typeof$361(o) {
+  function _typeof$362(o) {
     "@babel/helpers - typeof";
 
-    return _typeof$361 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+    return _typeof$362 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
       return typeof o;
     } : function (o) {
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-    }, _typeof$361(o);
+    }, _typeof$362(o);
   }
   function _classCallCheck$234(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -33877,7 +33877,7 @@
   function _defineProperties$234(e, r) {
     for (var t = 0; t < r.length; t++) {
       var o = r[t];
-      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$282(o.key), o);
+      o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey$283(o.key), o);
     }
   }
   function _createClass$234(e, r, t) {
@@ -33885,24 +33885,24 @@
       writable: !1
     }), e;
   }
-  function _toPropertyKey$282(t) {
-    var i = _toPrimitive$282(t, "string");
-    return "symbol" == _typeof$361(i) ? i : i + "";
+  function _toPropertyKey$283(t) {
+    var i = _toPrimitive$283(t, "string");
+    return "symbol" == _typeof$362(i) ? i : i + "";
   }
-  function _toPrimitive$282(t, e) {
-    if ("object" != _typeof$361(t) || !t) return t;
+  function _toPrimitive$283(t, e) {
+    if ("object" != _typeof$362(t) || !t) return t;
     var r;
     if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
       var i = r.call(t, e || "default");
-      if ("object" != _typeof$361(i)) return i;
+      if ("object" != _typeof$362(i)) return i;
       throw new TypeError("@@toPrimitive must return a primitive value.");
     }
     return ("string" === e ? String : Number)(t);
   }
-  function _createForOfIteratorHelper$119(r, e) {
+  function _createForOfIteratorHelper$120(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray$206(r)) || e && r && "number" == typeof r.length) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$207(r)) || e && r && "number" == typeof r.length) {
         t && (r = t);
         var _n = 0,
           F = function F() {};
@@ -33947,14 +33947,14 @@
       }
     };
   }
-  function _unsupportedIterableToArray$206(r, a) {
+  function _unsupportedIterableToArray$207(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$206(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$207(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$206(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$207(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$206(r, a) {
+  function _arrayLikeToArray$207(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
@@ -34014,7 +34014,7 @@
   }
   function selectedLineRanges(state) {
     var ranges = [];
-    var _iterator = _createForOfIteratorHelper$119(state.selection.ranges),
+    var _iterator = _createForOfIteratorHelper$120(state.selection.ranges),
       _step;
     try {
       for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -34086,7 +34086,7 @@
     var ranges = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : state.selection.ranges;
     var lines = [];
     var prevLine = -1;
-    var _iterator2 = _createForOfIteratorHelper$119(ranges),
+    var _iterator2 = _createForOfIteratorHelper$120(ranges),
       _step2;
     try {
       ranges: for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -34133,7 +34133,7 @@
       return l.comment < 0 && (!l.empty || l.single);
     })) {
       var changes = [];
-      var _iterator3 = _createForOfIteratorHelper$119(lines),
+      var _iterator3 = _createForOfIteratorHelper$120(lines),
         _step3;
       try {
         for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -34161,7 +34161,7 @@
       return l.comment >= 0;
     })) {
       var _changes = [];
-      var _iterator4 = _createForOfIteratorHelper$119(lines),
+      var _iterator4 = _createForOfIteratorHelper$120(lines),
         _step4;
       try {
         for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -34352,7 +34352,7 @@
       marginBottom = 0,
       height;
     if (selfScroll) {
-      var _iterator6 = _createForOfIteratorHelper$119(view.state.facet(EditorView.scrollMargins)),
+      var _iterator6 = _createForOfIteratorHelper$120(view.state.facet(EditorView.scrollMargins)),
         _step6;
       try {
         for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
@@ -34455,7 +34455,7 @@
     var state = view.state,
       sel = state.selection,
       ranges = state.selection.ranges.slice();
-    var _iterator7 = _createForOfIteratorHelper$119(state.selection.ranges),
+    var _iterator7 = _createForOfIteratorHelper$120(state.selection.ranges),
       _step7;
     try {
       for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
@@ -34534,7 +34534,7 @@
   }
   function skipAtomic(target, pos, forward) {
     if (target instanceof EditorView) {
-      var _iterator8 = _createForOfIteratorHelper$119(target.state.facet(EditorView.atomicRanges).map(function (f) {
+      var _iterator8 = _createForOfIteratorHelper$120(target.state.facet(EditorView.atomicRanges).map(function (f) {
           return f(target);
         })),
         _step8;
@@ -34553,7 +34553,7 @@
   function selectedLineBlocks(state) {
     var blocks = [],
       upto = -1;
-    var _iterator9 = _createForOfIteratorHelper$119(state.selection.ranges),
+    var _iterator9 = _createForOfIteratorHelper$120(state.selection.ranges),
       _step9;
     try {
       for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
@@ -34583,7 +34583,7 @@
     if (state.readOnly) return false;
     var changes = [],
       ranges = [];
-    var _iterator0 = _createForOfIteratorHelper$119(selectedLineBlocks(state)),
+    var _iterator0 = _createForOfIteratorHelper$120(selectedLineBlocks(state)),
       _step0;
     try {
       for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
@@ -34599,7 +34599,7 @@
             from: block.from,
             insert: nextLine.text + state.lineBreak
           });
-          var _iterator1 = _createForOfIteratorHelper$119(block.ranges),
+          var _iterator1 = _createForOfIteratorHelper$120(block.ranges),
             _step1;
           try {
             for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
@@ -34619,7 +34619,7 @@
             from: block.to,
             insert: state.lineBreak + nextLine.text
           });
-          var _iterator10 = _createForOfIteratorHelper$119(block.ranges),
+          var _iterator10 = _createForOfIteratorHelper$120(block.ranges),
             _step10;
           try {
             for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
@@ -34650,7 +34650,7 @@
   function copyLine(state, dispatch, forward) {
     if (state.readOnly) return false;
     var changes = [];
-    var _iterator11 = _createForOfIteratorHelper$119(selectedLineBlocks(state)),
+    var _iterator11 = _createForOfIteratorHelper$120(selectedLineBlocks(state)),
       _step11;
     try {
       for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
@@ -34869,7 +34869,7 @@
         key: "fromTransaction",
         value: function fromTransaction(tr, selection) {
           var effects = none$3;
-          var _iterator5 = _createForOfIteratorHelper$119(tr.startState.facet(invertedEffects)),
+          var _iterator5 = _createForOfIteratorHelper$120(tr.startState.facet(invertedEffects)),
             _step5;
           try {
             for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -35717,25 +35717,25 @@
   });
   init_dist$3();
   init_dist$2();
-  function _slicedToArray$87(r, e) {
-    return _arrayWithHoles$90(r) || _iterableToArrayLimit$87(r, e) || _unsupportedIterableToArray$205(r, e) || _nonIterableRest$90();
+  function _slicedToArray$88(r, e) {
+    return _arrayWithHoles$91(r) || _iterableToArrayLimit$88(r, e) || _unsupportedIterableToArray$206(r, e) || _nonIterableRest$91();
   }
-  function _nonIterableRest$90() {
+  function _nonIterableRest$91() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _unsupportedIterableToArray$205(r, a) {
+  function _unsupportedIterableToArray$206(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$205(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$206(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$205(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$206(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$205(r, a) {
+  function _arrayLikeToArray$206(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _iterableToArrayLimit$87(r, l) {
+  function _iterableToArrayLimit$88(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -35762,7 +35762,7 @@
       return a;
     }
   }
-  function _arrayWithHoles$90(r) {
+  function _arrayWithHoles$91(r) {
     if (Array.isArray(r)) return r;
   }
   var htmlParser = {
@@ -35997,7 +35997,8 @@
         return this.formatEngine.convertUl(str);
       },
       olParser: function olParser(obj, str) {
-        return this.formatEngine.convertOl(str);
+        var _obj$attrs;
+        return this.formatEngine.convertOl(str, (_obj$attrs = obj.attrs) === null || _obj$attrs === void 0 ? void 0 : _obj$attrs.start);
       },
       strongParser: function strongParser(obj, str) {
         return this.formatEngine.convertStrong(str);
@@ -36077,7 +36078,7 @@
                 values[3] = parseInt(values[3].trim(), 10);
                 bgColor = "#".concat(values[1].toString(16)).concat(values[2].toString(16)).concat(values[3].toString(16));
               }
-            } else bgColor = _slicedToArray$87(color, 2)[1];
+            } else bgColor = _slicedToArray$88(color, 2)[1];
             return bgColor;
           }
           return "";
@@ -36155,7 +36156,7 @@
       },
       convertTh: function convertTh(str) {
         if (/^\s*$/.test(str)) return "";
-        return "~|".concat(str.trim().replace(/\n{1,}/g, "<br>"), " ~|");
+        return this.convertTd(str);
       },
       convertTr: function convertTr(str) {
         if (/^\s*$/.test(str)) return "";
@@ -36186,9 +36187,9 @@
       convertUl: function convertUl(str) {
         return "".concat(str, "\n");
       },
-      convertOl: function convertOl(str) {
+      convertOl: function convertOl(str, start) {
         var arr = str.split("\n");
-        var index = 1;
+        var index = /^\d{1,9}$/.test(start) ? Number(start) || 1 : 1;
         for (var i = 0; i < arr.length; i++) if (/^- /.test(arr[i])) {
           arr[i] = arr[i].replace(/^- /, "".concat(index, ". "));
           index += 1;
@@ -36376,6 +36377,58 @@
     link.type = "text/css";
     document.head.appendChild(link);
   }
+  function _typeof$361(o) {
+    "@babel/helpers - typeof";
+
+    return _typeof$361 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) {
+      return typeof o;
+    } : function (o) {
+      return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+    }, _typeof$361(o);
+  }
+  function ownKeys$77(e, r) {
+    var t = Object.keys(e);
+    if (Object.getOwnPropertySymbols) {
+      var o = Object.getOwnPropertySymbols(e);
+      r && (o = o.filter(function (r) {
+        return Object.getOwnPropertyDescriptor(e, r).enumerable;
+      })), t.push.apply(t, o);
+    }
+    return t;
+  }
+  function _objectSpread$77(e) {
+    for (var r = 1; r < arguments.length; r++) {
+      var t = null != arguments[r] ? arguments[r] : {};
+      r % 2 ? ownKeys$77(Object(t), !0).forEach(function (r) {
+        _defineProperty$150(e, r, t[r]);
+      }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$77(Object(t)).forEach(function (r) {
+        Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
+      });
+    }
+    return e;
+  }
+  function _defineProperty$150(e, r, t) {
+    return (r = _toPropertyKey$282(r)) in e ? Object.defineProperty(e, r, {
+      value: t,
+      enumerable: !0,
+      configurable: !0,
+      writable: !0
+    }) : e[r] = t, e;
+  }
+  function _toPropertyKey$282(t) {
+    var i = _toPrimitive$282(t, "string");
+    return "symbol" == _typeof$361(i) ? i : i + "";
+  }
+  function _toPrimitive$282(t, e) {
+    if ("object" != _typeof$361(t) || !t) return t;
+    var r;
+    if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+      var i = r.call(t, e || "default");
+      if ("object" != _typeof$361(i)) return i;
+      throw new TypeError("@@toPrimitive must return a primitive value.");
+    }
+    return ("string" === e ? String : Number)(t);
+  }
   var SAFE_AREA_MARGIN = 15;
   var pasteHelper = {
     showSwitchBtnAfterPasteHtml: function showSwitchBtnAfterPasteHtml(cherry, currentCursor, editorView, html, md) {
@@ -36557,30 +36610,33 @@
       };
     }
   };
+  function createPasteHelper() {
+    return _objectSpread$77({}, pasteHelper);
+  }
   var Logger = new Proxy({}, {
     get: function get(target, prop, receiver) {
       return function () {};
     }
   });
-  function _slicedToArray$86(r, e) {
-    return _arrayWithHoles$89(r) || _iterableToArrayLimit$86(r, e) || _unsupportedIterableToArray$204(r, e) || _nonIterableRest$89();
+  function _slicedToArray$87(r, e) {
+    return _arrayWithHoles$90(r) || _iterableToArrayLimit$87(r, e) || _unsupportedIterableToArray$205(r, e) || _nonIterableRest$90();
   }
-  function _nonIterableRest$89() {
+  function _nonIterableRest$90() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _unsupportedIterableToArray$204(r, a) {
+  function _unsupportedIterableToArray$205(r, a) {
     if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$204(r, a);
+      if ("string" == typeof r) return _arrayLikeToArray$205(r, a);
       var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$204(r, a) : void 0;
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$205(r, a) : void 0;
     }
   }
-  function _arrayLikeToArray$204(r, a) {
+  function _arrayLikeToArray$205(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _iterableToArrayLimit$86(r, l) {
+  function _iterableToArrayLimit$87(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
       var e,
@@ -36607,7 +36663,7 @@
       return a;
     }
   }
-  function _arrayWithHoles$89(r) {
+  function _arrayWithHoles$90(r) {
     if (Array.isArray(r)) return r;
   }
   function handleUploadMulti(editor) {
@@ -36651,7 +36707,7 @@
     input.style.display = "none";
     input.accept = accept;
     input.addEventListener("change", function (event) {
-      var file = _slicedToArray$86(event.target.files, 1)[0];
+      var file = _slicedToArray$87(event.target.files, 1)[0];
       editor.$cherry.options.callback.fileUpload(file, function (url) {
         var params = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
         if (typeof url !== "string" || !url) return;
@@ -36963,6 +37019,54 @@
     if (elm.removeEventListener) elm.removeEventListener(evType, fn, useCapture);else if (elm.detachEvent) return elm.detachEvent("on".concat(evType), fn);else elm["on".concat(evType)] = null;
   }
   init_dist$9();
+  function _slicedToArray$86(r, e) {
+    return _arrayWithHoles$89(r) || _iterableToArrayLimit$86(r, e) || _unsupportedIterableToArray$204(r, e) || _nonIterableRest$89();
+  }
+  function _nonIterableRest$89() {
+    throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+  }
+  function _unsupportedIterableToArray$204(r, a) {
+    if (r) {
+      if ("string" == typeof r) return _arrayLikeToArray$204(r, a);
+      var t = {}.toString.call(r).slice(8, -1);
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$204(r, a) : void 0;
+    }
+  }
+  function _arrayLikeToArray$204(r, a) {
+    (null == a || a > r.length) && (a = r.length);
+    for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
+    return n;
+  }
+  function _iterableToArrayLimit$86(r, l) {
+    var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+    if (null != t) {
+      var e,
+        n,
+        i,
+        u,
+        a = [],
+        f = !0,
+        o = !1;
+      try {
+        if (i = (t = t.call(r)).next, 0 === l) {
+          if (Object(t) !== t) return;
+          f = !1;
+        } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
+      } catch (r) {
+        o = !0, n = r;
+      } finally {
+        try {
+          if (!f && null != t.return && (u = t.return(), Object(u) !== u)) return;
+        } finally {
+          if (o) throw n;
+        }
+      }
+      return a;
+    }
+  }
+  function _arrayWithHoles$89(r) {
+    if (Array.isArray(r)) return r;
+  }
   function handleNewlineIndentList(cm) {
     if (handleCherryList(cm)) return true;
     return false;
@@ -36971,8 +37075,9 @@
     var cherryListRE = /^(\s*)([I一二三四五六七八九十]+)\.(\s+)/;
     var cherryListEmptyRE = /^(\s*)([I一二三四五六七八九十]+)\.(\s+)$/;
     if (cm.getOption("readOnly")) return false;
-    var ranges = cm.listSelections();
-    var doc = cm.state.doc;
+    var state = cm.state;
+    var doc = state.doc;
+    var ranges = state.selection.ranges;
     for (var i = 0; i < ranges.length; i++) {
       var range = ranges[i];
       var headPos = range.head;
@@ -36983,36 +37088,31 @@
       var cursorBeforeBullet = /^\s*$/.test(lineText.slice(0, ch));
       if (range.from !== range.to || cursorBeforeBullet || !match) return false;
     }
-    var changes = [];
-    var newSelections = [];
-    for (var _i = 0; _i < ranges.length; _i++) {
-      var _headPos = ranges[_i].head;
-      var _lineObj = doc.lineAt(_headPos);
-      var _lineText = _lineObj.text;
-      var _match = cherryListRE.exec(_lineText);
-      if (cherryListEmptyRE.test(_lineText)) {
-        changes.push({
-          from: _lineObj.from,
-          to: _headPos,
+    var transaction = state.changeByRange(function (range) {
+      var headPos = range.head;
+      var lineObj = doc.lineAt(headPos);
+      var lineText = lineObj.text;
+      if (cherryListEmptyRE.test(lineText)) return {
+        changes: {
+          from: lineObj.from,
+          to: headPos,
           insert: "\n"
-        });
-        newSelections.push(EditorSelection.cursor(_lineObj.from + 1));
-      } else {
-        var indent = _match[1];
-        var after = _match[3];
-        var insertText = "\n".concat(indent, "I.").concat(after);
-        changes.push({
-          from: _headPos,
-          to: _headPos,
+        },
+        range: EditorSelection.cursor(lineObj.from + 1)
+      };
+      var _cherryListRE$exec2 = _slicedToArray$86(cherryListRE.exec(lineText), 4),
+        indent = _cherryListRE$exec2[1],
+        after = _cherryListRE$exec2[3];
+      var insertText = "\n".concat(indent, "I.").concat(after);
+      return {
+        changes: {
+          from: headPos,
           insert: insertText
-        });
-        newSelections.push(EditorSelection.cursor(_headPos + insertText.length));
-      }
-    }
-    cm.dispatch({
-      changes: changes,
-      selection: EditorSelection.create(newSelections, ranges.length > 0 ? 0 : void 0)
+        },
+        range: EditorSelection.cursor(headPos + insertText.length)
+      };
     });
+    cm.dispatch(transaction);
     return true;
   }
   init_dist$9();
@@ -37058,7 +37158,7 @@
   function _arrayWithoutHoles$103(r) {
     if (Array.isArray(r)) return _arrayLikeToArray$203(r);
   }
-  function _createForOfIteratorHelper$118(r, e) {
+  function _createForOfIteratorHelper$119(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
       if (Array.isArray(r) || (t = _unsupportedIterableToArray$203(r)) || e && r && "number" == typeof r.length) {
@@ -37215,7 +37315,7 @@
   }
   function planNumbering(state, contexts, looseContinuation) {
     var groups = new Map();
-    var _iterator = _createForOfIteratorHelper$118(contexts),
+    var _iterator = _createForOfIteratorHelper$119(contexts),
       _step;
     try {
       for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -37261,13 +37361,13 @@
     if (!groups.size || !interacts && !looseContinuation) return null;
     var markers = new Map();
     var changes = [];
-    var _iterator2 = _createForOfIteratorHelper$118(groups.values()),
+    var _iterator2 = _createForOfIteratorHelper$119(groups.values()),
       _step2;
     try {
       for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
         var _requests2 = _step2.value;
         var byItem = new Map();
-        var _iterator3 = _createForOfIteratorHelper$118(_requests2),
+        var _iterator3 = _createForOfIteratorHelper$119(_requests2),
           _step3;
         try {
           for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -37296,7 +37396,7 @@
             insert: String(number + shift)
           });
           var localShift = 0;
-          var _iterator4 = _createForOfIteratorHelper$118((_byItem$get = byItem.get(item.from)) !== null && _byItem$get !== void 0 ? _byItem$get : []),
+          var _iterator4 = _createForOfIteratorHelper$119((_byItem$get = byItem.get(item.from)) !== null && _byItem$get !== void 0 ? _byItem$get : []),
             _step4;
           try {
             for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -44202,7 +44302,7 @@
       return vim;
     }
   }, 1);
-  function _createForOfIteratorHelper$117(r, e) {
+  function _createForOfIteratorHelper$118(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
       if (Array.isArray(r) || (t = _unsupportedIterableToArray$202(r)) || e && r && "number" == typeof r.length) {
@@ -45666,7 +45766,7 @@
         value: function readPos() {
           var state = this.view.state;
           var cursors = [];
-          var _iterator = _createForOfIteratorHelper$117(state.selection.ranges),
+          var _iterator = _createForOfIteratorHelper$118(state.selection.ranges),
             _step;
           try {
             for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -45695,7 +45795,7 @@
             var oldCursors = this.cursorLayer.children;
             if (oldCursors.length !== cursors.length) {
               this.cursorLayer.textContent = "";
-              var _iterator2 = _createForOfIteratorHelper$117(cursors),
+              var _iterator2 = _createForOfIteratorHelper$118(cursors),
                 _step2;
               try {
                 for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -45825,12 +45925,12 @@
           if (_update2.viewportChanged) ;
           if (this.cm.curOp && !this.cm.curOp.isVimOp) this.cm.onBeforeEndOperation();
           if (_update2.transactions) {
-            var _iterator3 = _createForOfIteratorHelper$117(_update2.transactions),
+            var _iterator3 = _createForOfIteratorHelper$118(_update2.transactions),
               _step3;
             try {
               for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
                 var tr = _step3.value;
-                var _iterator4 = _createForOfIteratorHelper$117(tr.effects),
+                var _iterator4 = _createForOfIteratorHelper$118(tr.effects),
                   _step4;
                 try {
                   for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
@@ -46049,7 +46149,7 @@
         return false;
       },
       update: function update(value, tr) {
-        var _iterator5 = _createForOfIteratorHelper$117(tr.effects),
+        var _iterator5 = _createForOfIteratorHelper$118(tr.effects),
           _step5;
         try {
           for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
@@ -46333,7 +46433,7 @@
       }) : e[r] = n : (o("next", 0), o("throw", 1), o("return", 2));
     }, _regeneratorDefine2$56(e, r, n, t);
   }
-  function _createForOfIteratorHelper$116(r, e) {
+  function _createForOfIteratorHelper$117(r, e) {
     var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (!t) {
       if (Array.isArray(r) || (t = _unsupportedIterableToArray$201(r)) || e && r && "number" == typeof r.length) {
@@ -46726,7 +46826,7 @@
           return;
         }
         var decorations = [];
-        var _iterator = _createForOfIteratorHelper$116(view.visibleRanges),
+        var _iterator = _createForOfIteratorHelper$117(view.visibleRanges),
           _step;
         try {
           for (_iterator.s(); !(_step = _iterator.n()).done;) {
@@ -47362,7 +47462,7 @@
       var updatedMarks = currentMarks.map(tr.changes);
       var toAdd = [];
       var removeMarkIds = new Set();
-      var _iterator2 = _createForOfIteratorHelper$116(tr.effects),
+      var _iterator2 = _createForOfIteratorHelper$117(tr.effects),
         _step2;
       try {
         for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
@@ -47595,6 +47695,7 @@
       _defineProperty$146(this, "onCursorActivity", function () {
         _this4.refreshWritingStatus();
       });
+      this.pasteHelper = createPasteHelper();
       this.options = {
         id: "code",
         name: "code",
@@ -47869,7 +47970,7 @@
               head: from + mdText.length
             }
           });
-          pasteHelper.showSwitchBtnAfterPasteHtml(this.$cherry, from, editorView, htmlText, mdText);
+          this.pasteHelper.showSwitchBtnAfterPasteHtml(this.$cherry, from, editorView, htmlText, mdText);
           if (event) event.preventDefault();
         }
         divObj = null;
@@ -47987,7 +48088,7 @@
             var selections = state.selection.ranges;
             var cursorRanges = [];
             var visitedLines = new Set();
-            var _iterator3 = _createForOfIteratorHelper$116(selections),
+            var _iterator3 = _createForOfIteratorHelper$117(selections),
               _step3;
             try {
               for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
@@ -48087,7 +48188,7 @@
           var adapter = _this8.editor;
           if (!adapter) return;
           if (update.docChanged) {
-            var _iterator4 = _createForOfIteratorHelper$116(update.transactions),
+            var _iterator4 = _createForOfIteratorHelper$117(update.transactions),
               _step4;
             try {
               var _loop2 = function _loop2() {
@@ -49553,6 +49654,7 @@
     }
     return ("string" === e ? String : Number)(t);
   }
+  var PARAGRAPH_HOOK = "Cherry$$PARAGRAPH_HOOK";
   var cacheCounter = 0;
   var ParagraphBase = function (_SyntaxBase) {
     function ParagraphBase() {
@@ -49568,8 +49670,7 @@
       _this.sign = "";
       if (needCache) {
         _this.cache = new LRUCache(2e3);
-        _this.cacheKey = "~~C".concat(cacheCounter);
-        cacheCounter += 1;
+        _this.cacheKey = ParagraphBase.allocateCacheKey();
       }
       _this.cacheData = {};
       _this.cacheDataMap = [];
@@ -49781,9 +49882,17 @@
       value: function resetCacheCounter() {
         cacheCounter = 0;
       }
+    }, {
+      key: "allocateCacheKey",
+      value: function allocateCacheKey() {
+        var key = "~~C".concat(cacheCounter);
+        cacheCounter += 1;
+        return key;
+      }
     }]);
   }(SyntaxBase);
   _defineProperty$143(ParagraphBase, "HOOK_TYPE", HOOKS_TYPE_LIST.PAR);
+  _defineProperty$143(ParagraphBase, PARAGRAPH_HOOK, true);
   _defineProperty$143(ParagraphBase, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!");
   _defineProperty$143(ParagraphBase, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
   function _classCallCheck$226(a, n) {
@@ -49980,7 +50089,7 @@
     return Object.prototype.isPrototypeOf.call(SyntaxBase, value);
   }
   function isProtoOfParagraphBase(value) {
-    return Object.prototype.isPrototypeOf.call(ParagraphBase, value);
+    return Object.prototype.isPrototypeOf.call(ParagraphBase, value) || typeof value === "function" && value["Cherry$$PARAGRAPH_HOOK"] === true && value.HOOK_TYPE === ParagraphBase.HOOK_TYPE;
   }
   function isCustomSyntaxConfig(value) {
     var syntaxClass = value === null || value === void 0 ? void 0 : value.syntaxClass;
@@ -50018,7 +50127,7 @@
           var HookClass;
           var customHookConfig = {};
           var hookClassOrConfig = customHooks[hookName];
-          if (isProtoOfSyntaxBase(hookClassOrConfig)) HookClass = hookClassOrConfig;else if (isCustomSyntaxConfig(hookClassOrConfig)) {
+          if (isHookValid(hookClassOrConfig)) HookClass = hookClassOrConfig;else if (isCustomSyntaxConfig(hookClassOrConfig)) {
             HookClass = hookClassOrConfig.syntaxClass;
             customHookConfig.force = Boolean(hookClassOrConfig.force);
             if (hookClassOrConfig.before) customHookConfig.before = hookClassOrConfig.before;else if (hookClassOrConfig.after) customHookConfig.after = hookClassOrConfig.after;
@@ -50058,7 +50167,7 @@
         if (!isHookValid(HookClass)) {
           if (typeof HookClass === "function") {
             instance = HookClass(editorConfig);
-            if (!instance || !isHookValid(instance.constructor)) return WARN_NOT_A_VALID_HOOK;
+            if (!instance || !isProtoOfSyntaxBase(instance.constructor)) return WARN_NOT_A_VALID_HOOK;
             hookName = instance.getName();
           } else return WARN_NOT_A_VALID_HOOK;
         } else {
@@ -50070,6 +50179,7 @@
             cherry: $cherry,
             needCache: false
           });
+          if (isProtoOfParagraphBase(HookClass) && !(instance instanceof ParagraphBase) && "cacheKey" in instance) instance.cacheKey = ParagraphBase.allocateCacheKey();
           instance.$externals = externals;
           instance.afterInit(function () {
             instance.setLocale(_this3.$locale);
@@ -59056,18 +59166,6 @@
   function _nonIterableRest$84() {
     throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _unsupportedIterableToArray$197(r, a) {
-    if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray$197(r, a);
-      var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$197(r, a) : void 0;
-    }
-  }
-  function _arrayLikeToArray$197(r, a) {
-    (null == a || a > r.length) && (a = r.length);
-    for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
-    return n;
-  }
   function _iterableToArrayLimit$82(r, l) {
     var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
     if (null != t) {
@@ -59097,6 +59195,66 @@
   }
   function _arrayWithHoles$84(r) {
     if (Array.isArray(r)) return r;
+  }
+  function _createForOfIteratorHelper$116(r, e) {
+    var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+    if (!t) {
+      if (Array.isArray(r) || (t = _unsupportedIterableToArray$197(r)) || e && r && "number" == typeof r.length) {
+        t && (r = t);
+        var _n = 0,
+          F = function F() {};
+        return {
+          s: F,
+          n: function n() {
+            return _n >= r.length ? {
+              done: !0
+            } : {
+              done: !1,
+              value: r[_n++]
+            };
+          },
+          e: function e(r) {
+            throw r;
+          },
+          f: F
+        };
+      }
+      throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+    }
+    var o,
+      a = !0,
+      u = !1;
+    return {
+      s: function s() {
+        t = t.call(r);
+      },
+      n: function n() {
+        var r = t.next();
+        return a = r.done, r;
+      },
+      e: function e(r) {
+        u = !0, o = r;
+      },
+      f: function f() {
+        try {
+          a || null == t.return || t.return();
+        } finally {
+          if (u) throw o;
+        }
+      }
+    };
+  }
+  function _unsupportedIterableToArray$197(r, a) {
+    if (r) {
+      if ("string" == typeof r) return _arrayLikeToArray$197(r, a);
+      var t = {}.toString.call(r).slice(8, -1);
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray$197(r, a) : void 0;
+    }
+  }
+  function _arrayLikeToArray$197(r, a) {
+    (null == a || a > r.length) && (a = r.length);
+    for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
+    return n;
   }
   function _classCallCheck$211(a, n) {
     if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function");
@@ -59233,13 +59391,20 @@
       key: "$generateId",
       value: function $generateId(headerText) {
         var toLowerCase = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : true;
-        var len = headerText.length;
         var id = "";
-        for (var i = 0; i < len; i++) {
-          var c = headerText.charAt(i);
-          if (alphabetic.test(c)) id += toLowerCase ? c.toLowerCase() : c;else if (numeric.test(c)) id += c;else if (toDashChars.test(c)) id += id.length < 1 || id.charAt(id.length - 1) !== "-" ? "-" : "";else if (c.charCodeAt(0) > 255) try {
-            id += encodeURIComponent(c);
-          } catch (_unused) {}
+        var _iterator = _createForOfIteratorHelper$116(headerText),
+          _step;
+        try {
+          for (_iterator.s(); !(_step = _iterator.n()).done;) {
+            var c = _step.value;
+            if (alphabetic.test(c)) id += toLowerCase ? c.toLowerCase() : c;else if (numeric.test(c)) id += c;else if (toDashChars.test(c)) id += id.length < 1 || id.charAt(id.length - 1) !== "-" ? "-" : "";else if (c.charCodeAt(0) > 255) try {
+              id += encodeURIComponent(c);
+            } catch (_unused) {}
+          }
+        } catch (err) {
+          _iterator.e(err);
+        } finally {
+          _iterator.f();
         }
         return id;
       }
@@ -61022,7 +61187,7 @@
           alertTitle: "",
           content: rawContent
         };
-        var match = rawContent.match(/^\s*\[!([A-Za-z]+)\][ \t]*\r?\n?/);
+        var match = rawContent.match(/^\s*\[!([A-Za-z]+)\][ \t]*(?:\r?\n|$)/);
         if (!match) return {
           alertType: null,
           alertTitle: "",
@@ -61613,7 +61778,8 @@
             try {
               html = this.katex.renderToString($content, {
                 throwOnError: false,
-                displayMode: true
+                displayMode: true,
+                strict: false
               });
             } catch (e) {
               html = renderMathFallback($content, true);
@@ -61854,7 +62020,8 @@
             var html;
             try {
               html = this.katex.renderToString($m1, {
-                throwOnError: false
+                throwOnError: false,
+                strict: false
               });
             } catch (e) {
               html = renderMathFallback($m1, false);
@@ -67297,6 +67464,14 @@
     }
     return ("string" === e ? String : Number)(t);
   }
+  var closingCounterparts = {
+    "【": "】",
+    "（": "）",
+    "《": "》",
+    "“": "”",
+    "‘": "’",
+    "`": "`"
+  };
   var Suggester = function (_SyntaxBase) {
     function Suggester(_ref) {
       var _this;
@@ -67657,6 +67832,7 @@
         this.keyword = keyword;
         this.searchCache = true;
         requestAnimationFrame(function () {
+          if (!_this7.enableRelate()) return;
           _this7.relocatePanelWithBoundaryCheck();
         });
       }
@@ -67801,6 +67977,10 @@
           origin = evt.origin;
         var changeValue = text.length === 1 ? text[0] : "";
         if (!this.enableRelate() && this.suggesterConfig[changeValue]) this.startRelate(codemirror, changeValue, from);
+        if (this.enableRelate() && changeValue && this.keyword !== changeValue && closingCounterparts[this.keyword] === changeValue) {
+          this.stopRelate();
+          return;
+        }
         if (this.enableRelate() && (changeValue || origin === "+delete")) {
           var _this$suggesterConfig;
           this.cursorTo = to;
@@ -68656,7 +68836,7 @@
     }, _typeof$309(o);
   }
   function getFrontMatterRegExp() {
-    return /^[ \t]*-{3}[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*-{3}[ \t]*(?:\r?\n|$)/;
+    return /^[ \t]*-{3}[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??[ \t]*-{3}[ \t]*(?:\r?\n|$)/;
   }
   function parseFrontMatterContent(content) {
     var trimmed = (content || "").trim();
@@ -68680,8 +68860,10 @@
     var keys = Object.keys(data || {});
     if (keys.length === 0) return "";
     if (keys.every(function (k) {
+      if (/[:\r\n]/.test(k)) return false;
       var v = data[k];
-      return v === null || ["string", "number", "boolean"].includes(_typeof$309(v));
+      if (typeof v === "string") return !/[\r\n]/.test(v);
+      return v === null || typeof v === "number" || typeof v === "boolean";
     })) return keys.map(function (k) {
       return "".concat(k, ": ").concat(data[k] === null ? "" : String(data[k]));
     }).join("\n");
@@ -79910,7 +80092,7 @@
       _options$format = options.format,
       format = _options$format === void 0 ? "png" : _options$format,
       _options$mimeType = options.mimeType,
-      mimeType = _options$mimeType === void 0 ? "image/png" : _options$mimeType;
+      mimeType = _options$mimeType === void 0 ? format === "jpg" ? "image/jpeg" : "image/png" : _options$mimeType;
     var svgString = getSvgString(svgElement);
     var canvas = document.createElement("canvas");
     var ctx = canvas.getContext("2d");
@@ -80326,8 +80508,9 @@
         }
       }).then(function (canvas) {
         fileDownload(canvas.toDataURL("image/png"), "".concat(fileName, ".png"));
-        thenFinish();
-      });
+      }).catch(function (error) {
+        console.error("Failed to export a screenshot:", error);
+      }).finally(thenFinish);
     });
   }
   function canvas2img(dom, fileName) {
@@ -80369,6 +80552,7 @@
     document.body.appendChild(aLink);
     aLink.click();
     document.body.removeChild(aLink);
+    URL.revokeObjectURL(aLink.href);
   }
   function exportHTMLFile(HTMLText, fileName) {
     var fullHTML = "<!DOCTYPE html>\n    <html lang=\"".concat(navigator.language || "en", "\">\n    <head>\n      <meta charset=\"UTF-8\">\n      <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n      <title>").concat(fileName, "</title>\n    </head>\n    <body>\n      ").concat(HTMLText, "\n    </body>\n    </html>");
@@ -83346,7 +83530,7 @@
         var bubbleWidth = bubble.offsetWidth;
         var bubbleTop = top - bubble.offsetHeight - 5;
         if (bubbleTop < 0) bubbleTop = top + height + 5;
-        var bubbleLeft = Math.min(Math.max(0, left + width / 2 - bubbleWidth / 2), maxLeft - bubbleWidth - 5);
+        var bubbleLeft = Math.max(0, Math.min(left + width / 2 - bubbleWidth / 2, maxLeft - bubbleWidth - 5));
         this.setStyle(bubble, "top", "".concat(bubbleTop, "px"));
         this.setStyle(bubble, "left", "".concat(bubbleLeft, "px"));
       }
@@ -83392,7 +83576,7 @@
           left: position.left - editorPosition.left,
           width: position.width,
           height: position.height,
-          maxLeft: editorPosition.width + editorPosition.left
+          maxLeft: editorPosition.width
         };
       }
     }, {
@@ -85416,6 +85600,7 @@
         this.$cherry.$event.on("editor.size.change", updateHandler);
         var originalRemove = imgSizeHandler.remove;
         imgSizeHandler.remove = function () {
+          imgSizeHandler.remove = originalRemove;
           _this6.$cherry.$event.off("editor.size.change", updateHandler);
           return originalRemove.call(imgSizeHandler);
         };
@@ -85723,6 +85908,7 @@
         this.$cherry.$event.on("editor.size.change", updateHandler);
         var originalRemove = imgSizeHandler.remove;
         imgSizeHandler.remove = function () {
+          imgSizeHandler.remove = originalRemove;
           _this7.$cherry.$event.off("editor.size.change", updateHandler);
           _this7.mermaidSession.disposeHandlers();
           return originalRemove.call(imgSizeHandler);
@@ -85930,6 +86116,7 @@
             if (_this.isLoaded(originSrc) || _this.isFailLoadedMax(originSrc)) {
               img.setAttribute("src", originSrc);
               img.removeAttribute("data-src");
+              return 0;
             }
             if (_this.isLoading(originSrc)) return 0;
             if (_this.loadingImgNum >= _this.options.maxNumPerTime) return {
@@ -87059,8 +87246,17 @@
       key: "changePreviewToMobile",
       value: function changePreviewToMobile() {
         var isMobile = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : true;
-        var previewerDom = this.getDomContainer();
-        if (isMobile) previewerDom.innerHTML = "<div class='cherry-mobile-previewer-content'>".concat(previewerDom.innerHTML, "</div>");else previewerDom.parentNode.innerHTML = previewerDom.innerHTML;
+        var previewerDom = this.getDom();
+        var mobileContainer = previewerDom.querySelector(":scope > .cherry-mobile-previewer-content");
+        if (isMobile && !mobileContainer) {
+          var wrapper = previewerDom.ownerDocument.createElement("div");
+          wrapper.className = "cherry-mobile-previewer-content";
+          while (previewerDom.firstChild) wrapper.appendChild(previewerDom.firstChild);
+          previewerDom.appendChild(wrapper);
+        } else if (!isMobile && mobileContainer) {
+          while (mobileContainer.firstChild) previewerDom.insertBefore(mobileContainer.firstChild, mobileContainer);
+          mobileContainer.remove();
+        }
         this.isMobilePreview = isMobile;
       }
     }, {
@@ -89147,7 +89343,12 @@
     }, {
       key: "getRecentColors",
       value: function getRecentColors() {
-        return JSON.parse(localStorage.getItem("cherry-recent-colors") || "[]");
+        try {
+          var colors = JSON.parse(localStorage.getItem("cherry-recent-colors") || "[]");
+          return Array.isArray(colors) ? colors : [];
+        } catch (_unused) {
+          return [];
+        }
       }
     }, {
       key: "saveRecentColor",
@@ -89155,7 +89356,9 @@
         this.recentColors = [color].concat(_toConsumableArray$93(this.recentColors.filter(function (c) {
           return c !== color;
         }))).slice(0, 6);
-        localStorage.setItem("cherry-recent-colors", JSON.stringify(this.recentColors));
+        try {
+          localStorage.setItem("cherry-recent-colors", JSON.stringify(this.recentColors));
+        } catch (_unused2) {}
         this.updateRecentColorsDisplay();
       }
     }]);
@@ -91448,7 +91651,7 @@
       key: "onClick",
       value: function onClick() {
         var cherryClass = this.editor.options.editorDom.parentElement.classList;
-        var cherryToolbarFullscreen = document.querySelector(".cherry-toolbar-fullscreen");
+        var cherryToolbarFullscreen = this.dom;
         while (cherryToolbarFullscreen && cherryToolbarFullscreen.firstChild) cherryToolbarFullscreen.removeChild(cherryToolbarFullscreen.firstChild);
         if (cherryClass.contains("fullscreen")) {
           var fullScreen = createElement("i", "ch-icon ch-icon-fullscreen");
@@ -96399,10 +96602,13 @@
     return _createClass$119(Theme, [{
       key: "getActiveSubMenuIndex",
       value: function getActiveSubMenuIndex(subMenuDomPanel) {
-        var _this$$cherry$wrapper;
-        var theme = ((_this$$cherry$wrapper = this.$cherry.wrapperDom.className.match(/theme__([^\s]+)/)) === null || _this$$cherry$wrapper === void 0 ? void 0 : _this$$cherry$wrapper[1]) || "";
+        var theme = Array.from(this.$cherry.wrapperDom.classList).find(function (name) {
+          return name.startsWith("theme__");
+        });
+        if (!theme) return -1;
+        var iconClass = "ch-icon-" + theme.slice(7);
         return Array.from(subMenuDomPanel.querySelectorAll(".cherry-dropdown-item")).findIndex(function (item) {
-          return item.querySelector(".ch-icon-".concat(theme));
+          return item.getElementsByClassName(iconClass).length > 0;
         });
       }
     }, {
@@ -96495,6 +96701,7 @@
       return t.__proto__ = e, t;
     }, _setPrototypeOf$70(t, e);
   }
+  var COUNT_STATE_KEY = "cherry-wordCountState";
   var wordCount = function (_MenuBase) {
     function wordCount($cherry) {
       var _this;
@@ -96503,7 +96710,11 @@
       _this.setName("wordCount", "wordCount");
       _this.noIcon = true;
       _this.countEvent = new Event("count");
-      _this.countState = Number(localStorage.getItem("cherry-wordCountState")) || 0;
+      _this.countState = 0;
+      try {
+        var stored = Number(localStorage.getItem(COUNT_STATE_KEY));
+        if (Number.isInteger(stored) && stored >= 0 && stored <= 3) _this.countState = stored;
+      } catch (_unused) {}
       return _this;
     }
     _inherits$63(wordCount, _MenuBase);
@@ -96564,7 +96775,9 @@
         arguments.length > 1 && arguments[1] !== void 0 && arguments[1];
         this.countState += 1;
         if (this.countState > 3) this.countState = 0;
-        localStorage.setItem("cherry-wordCountState", String(this.countState));
+        try {
+          localStorage.setItem(COUNT_STATE_KEY, String(this.countState));
+        } catch (_unused2) {}
         this.btnDom.dispatchEvent(this.countEvent);
         return selection;
       }
@@ -97297,7 +97510,8 @@
             return $selection.replace(this.panelRule, function (match, preLines, name, content) {
               var $name = name.trim();
               var $title = /\s/.test($name) ? $name.replace(/[^\s]+\s/, "") : "";
-              return "".concat($title, "\n").concat(content);
+              var prefix = match.slice(0, match.indexOf(":::"));
+              return "".concat(prefix).concat($title, "\n").concat(content);
             });
           }
           this.registerAfterClickCb(function () {
@@ -97307,7 +97521,8 @@
           return $selection.replace(this.panelRule, function (match, preLines, name, content) {
             var $name = name.trim();
             var $title = /\s/.test($name) ? $name.replace(/[^\s]+\s/, "") : "";
-            return "::: ".concat(shortKey, " ").concat($title, "\n").concat(content.replace(/\n+$/, ""), "\n:::");
+            var prefix = match.slice(0, match.indexOf(":::"));
+            return "".concat(prefix, "::: ").concat(shortKey, " ").concat($title, "\n").concat(content.replace(/\n+$/, ""), "\n:::");
           });
         }
         this.registerAfterClickCb(function () {
@@ -98049,6 +98264,9 @@
         resolve(canvas.toDataURL(outputFormat || "image/png"));
         canvas = null;
       };
+      img.onerror = function () {
+        return resolve(url);
+      };
       img.src = url;
     });
   }
@@ -98581,11 +98799,7 @@
     return _createClass$107(ChangeLocale, [{
       key: "onClick",
       value: function onClick(selection, shortKey) {
-        if (!this.$cherry.locales[shortKey]) return;
-        this.$cherry.$event.emit("afterChangeLocale", shortKey);
-        this.$cherry.options.locale = shortKey;
-        this.$cherry.locale = this.$cherry.locales[shortKey];
-        this.$cherry.resetToolbar("toolbar", this.$cherry.options.toolbars.toolbar || []);
+        this.$cherry.setLocale(shortKey);
       }
     }]);
   }(MenuBase);
@@ -99304,15 +99518,10 @@
         return (_this$replaceInput$va = (_this$replaceInput7 = this.replaceInput) === null || _this$replaceInput7 === void 0 ? void 0 : _this$replaceInput7.value) !== null && _this$replaceInput$va !== void 0 ? _this$replaceInput$va : "";
       }
     }, {
-      key: "hasReplacementText",
-      value: function hasReplacementText() {
-        return this.getReplacementText().trim().length > 0;
-      }
-    }, {
       key: "canPerformReplace",
       value: function canPerformReplace() {
         if (!this.enableReplace || this.isReadOnly()) return false;
-        return this.state.matches.length > 0 && Boolean(this.state.query) && this.hasReplacementText();
+        return this.state.matches.length > 0 && Boolean(this.state.query);
       }
     }, {
       key: "refocusPanelInput",
@@ -99362,14 +99571,7 @@
       key: "replaceAll",
       value: function replaceAll() {
         if (!this.editorAdapter || !this.canPerformReplace()) return;
-        var matches = this.state.matches;
-        var replacement = this.getReplacementText();
-        for (var i = matches.length - 1; i >= 0; i -= 1) {
-          var _matches$i = matches[i],
-            from = _matches$i.from,
-            to = _matches$i.to;
-          this.editorAdapter.replaceRange(replacement, from, to);
-        }
+        this.editorAdapter.replaceRanges(this.getReplacementText(), this.state.matches);
         this.cancelScheduledSearch();
         this.syncMatches(true, true, false);
         this.refocusPanelInput();
@@ -99596,6 +99798,23 @@
       },
       replaceRange: function replaceRange(text, from, to) {
         editor === null || editor === void 0 || editor.replaceRange(text, from, to);
+      },
+      replaceRanges: function replaceRanges(insert, ranges) {
+        var view = editor === null || editor === void 0 ? void 0 : editor.view;
+        if (!view) return;
+        var length = view.state.doc.length;
+        var changes = ranges.map(function (_ref2) {
+          var from = _ref2.from,
+            to = _ref2.to;
+          return {
+            from: Math.min(from, length),
+            to: Math.min(to, length),
+            insert: insert
+          };
+        });
+        view.dispatch({
+          changes: changes
+        });
       },
       setSearchQuery: function setSearchQuery(pattern, caseSensitive, asRegex) {
         editor === null || editor === void 0 || editor.setSearchQuery(pattern, caseSensitive, asRegex);
@@ -103892,8 +104111,14 @@
       }
     }, {
       key: "makeHtml",
-      value: function makeHtml(html, sentenceMakeFunc) {
+      value: function makeHtml(html) {
         var _this2 = this;
+        var sentenceMakeFunc = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : function (md) {
+          return {
+            sign: "",
+            html: md
+          };
+        };
         return html.replace(/(^|\n)\s*?((?:\|\|[^\n]+(?:$|\n))+)/g, function (match, prev, content) {
           var sign = _this2.$engine.md5(content);
           var lineCount = content.match(/\n/g).length;
@@ -104066,8 +104291,14 @@
     _inherits$42(TapdHtmlTagPlugin, _ParagraphBase);
     return _createClass$91(TapdHtmlTagPlugin, [{
       key: "makeHtml",
-      value: function makeHtml(html, sentenceMakeFunc) {
+      value: function makeHtml(html) {
         var _this = this;
+        var sentenceMakeFunc = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : function (md) {
+          return {
+            sign: "",
+            html: md
+          };
+        };
         return html.replace(this.RULE.reg, function (whole) {
           var lines = whole.split(/[\r\n]/).length;
           var $whole = whole.replace("[html]", "").replace("[/html]", "").replace(/[\r\n]/g, "").replace(/&#60;/g, "<").replace(/&#62;/g, ">").replace("style=\"LAYOUT-GRID", "style=\"");
@@ -105729,6 +105960,7 @@
       var _this;
       _classCallCheck$87(this, Cherry);
       _this = _callSuper$38(this, Cherry);
+      _defineProperty$62(_this, "formattedEventHandlers", new WeakMap());
       _defineProperty$62(_this, "handleFloatPreviewerMouseDown", function (evt) {
         if (evt.target !== _this.floatPreviewerHeaderDom) return;
         evt.preventDefault();
@@ -105895,9 +106127,16 @@
       key: "on",
       value: function on(eventName, callback) {
         if (this.$event.Events[eventName]) {
-          if (/^(afterInit|afterChange)$/.test(eventName)) return this.$event.on(eventName, function (msg) {
-            callback(msg.markdownText, msg.html);
-          });
+          if (/^(afterInit|afterChange)$/.test(eventName)) {
+            var handler = this.formattedEventHandlers.get(callback);
+            if (!handler) {
+              handler = function handler(msg) {
+                return callback(msg.markdownText, msg.html);
+              };
+              this.formattedEventHandlers.set(callback, handler);
+            }
+            return this.$event.on(eventName, handler);
+          }
           return this.$event.on(eventName, callback);
         }
         switch (eventName) {
@@ -105911,7 +106150,11 @@
     }, {
       key: "off",
       value: function off(eventName, callback) {
-        if (this.$event.Events[eventName]) return this.$event.off(eventName, callback);
+        if (this.$event.Events[eventName]) {
+          var _this$formattedEventH;
+          var handler = /^(afterInit|afterChange)$/.test(eventName) ? (_this$formattedEventH = this.formattedEventHandlers.get(callback)) !== null && _this$formattedEventH !== void 0 ? _this$formattedEventH : callback : callback;
+          return this.$event.off(eventName, handler);
+        }
         this.options.callback[eventName] = function () {};
       }
     }, {
@@ -105997,8 +106240,8 @@
     }, {
       key: "getValue",
       value: function getValue() {
-        var _this$editor;
-        return this.lastMarkdownText || ((_this$editor = this.editor) === null || _this$editor === void 0 || (_this$editor = _this$editor.editor) === null || _this$editor === void 0 || (_this$editor = _this$editor.view) === null || _this$editor === void 0 || (_this$editor = _this$editor.state) === null || _this$editor === void 0 || (_this$editor = _this$editor.doc) === null || _this$editor === void 0 ? void 0 : _this$editor.toString()) || "";
+        var _this$editor$editor$v, _this$editor;
+        return (_this$editor$editor$v = (_this$editor = this.editor) === null || _this$editor === void 0 || (_this$editor = _this$editor.editor) === null || _this$editor === void 0 || (_this$editor = _this$editor.view) === null || _this$editor === void 0 || (_this$editor = _this$editor.state) === null || _this$editor === void 0 || (_this$editor = _this$editor.doc) === null || _this$editor === void 0 ? void 0 : _this$editor.toString()) !== null && _this$editor$editor$v !== void 0 ? _this$editor$editor$v : this.lastMarkdownText;
       }
     }, {
       key: "getMarkdown",
@@ -106031,7 +106274,7 @@
           headerList.push({
             level: +level,
             id: id,
-            text: text.replace(/<a .+?<\/a>/, ""),
+            text: text.replace(/^<a class="anchor" href="#[^"]*"><\/a>/, ""),
             isInBlockquote: isInBlockquote
           });
           return match;
@@ -106053,18 +106296,19 @@
         var editorView = this.editor.editor;
         var insertPos;
         if (anchor) insertPos = editorView.state.doc.line(anchor[0] + 1).from + anchor[1];else insertPos = editorView.state.selection.main.head;
+        var inserted = editorView.state.toText(content);
         var transaction = {
           changes: {
             from: insertPos,
             to: insertPos,
-            insert: content
+            insert: inserted
           }
         };
         if (isSelect) transaction.selection = {
           anchor: insertPos,
-          head: insertPos + content.length
+          head: insertPos + inserted.length
         };else transaction.selection = {
-          anchor: insertPos + content.length
+          anchor: insertPos + inserted.length
         };
         editorView.dispatch(transaction);
         if (focus) editorView.view.focus();
@@ -106498,13 +106742,14 @@
     }, {
       key: "getFirstLineText",
       value: function getFirstLineText() {
+        var _innerText$match$, _innerText$match;
         var defaultText = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : "";
         var innerText = "";
         if (this.status.previewer === "show") innerText = this.previewer.getDomContainer().innerText;else {
           var html = this.previewer.options.previewerCache.html;
           if (html) innerText = html.replace(/<\/[^>]+>/g, "\n").replace(/<[^>]+>/g, "");else innerText = this.getValue().replace(/[#*|$>`]/g, "");
         }
-        return /^\s*([^\s][^\n]*)\n/.test(innerText) ? innerText.match(/^\s*([^\s][^\n]*)\n/)[1] : defaultText;
+        return (_innerText$match$ = (_innerText$match = innerText.match(/^\s*([^\s][^\r\n]*)/)) === null || _innerText$match === void 0 ? void 0 : _innerText$match[1]) !== null && _innerText$match$ !== void 0 ? _innerText$match$ : defaultText;
       }
     }, {
       key: "setTheme",

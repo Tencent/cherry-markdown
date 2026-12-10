@@ -431,12 +431,16 @@ var m = class {
 	get size() {
 		return this.cache.size;
 	}
-}, h = 0, g = class e extends o {
+}, h = "Cherry$$PARAGRAPH_HOOK", g = 0, _ = class e extends o {
 	static resetCacheCounter() {
-		h = 0;
+		g = 0;
 	}
-	constructor({ needCache: e, defaultCache: t = {} } = { needCache: !1 }) {
-		super({}), this.needCache = !!e, this.sign = "", e && (this.cache = new m(2e3), this.cacheKey = `~~C${h}`, h += 1), this.cacheData = {}, this.cacheDataMap = [];
+	static allocateCacheKey() {
+		let e = `~~C${g}`;
+		return g += 1, e;
+	}
+	constructor({ needCache: t, defaultCache: n = {} } = { needCache: !1 }) {
+		super({}), this.needCache = !!t, this.sign = "", t && (this.cache = new m(2e3), this.cacheKey = e.allocateCacheKey()), this.cacheData = {}, this.cacheDataMap = [];
 	}
 	cacheAndGetData(e, t, n, r, i = !1) {
 		return this.cacheData[e] ? i && (this.cacheData[e] = t(e)) : (this.cacheDataMap.length > n && this.cacheDataMap.splice(r).forEach((e) => {
@@ -545,9 +549,9 @@ var m = class {
 		return !1;
 	}
 };
-r(g, "HOOK_TYPE", a.PAR), r(g, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!"), r(g, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
+r(_, "HOOK_TYPE", a.PAR), r(_, h, !0), r(_, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!"), r(_, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
 // src/addons/advance/cherry-tapd-table-plugin.js
-var _ = class extends g {
+var v = class extends _ {
 	constructor() {
 		super({ needCache: !0 }), this.cacheMap = {}, this.sentenceMakeFunc = null;
 	}
@@ -626,7 +630,10 @@ var _ = class extends g {
 		};
 		return t && n ? r.align = "align=\"center\"" : n ? r.align = "align=\"right\"" : t && (r.align = "align=\"left\""), r.content = e.replace(/^\s*~T/, "").replace(/~T\s*$/, "").trim(), r;
 	}
-	makeHtml(e, t) {
+	makeHtml(e, t = (e) => ({
+		sign: "",
+		html: e
+	})) {
 		return e.replace(/(^|\n)\s*?((?:\|\|[^\n]+(?:$|\n))+)/g, (e, n, r) => {
 			let i = this.$engine.md5(r), a = r.match(/\n/g).length, o = /^\|\|\|/.test(r), s = /\|{2,3}\s*~T/.test(r) || /~T\s*\|\|/.test(r), c = r.split(/\n/), l = "", u = [], d = [];
 			if (s && c[0]) {
@@ -661,5 +668,5 @@ var _ = class extends g {
 		};
 	}
 };
-r(_, "HOOK_NAME", "tapdTable");
-export { _ as default };
+r(v, "HOOK_NAME", "tapdTable");
+export { v as default };

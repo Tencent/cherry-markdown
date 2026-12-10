@@ -1,4 +1,5 @@
-export default pasteHelper;
+/** @returns {typeof pasteHelper} */
+export default function createPasteHelper(): typeof pasteHelper;
 declare namespace pasteHelper {
     /**
      * 核心方法，粘贴后展示切换按钮
@@ -56,3 +57,4 @@ declare namespace pasteHelper {
         top: number;
     };
 }
+export {};

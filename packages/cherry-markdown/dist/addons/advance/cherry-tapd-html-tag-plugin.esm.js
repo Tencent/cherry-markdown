@@ -431,12 +431,16 @@ var m = class {
 	get size() {
 		return this.cache.size;
 	}
-}, h = 0, g = class e extends o {
+}, h = "Cherry$$PARAGRAPH_HOOK", g = 0, _ = class e extends o {
 	static resetCacheCounter() {
-		h = 0;
+		g = 0;
 	}
-	constructor({ needCache: e, defaultCache: t = {} } = { needCache: !1 }) {
-		super({}), this.needCache = !!e, this.sign = "", e && (this.cache = new m(2e3), this.cacheKey = `~~C${h}`, h += 1), this.cacheData = {}, this.cacheDataMap = [];
+	static allocateCacheKey() {
+		let e = `~~C${g}`;
+		return g += 1, e;
+	}
+	constructor({ needCache: t, defaultCache: n = {} } = { needCache: !1 }) {
+		super({}), this.needCache = !!t, this.sign = "", t && (this.cache = new m(2e3), this.cacheKey = e.allocateCacheKey()), this.cacheData = {}, this.cacheDataMap = [];
 	}
 	cacheAndGetData(e, t, n, r, i = !1) {
 		return this.cacheData[e] ? i && (this.cacheData[e] = t(e)) : (this.cacheDataMap.length > n && this.cacheDataMap.splice(r).forEach((e) => {
@@ -545,13 +549,16 @@ var m = class {
 		return !1;
 	}
 };
-r(g, "HOOK_TYPE", a.PAR), r(g, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!"), r(g, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
+r(_, "HOOK_TYPE", a.PAR), r(_, h, !0), r(_, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!"), r(_, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
 // src/addons/advance/cherry-tapd-html-tag-plugin.js
-var _ = class extends g {
+var v = class extends _ {
 	constructor() {
 		super({ needCache: !0 });
 	}
-	makeHtml(e, t) {
+	makeHtml(e, t = (e) => ({
+		sign: "",
+		html: e
+	})) {
 		return e.replace(this.RULE.reg, (e) => {
 			let n = e.split(/[\r\n]/).length, r = e.replace("[html]", "").replace("[/html]", "").replace(/[\r\n]/g, "").replace(/&#60;/g, "<").replace(/&#62;/g, ">").replace("style=\"LAYOUT-GRID", "style=\"");
 			return r = this._trimScripTag(r), `<div data-lines="${n}" data-sign="${t(r).sign}">${r}</div>`;
@@ -569,5 +576,5 @@ var _ = class extends g {
 		return e.replace(/(<(?:script|script\s[^>]*)>)([\s\S]*?)(<\/script>)/gi, "").replace(/(<iframe [^>]*>)|(<\/iframe>)/gi, "");
 	}
 };
-r(_, "HOOK_NAME", "tapdHtmlTag");
-export { _ as default };
+r(v, "HOOK_NAME", "tapdHtmlTag");
+export { v as default };

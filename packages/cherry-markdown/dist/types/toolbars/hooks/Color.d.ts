@@ -67,7 +67,7 @@ declare class BubbleColor {
     currentBrightness: number;
     isDragging: string;
     cachedElements: Map<any, any>;
-    recentColors: any;
+    recentColors: any[];
     init(): void;
     dom: HTMLDivElement;
     /**
@@ -191,7 +191,7 @@ declare class BubbleColor {
     /**
      * 获取最近使用的颜色
      */
-    getRecentColors(): any;
+    getRecentColors(): any[];
     /**
      * 保存最近使用的颜色
      */

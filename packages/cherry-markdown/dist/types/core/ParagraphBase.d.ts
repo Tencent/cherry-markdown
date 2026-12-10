@@ -1,3 +1,4 @@
+export const PARAGRAPH_HOOK: "Cherry$$PARAGRAPH_HOOK";
 export default class ParagraphBase extends SyntaxBase {
     static IN_PARAGRAPH_CACHE_KEY_PREFIX: string;
     static IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX: string;
@@ -7,6 +8,8 @@ export default class ParagraphBase extends SyntaxBase {
      * 保证跨实例渲染输出（data-sign 等）一致。
      */
     static resetCacheCounter(): void;
+    static allocateCacheKey(): string;
+    static Cherry$$PARAGRAPH_HOOK: boolean;
     constructor({ needCache, defaultCache }?: {
         needCache: boolean;
         defaultCache?: {};

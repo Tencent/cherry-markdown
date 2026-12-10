@@ -74,7 +74,11 @@ export default class TapdTablePlugin extends ParagraphBase {
         style: string;
         content: string;
     };
-    makeHtml(html: any, sentenceMakeFunc: any): any;
+    /** @param {string} html */
+    makeHtml(html: string, sentenceMakeFunc?: (md: any) => {
+        sign: string;
+        html: any;
+    }): string;
     rule(): {
         begin: string;
         end: string;

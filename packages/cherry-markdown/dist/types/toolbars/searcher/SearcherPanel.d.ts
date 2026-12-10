@@ -179,11 +179,6 @@ export default class SearcherPanel {
      */
     getReplacementText(): string;
     /**
-     * 「替换为」输入框是否有有效内容
-     * @returns {boolean}
-     */
-    hasReplacementText(): boolean;
-    /**
      * 是否满足执行替换的前置条件
      * @returns {boolean}
      */
@@ -203,7 +198,7 @@ export default class SearcherPanel {
      */
     selectAllMatches(): void;
     /**
-     * 批量替换所有匹配项（从后向前替换，避免区间偏移）
+     * 在一次编辑事务中替换所有匹配项
      */
     replaceAll(): void;
     /**
