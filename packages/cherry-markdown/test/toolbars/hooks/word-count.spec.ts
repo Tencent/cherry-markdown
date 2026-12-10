@@ -1,13 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import Editor from '../../../src/Editor';
 import WordCount from '../../../src/toolbars/hooks/WordCount';
 import { createMenuContext } from '../../helpers/menu';
 
 const storageKey = 'cherry-wordCountState';
 
-function mountWordCount() {
+function mountWordCount(markdown?: string) {
   vi.useFakeTimers();
   const context = createMenuContext();
-  Object.assign(context.editor, { wordCount: () => ({ characters: 4, words: 1, lines: 1 }) });
+  Object.assign(context.editor, {
+    wordCount: (type: number) =>
+      markdown === undefined
+        ? { characters: 4, words: 1, lines: 1 }
+        : Editor.prototype.wordCount.call({ $cherry: { getMarkdown: () => markdown } }, type),
+  });
   const counter = new WordCount(context.cherry as never);
   const button = document.createElement('button');
   counter.afterInit(button);
@@ -46,5 +52,17 @@ describe('word count preferences', () => {
     expect(button.textContent).toContain('wordCountC 4');
     counter.onClick('unchanged');
     expect(localStorage.getItem(storageKey)).toBe('2');
+  });
+});
+
+describe('word count lines', () => {
+  it.each([
+    ['first\n\n  \nlast\n', 5],
+    ['first\r\n\r\nlast', 3],
+    ['', 1],
+  ])('shows the actual number of lines in %j', (markdown, lines) => {
+    localStorage.setItem(storageKey, '1');
+    const { button } = mountWordCount(markdown);
+    expect(button.textContent).toContain(`wordCountL ${lines}`);
   });
 });
