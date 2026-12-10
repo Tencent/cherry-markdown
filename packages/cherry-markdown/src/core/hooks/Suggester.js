@@ -22,6 +22,19 @@
 import escapeRegExp from '@/utils/toolkit/escapeRegExp';
 import SyntaxBase from '@/core/SyntaxBase';
 import { allSuggestList, suggesterKeywords } from '@/core/hooks/SuggestList';
+
+/**
+ * 唤醒符的闭合对应字符：唤醒符本身就是成对的中文标点（见 SuggestList 的 suggesterKeywords），
+ * 输入闭合的那一半说明这一段已经写完，不应再继续弹出联想列表（issue #1551）。
+ */
+const closingCounterparts = {
+  '【': '】',
+  '（': '）',
+  '《': '》',
+  '“': '”',
+  '‘': '’',
+  '`': '`',
+};
 import { isLookbehindSupported } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import { isBrowser } from '@/utils/env';
@@ -510,6 +523,11 @@ class SuggesterPanel {
 
     // 在下一帧进行首次定位和边界判定
     requestAnimationFrame(() => {
+      // 首次显示排在下一帧：如果在这一帧之前联想已经停止，那一帧就不能再显示面板，
+      // 否则会凭空留下一个空的联想框（#1982 反馈）
+      if (!this.enableRelate()) {
+        return;
+      }
       this.relocatePanelWithBoundaryCheck();
     });
   }
@@ -720,6 +738,18 @@ class SuggesterPanel {
     // 首次输入命中关键词的时候开启联想
     if (!this.enableRelate() && this.suggesterConfig[changeValue]) {
       this.startRelate(codemirror, changeValue, from);
+    }
+    // 本次键入的是开启本次联想的唤醒符的闭合对应字符：标签已经闭合，停止联想（#1551）
+    // 自闭合的唤醒符（如反引号）除外：它的开启与闭合是同一个字符，
+    // 输入它是在开启/续写代码片段联想，不能当成闭合符
+    if (
+      this.enableRelate()
+      && changeValue
+      && this.keyword !== changeValue
+      && closingCounterparts[this.keyword] === changeValue
+    ) {
+      this.stopRelate();
+      return;
     }
     if (this.enableRelate() && (changeValue || origin === '+delete')) {
       this.cursorTo = to;

@@ -694,14 +694,6 @@ export default class SearcherPanel {
   }
 
   /**
-   * 「替换为」输入框是否有有效内容
-   * @returns {boolean}
-   */
-  hasReplacementText() {
-    return this.getReplacementText().trim().length > 0;
-  }
-
-  /**
    * 是否满足执行替换的前置条件
    * @returns {boolean}
    */
@@ -710,7 +702,7 @@ export default class SearcherPanel {
       return false;
     }
 
-    return this.state.matches.length > 0 && Boolean(this.state.query) && this.hasReplacementText();
+    return this.state.matches.length > 0 && Boolean(this.state.query);
   }
 
   /**
@@ -777,20 +769,14 @@ export default class SearcherPanel {
   }
 
   /**
-   * 批量替换所有匹配项（从后向前替换，避免区间偏移）
+   * 在一次编辑事务中替换所有匹配项
    */
   replaceAll() {
     if (!this.editorAdapter || !this.canPerformReplace()) {
       return;
     }
 
-    const { matches } = this.state;
-
-    const replacement = this.getReplacementText();
-    for (let i = matches.length - 1; i >= 0; i -= 1) {
-      const { from, to } = matches[i];
-      this.editorAdapter.replaceRange(replacement, from, to);
-    }
+    this.editorAdapter.replaceRanges(this.getReplacementText(), this.state.matches);
 
     this.cancelScheduledSearch();
     this.syncMatches(true, true, false);

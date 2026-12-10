@@ -1,7 +1,7 @@
 # =============================================================================
 # Reusable Workflow: Playground 构建
 #
-# 构建 cherry-markdown playground 预览产物
+# 构建 Cherry Markdown 和 Milkdown 的 Playground 预览产物
 # 产物: playground/ 目录 + pr-id.txt
 # =============================================================================
 
@@ -43,6 +43,12 @@ jobs:
           cp examples/*.html playground
           [ -d examples/config_helper ] && cp -r examples/config_helper playground
           find playground -type f -name "*.html" -exec sed -i 's|\.\./packages|./packages|g' {} +
+
+      - name: Build Milkdown demo
+        run: |
+          vp run -F @cherry-markdown/milkdown build:demo:prepared
+          test -f packages/milkdown/preview/index.html
+          mv packages/milkdown/preview playground/milkdown
 
       - uses: actions/upload-artifact@v4
         with:
