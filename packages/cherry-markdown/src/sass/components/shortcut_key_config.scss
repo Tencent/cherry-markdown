@@ -1,4 +1,4 @@
-@use '../../theme-compat/colors' as compat;
+@use '../../theme/colors' as theme;
 
 .cherry {
   --shortcut-key-config-panel-bg: var(--dropdown-bg);
@@ -24,7 +24,7 @@
 
     @mixin hover-color {
       &:hover {
-        color: #{compat.color('color-brand-primary')};
+        color: #{theme.color('cherry-brand-color')};
       }
     }
 
@@ -64,8 +64,8 @@
           }
 
           &.active {
-            color: #{compat.color('color-brand-primary')};
-            background-color: #{compat.color('color-bg-active')};
+            color: #{theme.color('cherry-brand-color')};
+            background-color: #{theme.color('cherry-brand-color-light')};
           }
         }
       }
@@ -106,10 +106,10 @@
             background-color: var(--dropdown-item-hover-bg);
 
             .shortcut-key-config-panel-kbd {
-              border: 1px dashed #{compat.color('color-brand-primary')};
+              border: 1px dashed #{theme.color('cherry-brand-color')};
               border-radius: var(--shortcut-panel-border-radius);
               padding: 2px 4px;
-              background: #{compat.color('color-bg-active')};
+              background: #{theme.color('cherry-brand-color-light')};
               transform: translateX(0) !important;
             }
 

@@ -1,4 +1,4 @@
-@use '../theme-compat/colors' as compat;
+@use '../theme/colors' as theme;
 
 .cherry-insert-formula-wrappler {
   // 覆盖默认.cherry-dropdown样式
@@ -20,7 +20,7 @@
     width: 120px;
     flex-shrink: 0;
     padding: 8px;
-    border-right: 1px solid #{compat.color('color-border-default')};
+    border-right: 1px solid #{theme.color('cherry-border-color')};
     position: relative;
 
     .cherry-formula-main-tabs {
@@ -30,7 +30,7 @@
         cursor: pointer;
         font-size: 14px;
         font-weight: 500;
-        color: #{compat.color('color-text-primary')};
+        color: #{theme.color('cherry-text-color-primary')};
         user-select: none;
         transition: background-color 0.2s ease, color 0.2s ease;
 
@@ -60,7 +60,7 @@
       white-space: nowrap;
 
       a {
-        color: #{compat.color('color-brand-primary')};
+        color: #{theme.color('cherry-brand-color')};
         text-decoration: none;
 
         &:hover {
@@ -101,7 +101,7 @@
         border-radius: 16px;
         cursor: pointer;
         font-size: 13px;
-        color: #{compat.color('color-text-primary')};
+        color: #{theme.color('cherry-text-color-primary')};
         user-select: none;
         transition: background-color 0.2s ease, color 0.2s ease;
 
@@ -141,10 +141,10 @@
   .cherry-formula-grid-group-title {
     font-size: 14px;
     font-weight: 600;
-    color: #{compat.color('color-text-primary')};
+    color: #{theme.color('cherry-text-color-primary')};
     margin-bottom: 12px;
     padding-bottom: 8px;
-    border-bottom: 1px solid #{compat.color('color-border-default')};
+    border-bottom: 1px solid #{theme.color('cherry-border-color')};
   }
 
   .cherry-formula-grid-items {
@@ -161,7 +161,7 @@
     border-radius: 8px;
     cursor: pointer;
     transition: background-color 0.2s ease, border-color 0.2s ease;
-    background-color: #{compat.color('color-bg-canvas')};
+    background-color: #{theme.color('cherry-editor-bg')};
 
     &:hover {
       background-color: var(--dropdown-item-hover-bg);

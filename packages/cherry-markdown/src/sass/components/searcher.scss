@@ -1,4 +1,4 @@
-@use '../../theme-compat/colors' as compat;
+@use '../../theme/colors' as theme;
 
 /**
  * Searcher 插件样式
@@ -24,8 +24,8 @@
   // 选中（大小写 / 全字匹配开启）
   &.is-active {
     background-color: rgba(51, 112, 255, 0.15);
-    border-color: #{compat.color('color-brand-primary')};
-    color: #{compat.color('color-brand-primary')};
+    border-color: #{theme.color('cherry-brand-color')};
+    color: #{theme.color('cherry-brand-color')};
   }
 
   // 不可操作（无匹配、未输入关键词、替换内容为空等）
@@ -122,7 +122,7 @@
     transition: border-color 0.15s ease;
 
     &:focus-within {
-      border-color: #{compat.color('color-brand-primary')};
+      border-color: #{theme.color('cherry-brand-color')};
     }
   }
 
@@ -135,7 +135,7 @@
     transition: border-color 0.15s ease;
 
     &:focus-within {
-      border-color: #{compat.color('color-brand-primary')};
+      border-color: #{theme.color('cherry-brand-color')};
     }
   }
 

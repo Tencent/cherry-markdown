@@ -1,13 +1,13 @@
 export const aliases = {
-  '--color-brand-primary': '--primary-color',
-  '--color-bg-active': '--secondary-color',
-  '--color-text-primary': '--base-font-color',
-  '--color-bg-canvas': '--base-editor-bg',
-  '--color-bg-surface': '--base-previewer-bg',
-  '--color-border-default': '--base-border-color',
-  '--color-text-secondary': '--base-sub-font-color',
-  '--color-text-link': '--md-link-color',
-  '--color-brand-primary-hover': '--md-link-hover-color',
+  '--cherry-brand-color': '--primary-color',
+  '--cherry-brand-color-light': '--secondary-color',
+  '--cherry-text-color-primary': '--base-font-color',
+  '--cherry-editor-bg': '--base-editor-bg',
+  '--cherry-previewer-bg': '--base-previewer-bg',
+  '--cherry-border-color': '--base-border-color',
+  '--cherry-text-color-secondary': '--base-sub-font-color',
+  '--cherry-text-color-link': '--md-link-color',
+  '--cherry-text-color-link-hover': '--md-link-hover-color',
 };
 
 /** @param {keyof typeof aliases} role */

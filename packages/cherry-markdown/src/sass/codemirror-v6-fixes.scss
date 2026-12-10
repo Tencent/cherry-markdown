@@ -1,4 +1,4 @@
-@use '../theme-compat/colors' as compat;
+@use '../theme/colors' as theme;
 
 // CodeMirror v6 样式补充
 .cherry {
@@ -11,8 +11,8 @@
   }
   
   .cm-editor .cm-gutter {
-    border-right: 1px solid #{compat.color('color-border-default')};
-    background-color: #{compat.color('color-bg-canvas')};
+    border-right: 1px solid #{theme.color('cherry-border-color')};
+    background-color: #{theme.color('cherry-editor-bg')};
   }
   
   .cm-editor .cm-lineNumbers {

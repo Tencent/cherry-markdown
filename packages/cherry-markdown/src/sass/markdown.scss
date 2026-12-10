@@ -1,10 +1,10 @@
 @use 'sass:meta';
-@use '../theme-compat/colors' as compat;
+@use '../theme/colors' as theme;
 
 .cherry-markdown {
   word-break: break-all;
   color: var(--md-paragraph-color);
-  background-color: #{compat.color('color-bg-surface')};
+  background-color: #{theme.color('cherry-previewer-bg')};
   h1,
   h2,
   h3,
@@ -154,11 +154,11 @@
   }
 
   kbd {
-    border: 1px solid #{compat.color('color-border-default')};
+    border: 1px solid #{theme.color('cherry-border-color')};
     border-radius: 4px;
     padding: 1px 2px;
     box-sizing: border-box;
-    box-shadow: inset 0px -1px #{compat.color('color-border-default')};
+    box-shadow: inset 0px -1px #{theme.color('cherry-border-color')};
     font-size: 0.85rem;
   }
 
@@ -177,11 +177,11 @@
   }
 
   .link-quote {
-    color: #{compat.color('color-text-link')};
+    color: #{theme.color('cherry-text-color-link')};
   }
 
   a {
-    color: #{compat.color('color-text-link')};
+    color: #{theme.color('cherry-text-color-link')};
     position: relative;
     text-decoration: none;
 
@@ -198,7 +198,7 @@
 
     &:hover {
       text-decoration: underline;
-      color: #{compat.color('color-brand-primary-hover')};
+      color: #{theme.color('cherry-text-color-link-hover')};
     }
   }
 
@@ -423,7 +423,7 @@
     border: 1px solid var(--md-hr-border);
 
     [data-inline-code-theme='black'] & {
-      color: #{compat.color('color-text-primary')};
+      color: #{theme.color('cherry-text-color-primary')};
       background-color: var(--md-inline-code-bg);
     }
   }
@@ -569,7 +569,7 @@
       font-size: 0.75em;
       font-weight: 500;
       line-height: 1;
-      color: #{compat.color('color-text-link')};
+      color: #{theme.color('cherry-text-color-link')};
       text-decoration: none;
       border-radius: 3px;
       transition: background-color 0.15s ease, color 0.15s ease;
@@ -590,7 +590,7 @@
     border-top: 1px solid var(--md-hr-border);
     font-size: 0.9em;
     /* Chrome 86+：用次级文字色弱化正文，避免 color-mix / 容器 opacity 影响链接对比度 */
-    color: #{compat.color('color-text-secondary')};
+    color: #{theme.color('cherry-text-color-secondary')};
 
     .footnote-title {
       display: block;
@@ -611,7 +611,7 @@
         height: 0.9em;
         margin-right: 8px;
         vertical-align: -1px;
-        background-color: #{compat.color('color-text-link')};
+        background-color: #{theme.color('cherry-text-color-link')};
         border-radius: 2px;
       }
     }
@@ -646,7 +646,7 @@
         font-size: 0.78em;
         font-weight: 500;
         line-height: 1;
-        color: #{compat.color('color-text-link')};
+        color: #{theme.color('cherry-text-color-link')};
         background-color: var(--md-inline-code-bg);
         border-radius: 10px;
         text-decoration: none;
@@ -654,8 +654,8 @@
 
         &:hover,
         &:focus-visible {
-          background-color: #{compat.color('color-text-link')};
-          color: #{compat.color('color-bg-canvas')};
+          background-color: #{theme.color('cherry-text-color-link')};
+          color: #{theme.color('cherry-editor-bg')};
           text-decoration: none;
           outline: none;
         }
@@ -765,8 +765,8 @@
 .cherry[class*="theme__"] .cherry-previewer-table-content-handler {
   .cherry-previewer-table-content-handler__input {
     textarea {
-      background-color: #{compat.color('color-bg-canvas')};
-      color: #{compat.color('color-text-primary')};
+      background-color: #{theme.color('cherry-editor-bg')};
+      color: #{theme.color('cherry-text-color-primary')};
       outline-color: var(--editor-header-color);
     }
   }
@@ -1104,8 +1104,8 @@ div[data-type='codeBlock'] {
 .cherry-tabs {
   --tabs-gap: var(--panel-cols-gap, 32px);
   --tabs-label-color: var(--md-text-color, inherit);
-  --tabs-label-active-color: #{compat.color('color-text-link', #0d6dfe)};
-  --tabs-label-active-border-color: #{compat.color('color-text-link', #0d6dfe)};
+  --tabs-label-active-color: #{theme.color('cherry-text-color-link', #0d6dfe)};
+  --tabs-label-active-border-color: #{theme.color('cherry-text-color-link', #0d6dfe)};
   --tabs-label-hover-bg: var(--panel-primary-bg, rgba(13, 109, 254, 0.06));
   --tabs-border-color: var(--md-hr-border, rgba(0, 0, 0, 0.12));
   --tabs-panel-padding: 12px 0;
@@ -1378,14 +1378,14 @@ div[data-type='codeBlock'] {
 .cherry-markdown .cherry-timeline {
   margin: 20px 0;
   padding: 4px 0;
-  color: var(--timeline-content-color, #{compat.color('color-text-primary')});
+  color: var(--timeline-content-color, #{theme.color('cherry-text-color-primary')});
 }
 .cherry-markdown .cherry-timeline--header {
   font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
   padding: 0 0 14px 4px;
-  color: var(--timeline-header-color, #{compat.color('color-text-primary')});
+  color: var(--timeline-header-color, #{theme.color('cherry-text-color-primary')});
   letter-spacing: 0.2px;
 }
 .cherry-markdown .cherry-timeline--body {
@@ -1412,7 +1412,7 @@ div[data-type='codeBlock'] {
   bottom: 0;
   width: 2px;
   border-radius: 1px;
-  background: var(--timeline-line-color, #{compat.color('color-border-default')});
+  background: var(--timeline-line-color, #{theme.color('cherry-border-color')});
   z-index: 0;
 }
 /* 首个 item：从节点下方开始画线（避免线段延伸到 header 里） */
@@ -1437,8 +1437,8 @@ div[data-type='codeBlock'] {
 .cherry-markdown .cherry-timeline--item__todo::before {
   background: linear-gradient(
     to bottom,
-    var(--timeline-line-color, #{compat.color('color-border-default')}) 0,
-    var(--timeline-line-color, #{compat.color('color-border-default')}) 4px,
+    var(--timeline-line-color, #{theme.color('cherry-border-color')}) 0,
+    var(--timeline-line-color, #{theme.color('cherry-border-color')}) 4px,
     transparent 4px,
     transparent 8px
   );
@@ -1450,7 +1450,7 @@ div[data-type='codeBlock'] {
    注意：不使用 transform 位移整条 item，避免带动节点脱离时间轴主干；
    节点自身的 scale 通过 transform-origin: center 就地放大，保持与主干对齐 */
 .cherry-markdown .cherry-timeline--item:hover {
-  background: #{compat.color('color-bg-active', rgba(53, 130, 251, 0.04))};
+  background: #{theme.color('cherry-brand-color-light', rgba(53, 130, 251, 0.04))};
 }
 /* 内容区在 hover 时轻微右移，保留"响应式"的视觉反馈；节点保持不动 */
 .cherry-markdown .cherry-timeline--item:hover .cherry-timeline--content {
@@ -1467,9 +1467,9 @@ div[data-type='codeBlock'] {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--timeline-node-bg, #{compat.color('color-bg-surface')});
+  background: var(--timeline-node-bg, #{theme.color('cherry-previewer-bg')});
   border: 2px solid var(--timeline-node-color, var(--oc-gray-5));
-  box-shadow: 0 0 0 3px #{compat.color('color-bg-surface', #fff)}, 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 3px #{theme.color('cherry-previewer-bg', #fff)}, 0 1px 2px rgba(0, 0, 0, 0.08);
   box-sizing: border-box;
   z-index: 1;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -1487,7 +1487,7 @@ div[data-type='codeBlock'] {
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
-  color: var(--timeline-time-color, #{compat.color('color-text-secondary')});
+  color: var(--timeline-time-color, #{theme.color('cherry-text-color-secondary')});
   background: var(--oc-gray-1, rgba(0, 0, 0, 0.04));
   padding: 2px 8px;
   border-radius: 10px;
@@ -1503,7 +1503,7 @@ div[data-type='codeBlock'] {
 }
 .cherry-markdown .cherry-timeline--desc {
   font-size: 13px;
-  color: var(--timeline-desc-color, #{compat.color('color-text-secondary')});
+  color: var(--timeline-desc-color, #{theme.color('cherry-text-color-secondary')});
   line-height: 1.6;
 }
 /* 修复描述段落多段时空隙断层 */
@@ -1529,41 +1529,41 @@ div[data-type='codeBlock'] {
 
 /* ---------- 状态：进行中（脉冲 + 主色时间戳） ---------- */
 .cherry-markdown .cherry-timeline--item__doing .cherry-timeline--node {
-  background: var(--timeline-doing-color, #{compat.color('color-brand-primary')});
-  border-color: var(--timeline-doing-color, #{compat.color('color-brand-primary')});
+  background: var(--timeline-doing-color, #{theme.color('cherry-brand-color')});
+  border-color: var(--timeline-doing-color, #{theme.color('cherry-brand-color')});
   box-shadow:
-    0 0 0 3px #{compat.color('color-bg-surface', #fff)},
+    0 0 0 3px #{theme.color('cherry-previewer-bg', #fff)},
     0 0 0 6px var(--timeline-doing-shadow-color, rgba(53, 130, 251, 0.18));
   animation: cherry-timeline-pulse 1.8s ease-in-out infinite;
 }
 .cherry-markdown .cherry-timeline--item__doing .cherry-timeline--time {
-  color: var(--timeline-doing-color, #{compat.color('color-brand-primary')});
-  background: #{compat.color('color-bg-active', rgba(53, 130, 251, 0.1))};
+  color: var(--timeline-doing-color, #{theme.color('cherry-brand-color')});
+  background: #{theme.color('cherry-brand-color-light', rgba(53, 130, 251, 0.1))};
 }
 .cherry-markdown .cherry-timeline--item__doing .cherry-timeline--title {
-  color: var(--timeline-doing-color, #{compat.color('color-brand-primary')});
+  color: var(--timeline-doing-color, #{theme.color('cherry-brand-color')});
 }
 @keyframes cherry-timeline-pulse {
   0% {
     box-shadow:
-      0 0 0 3px #{compat.color('color-bg-surface', #fff)},
+      0 0 0 3px #{theme.color('cherry-previewer-bg', #fff)},
       0 0 0 3px var(--timeline-doing-pulse-from, rgba(53, 130, 251, 0.35));
   }
   70% {
     box-shadow:
-      0 0 0 3px #{compat.color('color-bg-surface', #fff)},
+      0 0 0 3px #{theme.color('cherry-previewer-bg', #fff)},
       0 0 0 10px var(--timeline-doing-pulse-to, rgba(53, 130, 251, 0));
   }
   100% {
     box-shadow:
-      0 0 0 3px #{compat.color('color-bg-surface', #fff)},
+      0 0 0 3px #{theme.color('cherry-previewer-bg', #fff)},
       0 0 0 10px var(--timeline-doing-pulse-to, rgba(53, 130, 251, 0));
   }
 }
 
 /* ---------- 状态：待办 ---------- */
 .cherry-markdown .cherry-timeline--item__todo .cherry-timeline--node {
-  background: var(--timeline-todo-bg, #{compat.color('color-bg-surface')});
+  background: var(--timeline-todo-bg, #{theme.color('cherry-previewer-bg')});
   border-color: var(--timeline-todo-color, var(--oc-gray-5));
 }
 
@@ -1579,7 +1579,7 @@ div[data-type='codeBlock'] {
   border-radius: 2px;
   transform: rotate(45deg);
   box-shadow:
-    0 0 0 3px #{compat.color('color-bg-surface', #fff)},
+    0 0 0 3px #{theme.color('cherry-previewer-bg', #fff)},
     0 0 8px var(--timeline-milestone-color, rgba(250, 173, 20, 0.5));
 }
 .cherry-markdown .cherry-timeline--item__milestone:hover .cherry-timeline--node {

@@ -1,19 +1,20 @@
-@use '../../theme-compat/colors' as compat;
+@use '../../theme/colors' as theme;
 
 /*
  * 暗黑主题
  */
 
 .cherry.theme__dark {
-  @include compat.aliases($theme: true);
   /* ========== 基础色彩变量覆盖 ========== */
-  --color-brand-primary: var(--oc-orange-5);
-  --color-bg-active: #513838;
+  --cherry-brand-color: var(--oc-orange-5);
+  --cherry-brand-color-light: #513838;
+  --cherry-bg-color-selected: #{theme.color('cherry-brand-color-light')};
+  --cherry-editor-line-highlight-bg: var(--oc-gray-7);
 
-  --color-text-primary: var(--oc-gray-4);
-  --color-bg-canvas: var(--oc-gray-9);
-  --color-bg-surface: var(--oc-gray-8);
-  --color-border-default: var(--oc-gray-5);
+  --cherry-text-color-primary: var(--oc-gray-4);
+  --cherry-editor-bg: var(--oc-gray-9);
+  --cherry-previewer-bg: var(--oc-gray-8);
+  --cherry-border-color: var(--oc-gray-5);
 
   /* ========== 工具栏相关变量 ========== */
   --toolbar-bg: var(--oc-gray-7);
@@ -24,35 +25,35 @@
   --toolbar-split-color: var(--oc-gray-5);
 
   /* ========== 编辑器相关变量 ========== */
-  --editor-header-color: #{compat.color('color-brand-primary')};
+  --editor-header-color: #{theme.color('cherry-brand-color')};
   --editor-string-color: var(--oc-yellow-3);
   --editor-comment-color: var(--oc-yellow-3);
   --editor-quote-color: var(--oc-gray-4);
   --editor-link-color: var(--oc-yellow-3);
   --editor-url-color: rgb(81, 56, 56);
   --editor-v2-color: var(--oc-gray-4);
-  --editor-v3-color: #{compat.color('color-brand-primary')};
+  --editor-v3-color: #{theme.color('cherry-brand-color')};
   --editor-keyword-color: var(--oc-yellow-3);
   --editor-selection-bg: rgba(134, 142, 150, 0.8);
   --editor-active-line-bg: rgba(134, 142, 150, 0.4);
 
   --dropdown-item-hover-bg: var(--oc-gray-9);
   --dropdown-item-hover-color: var(--oc-orange-5);
-  --dropdown-item-active-bg: #{compat.color('color-bg-active')};
-  --dropdown-item-active-color: #{compat.color('color-brand-primary')};
+  --dropdown-item-active-bg: var(--cherry-bg-color-selected);
+  --dropdown-item-active-color: #{theme.color('cherry-brand-color')};
 
   /* ========== Markdown 相关变量 ========== */
   --md-heading-color: var(--oc-orange-5);
   --md-paragraph-color: var(--oc-gray-4);
-  --color-text-link: var(--oc-yellow-3);
-  --color-brand-primary-hover: var(--oc-orange-5);
+  --cherry-text-color-link: var(--oc-yellow-3);
+  --cherry-text-color-link-hover: var(--oc-orange-5);
   --md-inline-code-color: var(--oc-yellow-3);
   --md-inline-code-bg: rgb(81, 56, 56);
   --md-blockquote-bg: rgba(102, 128, 153, 0.05);
   --md-hr-border: var(--oc-gray-5);
   /* ========== table 相关变量 ========== */
   --md-table-border: var(--oc-gray-5);
-  --md-table-drag-border-bg: #{compat.color('color-brand-primary')};
+  --md-table-drag-border-bg: #{theme.color('cherry-brand-color')};
   --md-table-sort-active-bg: rgba(141, 104, 51, 0.493);
 
   --md-toc-bg: var(--oc-gray-9);
@@ -60,7 +61,7 @@
   --md-toc-indicator-color: var(--oc-gray-7);
   --md-toc-link-hover-bg: var(--oc-gray-8);
   --md-toc-link-active-bg: var(--oc-gray-7);
-  --md-paragraph-highlight-line-bg: var(--oc-gray-7);
+  --md-paragraph-highlight-line-bg: var(--cherry-editor-line-highlight-bg);
 
   /* ========== 手风琴组件变量覆盖 ========== */
   --accordion-bg: var(--oc-gray-8);

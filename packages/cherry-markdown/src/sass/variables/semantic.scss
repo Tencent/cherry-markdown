@@ -1,15 +1,16 @@
+@use '../../theme/colors' as theme;
 @use './component-tokens';
-@use '../../theme-compat/colors' as compat;
 
 .cherry {
-  @include compat.aliases;
-  --color-text-primary: #3f4a56;
-  --color-border-default: #dfe6ee;
-  --color-bg-canvas: #ffffff;
-  --color-bg-surface: #ffffff;
-  --color-brand-primary: #3582fb;
-  --color-bg-active: #f0f4ff;
-  --color-text-secondary: #6d6e6f;
+  --cherry-text-color-primary: #3f4a56;
+  --cherry-border-color: #dfe6ee;
+  --cherry-editor-bg: #ffffff;
+  --cherry-previewer-bg: #ffffff;
+  --cherry-brand-color: #3582fb;
+  --cherry-brand-color-light: #f0f4ff;
+  --cherry-bg-color-selected: #{theme.color('cherry-brand-color-light')};
+  --cherry-editor-line-highlight-bg: #{theme.color('cherry-brand-color-light')};
+  --cherry-text-color-secondary: #6d6e6f;
 
   /* ========== 系统状态颜色 ========== */
   --color-success: var(--oc-green-6);

@@ -1,30 +1,40 @@
 # Cherry theme tokens
 
-Cherry uses TDesign-style semantic names for values that themes share. The built-in palettes live in [themes](../themes) and declare CSS variables directly on the Cherry root. Switching the theme class changes those values for that editor. The theme contract test checks that each built-in theme supplies the first six roles below. Other roles and component overrides can inherit their defaults. Add new built-in themes to the [shared loader](../themes/_index.scss) so both CSS builds include them in the same order.
+Set these properties on the editor's theme root. Each editor can have its own palette.
+The full editor and preview-only stylesheets share the eight built-in themes.
+Component properties such as `--toolbar-btn-hover-bg` remain independently configurable.
 
-| Role | Existing property | Scope |
+| Public token | Deprecated in 0.12.0 | Purpose |
 | --- | --- | --- |
-| `--color-brand-primary` | `--primary-color` | Brand accent |
-| `--color-bg-active` | `--secondary-color` | Tinted active background |
-| `--color-text-primary` | `--base-font-color` | Base text |
-| `--color-bg-canvas` | `--base-editor-bg` | Editor background |
-| `--color-bg-surface` | `--base-previewer-bg` | Preview background |
-| `--color-border-default` | `--base-border-color` | Base border |
-| `--color-text-secondary` | `--base-sub-font-color` | Secondary text |
-| `--color-text-link` | `--md-link-color` | Markdown links |
-| `--color-brand-primary-hover` | `--md-link-hover-color` | Markdown link hover |
+| `--cherry-brand-color` | `--primary-color` | Brand accent, including the chart accent |
+| `--cherry-brand-color-light` | `--secondary-color` | Tinted brand surface |
+| `--cherry-text-color-primary` | `--base-font-color` | Primary text |
+| `--cherry-text-color-secondary` | `--base-sub-font-color` | Secondary text |
+| `--cherry-editor-bg` | `--base-editor-bg` | Editor canvas |
+| `--cherry-previewer-bg` | `--base-previewer-bg` | Preview surface |
+| `--cherry-border-color` | `--base-border-color` | Default border |
+| `--cherry-text-color-link` | `--md-link-color` | Markdown link text |
+| `--cherry-text-color-link-hover` | `--md-link-hover-color`, unthemed fallback `--color-link-hover` | Hovered Markdown links |
+| `--cherry-bg-color-selected` | | Selected control background |
+| `--cherry-editor-line-highlight-bg` | | Preview highlight for the current editor line |
 
-Set new properties on the `.cherry` root, using a selector that can win the cascade against the theme rule. Existing overrides can stay as they are. For example, `--primary-color` reads `--color-brand-primary` by default, but an explicit override of `--primary-color` still wins for existing components. The semantic property reports the configured role; read the corresponding legacy property when integrating with existing components that honor old overrides.
-
-Theme files declare ordinary CSS custom properties. Internal consumers pass semantic names to the private [compatibility helpers](../../theme-compat/). They check the old property where the color is consumed, so an override on a descendant still works. No build step rewrites CSS or JavaScript. After legacy names are retired, the helpers can return the new variable directly; the theme values and call sites can stay as they are.
-
-Keep the semantic value and its compatibility alias in one direction: never point a semantic property back to its own legacy alias, which would create a CSS variable cycle. Component overrides such as `--panel-primary-title-color` stay independent. For a descendant-only override, set the existing component property on that descendant. Applications that already load TDesign can opt in to its palette on the editor root:
+Applications using TDesign can map their palette on individual instances. Load overrides after Cherry's stylesheet.
 
 ```css
-.docs-editor.cherry {
-  --color-brand-primary: var(--td-brand-color);
-  --color-brand-primary-hover: var(--td-brand-color-hover);
+.cherry.docs-editor {
+  --cherry-brand-color: var(--td-brand-color);
+  --cherry-brand-color-light: var(--td-brand-color-light);
+  --cherry-text-color-link: var(--td-text-color-link);
+  --cherry-text-color-link-hover: var(--td-brand-color-hover);
 }
 ```
 
-The preview-only stylesheet keeps its existing scope. It does not install new global primitives or default tokens for a bare `.cherry-markdown` element. A preview inside the full editor inherits the editor's tokens.
+## Migrating through 0.12.x
+
+Throughout 0.12.x existing names remain readable, and an explicit old-name override takes precedence at the point of use. Set the new names on the theme root. For example, migrate a theme's `--secondary-color` to `--cherry-brand-color-light` to retain its shared uses, or set the selection and line highlight tokens independently.
+
+A legacy override inside a preview subtree still works in 0.12.x. When migrating just that subtree, scope the new token to it and apply the property at the consuming selector, for example `.notice a:hover { color: var(--cherry-text-color-link-hover); }`. An inherited legacy alias can otherwise mask a new value set only on the descendant.
+
+## Removing compatibility in 0.13.0
+
+Delete `src/theme-compat/`, its Sass import and mixin calls in `sass/cherry.scss` and `sass/markdown_pure.scss`, and the compatibility re-export in `theme/index.js`. Components keep using the same Sass and JavaScript readers. The standard readers use only the public names.

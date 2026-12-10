@@ -1,41 +1,42 @@
-@use '../../theme-compat/colors' as compat;
+@use '../../theme/colors' as theme;
 
 /*
  * Editary-inspired theme — professional writing, forest-green accent, paper-like
  */
 
 .cherry.theme__blue {
-  @include compat.aliases($theme: true);
   /* ========== 基础色彩变量覆盖 ========== */
-  --color-brand-primary: #2b7a4b;
-  --color-bg-active: #f4f8f6;
+  --cherry-brand-color: #2b7a4b;
+  --cherry-brand-color-light: #f4f8f6;
+  --cherry-bg-color-selected: #{theme.color('cherry-brand-color-light')};
+  --cherry-editor-line-highlight-bg: #f4f8f6;
 
-  --color-text-primary: #1a1a1a;
-  --color-bg-canvas: #fbfbfa;
-  --color-bg-surface: #fbfbfa;
-  --color-border-default: #e2e2e0;
+  --cherry-text-color-primary: #1a1a1a;
+  --cherry-editor-bg: #fbfbfa;
+  --cherry-previewer-bg: #fbfbfa;
+  --cherry-border-color: #e2e2e0;
 
   /* ========== 工具栏相关变量 ========== */
   --toolbar-bg: #fbfbfa;
   --toolbar-btn-color: #4a4a48;
   --toolbar-btn-hover-bg: #eef2f0;
-  --toolbar-btn-hover-color: #{compat.color('color-brand-primary')};
+  --toolbar-btn-hover-color: #{theme.color('cherry-brand-color')};
   --toolbar-btn-active-bg: #e2e2e0;
   --toolbar-split-color: #e2e2e0;
 
   --dropdown-bg: #ffffff;
   --dropdown-item-hover-bg: #eef2f0;
-  --dropdown-item-hover-color: #{compat.color('color-brand-primary')};
+  --dropdown-item-hover-color: #{theme.color('cherry-brand-color')};
 
   /* ========== 编辑器相关变量 ========== */
-  --editor-header-color: #{compat.color('color-brand-primary')};
+  --editor-header-color: #{theme.color('cherry-brand-color')};
   --editor-string-color: #2b7a4b;
   --editor-comment-color: #9c9c9a;
   --editor-quote-color: #5a5a58;
   --editor-link-color: #1a6b8a;
   --editor-url-color: rgba(43, 122, 75, 0.1);
   --editor-v2-color: #1a1a1a;
-  --editor-v3-color: #{compat.color('color-brand-primary')};
+  --editor-v3-color: #{theme.color('cherry-brand-color')};
   --editor-keyword-color: #1a6b8a;
   --editor-selection-bg: #c8e6d4;
   --editor-active-line-bg: rgba(43, 122, 75, 0.05);
@@ -43,8 +44,8 @@
   /* ========== Markdown 相关变量 ========== */
   --md-heading-color: #1a1a1a;
   --md-paragraph-color: #1a1a1a;
-  --color-text-link: #1a6b8a;
-  --color-brand-primary-hover: #{compat.color('color-brand-primary')};
+  --cherry-text-color-link: #1a6b8a;
+  --cherry-text-color-link-hover: #{theme.color('cherry-brand-color')};
   --md-inline-code-color: #121212;
   --md-inline-code-bg: #f2f2f0;
   --md-blockquote-bg: #f7f9f8;
@@ -53,10 +54,10 @@
   --md-hr-border: #e2e2e0;
   /* ========== table 相关变量 ========== */
   --md-table-border: #e2e2e0;
-  --md-table-drag-border-bg: #{compat.color('color-brand-primary')};
+  --md-table-drag-border-bg: #{theme.color('cherry-brand-color')};
   --md-table-sort-active-bg: rgba(43, 122, 75, 0.1);
 
-  --md-paragraph-highlight-line-bg: #f4f8f6;
+  --md-paragraph-highlight-line-bg: var(--cherry-editor-line-highlight-bg);
 
   /* ========== Panel 相关变量 ========== */
   --panel-border-radius: 4px;

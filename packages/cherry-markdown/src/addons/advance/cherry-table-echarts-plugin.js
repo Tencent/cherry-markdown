@@ -17,7 +17,7 @@ import mergeWith from '@/utils/toolkit/mergeWith';
 import Logger from '@/Logger';
 import { getExternal } from '@/utils/external';
 import { isBrowser } from '@/utils/env';
-import { readThemeColor } from '@/theme-compat/colors';
+import { readThemeColor } from '@/theme/index';
 
 // 主题与常量集中管理
 const THEME = {
@@ -390,9 +390,9 @@ export default class EChartsTableEngine {
       return;
     }
     const read = (name) => this.$readCssVar(el, name, undefined);
-    const primary = readThemeColor('--color-brand-primary', read, THEME.color.primary);
-    const bg = readThemeColor('--color-bg-surface', read, readThemeColor('--color-bg-canvas', read, 'transparent'));
-    const text = readThemeColor('--color-text-primary', read, THEME.color.text);
+    const primary = readThemeColor('--cherry-brand-color', read, THEME.color.primary);
+    const bg = readThemeColor('--cherry-previewer-bg', read, readThemeColor('--cherry-editor-bg', read, 'transparent'));
+    const text = readThemeColor('--cherry-text-color-primary', read, THEME.color.text);
     const border = this.$readCssVar(el, '--md-table-border', THEME.color.border);
     const split = this.$readCssVar(el, '--md-hr-border', THEME.color.border);
 

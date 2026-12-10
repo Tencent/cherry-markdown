@@ -1,4 +1,6 @@
+@use '../theme-compat/install';
 @use './markdown';
 @use './themes';
 
 @include themes.built-in;
+@include install.built-in;

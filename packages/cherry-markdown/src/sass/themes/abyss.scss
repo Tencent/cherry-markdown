@@ -1,32 +1,33 @@
-@use '../../theme-compat/colors' as compat;
+@use '../../theme/colors' as theme;
 
 /*
  * 深海主题
  */
 
 .cherry.theme__abyss {
-  @include compat.aliases($theme: true);
   /* ========== 基础色彩变量覆盖 ========== */
-  --color-brand-primary: #8394AD;
-  --color-bg-active: #2C2E37;
+  --cherry-brand-color: #8394AD;
+  --cherry-brand-color-light: #2C2E37;
+  --cherry-bg-color-selected: #{theme.color('cherry-brand-color-light')};
+  --cherry-editor-line-highlight-bg: #{theme.color('cherry-brand-color-light')};
 
-  --color-text-primary: #CECFCF;
-  --color-bg-canvas: #1E222A;
-  --color-bg-surface: #1E222A;
-  --color-border-default: #{compat.color('color-brand-primary')};
+  --cherry-text-color-primary: #CECFCF;
+  --cherry-editor-bg: #1E222A;
+  --cherry-previewer-bg: #1E222A;
+  --cherry-border-color: #{theme.color('cherry-brand-color')};
 
   /* ========== 工具栏相关变量 ========== */
   --toolbar-bg: #181C24;
   --toolbar-btn-color: #CECFCF;
-  --toolbar-btn-hover-bg: #{compat.color('color-bg-active')};
-  --toolbar-btn-hover-color: #{compat.color('color-brand-primary')};
-  --toolbar-btn-active-bg: #{compat.color('color-bg-active')};
+  --toolbar-btn-hover-bg: #{theme.color('cherry-brand-color-light')};
+  --toolbar-btn-hover-color: #{theme.color('cherry-brand-color')};
+  --toolbar-btn-active-bg: #{theme.color('cherry-brand-color-light')};
   --toolbar-split-color: var(--oc-blue-5);
   --toolbar-shadow: none;
 
   /* ========== 工具栏的下拉菜单 ========== */
   --dropdown-bg: var(--toolbar-bg);
-  --dropdown-border: #{compat.color('color-border-default')};
+  --dropdown-border: #{theme.color('cherry-border-color')};
   --dropdown-radius: var(--radius-xl);
   --dropdown-padding: var(--spacing-xs) 0;
 
@@ -36,49 +37,49 @@
   --dropdown-item-color: var(--toolbar-btn-color);
 
   /* ========== 编辑器相关变量 ========== */
-  --editor-header-color: #{compat.color('color-brand-primary')};
+  --editor-header-color: #{theme.color('cherry-brand-color')};
   --editor-string-color: var(--oc-blue-4);
   --editor-comment-color: #A8A8A9;
   --editor-quote-color: var(--oc-gray-8);
   --editor-link-color: var(--oc-blue-4);
   --editor-url-color: none;
   --editor-v2-color: var(--oc-gray-8);
-  --editor-v3-color: #{compat.color('color-brand-primary')};
+  --editor-v3-color: #{theme.color('cherry-brand-color')};
   --editor-keyword-color: var(--oc-blue-4);
   --editor-selection-bg: #636e87;
   --editor-active-line-bg: rgba(99, 110, 135, 0.2);
 
   /* ========== Markdown 相关变量 ========== */
-  --md-heading-color: #{compat.color('color-brand-primary')};
-  --md-paragraph-color: #{compat.color('color-text-primary')};
-  --color-text-link: var(--oc-blue-4);
-  --color-brand-primary-hover: #{compat.color('color-brand-primary')};
-  --md-inline-code-color: #{compat.color('color-brand-primary')};
+  --md-heading-color: #{theme.color('cherry-brand-color')};
+  --md-paragraph-color: #{theme.color('cherry-text-color-primary')};
+  --cherry-text-color-link: var(--oc-blue-4);
+  --cherry-text-color-link-hover: #{theme.color('cherry-brand-color')};
+  --md-inline-code-color: #{theme.color('cherry-brand-color')};
   --md-inline-code-bg: #00203d;
   --md-blockquote-bg: #2A2F3B;
-  --md-hr-border: #{compat.color('color-brand-primary')};
+  --md-hr-border: #{theme.color('cherry-brand-color')};
   /* ========== table 相关变量 ========== */
   --md-table-border: #47556D;
   --md-table-drag-border-bg: var(--oc-blue-3);
   --md-table-sort-active-bg: rgba(100, 203, 255, 0.4);
 
   --md-toc-bg: #2A2F3B;
-  --md-toc-title-color: #{compat.color('color-brand-primary')};
-  --md-toc-link-color: #{compat.color('color-brand-primary')};
-  --md-toc-indicator-color: #{compat.color('color-bg-active')};
-  --md-toc-link-hover-color: #{compat.color('color-bg-active')};
-  --md-toc-link-hover-bg: #{compat.color('color-brand-primary')};
-  --md-toc-indicator-hover-color: #{compat.color('color-brand-primary')};
+  --md-toc-title-color: #{theme.color('cherry-brand-color')};
+  --md-toc-link-color: #{theme.color('cherry-brand-color')};
+  --md-toc-indicator-color: #{theme.color('cherry-brand-color-light')};
+  --md-toc-link-hover-color: #{theme.color('cherry-brand-color-light')};
+  --md-toc-link-hover-bg: #{theme.color('cherry-brand-color')};
+  --md-toc-indicator-hover-color: #{theme.color('cherry-brand-color')};
 
   /* ========== 手风琴组件变量覆盖 ========== */
   --accordion-bg: #2A2F3B;
   --accordion-border: var(--oc-blue-5);
   --accordion-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  --accordion-summary-bg: #{compat.color('color-bg-active')};
+  --accordion-summary-bg: #{theme.color('cherry-brand-color-light')};
   --accordion-summary-hover-bg: var(--toolbar-btn-hover-bg);
   --accordion-body-bg: #2A2F3B;
   --accordion-body-border: var(--oc-blue-5);
-  --accordion-body-color: #{compat.color('color-text-primary')};
+  --accordion-body-color: #{theme.color('cherry-text-color-primary')};
 
   /* ========== Mermaid 工具栏变量覆盖 ========== */
   --mermaid-toolbar-slider-bg: rgba(255, 255, 255, 0.15);
@@ -155,16 +156,16 @@
       path,
       rect,
       line {
-        stroke: #{compat.color('color-brand-primary')} !important;
+        stroke: #{theme.color('cherry-brand-color')} !important;
       }
 
       text {
-        fill: #{compat.color('color-brand-primary')} !important;
+        fill: #{theme.color('cherry-brand-color')} !important;
         stroke: none !important;
       }
 
       tspan {
-        fill: #{compat.color('color-brand-primary')} !important;
+        fill: #{theme.color('cherry-brand-color')} !important;
       }
 
       circle {
