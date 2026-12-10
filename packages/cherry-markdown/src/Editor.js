@@ -52,7 +52,7 @@ import {
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { syntaxHighlighting, defaultHighlightStyle, foldGutter, indentOnInput, indentUnit } from '@codemirror/language';
 import htmlParser from '@/utils/htmlparser';
-import pasteHelper from '@/utils/pasteHelper';
+import createPasteHelper from '@/utils/pasteHelper';
 import Logger from '@/Logger';
 import { handleFileUploadCallback, handleDropType } from '@/utils/file';
 import { tagHighlighter, tags } from '@lezer/highlight';
@@ -1090,6 +1090,7 @@ export default class Editor {
    * @param {Partial<EditorConfiguration>} options
    */
   constructor(options) {
+    this.pasteHelper = createPasteHelper();
     /**
      * @property
      * @type {EditorConfiguration}
@@ -1302,7 +1303,7 @@ export default class Editor {
    * 收集标记项（不立即应用，用于批量处理）
    * @param {RegExp} reg - 正则表达式
    * @param {string} className - CSS 类名
-   * @param {Array<import('../types/editor').BatchMarkItem>} targetArray - 目标数组，用于收集标记项
+   * @param {Array<import('~types/editor').BatchMarkItem>} targetArray - 目标数组，用于收集标记项
    * @param {Set<string>} [existingMarksSet] - 已有标记集合（用于避免 O(n²) 检查）
    */
   collectMarkItems = (reg, className, targetArray, existingMarksSet) => {
@@ -1710,7 +1711,7 @@ export default class Editor {
         },
       });
 
-      pasteHelper.showSwitchBtnAfterPasteHtml(this.$cherry, from, editorView, htmlText, mdText);
+      this.pasteHelper.showSwitchBtnAfterPasteHtml(this.$cherry, from, editorView, htmlText, mdText);
       // 仅在 event 存在时调用 preventDefault，避免空指针异常
       if (event) {
         event.preventDefault();

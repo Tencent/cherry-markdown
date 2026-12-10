@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import glob from 'glob';
 import { JSDOM } from 'jsdom';
 import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
@@ -27,7 +28,9 @@ const bundleNames = [
   'cherry-markdown.stream.js',
 ];
 
-const declarationNames = bundleNames.map((file) => file.replace(/\.js$/, '.d.ts'));
+const nodeBundleName = 'cherry-markdown.engine.core.node.js';
+const publishedBundleNames = [...bundleNames, nodeBundleName];
+const declarationNames = publishedBundleNames.map((file) => file.replace(/\.js$/, '.d.ts'));
 const umdFiles = [
   ...bundleNames.filter((file) => !file.endsWith('.esm.js')),
   ...glob.sync('src/addons/**/*-plugin.js', { cwd: projectRoot }).map((file) => file.replace(/^src\//, '')),
@@ -58,10 +61,14 @@ describe('built Cherry Markdown artifact contract', () => {
   );
 
   it('publishes the complete UMD and ESM bundle matrix with declarations', () => {
-    expect(glob.sync('*.js', { cwd: distRoot }).sort()).toEqual([...bundleNames].sort());
-    [...bundleNames, ...declarationNames].forEach((file) => {
+    expect(glob.sync('*.js', { cwd: distRoot }).sort()).toEqual([...publishedBundleNames].sort());
+    [...publishedBundleNames, ...declarationNames].forEach((file) => {
       expect(existsSync(resolve(distRoot, file)), file).toBe(true);
     });
+  });
+
+  it('re-exports the original generic CherryOptions type from the package root', () => {
+    expect(readDistFile('types/index.d.ts')).toContain('export type { CherryOptions } from "../../types/cherry.js";');
   });
 
   it('publishes every addon in both formats with its declaration', () => {
@@ -156,6 +163,19 @@ describe('built Cherry Markdown artifact contract', () => {
       expect(dom.window.t, file).toBe(existingT);
       dom.window.close();
     });
+  });
+
+  it.each([
+    ['checklist', 'CherryTapdChecklistPlugin'],
+    ['html-tag', 'CherryTapdHtmlTagPlugin'],
+    ['table', 'CherryTapdTablePlugin'],
+  ])('loads the TAPD %s UMD addon without Symbol or Symbol.for', (name, globalName) => {
+    const source = readDistFile(`addons/advance/cherry-tapd-${name}-plugin.js`);
+    for (const setup of ['Symbol.for = undefined;', 'globalThis.Symbol = undefined;']) {
+      const globals = {};
+      runInNewContext(`${setup}\n${source}`, globals);
+      expect(typeof globals[globalName]).toBe('function');
+    }
   });
 
   it('publishes a chained source map for the full UMD browser bundle', () => {

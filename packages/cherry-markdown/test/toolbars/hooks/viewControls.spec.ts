@@ -130,8 +130,15 @@ describe('toolbars/hooks view controls', () => {
     Object.assign(context.editor, { options: { editorDom } });
     Object.assign(context.editor.editor, { requestMeasure });
     const fullscreen = new FullScreen(context.cherry as never);
+    fullscreen.dom = toolbarButton;
+
+    const otherEditorButton = document.createElement('button');
+    otherEditorButton.className = 'cherry-toolbar-fullscreen';
+    otherEditorButton.innerHTML = '<i class="ch-icon-fullscreen"></i>';
+    document.body.prepend(otherEditorButton);
 
     fullscreen.onClick();
+    expect(otherEditorButton.querySelector('.ch-icon-fullscreen')).not.toBeNull();
     expect(wrapper.classList.contains('fullscreen')).toBe(true);
     expect(toolbarButton.querySelector('.ch-icon-minscreen')).not.toBeNull();
 

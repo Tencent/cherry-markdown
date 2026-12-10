@@ -637,7 +637,12 @@ class BubbleColor {
    * 获取最近使用的颜色
    */
   getRecentColors() {
-    return JSON.parse(localStorage.getItem('cherry-recent-colors') || '[]');
+    try {
+      const colors = JSON.parse(localStorage.getItem('cherry-recent-colors') || '[]');
+      return Array.isArray(colors) ? colors : [];
+    } catch {
+      return [];
+    }
   }
 
   /**
@@ -646,7 +651,11 @@ class BubbleColor {
   saveRecentColor(color) {
     // 将新颜色添加到列表开头，移除已存在的相同颜色，并限制为最多6个
     this.recentColors = [color, ...this.recentColors.filter((c) => c !== color)].slice(0, 6);
-    localStorage.setItem('cherry-recent-colors', JSON.stringify(this.recentColors));
+    try {
+      localStorage.setItem('cherry-recent-colors', JSON.stringify(this.recentColors));
+    } catch {
+      // Storage can be unavailable; the picker still keeps colors for this session.
+    }
     this.updateRecentColorsDisplay(); // 每次保存后立即刷新显示
   }
 }
