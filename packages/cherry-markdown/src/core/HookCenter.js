@@ -242,6 +242,7 @@ export default class HookCenter {
       if (
         isProtoOfParagraphBase(HookClass) &&
         !(instance instanceof ParagraphBase) &&
+        'needCache' in instance &&
         instance.needCache &&
         'cacheKey' in instance
       ) {
