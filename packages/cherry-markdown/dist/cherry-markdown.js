@@ -50179,7 +50179,7 @@
             cherry: $cherry,
             needCache: false
           });
-          if (isProtoOfParagraphBase(HookClass) && !(instance instanceof ParagraphBase) && "cacheKey" in instance) instance.cacheKey = ParagraphBase.allocateCacheKey();
+          if (isProtoOfParagraphBase(HookClass) && !(instance instanceof ParagraphBase) && "needCache" in instance && instance.needCache && "cacheKey" in instance) instance.cacheKey = ParagraphBase.allocateCacheKey();
           instance.$externals = externals;
           instance.afterInit(function () {
             instance.setLocale(_this3.$locale);
