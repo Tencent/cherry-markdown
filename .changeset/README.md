@@ -6,3 +6,29 @@ find the full documentation for it [in our repository](https://github.com/change
 
 We have a quick list of common questions to get you started engaging with this project in
 [our documentation](https://github.com/changesets/changesets/blob/main/docs/common-questions.md)
+
+## 发布日志分类
+
+Changeset 描述首行使用类型前缀，插件会在 `Major Changes`、`Minor Changes`、`Patch Changes` 标题下按类型分组。
+
+| 前缀                              | 日志分组      |
+| --------------------------------- | ------------- |
+| `feat!:`、`fix!:` 等带 `!` 的类型 | 💥 破坏性变更 |
+| `deprecate:`                      | 📣 废弃通知   |
+| `feat:`                           | ✨ 新功能     |
+| `fix:`、`bug:`                    | 🐛 Bug 修复   |
+| `perf:`                           | ⚡ 性能优化   |
+| `chore(deps):`                    | 📦 依赖更新   |
+| 其他前缀或无前缀                  | 🛠️ 其他变更   |
+
+支持 `feat(editor):`、`fix(parser):` 等 scope。当前 `0.x` 版本需要不兼容调整时，可选择 `minor` 升版并在描述中使用 `feat!:` 或 `fix!:`。废弃通知应说明替代方式，并在确定移除版本后注明计划。
+
+```markdown
+---
+'cherry-markdown': patch
+---
+
+fix(editor): 修复选区恢复后的光标定位。
+```
+
+提交改动时继续运行 `yarn changeset`。Release 工作流通过现有的 `yarn changeset-version` 执行标准 `changeset version`，生成分组日志。
