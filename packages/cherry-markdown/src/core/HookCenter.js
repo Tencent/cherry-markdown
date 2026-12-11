@@ -239,7 +239,12 @@ export default class HookCenter {
       // TODO: 需要考虑自定义 hook 配置的传入方式
       const config = syntax?.[hookName] || {};
       instance = new HookClass({ externals, config, globalConfig: engine.global, cherry: $cherry, needCache: false });
-      if (isProtoOfParagraphBase(HookClass) && !(instance instanceof ParagraphBase) && 'cacheKey' in instance) {
+      if (
+        isProtoOfParagraphBase(HookClass) &&
+        !(instance instanceof ParagraphBase) &&
+        instance.needCache &&
+        'cacheKey' in instance
+      ) {
         instance.cacheKey = ParagraphBase.allocateCacheKey();
       }
       // @hack inject externals
