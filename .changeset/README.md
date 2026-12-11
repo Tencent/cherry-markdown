@@ -31,4 +31,6 @@ Changeset 描述首行使用类型前缀，插件会在 `Major Changes`、`Minor
 fix(editor): 修复选区恢复后的光标定位。
 ```
 
-提交改动时继续运行 `yarn changeset`。Release 工作流通过现有的 `yarn changeset-version` 执行标准 `changeset version`，生成分组日志。
+提交改动时继续运行 `yarn changeset`。Release 工作流通过 `yarn changeset-version` 生成分组日志。该命令会先为包含 `cherry-markdown` 更新的 Changeset 补充 `@cherry-markdown/client` 和 `cherry-markdown-vscode-plugin` 的 `patch` 声明，再执行标准 `changeset version`。两个应用分别在自己的版本号上升版，已有的 `minor` 或 `major` 声明继续生效；发布日志复用对应的核心变更及其作者、PR 和提交链接。
+
+仅更新应用时不触发核心包或另一个应用发版。其他包继续按已有规则独立发布。直接执行 `yarn changeset version` 会跳过此联动步骤，应使用 `yarn changeset-version`。
