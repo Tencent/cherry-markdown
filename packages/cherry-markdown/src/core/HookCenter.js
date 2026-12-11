@@ -239,7 +239,21 @@ export default class HookCenter {
       // TODO: 需要考虑自定义 hook 配置的传入方式
       const config = syntax?.[hookName] || {};
       instance = new HookClass({ externals, config, globalConfig: engine.global, cherry: $cherry, needCache: false });
-      if (isProtoOfParagraphBase(HookClass) && !(instance instanceof ParagraphBase) && 'cacheKey' in instance) {
+      /*
+       * 仅对满足以下条件的插件重新分配缓存前缀：
+       * 1. 通过原型链或静态标记确认为段落插件。
+       * 2. 实例未继承编辑器这份 ParagraphBase，使用的是外部基类副本。
+       * 3. 存在 needCache 属性且当前启用了缓存。
+       * 4. 已存在 cacheKey 属性；属性不存在时返回 false，不会报错，也不会新增属性。
+       * 外部插件已有的前缀仍可能与当前编辑器重复，因此由编辑器统一重新分配。
+       */
+      if (
+        isProtoOfParagraphBase(HookClass) &&
+        !(instance instanceof ParagraphBase) &&
+        'needCache' in instance &&
+        instance.needCache &&
+        'cacheKey' in instance
+      ) {
         instance.cacheKey = ParagraphBase.allocateCacheKey();
       }
       // @hack inject externals

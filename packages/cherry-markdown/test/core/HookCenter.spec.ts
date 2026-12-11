@@ -142,6 +142,36 @@ describe('core/HookCenter', () => {
     expect(factoryHookCenter.register(() => new Table(), createEditorConfig())).toBe(WARN_NOT_A_VALID_HOOK);
   });
 
+  it.each([true, false])('respects needCache=%s when registering an external paragraph hook', async (needCache) => {
+    vi.resetModules();
+    const { default: ExternalParagraphBase } = await import('../../src/core/ParagraphBase');
+
+    class ExternalParagraph extends ExternalParagraphBase {
+      static HOOK_NAME = 'externalParagraph';
+
+      constructor() {
+        super({ needCache: true });
+        this.cacheKey = 'external-cache';
+        this.needCache = needCache;
+      }
+    }
+
+    expect(ParagraphBase.isPrototypeOf(ExternalParagraph)).toBe(false);
+    ParagraphBase.resetCacheCounter();
+    const allocateCacheKey = vi.spyOn(ParagraphBase, 'allocateCacheKey');
+    try {
+      const hookCenter = createHookCenter([], createEditorConfig({ customSyntax: { external: ExternalParagraph } }));
+      const hooks = hookCenter.getHookList().paragraph as ParagraphBase[];
+
+      expect(hooks).toHaveLength(1);
+      expect(hooks[0].needCache).toBe(needCache);
+      expect(hooks[0].cacheKey).toBe(needCache ? '~~C0' : 'external-cache');
+      expect(allocateCacheKey).toHaveBeenCalledTimes(needCache ? 1 : 0);
+    } finally {
+      allocateCacheKey.mockRestore();
+    }
+  });
+
   describe('registerInternalHooks', () => {
     it('应该按顺序注册所有内部 hooks', () => {
       const hook1 = createMockHookClass('hook1');
