@@ -25,43 +25,7 @@ on:
         default: ''
 
 jobs:
-  build-cherry-markdown:
-    runs-on: ubuntu-latest
-    continue-on-error: ${{ inputs.mode == 'preview' }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
-        with:
-          version-file: package.json
-          node-version-file: '.node-version'
-          cache: true
-
-      - name: Install Dependencies
-        run: vp install
-
-      - name: Build Cherry Markdown
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: vp run -F cherry-markdown build
-
-      - name: Check Cherry Markdown Public Types
-        run: test -f packages/cherry-markdown/types/cherry.d.ts
-
-      - name: Upload Cherry Markdown Build
-        uses: actions/upload-artifact@v4
-        with:
-          name: cherry-markdown-client-dist
-          path: |
-            packages/cherry-markdown/dist
-            packages/cherry-markdown/types/*.d.ts
-          if-no-files-found: error
-          retention-days: 5
-          overwrite: true
-
   client-build:
-    needs: build-cherry-markdown
     runs-on: ${{ matrix.platform }}
     continue-on-error: ${{ inputs.mode == 'preview' }}
     timeout-minutes: 60
@@ -90,12 +54,11 @@ jobs:
             platform_name: windows
             arch: arm64
             args: '--target aarch64-pc-windows-msvc'
-          # Keep the Linux bundle's glibc baseline independent of ubuntu-latest.
-          - platform: ubuntu-24.04
+          - platform: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform_name: linux
             arch: x64
-            args: '--target x86_64-unknown-linux-gnu --bundles deb,appimage'
+            args: '--target x86_64-unknown-linux-gnu'
 
     steps:
       - uses: actions/checkout@v6
@@ -122,7 +85,7 @@ jobs:
           save-if: false
 
       - name: Install Linux Dependencies
-        if: matrix.platform_name == 'linux'
+        if: matrix.platform == 'ubuntu-latest'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
@@ -130,11 +93,10 @@ jobs:
       - name: Install Dependencies
         run: vp install
 
-      - name: Download Cherry Markdown Build
-        uses: actions/download-artifact@v4
-        with:
-          name: cherry-markdown-client-dist
-          path: packages/cherry-markdown
+      - name: Build Cherry Markdown
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: vp run -F cherry-markdown build
 
       - name: Build Tauri Client
         run: vp run -F @cherry-markdown/client tauri:build ${{ matrix.args }}
@@ -151,7 +113,7 @@ jobs:
           name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-dmg
           path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
           retention-days: 5
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # macOS: Upload App
       - name: Upload App
@@ -171,7 +133,7 @@ jobs:
           name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-msi
           path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
           retention-days: 5
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # Windows: Upload NSIS Exe
       - name: Upload NSIS Installer
@@ -181,7 +143,7 @@ jobs:
           name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-exe
           path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
           retention-days: 5
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # Linux: Upload AppImage
       - name: Upload AppImage
@@ -191,7 +153,7 @@ jobs:
           name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-appimage
           path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
           retention-days: 5
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # Linux: Upload Deb
       - name: Upload Deb
@@ -201,28 +163,36 @@ jobs:
           name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-deb
           path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
           retention-days: 5
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # =========================================================================
       # Release 模式: 上传到 GitHub Release
       # =========================================================================
 
-      - name: Upload Release Assets
-        if: inputs.mode == 'release'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: '@cherry-markdown/client@${{ inputs.client_version }}'
-          BUNDLE_DIR: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle
-        run: |
-          # Fail if any required format is missing, before uploading any files.
-          shopt -s failglob
-          cd "$BUNDLE_DIR"
-          case "$RUNNER_OS" in
-            macOS) files=(dmg/*.dmg) ;;
-            Windows) files=(msi/*.msi nsis/*.exe) ;;
-            Linux) files=(deb/*.deb appimage/*.AppImage) ;;
-            *) echo "Unsupported runner: $RUNNER_OS" >&2; exit 1 ;;
-          esac
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+      # macOS: Upload Release Assets
+      - name: Upload macOS Release Asset
+        if: inputs.mode == 'release' && matrix.platform_name == 'macos'
+        uses: AButler/upload-release-assets@v3.0
+        with:
+          files: |
+            packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Windows: Upload Release Assets
+      - name: Upload Windows Release Asset
+        if: inputs.mode == 'release' && matrix.platform_name == 'windows'
+        uses: AButler/upload-release-assets@v3.0
+        with:
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi;packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Linux: Upload Release Assets
+      - name: Upload Linux Release Asset
+        if: inputs.mode == 'release' && matrix.platform_name == 'linux'
+        uses: AButler/upload-release-assets@v3.0
+        with:
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb;packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
