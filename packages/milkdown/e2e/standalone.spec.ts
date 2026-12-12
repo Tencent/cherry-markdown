@@ -1,18 +1,18 @@
-import { test, expect, markdown, replaceTableCell, setMarkdown } from './fixtures';
+import { beijingMap, test, expect, markdown, replaceTableCell, setMarkdown } from './fixtures';
 import { cherryCompatibilityCases } from '../test/fixtures/compatibility';
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor), undefined, { timeout: 30_000 });
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable', 'true');
 });
 
-test('standalone editor boots without Cherry editor, Previewer or top toolbar', async ({ page }) => {
+test('standalone editor boots without Cherry editor, Previewer or top toolbar', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.reload();
+  await page.goto('/');
   await expect(page.locator('.ProseMirror')).toHaveCount(1);
   await expect(page.locator('h1').filter({ hasText: 'Cherry Markdown' })).toBeVisible();
   await expect(page.locator('.cm-editor:visible,.cherry-toolbar:visible')).toHaveCount(0);
@@ -20,10 +20,8 @@ test('standalone editor boots without Cherry editor, Previewer or top toolbar', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     await page.evaluate(() => document.documentElement.clientWidth),
   );
-  await expect(
-    page.locator('#markdown > .cherry.cherry-milkdown .cherry-previewer.cherry-markdown.ProseMirror'),
-  ).toHaveCount(1);
-  const root = page.locator('#markdown > .cherry.cherry-milkdown');
+  await expect(page.locator('.cherry.cherry-milkdown .cherry-previewer.cherry-markdown.ProseMirror')).toHaveCount(1);
+  const root = page.locator('.cherry.cherry-milkdown');
   const editor = page.locator('.ProseMirror.cherry-previewer');
   await expect(root).toHaveClass(/theme__default/);
   await expect(root).toHaveClass(/cherry--no-toolbar/);
@@ -38,12 +36,12 @@ test('standalone editor boots without Cherry editor, Previewer or top toolbar', 
 test('runtime theme switching updates both Cherry scopes without editing Markdown', async ({ page }) => {
   await setMarkdown(page, '# Theme');
   await page.evaluate(() => window.milkdownEditor?.setTheme('dark'));
-  await expect(page.locator('#markdown > .cherry.cherry-milkdown')).toHaveClass(/theme__dark/);
+  await expect(page.locator('.cherry.cherry-milkdown')).toHaveClass(/theme__dark/);
   await expect(page.locator('.ProseMirror.cherry-markdown')).toHaveClass(/theme__dark/);
   expect(await markdown(page)).toBe('# Theme');
 
   await page.evaluate(() => window.milkdownEditor?.setTheme('default'));
-  await expect(page.locator('#markdown > .cherry.cherry-milkdown')).toHaveClass(/theme__default/);
+  await expect(page.locator('.cherry.cherry-milkdown')).toHaveClass(/theme__default/);
   await expect(page.locator('.ProseMirror.cherry-markdown')).toHaveClass(/theme__default/);
 });
 
@@ -72,17 +70,21 @@ test('real text selection, Bubble formatting, undo, and no layout shift', async 
   await expect(bubble).toHaveClass(/cherry-milkdown-text-bubble/);
   await expect(bubble).toHaveCSS('border-color', 'rgb(51, 154, 240)');
   await expect(bubble.locator('[title="加粗"]')).toHaveCSS('height', '38px');
+  await expect(bubble.getByRole('button', { name: '高亮', exact: true })).toHaveCSS('height', '38px');
   const buttonWidths = await bubble
-    .locator('button')
+    .locator('button:not(.cherry-milkdown-text-bubble__label):visible')
     .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().width)));
-  expect(new Set(buttonWidths)).toEqual(new Set([38]));
-  const glyphSizes = await bubble.locator('.cherry-milkdown-text-bubble__glyph').evaluateAll((glyphs) =>
-    glyphs.map((glyph) => {
-      const rect = glyph.getBoundingClientRect();
-      return [Math.round(rect.width), Math.round(rect.height)];
-    }),
-  );
+  expect(buttonWidths).toEqual(Array(6).fill(38));
+  const glyphSizes = await bubble
+    .locator('button:not(.cherry-milkdown-text-bubble__label) .cherry-milkdown-text-bubble__glyph:visible')
+    .evaluateAll((glyphs) =>
+      glyphs.map((glyph) => {
+        const rect = glyph.getBoundingClientRect();
+        return [Math.round(rect.width), Math.round(rect.height)];
+      }),
+    );
   expect(glyphSizes).toEqual([
+    [32, 32],
     [32, 32],
     [32, 32],
     [32, 32],
@@ -125,9 +127,12 @@ test('Bubble hides on scroll and never becomes detached from its selection', asy
 
   const scrollEditor = (delta: number) =>
     page.evaluate((amount) => {
-      const target = document.querySelector('.ProseMirror > p:nth-child(11)');
-      let scroller = target?.parentElement ?? null;
+      const target = document
+        .querySelector('[data-cherry-milkdown]')!
+        .shadowRoot!.querySelector('.ProseMirror > p:nth-child(11)');
+      let scroller: Element | null = target?.parentElement ?? null;
       while (scroller && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement;
+      scroller ??= document.scrollingElement;
       if (!scroller) throw new Error('No scrollable Milkdown ancestor');
       scroller.scrollTop += amount;
       return scroller.scrollTop;
@@ -178,7 +183,7 @@ for (const item of [
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe('Selected text');
     const bubble = page.getByRole('toolbar', { name: '文本格式' });
     await expect(bubble).toBeVisible();
-    await expect(bubble.locator('button')).toHaveCount(4);
+    await expect(bubble.locator('button:visible')).toHaveCount(7);
     await bubble.locator(`[title="${item.title}"]`).click();
     await expect(paragraph.locator(item.selector)).toHaveText('Selected text');
     await expect.poll(() => markdown(page)).toBe(item.markdown);
@@ -485,7 +490,7 @@ test('unlink removes Cherry target metadata atomically and supports undo/redo', 
   expect((await markdown(page)).trimEnd()).toBe('Before **Link** after.');
 });
 
-test('real repeated-word edits and deletion never overwrite a relocated footnote definition', async ({ page }) => {
+test('real repeated-word edits and deletion never overwrite a relocated footnote definition', { tag: '@smoke' }, async ({ page }) => {
   const original = '[^note]: repeated\n\nText repeated.[^note]';
   await setMarkdown(page, original);
   const paragraph = page.locator('.ProseMirror > p').filter({ hasText: 'Text repeated.' });
@@ -601,7 +606,7 @@ test('Mermaid renders and source editing stays open without text Bubble', async 
   await expect(node).not.toHaveClass(/is-selected/);
 });
 
-test('configured custom fenced renderers hot-update from their local source editor', async ({ page }) => {
+test('configured custom fenced renderers hot-update from their local source editor', { tag: '@smoke' }, async ({ page }) => {
   await setMarkdown(page, '```custom-preview\nold\n```');
   const node = page.locator('.cherry-embed--cherry_diagram');
   await expect(node.locator('[data-custom-preview]')).toHaveText('old');
@@ -640,9 +645,11 @@ for (const directive of [
   test(`Cherry owns the complete native ${directive.name} structure`, async ({ page }) => {
     await setMarkdown(page, directive.markdown);
     const result = await page.evaluate(({ markdown, selector }) => {
-      const actual = document.querySelector(`.cherry-embed__preview ${selector}`);
+      const actual = document
+        .querySelector('[data-cherry-milkdown]')!
+        .shadowRoot!.querySelector(`.cherry-embed__preview ${selector}`);
       const oracle = document.createElement('div');
-      oracle.innerHTML = window.milkdownEditor!.engine.makeHtml(markdown);
+      oracle.innerHTML = window.renderNativeMarkdown(markdown);
       const expected = oracle.querySelector(selector);
       const signature = (root: Element | null) =>
         root
@@ -778,7 +785,7 @@ test('ECharts source edits update the same chart without closing the source edit
   expect(await markdown(page)).toContain('"text":"After"');
 });
 
-test('manual line table chart renders inside Cherry-owned columns without injected controls', async ({ page }) => {
+test('manual line table chart renders inside Cherry-owned columns without injected controls', { tag: '@smoke' }, async ({ page }) => {
   await page.getByRole('link', { name: '折线图', exact: true }).click();
   const heading = page.locator('h3#折线图');
   const nativeBlock = heading.locator('+ .cherry-embed--cherry_native_block');
@@ -788,6 +795,13 @@ test('manual line table chart renders inside Cherry-owned columns without inject
   await expect(nativeBlock.getByRole('button', { name: '编辑当前表格图表源码', exact: true })).toHaveCount(0);
   await expect(nativeBlock.getByRole('button', { name: '编辑整个区块源码', exact: true })).toBeVisible();
   await expect(nativeBlock.locator('[role="alert"], [data-render-error="true"]')).toHaveCount(0);
+  // A replacement constructs NodeViews before insertion while ECharts is warm.
+  // Their staging width must come from the mounted editor, not detached DOM.
+  const value = await markdown(page);
+  await setMarkdown(page, 'Replacement');
+  await setMarkdown(page, value);
+  await expect(nativeBlock.locator('.cherry-echarts-wrapper svg')).toBeVisible();
+  expect((await nativeBlock.locator('.cherry-echarts-wrapper svg').boundingBox())!.width).toBeGreaterThan(100);
 });
 
 test('table chart nested in Cherry columns edits through the owned block source', async ({ page }) => {
@@ -818,19 +832,28 @@ test('typing after an external prepend keeps the caret at the original word', as
   await page.keyboard.press('End');
   await setMarkdown(page, 'Prepended paragraph\n\nOriginal text');
   await page.keyboard.type('!');
-  expect(await markdown(page)).toContain('Original text!');
-  expect(await markdown(page)).not.toContain('Prepended par!');
+  await expect(page.locator('.ProseMirror > p')).toHaveText(['Prepended paragraph', 'Original text!']);
+  expect(await markdown(page)).toBe('Prepended paragraph\n\nOriginal text\\!');
 });
 
-test('Mermaid source edits preserve width and alignment and can be closed', async ({ page }) => {
-  await setMarkdown(page, '```mermaid #300px#center\ngraph LR\n A-->B\n```');
+test('Mermaid source edits preserve width and alignment and can be closed', { tag: '@smoke' }, async ({ page }) => {
+  await setMarkdown(page, '```mermaid #300px#180px#center\ngraph LR\n A-->B\n```\n\nAfter sized diagram');
   const node = page.locator('.cherry-embed--cherry_diagram');
   await expect(node.locator('svg')).toBeVisible();
   const toggle = node.getByRole('button', { name: '在节点内编辑源码', exact: true });
   await toggle.click();
   const source = node.locator('.cherry-embed__source code');
   await source.fill('graph LR\n A-->C');
-  expect(await markdown(page)).toContain('mermaid #300px#center');
+  expect(await markdown(page)).toContain('mermaid #300px#180px#center');
+  await expect(node.locator('svg .nodeLabel')).toHaveText(['A', 'C']);
+  await expect(node.locator('svg')).toBeVisible();
+  expect(Math.abs((await node.locator('svg').boundingBox())!.height - 180)).toBeLessThan(1);
+  const sourceBox = (await node.locator('.cherry-embed__source').boundingBox())!;
+  const followingBox = (await page
+    .locator('.ProseMirror > p')
+    .filter({ hasText: 'After sized diagram' })
+    .boundingBox())!;
+  expect(followingBox.y).toBeGreaterThanOrEqual(sourceBox.y + sourceBox.height);
   await expect(node).toHaveCSS('width', '300px');
   await expect(node).toHaveClass(/cherry-mermaid-align-center/);
   await toggle.click();
@@ -845,8 +868,8 @@ test('multiple Mermaid nodes render independently while one source changes', asy
   await expect(diagrams.nth(1).locator('svg')).toBeVisible();
   await diagrams.nth(0).getByRole('button', { name: '在节点内编辑源码', exact: true }).click();
   await diagrams.nth(0).locator('.cherry-embed__source code').fill('graph LR\nA-->E');
-  await expect(diagrams.nth(0).locator('svg')).toContainText('E');
-  await expect(diagrams.nth(1).locator('svg')).toContainText('D');
+  await expect(diagrams.nth(0).locator('svg .nodeLabel')).toHaveText(['A', 'E']);
+  await expect(diagrams.nth(1).locator('svg .nodeLabel')).toHaveText(['C', 'D']);
   await expect(page.locator('[data-cherry-milkdown-mermaid-canvas]')).toHaveCount(0);
 });
 
@@ -859,7 +882,9 @@ test('table chart uses the native table editor and redraws without a blank frame
   const sales = table.locator('td p').first();
   await expect(descriptor).toContainText(':line:');
   await page.evaluate(() => {
-    const chart = document.querySelector<HTMLElement>('.cherry-table-chart');
+    const chart = document
+      .querySelector('[data-cherry-milkdown]')!
+      .shadowRoot!.querySelector<HTMLElement>('.cherry-table-chart');
     if (!chart) throw new Error('Missing table chart');
     const result = { blankSnapshots: 0, minHeight: Number.POSITIVE_INFINITY, maxHeight: 0 };
     const inspect = () => {
@@ -902,34 +927,11 @@ test('table chart uses the native table editor and redraws without a blank frame
   await expect(page.getByRole('button', { name: '编辑表格图表源码' })).toHaveCount(0);
 });
 
-test('map table chart reuses Cherry map semantics and mounts fetched GeoJSON', async ({ page }) => {
+test('map table chart reuses Cherry map semantics and mounts fetched GeoJSON', { tag: '@smoke' }, async ({ page }) => {
   let requests = 0;
   await page.route('https://maps.example/china.json', async (route) => {
     requests += 1;
-    await route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: { name: '北京市' },
-            geometry: {
-              type: 'Polygon',
-              coordinates: [
-                [
-                  [116, 39],
-                  [117, 39],
-                  [117, 40],
-                  [116, 40],
-                  [116, 39],
-                ],
-              ],
-            },
-          },
-        ],
-      }),
-    });
+    await route.fulfill({ json: beijingMap });
   });
   await setMarkdown(
     page,
@@ -1056,7 +1058,9 @@ test('table insertion guides allow text clicks and their add buttons still creat
   await setMarkdown(page, '| A | B |\n| --- | --- |\n| 1 | 2 |');
   const table = page.locator('.milkdown-table-block table.children');
   const cell = table.locator('td').first();
-  await table.click();
+  // The table's geometric center is an insertion button at the intersection
+  // of its row and column borders. Target editable text instead of that control.
+  await cell.hover();
   await cell.locator('p').click();
   await page.keyboard.press('End');
   await page.keyboard.type(' edited');
@@ -1068,18 +1072,52 @@ test('table insertion guides allow text clicks and their add buttons still creat
   await expect(addRow).toBeVisible();
   await addRow.click();
   await expect(table.locator('tr')).toHaveCount(3);
+  await expect(page.locator('.ProseMirror')).toBeFocused();
   expect(await markdown(page)).toContain('1 edited');
 });
 
+test('table column guide responds to pure hover and can insert and undo in the full manual', { tag: '@smoke' }, async ({ page }) => {
+  const manual = (await markdown(page)).trimEnd();
+  const input = `${manual}\n\n| Audit table | Before |\n| --- | --- |\n| Audit row | Keep |`;
+  await setMarkdown(page, input);
+  const table = page.locator('.milkdown-table-block').filter({ hasText: 'Audit row' });
+  const cell = table.locator('td').first();
+  await cell.scrollIntoViewIfNeeded();
+  const geometry = (await cell.boundingBox())!;
+  const hover = { x: geometry.width - 4, y: geometry.height / 2 };
+  const guide = table.locator('[data-role="y-line-drag-handle"]');
+  await cell.hover({ position: hover });
+  await expect(guide).toHaveAttribute('data-show', 'true');
+  const wrapper = (await table.boundingBox())!;
+  await page.mouse.move(wrapper.x + wrapper.width / 2, wrapper.y - 24);
+  await expect(guide).toHaveAttribute('data-show', 'false');
+  await expect.poll(() => markdown(page)).toBe(input);
+  expect((await cell.boundingBox())!.width).toBeCloseTo(geometry.width, 0);
+  await cell.hover({ position: hover });
+  await guide.getByRole('button').click();
+  await expect(table.locator('th')).toHaveCount(3);
+  await expect(table.locator('td').filter({ hasText: 'Keep' })).toHaveCount(1);
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+  expect((await markdown(page)).startsWith(`${manual}\n\n|`)).toBe(true);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(table.locator('th')).toHaveCount(2);
+  expect((await markdown(page)).startsWith(`${manual}\n\n|`)).toBe(true);
+  await expect(table.locator('td')).toHaveText(['Audit row', 'Keep']);
+});
+
 test('native heading computed styles match without copying styles', async ({ page }) => {
+  await page.goto('/test.html?native-preview');
+  await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(page, '# Heading\n\n- [ ] Task');
   const result = await page.evaluate(() => {
     const editor = window.milkdownEditor!;
     const native = document.createElement('div');
     native.className = 'cherry-markdown';
-    native.innerHTML = editor.engine.makeHtml(editor.getMarkdown());
+    native.innerHTML = window.renderNativeMarkdown(editor.getMarkdown());
     const shell = document.createElement('div');
-    shell.className = document.querySelector<HTMLElement>('#markdown > .cherry')!.className;
+    shell.className = document
+      .querySelector('[data-cherry-milkdown]')!
+      .shadowRoot!.querySelector<HTMLElement>('.cherry')!.className;
     shell.append(native);
     document.body.append(shell);
     const properties = ['color', 'fontSize', 'fontWeight', 'lineHeight'];
@@ -1087,7 +1125,9 @@ test('native heading computed styles match without copying styles', async ({ pag
       properties.map((key) =>
         getComputedStyle(element).getPropertyValue(key.replace(/[A-Z]/g, (value) => `-${value.toLowerCase()}`)),
       );
-    const actual = read(document.querySelector('.ProseMirror h1')!);
+    const actual = read(
+      document.querySelector('[data-cherry-milkdown]')!.shadowRoot!.querySelector('.ProseMirror h1')!,
+    );
     const expected = read(native.querySelector('h1')!);
     shell.remove();
     return { actual, expected };
@@ -1095,9 +1135,27 @@ test('native heading computed styles match without copying styles', async ({ pag
   expect(result.actual).toEqual(result.expected);
 });
 
-test('destroy removes the owned editor and controls', async ({ page }) => {
+test('destroy removes the owned editor and controls', { tag: '@smoke' }, async ({ page }) => {
+  const manual = await markdown(page);
+  await setMarkdown(page, `---\ntitle: Retained\n---\n\n${manual}`);
+  const retainedInput = await page.locator('input[name="text"]').elementHandle();
+  const retainedToggle = await page.locator('.cherry-source-node--cherry_frontmatter button').elementHandle();
   await page.evaluate(() => window.milkdownEditor!.destroy());
   await expect(page.locator('.ProseMirror,.cherry-milkdown')).toHaveCount(0);
+  expect(await retainedInput!.evaluate((input) => {
+    const error = input.closest('form')!.querySelector<HTMLElement>('.cherry-milkdown-link-editor__error')!;
+    error.hidden = false;
+    error.textContent = 'Retired validation';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return { hidden: error.hidden, text: error.textContent };
+  })).toEqual({ hidden: false, text: 'Retired validation' });
+  expect(await retainedToggle!.evaluate((toggle) => {
+    const source = toggle.closest('section')!.querySelector('code')!;
+    const before = source.hidden;
+    (toggle as HTMLButtonElement).click();
+    return source.hidden === before;
+  })).toBe(true);
+  await page.evaluate(() => window.milkdownEditor!.destroy());
 });
 
 test('columns use every grid column for content, never for editing chrome', async ({ page }) => {

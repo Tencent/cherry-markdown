@@ -1,5 +1,68 @@
-@import "cherry-markdown/dist/cherry-markdown.css";
-@import "@milkdown/kit/prose/view/style/prosemirror.css";
+/* Loaded inside the editor's Shadow Root. */
+/* Component display rules must preserve the HTML hidden contract. */
+.cherry-milkdown [hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
+/* A selected draggable ancestor must not disable its owned editable surfaces. */
+.cherry-milkdown [contenteditable='true'] {
+  user-select: text;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.cherry.cherry-milkdown {
+  font-family: var(--milkdown-font-family, var(--font-family-sans));
+  font-size: var(--milkdown-font-size, var(--font-size-md));
+  line-height: var(--milkdown-line-height, var(--md-paragraph-line-height));
+}
+
+.cherry-milkdown .ProseMirror.cherry-milkdown__editor {
+  color: var(--milkdown-text-color, inherit);
+  background-color: var(--milkdown-background, transparent);
+}
+
+.cherry-milkdown .ProseMirror .cherry-wysiwyg-highlight {
+  background-color: var(--milkdown-highlight-background, Mark);
+}
+
+.cherry-milkdown .ProseMirror img {
+  max-inline-size: 100%;
+}
+
+/* Text blocks contain inline floats. Block floats may wrap following text,
+ * while the next structural block begins below them in every editable flow. */
+.cherry-milkdown .ProseMirror p {
+  display: flow-root;
+}
+
+.cherry-milkdown :is(.ProseMirror, blockquote, li, .cherry-compound__content, .cherry-compound-item__content)
+  > :not(p) {
+  clear: both;
+}
+
+.cherry-milkdown .cherry-echarts-wrapper[part~='chart'] {
+  width: 100%;
+  height: var(--milkdown-chart-height, 300px);
+}
+
+.cherry-milkdown .cherry-embed[data-echarts] > .cherry-embed__preview:empty {
+  min-height: var(--milkdown-chart-height, 300px);
+}
+
+.cherry-milkdown .cherry-embed--cherry_media audio,
+.cherry-milkdown .cherry-embed--cherry_media video {
+  max-width: 100%;
+}
+
+/* Replaced media and its source editor share one measurable containing box. */
+.cherry-milkdown .cherry-embed--cherry_media {
+  display: inline-block;
+  max-width: 100%;
+}
 
 /* Editing controls are outside the native columns' grid. Only content items
  * participate in layout; the NodeView wrapper must not become a spare column. */
@@ -22,7 +85,7 @@
 }
 
 .cherry-milkdown {
-  --cherry-milkdown-primary: var(--md-link-color, #366ef4);
+  --cherry-milkdown-primary: var(--milkdown-accent-color, var(--md-link-color, #366ef4));
   --cherry-milkdown-border: var(--base-border-color, #d8dce5);
   --cherry-milkdown-muted: var(--base-sub-font-color, #646a73);
   --cherry-milkdown-soft: var(--md-inline-code-bg, #f5f7fa);
@@ -59,10 +122,6 @@
   align-items: center;
   flex-wrap: nowrap;
   min-height: var(--bubble-btn-height, 40px);
-}
-
-.cherry-milkdown .cherry-milkdown-context-bubble[hidden] {
-  display: none;
 }
 
 .cherry-milkdown .cherry-milkdown-context-button {
@@ -163,10 +222,6 @@
   pointer-events: none;
 }
 
-.cherry-milkdown-image-frame[hidden] {
-  display: none;
-}
-
 .cherry-milkdown-image-frame__handle {
   position: absolute;
   width: 10px;
@@ -200,10 +255,6 @@
   background: var(--bubble-bg, var(--toolbar-bg, #fff));
   box-shadow: var(--bubble-shadow, 0 6px 20px rgb(0 0 0 / 14%));
   font: 13px/1.4 var(--font-family, sans-serif);
-}
-
-.cherry-milkdown-context-form[hidden] {
-  display: none;
 }
 
 .cherry-milkdown-context-form__input {
@@ -282,19 +333,11 @@
   gap: var(--cherry-milkdown-context-gap);
 }
 
-.cherry-milkdown-image-source__row .cherry-toolbar-button[hidden] {
-  display: none;
-}
-
 .cherry-milkdown-image-source__status {
   margin-left: 72px;
   color: var(--base-sub-font-color, #646a73);
   font-size: 12px;
   line-height: 18px;
-}
-
-.cherry-milkdown-image-source__status[hidden] {
-  display: none;
 }
 
 .cherry-milkdown-image-source__actions {
@@ -375,8 +418,14 @@
   display: none;
 }
 
-.cherry-milkdown .cherry-source-node--cherry_frontmatter {
-  display: none;
+.cherry-milkdown button.cherry-source-node__header {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .cherry-milkdown .cherry-source-node--cherry_toc {
@@ -438,7 +487,7 @@
 .cherry-milkdown .cherry-milkdown-code-block > pre {
   position: relative;
   box-sizing: border-box;
-  min-height: 53px;
+  min-height: 3.75em;
   margin: 0.5em 0;
   overflow: auto;
 }
@@ -543,6 +592,7 @@
 }
 
 .cherry-milkdown .cherry-math--block {
+  position: relative;
   display: block;
   margin: 16px 0;
   padding: 12px;
@@ -559,6 +609,12 @@
   outline: 0;
   background: transparent;
   font-size: 1.08em;
+}
+
+.cherry-milkdown .cherry-compound__header,
+.cherry-milkdown .cherry-compound-item__header {
+  display: flex;
+  align-items: center;
 }
 
 .cherry-milkdown .cherry-compound__title,
@@ -618,6 +674,7 @@
 
 .cherry-milkdown .cherry-detail .cherry-compound-item--detail > .cherry-compound-item__header {
   position: relative;
+  font-weight: 600;
   padding: var(--spacing-md) var(--spacing-lg) var(--spacing-md) calc(var(--spacing-lg) + var(--spacing-xl));
   cursor: pointer;
   user-select: none;
@@ -733,11 +790,6 @@
   outline-offset: -1px;
 }
 
-.cherry-milkdown .cherry-source-node__source[hidden],
-.cherry-milkdown .cherry-embed__source[hidden] {
-  display: none;
-}
-
 .cherry-milkdown .cherry-embed.is-selected {
   border-color: var(--cherry-milkdown-primary);
   box-shadow: 0 0 0 2px rgb(54 110 244 / 14%);
@@ -754,14 +806,6 @@
   background: transparent;
 }
 
-.cherry-milkdown .cherry-embed--cherry_emoji {
-  display: inline-flex;
-  margin: 0 2px;
-  padding: 0;
-  border: 0;
-  vertical-align: middle;
-}
-
 .cherry-milkdown .cherry-embed__preview.is-loading::before {
   color: var(--cherry-milkdown-muted);
   content: "正在渲染…";
@@ -774,11 +818,24 @@
   margin: 0 auto;
 }
 
+/* The preview owns the authored SVG height; the NodeView also contains the
+ * source editor and must grow in normal flow when that editor opens. */
+.cherry-milkdown .cherry-embed[data-type='mermaid'] > .cherry-embed__preview {
+  height: var(--cherry-milkdown-mermaid-height, auto);
+}
+
 /* ProseMirror uses pre-wrap on the editable document. Native Cherry HTML
  * contains formatting whitespace between elements, which must collapse just
  * as it does in the original previewer or it creates phantom blank lines. */
 .cherry-milkdown .cherry-embed__preview {
   white-space: normal;
+}
+
+/* The native fit-content figure is empty before lazy rendering. Keep its
+ * absolutely positioned source control inside the clipped figure. */
+.cherry-milkdown .cherry-embed[data-type='mermaid']:has(> .cherry-embed__preview:empty) {
+  min-inline-size: 56px;
+  min-block-size: 42px;
 }
 
 .cherry-milkdown .cherry-embed__controls {
@@ -793,27 +850,39 @@
   transition: opacity 120ms ease;
 }
 
-.cherry-milkdown .cherry-embed:hover > .cherry-embed__controls,
-.cherry-milkdown .cherry-embed.is-selected > .cherry-embed__controls,
-.cherry-milkdown .cherry-embed:focus-within > .cherry-embed__controls,
+.cherry-milkdown :is(.cherry-embed, .cherry-math--block):hover > .cherry-embed__controls,
+.cherry-milkdown :is(.cherry-embed, .cherry-math--block).is-selected > .cherry-embed__controls,
+.cherry-milkdown :is(.cherry-embed, .cherry-math--block):focus-within > .cherry-embed__controls,
 .cherry-milkdown .cherry-embed__controls:hover {
   opacity: 1;
 }
 
 .cherry-milkdown .milkdown-table-block {
   position: relative;
-  overflow: visible;
+  display: flow-root;
 }
 
-.cherry-milkdown .table-wrapper {
+/* Scroll the grid and its controls together. The inset keeps handles at the
+ * edges of the grid clickable without shifting the table's document position. */
+.cherry-milkdown .milkdown-table-block > div {
+  --cherry-milkdown-table-gutter: 16px;
+  position: relative;
+  margin: calc(-1 * var(--cherry-milkdown-table-gutter));
+  padding: var(--cherry-milkdown-table-gutter);
+  overflow-x: auto;
+}
+
+.cherry-milkdown .milkdown-table-block > div > .table-wrapper {
   position: relative;
   overflow: visible;
 }
 
-.cherry-milkdown .milkdown-table-block .handle {
+.cherry-milkdown [data-cherry-table-control] {
   position: absolute;
   z-index: 3;
-  display: none;
+  /* The component measures controls before showing them. */
+  display: flex;
+  visibility: hidden;
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
@@ -821,15 +890,22 @@
   user-select: none;
 }
 
-.cherry-milkdown .milkdown-table-block .handle[data-show="true"] {
-  display: flex;
+.cherry-milkdown [data-cherry-table-control][data-show="true"] {
+  visibility: visible;
 }
 
-.cherry-milkdown .milkdown-table-block .drag-preview[data-show="false"] {
+.cherry-milkdown [data-cherry-table-preview] {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.cherry-milkdown [data-cherry-table-preview][data-show="false"] {
   display: none;
 }
 
-.cherry-milkdown .milkdown-table-block .cell-handle {
+.cherry-milkdown [data-cherry-table-control].cell-handle {
   border: 1px solid var(--cherry-milkdown-border);
   border-radius: 4px;
   background: var(--base-previewer-bg, #fff);
@@ -837,19 +913,19 @@
   cursor: grab;
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="col-drag-handle"] {
+.cherry-milkdown [data-cherry-table-control][data-role="col-drag-handle"] {
   width: 24px;
   height: 16px;
   margin-top: 7px;
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="row-drag-handle"] {
+.cherry-milkdown [data-cherry-table-control][data-role="row-drag-handle"] {
   width: 16px;
   height: 24px;
   margin-left: 7px;
 }
 
-.cherry-milkdown .milkdown-table-block .button-group {
+.cherry-milkdown [data-cherry-table-control] .button-group {
   position: absolute;
   z-index: 4;
   display: none;
@@ -862,24 +938,24 @@
   white-space: nowrap;
 }
 
-.cherry-milkdown .milkdown-table-block .button-group[data-show="true"] {
+.cherry-milkdown [data-cherry-table-control] .button-group[data-show="true"] {
   display: flex;
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="col-drag-handle"] .button-group {
+.cherry-milkdown [data-cherry-table-control][data-role="col-drag-handle"] .button-group {
   top: 100%;
   left: 50%;
   transform: translate(-50%, 6px);
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="row-drag-handle"] .button-group {
+.cherry-milkdown [data-cherry-table-control][data-role="row-drag-handle"] .button-group {
   top: 50%;
   left: 100%;
   transform: translate(6px, -50%);
 }
 
-.cherry-milkdown .milkdown-table-block .button-group button,
-.cherry-milkdown .milkdown-table-block .add-button {
+.cherry-milkdown [data-cherry-table-control] .button-group button,
+.cherry-milkdown [data-cherry-table-control] .add-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -892,31 +968,31 @@
   background: transparent;
 }
 
-.cherry-milkdown .milkdown-table-block .button-group button:hover,
-.cherry-milkdown .milkdown-table-block .add-button:hover {
+.cherry-milkdown [data-cherry-table-control] .button-group button:hover,
+.cherry-milkdown [data-cherry-table-control] .add-button:hover {
   color: #fff;
   background: var(--cherry-milkdown-primary);
 }
 
-.cherry-milkdown .milkdown-table-block .line-handle {
+.cherry-milkdown [data-cherry-table-control].line-handle {
   background: transparent;
   /* The insertion guide crosses cells; only its actual button owns clicks. */
   pointer-events: none;
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="x-line-drag-handle"] {
+.cherry-milkdown [data-cherry-table-control][data-role="x-line-drag-handle"] {
   left: 0;
   height: 20px;
   margin-top: -10px;
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="y-line-drag-handle"] {
+.cherry-milkdown [data-cherry-table-control][data-role="y-line-drag-handle"] {
   top: 0;
   width: 20px;
   margin-left: -10px;
 }
 
-.cherry-milkdown .milkdown-table-block .line-handle::before {
+.cherry-milkdown [data-cherry-table-control].line-handle::before {
   position: absolute;
   border-radius: 2px;
   background: var(--cherry-milkdown-primary);
@@ -924,19 +1000,19 @@
   content: "";
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="x-line-drag-handle"]::before {
+.cherry-milkdown [data-cherry-table-control][data-role="x-line-drag-handle"]::before {
   right: 0;
   left: 0;
   height: 3px;
 }
 
-.cherry-milkdown .milkdown-table-block [data-role="y-line-drag-handle"]::before {
+.cherry-milkdown [data-cherry-table-control][data-role="y-line-drag-handle"]::before {
   top: 0;
   bottom: 0;
   width: 3px;
 }
 
-.cherry-milkdown .milkdown-table-block .line-handle .add-button {
+.cherry-milkdown [data-cherry-table-control].line-handle .add-button {
   pointer-events: auto;
   cursor: pointer;
   position: relative;
@@ -948,7 +1024,7 @@
   background: var(--base-previewer-bg, #fff);
 }
 
-.cherry-milkdown .milkdown-table-block .line-handle[data-display-type="indicator"] .add-button {
+.cherry-milkdown [data-cherry-table-control].line-handle[data-display-type="indicator"] .add-button {
   display: none;
 }
 
@@ -998,10 +1074,6 @@
   top: 6px;
   right: 6px;
   margin: 0;
-}
-
-.cherry-milkdown .cherry-embed__controls[hidden] {
-  display: none;
 }
 
 /* Match Cherry's bubble/toolbar contract instead of inventing a second
@@ -1116,10 +1188,6 @@
   font-size: 14px;
 }
 
-.cherry-milkdown-link-editor[hidden] {
-  display: none;
-}
-
 .cherry-milkdown-link-editor label {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
@@ -1167,10 +1235,6 @@
   color: var(--error-color, #d54941);
   font-size: 12px;
   line-height: 18px;
-}
-
-.cherry-milkdown-link-editor__error[hidden] {
-  display: none;
 }
 
 .cherry-milkdown-link-editor__actions {
@@ -1233,6 +1297,17 @@
   margin: 0;
 }
 
+.cherry-milkdown .cherry-footnote-definition--unused {
+  display: none;
+}
+
+/* Editable definitions form one contiguous footer, rather than separate footers. */
+.cherry-milkdown .cherry-footnote-definition + .cherry-footnote-definition {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .cherry-milkdown .cherry-footnote-definition .one-footnote {
   display: flex;
   align-items: flex-start;
@@ -1241,12 +1316,6 @@
 .cherry-milkdown .cherry-footnote-definition__content {
   flex: 1;
   min-width: 0;
-}
-
-/* Milkdown's GFM schema normalizes an omitted alignment to inline `left`.
- * Cherry centers an unaligned header while keeping body cells left aligned. */
-.cherry-milkdown th[style*="text-align: left"] {
-  text-align: center !important;
 }
 
 /* Task markers are injected as the same Cherry icon-font spans used by the
@@ -1266,7 +1335,7 @@
   margin-top: calc(var(--spacing-lg) + 10px);
 }
 
-.cherry-milkdown .cherry-embed {
+.cherry-milkdown :where(figure).cherry-embed {
   margin: var(--spacing-lg) 0;
   padding: 0;
   border: 0;
@@ -1354,4 +1423,53 @@
 .cherry-milkdown math-field:focus-within::part(menu-toggle),
 .cherry-milkdown math-field:focus-within::part(virtual-keyboard-toggle) {
   opacity: 1;
+}
+
+.cherry-milkdown math-field[data-cherry-math-keyboard-off]::part(virtual-keyboard-toggle) {
+  display: none;
+}
+
+.cherry-milkdown .cherry-milkdown-text-bubble {
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+}
+
+.cherry-milkdown .cherry-milkdown-text-bubble__label {
+  flex-basis: auto;
+  width: auto;
+  min-width: var(--bubble-btn-height, 40px);
+}
+
+.cherry-milkdown .cherry-milkdown-text-bubble__label .cherry-milkdown-context-button__content {
+  width: auto;
+  min-width: var(--cherry-milkdown-context-visual-size);
+  padding-inline: 6px;
+}
+
+/* One editor-owned top-layer container. Keep viewport coordinates independent
+ * of transformed ancestors while inheriting the Shadow Root's Cherry theme. */
+.cherry-milkdown .cherry-milkdown-context-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+  pointer-events: none;
+}
+
+.cherry-milkdown .cherry-milkdown-context-layer::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+
+.cherry-milkdown .cherry-milkdown-context-layer > .cherry-milkdown-context-bubble,
+.cherry-milkdown .cherry-milkdown-context-layer > .cherry-milkdown-context-form {
+  pointer-events: auto;
 }

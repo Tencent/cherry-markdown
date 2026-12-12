@@ -20,7 +20,7 @@ export {
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
   cherryFootnoteDefinitionView,
-  cherryFootnoteNavigationPlugin,
+  cherryFootnotes,
   cherryPanelSchema,
   cherryStructureSchemas,
   cherryTocRefreshPlugin,
@@ -31,7 +31,6 @@ export { findCherryInlineMatches, transformCherryWysiwygTree } from './transform
 export { parseTableChart, tableChartType } from './table-chart.js';
 export { cherryTableChartPreview, tableChartRevision } from './table-chart-plugin.js';
 export type {
-  CherryDiagramRenderContext,
   CherryInlineMatch,
   CherryVisualRenderer,
   CherryVisualRenderContext,

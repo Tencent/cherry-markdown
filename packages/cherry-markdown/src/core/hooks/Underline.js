@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
+import { createInlineRule } from '@/shared/inline-rules';
 
 export default class Underline extends SyntaxBase {
   static HOOK_NAME = 'underline';
@@ -30,8 +31,6 @@ export default class Underline extends SyntaxBase {
   }
 
   rule() {
-    const ret = { begin: '(^| )\\/', end: '\\/( |$)', content: '([^\\n]+?)' };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
+    return createInlineRule('Underline');
   }
 }

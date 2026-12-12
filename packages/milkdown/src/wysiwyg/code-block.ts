@@ -1,12 +1,13 @@
-import { copyToClip } from '../generated/cherry-helpers.js';
+import { copyToClip } from '../cherry-shared.js';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
+import { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
-import { $prose, $view } from '@milkdown/kit/utils';
-import Prism from '../generated/cherry-prism.js';
-import type { TokenEnvironment } from 'prismjs';
+import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
+import { tokenizeCode } from 'cherry-markdown/prism.js';
+import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 const CODE_LANGUAGES = [
   '',
@@ -37,18 +38,6 @@ function languageName(value: unknown) {
     .toLowerCase();
 }
 
-function prismTokens(source: string, language: string) {
-  const name = Prism.languages[language] ? language : 'javascript';
-  const environment: TokenEnvironment = { code: source, grammar: Prism.languages[name], language: name };
-  if (!environment.grammar) return [];
-  // Match Prism.highlight's public token hooks, including Cherry's template
-  // and embedded-language components, while keeping ProseMirror decorations.
-  Prism.hooks.run('before-tokenize', environment);
-  environment.tokens = Prism.tokenize(environment.code, environment.grammar);
-  Prism.hooks.run('after-tokenize', environment);
-  return environment.tokens;
-}
-
 function tokenDecorations(token: PrismToken, position: number, decorations: Decoration[]): number {
   if (typeof token === 'string') return position + token.length;
   const from = position;
@@ -69,7 +58,7 @@ function buildHighlights(doc: ProseNode) {
     if (node.type.name !== 'code_block' || !node.textContent) return;
     let cursor = position + 1;
     try {
-      for (const token of prismTokens(node.textContent, languageName(node.attrs.language)))
+      for (const token of tokenizeCode(node.textContent, languageName(node.attrs.language)))
         cursor = tokenDecorations(token, cursor, decorations);
     } catch {
       // Highlighting is progressive enhancement; editing and source fidelity
@@ -79,210 +68,206 @@ function buildHighlights(doc: ProseNode) {
   return DecorationSet.create(doc, decorations);
 }
 
-class CherryCodeBlockView implements NodeView {
-  readonly dom: HTMLElement;
-  readonly contentDOM: HTMLElement;
-  private node: ProseNode;
-  private readonly gutter: HTMLElement;
-  private readonly language: HTMLSelectElement;
-  private readonly copy: HTMLButtonElement;
-  private readonly pre: HTMLPreElement;
-  private disposed = false;
-  private copyTimer?: ReturnType<typeof setTimeout>;
+function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => number | undefined): NodeView {
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(
-    node: ProseNode,
-    private readonly view: EditorView,
-    private readonly getPos: () => number | undefined,
-  ) {
-    this.node = node;
-    this.dom = document.createElement('div');
-    this.dom.className = 'cherry-milkdown-code-block';
-    this.dom.dataset.type = 'codeBlock';
+  let currentNode = node;
+  const dom = document.createElement('div');
+  const lifetime = new dom.ownerDocument.defaultView!.AbortController();
+  dom.className = 'cherry-milkdown-code-block';
+  dom.dataset.type = 'codeBlock';
 
-    const tools = document.createElement('div');
-    tools.className = 'cherry-milkdown-code-block__tools';
-    tools.contentEditable = 'false';
+  const tools = document.createElement('div');
+  tools.className = 'cherry-milkdown-code-block__tools';
+  tools.contentEditable = 'false';
 
-    this.language = document.createElement('select');
-    this.language.className = 'cherry-milkdown-code-block__language';
-    this.language.setAttribute('aria-label', '代码语言');
-    for (const value of CODE_LANGUAGES) {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = value || '纯文本';
-      this.language.append(option);
-    }
-    this.language.addEventListener('change', this.updateLanguage);
-
-    this.copy = document.createElement('button');
-    this.copy.type = 'button';
-    this.copy.className = 'cherry-milkdown-code-block__copy';
-    this.copy.title = '复制代码';
-    this.copy.setAttribute('aria-label', '复制代码');
-    this.copy.textContent = '复制';
-    this.copy.addEventListener('click', this.copyCode);
-    tools.append(this.language, this.copy);
-
-    this.pre = document.createElement('pre');
-    this.gutter = document.createElement('span');
-    this.gutter.className = 'cherry-milkdown-code-block__gutter';
-    this.gutter.contentEditable = 'false';
-    this.contentDOM = document.createElement('code');
-    this.contentDOM.className = 'cherry-milkdown-code-block__content';
-    this.contentDOM.spellcheck = false;
-    this.contentDOM.addEventListener('click', this.activateContent);
-    this.pre.append(this.gutter, this.contentDOM);
-    this.dom.append(tools, this.pre);
-    this.dom.addEventListener('mousedown', this.selectBlockFromChrome, true);
-    this.sync();
+  const languageSelect = document.createElement('select');
+  languageSelect.className = 'cherry-milkdown-code-block__language';
+  languageSelect.setAttribute('aria-label', '代码语言');
+  for (const value of CODE_LANGUAGES) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = value || '纯文本';
+    languageSelect.append(option);
   }
+  languageSelect.addEventListener('change', updateLanguage, { signal: lifetime.signal });
 
-  update(node: ProseNode) {
-    if (node.type !== this.node.type) return false;
-    this.node = node;
-    this.sync();
-    return true;
-  }
+  const copyButton = document.createElement('button');
+  copyButton.type = 'button';
+  copyButton.className = 'cherry-milkdown-code-block__copy';
+  copyButton.title = '复制代码';
+  copyButton.setAttribute('aria-label', '复制代码');
+  copyButton.textContent = '复制';
+  copyButton.addEventListener('click', copyCode, { signal: lifetime.signal });
+  tools.append(languageSelect, copyButton);
 
-  selectNode() {
-    this.dom.classList.add('is-selected');
-  }
+  const pre = document.createElement('pre');
+  const gutter = document.createElement('span');
+  gutter.className = 'cherry-milkdown-code-block__gutter';
+  gutter.contentEditable = 'false';
+  const contentDOM = document.createElement('code');
+  contentDOM.className = 'cherry-milkdown-code-block__content';
+  contentDOM.spellcheck = false;
+  contentDOM.addEventListener('click', activateContent, { signal: lifetime.signal });
+  pre.append(gutter, contentDOM);
+  dom.append(tools, pre);
+  dom.addEventListener('mousedown', selectBlockFromChrome, {
+    capture: true,
+    signal: lifetime.signal,
+  });
+  sync();
 
-  deselectNode() {
-    this.dom.classList.remove('is-selected');
-  }
-
-  stopEvent(event: Event) {
-    return Boolean((event.target as Element | null)?.closest('.cherry-milkdown-code-block__tools'));
-  }
-
-  ignoreMutation(mutation: ViewMutationRecord) {
-    if (mutation.type === 'selection') return false;
-    if (mutation.type === 'attributes') return true;
-    return mutation.target !== this.contentDOM && !this.contentDOM.contains(mutation.target);
-  }
-
-  destroy() {
-    this.disposed = true;
-    if (this.copyTimer) clearTimeout(this.copyTimer);
-    this.language.removeEventListener('change', this.updateLanguage);
-    this.copy.removeEventListener('click', this.copyCode);
-    this.contentDOM.removeEventListener('click', this.activateContent);
-    this.dom.removeEventListener('mousedown', this.selectBlockFromChrome, true);
-  }
-
-  private sync() {
-    this.language.disabled = !this.view.editable;
-    const language = languageName(this.node.attrs.language);
-    if (language && !Array.from(this.language.options).some((option) => option.value === language)) {
+  function sync() {
+    languageSelect.disabled = !view.editable;
+    const language = languageName(currentNode.attrs.language);
+    if (language && !Array.from(languageSelect.options).some((option) => option.value === language)) {
       const option = document.createElement('option');
       option.value = language;
       option.textContent = language;
-      this.language.append(option);
+      languageSelect.append(option);
     }
-    this.language.value = language;
-    this.dom.dataset.lang = language;
+    languageSelect.value = language;
+    dom.dataset.lang = language;
     const languageClass = `language-${language || 'text'}`;
-    this.pre.className = languageClass;
-    this.contentDOM.className = `cherry-milkdown-code-block__content ${languageClass}`;
-    const lines = Math.max(1, this.node.textContent.split('\n').length);
-    this.dom.dataset.lines = String(lines);
-    this.gutter.replaceChildren(
+    pre.className = languageClass;
+    contentDOM.className = `cherry-milkdown-code-block__content ${languageClass}`;
+    const lines = Math.max(1, currentNode.textContent.split('\n').length);
+    dom.dataset.lines = String(lines);
+    gutter.replaceChildren(
       ...Array.from({ length: lines }, (_, index) =>
         Object.assign(document.createElement('span'), { textContent: String(index + 1) }),
       ),
     );
   }
 
-  private updateLanguage = () => {
-    if (!this.view.editable) return;
-    const position = this.getPos();
+  function updateLanguage() {
+    if (!view.editable) return;
+    const position = getPos();
     if (typeof position !== 'number') return;
-    this.view.dispatch(this.view.state.tr.setNodeAttribute(position, 'language', this.language.value));
-    this.view.focus();
-  };
+    view.dispatch(view.state.tr.setNodeAttribute(position, 'language', languageSelect.value));
+    view.focus();
+  }
 
-  private activateContent = (event: MouseEvent) => {
+  function activateContent(event: MouseEvent) {
     if (event.button !== 0) return;
     // This NodeView has already translated the browser's DOM selection below.
     // Do not let ProseMirror's root click handler replace it with a selection
     // around the whole custom node after the event bubbles.
     event.stopPropagation();
-    const position = this.getPos();
+    const position = getPos();
     if (typeof position !== 'number') return;
     const start = position + 1;
-    const end = start + this.node.content.size;
-    const selection = this.contentDOM.ownerDocument.getSelection();
+    const end = start + currentNode.content.size;
+    const range = editorSelectionRange(contentDOM);
     let anchor: number | undefined;
     let head: number | undefined;
-    if (
-      selection?.anchorNode &&
-      selection.focusNode &&
-      this.contentDOM.contains(selection.anchorNode) &&
-      this.contentDOM.contains(selection.focusNode)
-    ) {
+    if (range) {
       try {
-        anchor = this.view.posAtDOM(selection.anchorNode, selection.anchorOffset);
-        head = this.view.posAtDOM(selection.focusNode, selection.focusOffset);
+        const from = view.posAtDOM(range.startContainer, range.startOffset);
+        const to = view.posAtDOM(range.endContainer, range.endOffset);
+        const backward = editorSelectionBackward(contentDOM);
+        anchor = backward ? to : from;
+        head = backward ? from : to;
       } catch {
         // Fall through to coordinate mapping when a syntax decoration was
         // replaced between pointerdown and click.
       }
     }
     if (anchor === undefined || head === undefined) {
-      const mapped = this.view.posAtCoords({ left: event.clientX, top: event.clientY });
+      const mapped = view.posAtCoords({ left: event.clientX, top: event.clientY });
       anchor = mapped?.pos ?? end;
       head = anchor;
     }
     const clamp = (value: number) => Math.max(start, Math.min(end, value));
-    this.view.dispatch(
-      this.view.state.tr.setSelection(TextSelection.create(this.view.state.doc, clamp(anchor), clamp(head))),
-    );
-    this.view.focus();
-  };
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, clamp(anchor), clamp(head))));
+    view.focus();
+  }
 
-  private selectBlockFromChrome = (event: MouseEvent) => {
+  function selectBlockFromChrome(event: MouseEvent) {
     if (event.button !== 0) return;
     const target = event.target as Node;
     if (
-      this.contentDOM.contains(target) ||
+      contentDOM.contains(target) ||
       (target instanceof Element && target.closest('.cherry-milkdown-code-block__tools'))
     )
       return;
-    const position = this.getPos();
+    const position = getPos();
     if (typeof position !== 'number') return;
     event.preventDefault();
     event.stopPropagation();
-    this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, position)));
-    this.view.focus();
-  };
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, position)));
+    view.focus();
+  }
 
-  private copyCode = () => {
-    void this.copySource();
-  };
+  function copyCode() {
+    void copySource();
+  }
 
-  private async copySource() {
+  async function copySource() {
     try {
-      await copyToClip(this.node.textContent);
-      if (this.disposed) return;
-      this.copy.textContent = '已复制';
+      await copyToClip(currentNode.textContent);
+      if (lifetime.signal.aborted) return;
+      copyButton.textContent = '已复制';
     } catch {
-      if (this.disposed) return;
-      this.copy.textContent = '复制失败';
+      if (lifetime.signal.aborted) return;
+      copyButton.textContent = '复制失败';
     }
-    if (this.copyTimer) clearTimeout(this.copyTimer);
-    this.copyTimer = setTimeout(() => {
-      this.copy.textContent = '复制';
-      this.copyTimer = undefined;
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copyButton.textContent = '复制';
+      copyTimer = undefined;
     }, 800);
   }
+
+  return {
+    dom,
+    contentDOM,
+    update(node: ProseNode) {
+      if (node.type !== currentNode.type) return false;
+      currentNode = node;
+      sync();
+      return true;
+    },
+    selectNode() {
+      dom.classList.add('is-selected');
+    },
+    deselectNode() {
+      dom.classList.remove('is-selected');
+    },
+    stopEvent(event: Event) {
+      return Boolean((event.target as Element | null)?.closest('.cherry-milkdown-code-block__tools'));
+    },
+    ignoreMutation(mutation: ViewMutationRecord) {
+      if (mutation.type === 'selection') return false;
+      if (mutation.type === 'attributes') return true;
+      return mutation.target !== contentDOM && !contentDOM.contains(mutation.target);
+    },
+    destroy() {
+      if (lifetime.signal.aborted) return;
+      lifetime.abort();
+      if (copyTimer) clearTimeout(copyTimer);
+    },
+  };
 }
 
 export const cherryCodeBlockView = $view(
   codeBlockSchema.node,
-  () => (node, view, getPos) => new CherryCodeBlockView(node, view, getPos),
+  () => (node, view, getPos) => createCodeBlockView(node, view, getPos),
 );
+
+const cherryCodeBlockInputRule = $inputRule((ctx) => {
+  const type = codeBlockSchema.type(ctx);
+  return new InputRule(/^```(?<language>[a-z]*)?[\s\n]$/, (state, match, start, end) => {
+    const $start = state.doc.resolve(start);
+    // A fence shortcut replaces the complete paragraph. Text after the caret,
+    // including text on a soft-wrapped line, belongs to the existing document.
+    if (end !== $start.end()) return null;
+    if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), type)) return null;
+    return state.tr.delete(start, end).setBlockType(start, start, type, {
+      language: match.groups?.language ?? '',
+    });
+  });
+});
 
 export const cherryCodeBlockHighlightPlugin = $prose(
   () =>
@@ -341,4 +326,4 @@ export const cherryCodeBlockHighlightPlugin = $prose(
     }),
 );
 
-export const cherryCodeBlock = [cherryCodeBlockView, cherryCodeBlockHighlightPlugin];
+export const cherryCodeBlock = [cherryCodeBlockView, cherryCodeBlockHighlightPlugin, cherryCodeBlockInputRule];

@@ -20,7 +20,13 @@
     "dist",
     "types",
     "!types/env.d.ts",
-    "!types/source"
+    "!types/source",
+    "shared.js",
+    "shared.d.ts",
+    "prism.js",
+    "prism.d.ts",
+    "PRISM-LICENSE",
+    "SHARED.md"
   ],
   "sideEffects": [
     "./dist/*.css"

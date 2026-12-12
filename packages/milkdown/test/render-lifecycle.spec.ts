@@ -125,26 +125,22 @@ describe('shared preview revision lifecycle', () => {
     expect(hooks.commit).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, '<svg></svg>'])(
-    'can commit static output without retaining a render scope: %s',
-    async (result) => {
-      const lifecycle = createRenderLifecycle();
-      const revision = lifecycle.begin();
-      const hooks = callbacks();
-      await revision.settle(result, { ...hooks, retain: false });
-      expect(hooks.prepare).toHaveBeenCalledExactlyOnceWith(result);
-      expect(hooks.commit).toHaveBeenCalledOnce();
-      expect(revision.signal.aborted).toBe(true);
-      expect(lifecycle.hasActive).toBe(false);
-      lifecycle.destroy();
-    },
-  );
+  it('can commit internal static output without retaining a render scope', () => {
+    const lifecycle = createRenderLifecycle();
+    const revision = lifecycle.begin();
+    const commit = vi.fn();
+    revision.commit(commit, false);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(revision.signal.aborted).toBe(true);
+    expect(lifecycle.hasActive).toBe(false);
+    lifecycle.destroy();
+  });
 
-  it('keeps the resource-retention policy with the rendering owner', async () => {
+  it('keeps asynchronous renderer resources until their preview is released', async () => {
     const lifecycle = createRenderLifecycle();
     const revision = lifecycle.begin();
     const cleanup = vi.fn();
-    await revision.settle(cleanup, { ...callbacks(), retain: (result) => typeof result === 'function' });
+    await revision.settle(cleanup, callbacks());
     expect(revision.signal.aborted).toBe(false);
     lifecycle.clear();
     expect(cleanup).toHaveBeenCalledOnce();

@@ -24,13 +24,11 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "style": "./styles.css",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./style.css": "./styles.css",
     "./echarts": {
       "types": "./dist/renderers/echarts.d.ts",
       "import": "./dist/renderers/echarts.js"
@@ -39,43 +37,37 @@
   },
   "files": [
     "dist",
-    "styles.css",
     "README.md",
     "README.CN.md",
     "ARCHITECTURE.md",
+    "CONFIGURATION.md",
     "RELEASING.md",
     "LICENSE"
-  ],
-  "sideEffects": [
-    "./styles.css"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "node ./scripts/sync-chart-locale.mjs && node ./scripts/sync-cherry-helpers.mjs && node ./scripts/sync-cherry-prism.mjs && rimraf ./dist && tsc --project tsconfig.build.json && node ./scripts/sync-cherry-helpers.mjs --dist && node ./scripts/sync-cherry-prism.mjs --dist",
-    "build:demo": "vp run -F cherry-markdown build && vp run build:demo:prepared",
-    "build:demo:prepared": "vp run build && node ./scripts/build-demo.mjs",
-    "build:types": "tsc --project tsconfig.build.json",
-    "build:cherry-runtime": "NODE_ENV=production node ../cherry-markdown/build/vite.build.js --targets=engine-core-esm && node ../cherry-markdown/build/addons.build.js --targets=advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
+    "build": "node ./scripts/sync-configuration.mjs --check && rimraf ./dist && tsc --project tsconfig.build.json && node ./scripts/build-shadow-style.mjs --dist",
+    "build:demo": "vp run build:cherry-runtime && vp run build:demo:prepared",
+    "build:demo:prepared": "vp run build && vp build --config vite.demo.config.mjs",
+    "build:types": "tsc --project tsconfig.build.json --emitDeclarationOnly",
+    "build:cherry-runtime": "node ../cherry-markdown/build/run-iconfont.js && NODE_ENV=production node ../cherry-markdown/build/styles.build.js && NODE_ENV=production node ../cherry-markdown/build/vite.build.js --targets=engine-core-esm,shared-esm,prism-esm && node ../cherry-markdown/build/addons.build.js --targets=advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
     "clean": "rimraf ./dist",
-    "dev:demo": "node ./scripts/sync-cherry-prism.mjs && vp dev --config vite.demo.config.mjs",
+    "dev:demo": "vp run build:cherry-runtime && vp run build && vp dev --config vite.demo.config.mjs",
     "preview:demo": "vp preview --config vite.demo.config.mjs",
-    "test": "vp run build:cherry-runtime && node ./scripts/sync-cherry-prism.mjs && vp test run --config vitest.config.ts",
-    "test:coverage": "COVERAGE_THRESHOLDS=true vp run test",
+    "test": "vp run build:cherry-runtime && vp run build && vp run test:prepared",
+    "test:coverage": "COVERAGE_THRESHOLDS=1 vp run test",
     "test:e2e": "playwright test --config playwright.config.ts",
-    "test:e2e:matrix": "MILKDOWN_BROWSER_MATRIX=1 vp run test:e2e",
-    "test:consumer": "vp run -F cherry-markdown build && vp run build && vp run test:consumer:prepared",
-    "test:consumer:prepared": "node ./scripts/verify-consumer.mjs",
-    "test:consumer:ci": "node ./scripts/verify-consumer.mjs --artifacts=./artifacts/consumer/planned && node ./scripts/verify-consumer.mjs --artifacts=./artifacts/consumer/release --release",
-    "test:artifacts": "node --test ./scripts/consumer-artifacts.test.mjs",
-    "prepare:ci-artifacts": "vp run test:artifacts && node ./scripts/prepare-ci-artifacts.mjs --demo",
-    "verify:demo-artifact": "node ./scripts/verify-ci-artifact.mjs",
-    "typecheck": "node ./scripts/sync-cherry-helpers.mjs --check && tsc --project tsconfig.json --noEmit && tsc --project examples/react/tsconfig.json --noEmit"
+    "test:e2e:chrome": "MILKDOWN_CHROME=1 vp run test:e2e",
+    "docs:configuration": "node ./scripts/sync-configuration.mjs",
+    "typecheck": "node ./scripts/sync-configuration.mjs --check && vp run build:types && tsc --project tsconfig.json --noEmit && tsc --project examples/react/tsconfig.json --noEmit",
+    "test:prepared": "vp test run --config vitest.config.ts",
+    "test:e2e:smoke": "vp run test:e2e --grep @smoke",
+    "build:test": "vp run build:cherry-runtime && vp run build:test:prepared",
+    "build:test:prepared": "vp run build && vp build --mode test --config vite.demo.config.mjs"
   },
   "peerDependencies": {
-    "@milkdown/kit": "^7.21.3",
-    "cherry-markdown": "^0.11.14",
     "echarts": "^6.0.0",
     "mathlive": "^0.110.0",
     "mermaid": "^12.3.0"
@@ -92,24 +84,24 @@
     }
   },
   "devDependencies": {
-    "@milkdown/kit": "^7.21.3",
     "@playwright/test": "^1.62.1",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^6.0.5",
-    "cherry-markdown": "*",
     "echarts": "^6.0.0",
     "mathlive": "^0.110.0",
     "mermaid": "^12.3.0",
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",
+    "postcss": "^8.2.15",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "rimraf": "^3.0.2"
   },
   "dependencies": {
-    "prismjs": "^1.24.1",
+    "@milkdown/kit": "7.23.0",
+    "cherry-markdown": "0.11.14",
     "remark-math": "^6.0.0"
   },
   "engines": {

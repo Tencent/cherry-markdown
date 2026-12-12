@@ -1,6 +1,8 @@
+import { isLiteralInput } from './input-rule-utils.js';
 import { cherryInlineSyntax, inlineInputPattern } from './inline-syntax.js';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
-import { $inputRule, $mark } from '@milkdown/kit/utils';
+import { $inputRule, $mark, $node } from '@milkdown/kit/utils';
+import { textSchema } from '@milkdown/kit/preset/commonmark';
 
 type MarkAttrs = Record<string, string>;
 type MarkDom = [string, Record<string, string>, ...(number | string | MarkDom)[]];
@@ -10,6 +12,7 @@ interface MarkDefinition {
   mdastType: string;
   attrs?: Record<string, { default: string; validate: 'string' }>;
   parseAttrs?: (node: Record<string, unknown>) => MarkAttrs;
+  contentElement?: string;
   dom: (attrs: MarkAttrs) => MarkDom;
 }
 
@@ -56,6 +59,7 @@ const definitions: MarkDefinition[] = [
     mdastType: 'cherry_ruby',
     attrs: { annotation: stringAttr },
     parseAttrs: (node) => ({ annotation: String(node.annotation ?? '') }),
+    contentElement: ':scope > span',
     // Use the browser's native ruby layout, which is also what Cherry's
     // renderer emits. Keeping the annotation in an <rt> child avoids a
     // parallel pseudo-element layout that can truncate or shift headings.
@@ -79,6 +83,7 @@ export const cherryWysiwygMarkSchemas = definitions.map((definition) =>
     parseDOM: [
       {
         tag: `[data-cherry-mark="${definition.name}"]`,
+        contentElement: definition.contentElement,
         getAttrs: (dom) =>
           Object.fromEntries(
             Object.keys(definition.attrs ?? {}).map((name) => [name, dom.getAttribute(attrDatasetName(name)) ?? '']),
@@ -102,13 +107,34 @@ export const cherryWysiwygMarkSchemas = definitions.map((definition) =>
     },
     toMarkdown: {
       match: (mark) => mark.type.name === definition.name,
-      runner: (state, mark, node) => {
-        state.addNode(definition.mdastType, undefined, node.textContent, { ...mark.attrs });
-        return true;
+      runner: (state, mark) => {
+        state.withMark(mark, definition.mdastType, undefined, { ...mark.attrs });
       },
     },
   })),
 );
+
+// Keep the native text schema and mark-span serializer. Link labels and Cherry
+// payload text own whitespace; their leaf must not be trimmed like emphasis.
+// The Markdown handler delegates escaping to the ordinary text handler.
+export const cherryMarkText = $node('text', () => {
+  const native = textSchema.schema;
+  return {
+    ...native,
+    toMarkdown: {
+      ...native.toMarkdown,
+      runner: (state, node) => {
+        if (
+          node.marks.some(
+            (mark) => mark.type.name === 'link' || definitions.some((definition) => definition.name === mark.type.name),
+          )
+        ) {
+          state.addNode('cherryMarkText', undefined, node.text ?? '');
+        } else native.toMarkdown.runner(state, node);
+      },
+    },
+  };
+});
 
 export const cherryWysiwygMarkInputRules = definitions.flatMap((definition, index) => {
   const syntax = cherryInlineSyntax.find((item) => item.type === definition.mdastType);
@@ -122,14 +148,7 @@ export const cherryWysiwygMarkInputRules = definitions.flatMap((definition, inde
         new InputRule(
           inputPattern,
           (state, match, start, end) => {
-            // Milkdown's custom input-rule runner does not honor inCodeMark.
-            // Protect both the caret and code fragments inside the full match.
-            if ((state.storedMarks ?? state.selection.$from.marks()).some((mark) => mark.type.spec.code)) return null;
-            let containsCode = false;
-            state.doc.nodesBetween(start, end, (node) => {
-              if (node.marks.some((mark) => mark.type.spec.code)) containsCode = true;
-            });
-            if (containsCode) return null;
+            if (isLiteralInput(state, start, end)) return null;
             // Capture indices distinguish a payload from an identical attribute
             // (e.g. !!red red!!), without reparsing the shared Cherry grammar.
             const range = (match as RegExpMatchArray & { indices?: Array<[number, number]> }).indices?.[

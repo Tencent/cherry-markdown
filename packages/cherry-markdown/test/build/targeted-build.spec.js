@@ -51,6 +51,8 @@ it.each(['build:core', 'build:engine', 'build:stream'])(
       'cherry-markdown.engine.js',
       'cherry-markdown.esm.js',
       'cherry-markdown.js',
+      'cherry-markdown.prism.esm.js',
+      'cherry-markdown.shared.esm.js',
       'cherry-markdown.stream.esm.js',
       'cherry-markdown.stream.js',
     ]);

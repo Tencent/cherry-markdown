@@ -77,6 +77,11 @@ it('inherits Cherry option filtering without evaluating option text', () => {
   const parse = createTableChartParser();
   const source = table(':line:{"__proto__":{"polluted":true},"constructor":1,"prototype":2,"title":"Safe"}');
   expect(parse(source)?.options).toEqual({ title: 'Safe' });
+  const encodedPrototype = 'prototype'.replace('t', '&#116;');
+  expect(
+    parse(table(`:line:{"&#95;_proto__":{"polluted":true},"co&#110;structor":1,"${encodedPrototype}":2,"title":"Safe"}`))
+      ?.options,
+  ).toEqual({ title: 'Safe' });
   const before = Object.prototype.hasOwnProperty.call(globalThis, '__chartExecuted');
   expect(parse(table(':line:{title: (globalThis.__chartExecuted = true)}'))?.options.title).toBe(
     '(globalThis.__chartExecuted = true)',

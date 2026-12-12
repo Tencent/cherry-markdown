@@ -1,10 +1,17 @@
+import { activeElementFor, editableSurfaceOwnsNode } from '../editor-dom.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $prose, $view } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx } from '../config.js';
-import { readEditableSource, selectEditableSource } from '../node-view-utils.js';
+import {
+  commitNativeInput,
+  readEditableSource,
+  selectEditableSource,
+  selectSourceOwner,
+  syncNativeInputValue,
+} from '../node-view-utils.js';
 import {
   cherryTocSchema,
   cherryFrontmatterSchema,
@@ -12,42 +19,32 @@ import {
   cherryLinkTargetSchema,
 } from './node-schemas.js';
 
-const headingNavigationTasks = new WeakMap<
-  EditorView,
-  { frames: number[]; timers: Array<ReturnType<typeof setTimeout>> }
->();
+function createLinkTargetView(initialNode: ProseNode): NodeView {
+  let node = initialNode;
+  const dom = document.createElement('span');
+  dom.className = 'cherry-link-target';
+  dom.contentEditable = 'false';
 
-class LinkTargetView implements NodeView {
-  dom: HTMLElement;
-  private node: ProseNode;
-
-  constructor(node: ProseNode) {
-    this.node = node;
-    this.dom = document.createElement('span');
-    this.dom.className = 'cherry-link-target';
-    this.dom.contentEditable = 'false';
-    this.sync();
+  function sync() {
+    dom.dataset.target = String(node.attrs.target ?? '');
   }
 
-  update(node: ProseNode) {
-    if (node.type !== this.node.type) return false;
-    this.node = node;
-    this.sync();
-    return true;
-  }
-
-  ignoreMutation() {
-    return true;
-  }
-
-  private sync() {
-    this.dom.dataset.target = String(this.node.attrs.target ?? '');
-  }
+  sync();
+  return {
+    dom,
+    update(next) {
+      if (next.type !== node.type) return false;
+      node = next;
+      sync();
+      return true;
+    },
+    ignoreMutation() {
+      return true;
+    },
+  };
 }
 
 function headingId(node: ProseNode, usedIds: Map<string, number>) {
-  const explicitId = String(node.attrs.id ?? '');
-  if (explicitId) return explicitId;
   const baseId = node.textContent.toLowerCase().trim().replace(/\s+/g, '-');
   if (!baseId) return '';
   const occurrence = (usedIds.get(baseId) ?? 0) + 1;
@@ -55,66 +52,76 @@ function headingId(node: ProseNode, usedIds: Map<string, number>) {
   return occurrence === 1 ? baseId : `${baseId}-#${occurrence}`;
 }
 
-function navigateToHeading(view: EditorView, id: string) {
+const HEADINGS_CHANGE = 'cherry-milkdown:headings-change';
+const headingsCache = new WeakMap<
+  ProseNode,
+  {
+    entries: Array<{ position: number; size: number; id: string; text: string; level: number }>;
+    signature: string;
+  }
+>();
+
+function readHeadings(doc: ProseNode) {
+  const cached = headingsCache.get(doc);
+  if (cached) return cached;
+  const entries: Array<{ position: number; size: number; id: string; text: string; level: number }> = [];
+  const usedIds = new Map<string, number>();
+  doc.descendants((node, position) => {
+    if (node.type.name !== 'heading') return;
+    entries.push({
+      position,
+      size: node.nodeSize,
+      id: headingId(node, usedIds),
+      text: node.textContent,
+      level: Number(node.attrs.level ?? 1),
+    });
+  });
+  const headings = { entries, signature: JSON.stringify(entries.map(({ id, text, level }) => [id, text, level])) };
+  headingsCache.set(doc, headings);
+  return headings;
+}
+
+export function navigateToHeading(view: EditorView, id: string) {
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // A literal percent sign is also a valid heading id.
+  }
   const target = Array.from(view.dom.querySelectorAll<HTMLElement>('[id]')).find((element) => element.id === id);
-  if (!target) return false;
-  view.dom.blur();
-  const scroll = () => {
-    if (!target.isConnected) return;
-    let container = target.parentElement;
-    while (container && container !== document.body) {
-      const style = getComputedStyle(container);
-      if (/^(?:auto|scroll)$/.test(style.overflowY) && container.scrollHeight > container.clientHeight) {
-        const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top;
-        container.scrollTop += offset - (Number.parseFloat(style.paddingTop) || 0);
-        return;
-      }
-      container = container.parentElement;
+  if (!target?.isConnected) return false;
+  const active = activeElementFor(view.dom);
+  if (active instanceof HTMLElement) active.blur();
+  const document = view.dom.ownerDocument;
+  let container = target.parentElement;
+  while (container && container !== document.body) {
+    const style = document.defaultView!.getComputedStyle(container);
+    if (/^(?:auto|scroll)$/.test(style.overflowY) && container.scrollHeight > container.clientHeight) {
+      const offset = target.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      container.scrollTop += offset - (Number.parseFloat(style.paddingTop) || 0);
+      return true;
     }
-    target.scrollIntoView({ block: 'start' });
-  };
-  const previous = headingNavigationTasks.get(view);
-  previous?.frames.forEach(cancelAnimationFrame);
-  previous?.timers.forEach(clearTimeout);
-  const task: { frames: number[]; timers: Array<ReturnType<typeof setTimeout>> } = { frames: [], timers: [] };
-  headingNavigationTasks.set(view, task);
-  scroll();
-  task.frames.push(
-    requestAnimationFrame(() => {
-      scroll();
-      task.frames.push(requestAnimationFrame(scroll));
-    }),
-  );
-  task.timers.push(setTimeout(scroll, 100), setTimeout(scroll, 350));
+    container = container.parentElement;
+  }
+  target.scrollIntoView({ block: 'start' });
   return true;
 }
 
-function cancelHeadingNavigation(view: EditorView) {
-  const task = headingNavigationTasks.get(view);
-  task?.frames.forEach(cancelAnimationFrame);
-  task?.timers.forEach(clearTimeout);
-  headingNavigationTasks.delete(view);
-}
-
 function renderToc(view: EditorView) {
+  const document = view.dom.ownerDocument;
   const nav = document.createElement('div');
   nav.className = 'toc';
   const title = document.createElement('div');
   title.className = 'toc-title';
   title.textContent = '目录';
   const list = document.createElement('ul');
-  const usedIds = new Map<string, number>();
-  view.state.doc.descendants((node) => {
-    if (node.type.name !== 'heading') return;
+  readHeadings(view.state.doc).entries.forEach(({ id, text, level }) => {
     const item = document.createElement('li');
     item.className = 'toc-li';
     const link = document.createElement('a');
-    const level = Number(node.attrs.level ?? 1);
     link.className = `level-${level}`;
-    const id = headingId(node, usedIds);
-    link.setAttribute('href', id ? `#${encodeURIComponent(id)}` : '#');
+    link.setAttribute('href', id ? `#${id}` : '#');
     link.target = '_self';
-    link.textContent = node.textContent;
+    link.textContent = text;
     item.append(link);
     list.append(item);
   });
@@ -122,164 +129,166 @@ function renderToc(view: EditorView) {
   return nav;
 }
 
-class SourceLeafView implements NodeView {
-  dom: HTMLElement;
-  private node: ProseNode;
-  private readonly view: EditorView;
-  private readonly getPos: () => number | undefined;
-  private readonly source?: HTMLElement;
-  private tocRefreshFrame?: number;
-  private destroyed = false;
-
-  constructor(node: ProseNode, view: EditorView, getPos: () => number | undefined, readonly: boolean) {
-    this.node = node;
-    this.view = view;
-    this.getPos = getPos;
-    this.dom = document.createElement('section');
-    this.dom.className = `cherry-source-node cherry-source-node--${node.type.name}`;
+function createSourceLeafView(
+  node: ProseNode,
+  view: EditorView,
+  getPos: () => number | undefined,
+  readonly: boolean,
+): NodeView {
+  const document = view.dom.ownerDocument;
+  const dom = document.createElement('section');
+  const lifetime = new document.defaultView!.AbortController();
+  let currentNode = node;
+  let sourceElement: HTMLElement | undefined;
+  let sourceToggle: HTMLButtonElement | undefined;
+  let tocRefreshFrame: number | undefined;
+  let renderedHeadings: string | undefined;
+  function initialize() {
+    dom.className = `cherry-source-node cherry-source-node--${node.type.name}`;
     if (node.type.name === 'cherry_toc') {
-      this.dom.addEventListener('mousedown', this.prepareTocNavigation);
-      this.dom.addEventListener('click', this.navigateToc);
-      this.refreshToc();
-      this.scheduleTocRefresh();
+      view.dom.addEventListener(HEADINGS_CHANGE, refreshToc, { signal: lifetime.signal });
+      dom.addEventListener('mousedown', prepareTocNavigation, { signal: lifetime.signal });
+      dom.addEventListener('click', navigateToc, { signal: lifetime.signal });
+      refreshToc();
+      scheduleTocRefresh();
       return;
     }
-    const header = document.createElement('header');
+    const frontmatter = node.type.name === 'cherry_frontmatter';
+    dom.hidden = frontmatter && readonly;
+    if (frontmatter && !readonly) {
+      sourceToggle = document.createElement('button');
+      sourceToggle.type = 'button';
+      sourceToggle.setAttribute('aria-expanded', 'false');
+      sourceToggle.addEventListener('click', toggleSource, { signal: lifetime.signal });
+    }
+    const header = sourceToggle ?? document.createElement('header');
     header.className = 'cherry-source-node__header';
     const label = document.createElement('span');
     label.textContent = node.type.name === 'cherry_frontmatter' ? '文档属性' : '引用定义';
     const hint = document.createElement('span');
     hint.className = 'cherry-source-node__hint';
-    hint.textContent = node.type.name === 'cherry_frontmatter' ? '点击原位编辑' : '';
+    hint.textContent = sourceToggle ? '点击原位编辑' : '';
     header.append(label, hint);
-    this.source = document.createElement('code');
-    this.source.className = 'cherry-source-node__source';
-    this.source.contentEditable = String(!readonly);
-    this.source.spellcheck = false;
-    this.source.textContent = String(node.attrs.source ?? '');
-    this.source.hidden = node.type.name === 'cherry_frontmatter';
-    this.source.addEventListener('input', this.commitSource);
-    this.source.addEventListener('keydown', selectEditableSource);
-    if (node.type.name === 'cherry_frontmatter' && !readonly) {
-      header.tabIndex = 0;
-      header.setAttribute('role', 'button');
-      header.addEventListener('click', () => {
-        if (!this.source) return;
-        this.source.hidden = !this.source.hidden;
-        this.dom.classList.toggle('is-expanded', !this.source.hidden);
-        if (!this.source.hidden) this.source.focus();
-      });
-    }
-    this.dom.append(header, this.source);
+    sourceElement = document.createElement('code');
+    sourceElement.className = 'cherry-source-node__source';
+    sourceElement.contentEditable = String(!readonly);
+    sourceElement.spellcheck = false;
+    syncNativeInputValue(sourceElement, String(node.attrs.source ?? ''));
+    sourceElement.hidden = node.type.name === 'cherry_frontmatter';
+    sourceElement.addEventListener('focus', onSourceFocus, { signal: lifetime.signal });
+    sourceElement.addEventListener('input', commitSource, { signal: lifetime.signal });
+    sourceElement.addEventListener('keydown', selectEditableSource, { signal: lifetime.signal });
+    dom.append(header, sourceElement);
   }
-
-  update(node: ProseNode) {
-    if (node.type !== this.node.type) return false;
-    this.node = node;
-    if (node.type.name === 'cherry_toc') this.scheduleTocRefresh();
-    if (this.source && document.activeElement !== this.source) {
-      this.source.textContent = String(node.attrs.source ?? '');
-    }
-    return true;
+  initialize();
+  function setExpanded(expanded: boolean) {
+    if (!sourceElement) return;
+    sourceElement.hidden = !expanded;
+    dom.classList.toggle('is-expanded', expanded);
+    sourceToggle?.setAttribute('aria-expanded', String(expanded));
   }
-
-  selectNode() {
-    this.dom.classList.add('is-selected');
+  function toggleSource() {
+    if (!sourceElement) return;
+    setExpanded(Boolean(sourceElement.hidden));
+    if (!sourceElement.hidden) sourceElement.focus();
   }
-
-  deselectNode() {
-    this.dom.classList.remove('is-selected');
-    if (this.source && this.node.type.name === 'cherry_frontmatter') this.source.hidden = true;
+  function onSourceFocus() {
+    return selectSourceOwner(view, getPos());
   }
-
-  stopEvent(event: Event) {
-    if (this.node.type.name === 'cherry_toc') {
-      return Boolean((event.target as Element | null)?.closest('a'));
-    }
-    return Boolean(this.source?.contains(event.target as Node));
+  function refreshToc() {
+    if (lifetime.signal.aborted || currentNode.type.name !== 'cherry_toc') return;
+    const { signature } = readHeadings(view.state.doc);
+    if (signature === renderedHeadings) return;
+    renderedHeadings = signature;
+    dom.replaceChildren(renderToc(view));
   }
-
-  ignoreMutation(mutation: ViewMutationRecord) {
-    if (this.node.type.name === 'cherry_toc') return true;
-    return Boolean(this.source?.contains(mutation.target));
-  }
-
-  destroy() {
-    this.destroyed = true;
-    this.source?.removeEventListener('input', this.commitSource);
-    this.source?.removeEventListener('keydown', selectEditableSource);
-    this.dom.removeEventListener('mousedown', this.prepareTocNavigation);
-    this.dom.removeEventListener('click', this.navigateToc);
-    if (this.tocRefreshFrame !== undefined) cancelAnimationFrame(this.tocRefreshFrame);
-  }
-
-  private refreshToc = () => {
-    if (this.destroyed || this.node.type.name !== 'cherry_toc') return;
-    this.dom.replaceChildren(renderToc(this.view));
-  };
-
-  private scheduleTocRefresh = () => {
-    if (this.tocRefreshFrame !== undefined) cancelAnimationFrame(this.tocRefreshFrame);
-    this.tocRefreshFrame = requestAnimationFrame(() => {
-      this.tocRefreshFrame = undefined;
-      this.refreshToc();
+  function scheduleTocRefresh() {
+    if (tocRefreshFrame !== undefined) cancelAnimationFrame(tocRefreshFrame);
+    tocRefreshFrame = requestAnimationFrame(() => {
+      tocRefreshFrame = undefined;
+      refreshToc();
     });
-  };
-
-  private navigateToc = (event: Event) => {
+  }
+  function navigateToc(event: Event) {
     const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
     if (!(link instanceof HTMLAnchorElement)) return;
     event.preventDefault();
     event.stopPropagation();
-    const id = decodeURIComponent(link.hash.slice(1));
+    const id = link.hash.slice(1);
     if (!id) return;
-    if (!navigateToHeading(this.view, id)) return;
+    if (!navigateToHeading(view, id)) return;
     try {
-      window.location.hash = encodeURIComponent(id);
+      document.defaultView!.history.pushState(null, '', `#${id}`);
     } catch {
       // Navigation is still complete when history is unavailable (for example,
       // an embedded file preview with an opaque origin).
     }
-  };
-
-  private prepareTocNavigation = (event: MouseEvent) => {
+  }
+  function prepareTocNavigation(event: MouseEvent) {
     if (event.button !== 0) return;
     const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
     if (!link) return;
     event.preventDefault();
     event.stopPropagation();
-  };
-
-  private commitSource = () => {
-    if (!this.source) return;
-    const pos = this.getPos();
+  }
+  function commitSource() {
+    if (!sourceElement) return;
+    const pos = getPos();
     if (typeof pos !== 'number') return;
-    const source = readEditableSource(this.source);
-    const attrs: Record<string, unknown> = { ...this.node.attrs, source };
-    if (this.node.type.name === 'cherry_comment_definition') {
-      const parsed = /^\s*\[([^\]]+)\]:\s*(\S+)(?:\s+["'(](.*?)["')])?\s*$/.exec(source);
-      attrs.label = parsed?.[1] ?? '';
-      attrs.url = parsed?.[2] ?? '';
-      attrs.title = parsed?.[3] ?? '';
-    }
-    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, attrs));
+    const source = readEditableSource(sourceElement);
+    commitNativeInput(sourceElement, () => {
+      view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...currentNode.attrs, source }));
+    });
+  }
+  return {
+    dom,
+    update(node: ProseNode) {
+      if (node.type !== currentNode.type) return false;
+      currentNode = node;
+      if (node.type.name === 'cherry_toc') scheduleTocRefresh();
+      if (sourceElement) syncNativeInputValue(sourceElement, String(node.attrs.source ?? ''));
+      return true;
+    },
+    selectNode() {
+      dom.classList.add('is-selected');
+    },
+    deselectNode() {
+      dom.classList.remove('is-selected');
+    },
+    stopEvent(event: Event) {
+      if (currentNode.type.name === 'cherry_toc') {
+        return Boolean((event.target as Element | null)?.closest('a'));
+      }
+      return Boolean(sourceElement?.contains(event.target as Node) || sourceToggle?.contains(event.target as Node));
+    },
+    ignoreMutation(mutation: ViewMutationRecord) {
+      if (currentNode.type.name === 'cherry_toc') return true;
+      return Boolean(sourceElement?.contains(mutation.target));
+    },
+    destroy() {
+      lifetime.abort();
+      if (tocRefreshFrame !== undefined) cancelAnimationFrame(tocRefreshFrame);
+    },
   };
 }
 
 export const cherryTocView = $view(
   cherryTocSchema.node,
-  (ctx) => (node, view, getPos) => new SourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
+  (ctx) => (node, view, getPos) =>
+    createSourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
 );
 export const cherryFrontmatterView = $view(
   cherryFrontmatterSchema.node,
-  (ctx) => (node, view, getPos) => new SourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
+  (ctx) => (node, view, getPos) =>
+    createSourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
 );
 export const cherryCommentDefinitionView = $view(
   cherryCommentDefinitionSchema.node,
-  (ctx) => (node, view, getPos) => new SourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
+  (ctx) => (node, view, getPos) =>
+    createSourceLeafView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key).readonly),
 );
 
-export const cherryLinkTargetView = $view(cherryLinkTargetSchema.node, () => (node) => new LinkTargetView(node));
+export const cherryLinkTargetView = $view(cherryLinkTargetSchema.node, () => (node) => createLinkTargetView(node));
 
 // Applying target during NodeView construction mutates DOM owned by
 // ProseMirror. With many links that mutation is observed as an edit, redraws
@@ -290,10 +299,22 @@ export const cherryLinkTargetClickPlugin = $prose(
     new Plugin({
       props: {
         handleDOMEvents: {
+          mousedown: (_view, event) => {
+            const anchor = event.target instanceof Element ? event.target.closest('a.anchor') : null;
+            if (!anchor) return false;
+            // A widget does not have an editable selection. Keep the existing
+            // caret from scrolling the document between pointer down and click.
+            event.preventDefault();
+            return true;
+          },
           click: (view, event) => {
             const origin = event.target;
             const link = origin instanceof Element ? origin.closest('a') : null;
             if (!(link instanceof HTMLAnchorElement) || link.closest('.cherry-source-node--cherry_toc')) return false;
+            // Heading widgets are editor navigation controls. Other links
+            // participate in editable text only inside the document surface;
+            // renderer-owned previews retain their native click behavior.
+            if (!link.classList.contains('anchor') && !editableSurfaceOwnsNode(view.dom, link)) return false;
             const rawHref = link.getAttribute('href') ?? '';
             const marker = link?.nextElementSibling;
             const target = marker?.classList.contains('cherry-link-target')
@@ -317,10 +338,10 @@ export const cherryLinkTargetClickPlugin = $prose(
             event.preventDefault();
             if (!/^(?:https?:|mailto:|tel:)/i.test(rawHref)) {
               if (event.metaKey || event.ctrlKey) return true;
-              const id = decodeURIComponent(link.hash.slice(1));
+              const id = link.hash.slice(1);
               if (!id || !navigateToHeading(view, id)) return true;
               try {
-                window.location.hash = encodeURIComponent(id);
+                window.history.pushState(null, '', `#${id}`);
               } catch {
                 // Embedded opaque-origin previews can still scroll without a hash.
               }
@@ -335,19 +356,6 @@ export const cherryLinkTargetClickPlugin = $prose(
           },
         },
       },
-      view: (view) => {
-        const restoreHash = () => {
-          const id = decodeURIComponent(window.location.hash.slice(1));
-          if (id) navigateToHeading(view, id);
-        };
-        const restoreTimer = setTimeout(restoreHash, 350);
-        return {
-          destroy: () => {
-            clearTimeout(restoreTimer);
-            cancelHeadingNavigation(view);
-          },
-        };
-      },
     }),
 );
 
@@ -357,15 +365,12 @@ export const cherryTocRefreshPlugin = $prose(
       props: {
         decorations(state) {
           const anchors: Decoration[] = [];
-          const usedIds = new Map<string, number>();
-          state.doc.descendants((node, position) => {
-            if (node.type.name !== 'heading') return;
-            const id = headingId(node, usedIds);
+          readHeadings(state.doc).entries.forEach(({ id, position, size, text }) => {
             if (!id) return;
             // Milkdown's heading schema does not always serialize an id. Add
             // the same stable runtime anchor contract as Cherry without
             // mutating the document or its Markdown.
-            anchors.push(Decoration.node(position, position + node.nodeSize, { id }));
+            anchors.push(Decoration.node(position, position + size, { id }));
             anchors.push(
               Decoration.widget(
                 position + 1,
@@ -375,34 +380,25 @@ export const cherryTocRefreshPlugin = $prose(
                   anchor.href = `#${id}`;
                   anchor.target = '_self';
                   anchor.contentEditable = 'false';
-                  anchor.setAttribute('aria-label', `定位到 ${node.textContent}`);
+                  anchor.setAttribute('aria-label', `定位到 ${text}`);
                   return anchor;
                 },
-                { side: -1 },
+                { side: -1, key: `heading-anchor:${id}:${text}` },
               ),
             );
           });
           return DecorationSet.create(state.doc, anchors);
         },
       },
-      view: () => {
-        let refreshFrame: number | undefined;
+      view: (view) => {
+        let { signature } = readHeadings(view.state.doc);
         return {
           update: (view, previousState) => {
-            if (previousState.doc.eq(view.state.doc)) return;
-            const refresh = () =>
-              view.dom
-                .querySelectorAll<HTMLElement>('.cherry-source-node--cherry_toc')
-                .forEach((dom) => dom.replaceChildren(renderToc(view)));
-            refresh();
-            if (refreshFrame !== undefined) cancelAnimationFrame(refreshFrame);
-            refreshFrame = requestAnimationFrame(() => {
-              refreshFrame = undefined;
-              refresh();
-            });
-          },
-          destroy: () => {
-            if (refreshFrame !== undefined) cancelAnimationFrame(refreshFrame);
+            if (previousState.doc === view.state.doc) return;
+            const next = readHeadings(view.state.doc).signature;
+            if (next === signature) return;
+            signature = next;
+            view.dom.dispatchEvent(new Event(HEADINGS_CHANGE));
           },
         };
       },

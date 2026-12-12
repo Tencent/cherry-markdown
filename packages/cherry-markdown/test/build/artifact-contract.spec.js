@@ -42,6 +42,8 @@ beforeAll(async () => {
 });
 
 const bundleMatrix = [
+  ['shared/index.js', 'cherry-markdown.shared.esm.js', 'es'],
+  ['shared/prism.js', 'cherry-markdown.prism.esm.js', 'es'],
   ['index.js', 'cherry-markdown.esm.js', 'es'],
   ['index.umd.js', 'cherry-markdown.js', 'umd', 'Cherry'],
   ['index.core.umd.js', 'cherry-markdown.core.js', 'umd', 'Cherry'],
@@ -111,6 +113,8 @@ describe('Cherry Markdown published artifact configuration', () => {
 
   it('keeps each bundle external dependency boundary and UMD globals', () => {
     const externalMatrix = {
+      'cherry-markdown.shared.esm.js': [],
+      'cherry-markdown.prism.esm.js': [],
       'cherry-markdown.esm.js': ['jsdom'],
       'cherry-markdown.js': ['jsdom'],
       'cherry-markdown.core.js': ['jsdom', 'mermaid', '@replit/codemirror-vim', 'codemirror', /^codemirror\//],
@@ -208,6 +212,17 @@ describe('Cherry Markdown published artifact configuration', () => {
     expect(packageJson.style).toBe('./dist/cherry-markdown.min.css');
     expect(packageJson.types).toBe('./dist/types/index.d.ts');
     expect(packageJson.exports).toBeUndefined();
-    expect(packageJson.files).toEqual(['dist', 'types', '!types/env.d.ts', '!types/source']);
+    expect(packageJson.files).toEqual([
+      'dist',
+      'types',
+      '!types/env.d.ts',
+      '!types/source',
+      'shared.js',
+      'shared.d.ts',
+      'prism.js',
+      'prism.d.ts',
+      'PRISM-LICENSE',
+      'SHARED.md',
+    ]);
   });
 });

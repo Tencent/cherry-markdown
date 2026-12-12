@@ -1,7 +1,8 @@
+import { editorSelectionRange } from './editor-dom.js';
 import type { Mark, Node as ProseNode } from '@milkdown/kit/prose/model';
-import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
+import { Plugin, TextSelection, type SelectionBookmark } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { copyToClip, isValidScheme } from '../generated/cherry-helpers.js';
+import { copyToClip, isValidScheme } from '../cherry-shared.js';
 import { sanitizeLinkHref } from '@milkdown/kit/preset/commonmark';
 import { $prose } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx } from './config.js';
@@ -10,8 +11,10 @@ import {
   createContextButton,
   createContextFrame,
   placeContextBubble,
+  contextOverlayHost,
+  revealContextLayer,
   preserveContextSelection,
-  watchContextViewport,
+  watchContextLayout,
 } from './contextual-ui.js';
 
 interface LinkRange {
@@ -85,6 +88,15 @@ function lastClientRect(element: Element) {
   return rects.length ? rects[rects.length - 1] : element.getBoundingClientRect();
 }
 
+/** Open the same form used by the link keyboard shortcut. */
+export function openSelectionLinkEditor(view: EditorView) {
+  const { from, to } = view.state.selection;
+  const range = linkAtRange(view, from, to) ?? (from !== to ? { from, to } : undefined);
+  if (!range) return false;
+  view.dom.dispatchEvent(new CustomEvent('cherry-milkdown:edit-link', { bubbles: true, detail: range }));
+  return true;
+}
+
 /**
  * Link text remains normal editable document content. Placing a caret in a
  * link opens one shared inspector outside ProseMirror's DOM, so exposing the
@@ -104,17 +116,15 @@ export const cherryLinkEditor = $prose((ctx) => {
           return true;
         }
         if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return false;
-        const { from, to } = view.state.selection;
-        const range = linkAtRange(view, from, to) ?? (from !== to ? { from, to } : undefined);
-        if (!range) return false;
+        if (!openSelectionLinkEditor(view)) return false;
         event.preventDefault();
-        view.dom.dispatchEvent(new CustomEvent('cherry-milkdown:edit-link', { bubbles: true, detail: range }));
         return true;
       },
     },
     view: (view) => {
       if (config.readonly) return {};
       const document = view.dom.ownerDocument;
+      const lifetime = new document.defaultView!.AbortController();
       const inspector = createContextBubble(document, 'cherry-milkdown-link-bubble', '链接');
       inspector.setAttribute('aria-keyshortcuts', 'Alt+F10');
       inspector.title = 'Alt+F10 进入链接操作';
@@ -149,6 +159,7 @@ export const cherryLinkEditor = $prose((ctx) => {
 
       const form = document.createElement('form');
       form.className = 'cherry-milkdown-context-form cherry-milkdown-link-editor';
+      form.setAttribute('part', 'link-form');
       form.hidden = true;
       form.setAttribute('role', 'dialog');
       form.setAttribute('aria-label', '编辑链接');
@@ -182,7 +193,8 @@ export const cherryLinkEditor = $prose((ctx) => {
       // the hidden link form as a document rendering error.
       error.setAttribute('role', 'status');
       error.setAttribute('aria-live', 'polite');
-      error.id = `cherry-milkdown-link-editor-error-${++linkEditorId}`;
+      linkEditorId += 1;
+      error.id = `cherry-milkdown-link-editor-error-${linkEditorId}`;
       hrefInput.setAttribute('aria-describedby', error.id);
 
       const targetLabel = document.createElement('label');
@@ -220,13 +232,14 @@ export const cherryLinkEditor = $prose((ctx) => {
       // These are UI overlays owned by this plugin, not editor content. Keep
       // them below Cherry's root so theme variables continue to cascade.
       const overlayHost = view.dom.closest('.cherry-milkdown') ?? document.body;
-      overlayHost.append(inspector, form);
+      contextOverlayHost(overlayHost).append(inspector, form);
 
       let active: LinkRange | undefined;
       let editorOpen = false;
+      let returnSelection: SelectionBookmark | undefined;
       let uiVisible = false;
       let dismissedSelection: { from: number; to: number } | undefined;
-      let disposed = false;
+
       let copyFeedbackTimer: number | undefined;
 
       const notifyUi = (open: boolean) => {
@@ -263,6 +276,7 @@ export const cherryLinkEditor = $prose((ctx) => {
         placeContextBubble(inspector, rect, { bounds: 'bottom', arrow });
       };
       const placeForm = () => {
+        revealContextLayer(form);
         const anchor = active && anchorForRange(active);
         const rect = anchor ? lastClientRect(anchor) : view.coordsAtPos(active?.from ?? view.state.selection.from);
         const width = Math.min(440, document.documentElement.clientWidth - 16);
@@ -290,7 +304,8 @@ export const cherryLinkEditor = $prose((ctx) => {
       };
       const close = ({ restoreFocus = false } = {}) => {
         if (!editorOpen) return;
-        const previous = active;
+        const selection = returnSelection;
+        returnSelection = undefined;
         editorOpen = false;
         form.hidden = true;
         error.hidden = true;
@@ -300,15 +315,13 @@ export const cherryLinkEditor = $prose((ctx) => {
         setUiVisible(false);
         active = undefined;
         if (restoreFocus) {
-          if (previous) {
-            const caret = Math.min(previous.to, previous.from + 1);
-            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, caret)));
-          }
+          if (selection) view.dispatch(view.state.tr.setSelection(selection.resolve(view.state.doc)));
           view.focus();
           requestAnimationFrame(showForSelection);
         }
       };
       const open = (range: LinkRange) => {
+        returnSelection = view.state.selection.getBookmark();
         dismissedSelection = undefined;
         active = { ...range, anchor: range.anchor ?? anchorForRange(range) };
         textInput.value = view.state.doc.textBetween(range.from, range.to, '', '');
@@ -332,26 +345,20 @@ export const cherryLinkEditor = $prose((ctx) => {
         inspector.hidden = true;
         placeForm();
         setUiVisible(true);
-        requestAnimationFrame(() => hrefInput.focus({ preventScroll: true }));
+        // The form is already revealed and measured. Deferred focus can steal
+        // the first keystroke after the user chooses another field.
+        hrefInput.focus({ preventScroll: true });
       };
       const showForSelection = () => {
         if (editorOpen) return;
         const { from, to } = view.state.selection;
         if (dismissedSelection?.from === from && dismissedSelection.to === to) return hideInspector();
         dismissedSelection = undefined;
-        const domSelection = document.getSelection();
-        const hasDocumentRange = Boolean(
-          domSelection &&
-          !domSelection.isCollapsed &&
-          domSelection.anchorNode &&
-          domSelection.focusNode &&
-          view.dom.contains(domSelection.anchorNode) &&
-          view.dom.contains(domSelection.focusNode),
-        );
+        const domRange = editorSelectionRange(view.dom);
         // A range selection belongs to Milkdown's text-formatting Bubble.
         // Link inspection only owns a collapsed caret inside the link;
         // Cmd/Ctrl+K remains the explicit editing path for selected text.
-        if (from !== to || hasDocumentRange) return hideInspector();
+        if (from !== to || (domRange && !domRange.collapsed)) return hideInspector();
         const range = linkAtRange(view, from, to);
         if (!range) return hideInspector();
         active = range;
@@ -385,10 +392,16 @@ export const cherryLinkEditor = $prose((ctx) => {
       const onFocusLinkActions = () => {
         dismissedSelection = undefined;
         showForSelection();
+        // A closed native popover cannot receive focus. Reveal and position
+        // synchronously when keyboard navigation explicitly enters the toolbar.
+        if (inspector.hidden) return;
+        inspectorFrame.cancel();
+        placeInspector();
         if (!inspector.hidden) hrefPreview.focus({ preventScroll: true });
       };
       const onOutsidePointer = (event: PointerEvent) => {
-        if (!(event.target instanceof Node) || form.contains(event.target) || inspector.contains(event.target)) return;
+        const path = event.composedPath();
+        if (path.includes(form) || path.includes(inspector)) return;
         if (editorOpen) close();
         queueMicrotask(() => {
           if (!view.hasFocus()) {
@@ -413,10 +426,10 @@ export const cherryLinkEditor = $prose((ctx) => {
         if (copyFeedbackTimer !== undefined) window.clearTimeout(copyFeedbackTimer);
         try {
           await copyToClip(href);
-          if (disposed) return;
+          if (lifetime.signal.aborted) return;
           setCopyFeedback('success');
         } catch {
-          if (disposed) return;
+          if (lifetime.signal.aborted) return;
           setCopyFeedback('error');
         }
         copyFeedbackTimer = window.setTimeout(() => {
@@ -440,7 +453,11 @@ export const cherryLinkEditor = $prose((ctx) => {
         if (!linkType) return;
         const existingTarget = linkTargetAfter(view.state.doc, active.to);
         const desiredTarget = targetSelect.value;
-        const attrs = { ...active.mark?.attrs, href };
+        const attrs = {
+          ...active.mark?.attrs,
+          href,
+          reference: href === active.mark?.attrs.href ? (active.mark?.attrs.reference ?? '') : '',
+        };
         const link = linkType.create(attrs);
         let transaction = view.state.tr;
         const previousText = view.state.doc.textBetween(active.from, active.to, '', '');
@@ -503,36 +520,51 @@ export const cherryLinkEditor = $prose((ctx) => {
         hideInspector();
         view.focus();
       };
-      // Keep unsaved fields and focus while their document anchor moves.
-      const viewportFrame = createContextFrame(() => {
-        if (editorOpen) placeForm();
-        else hideInspector();
-      });
-
-      view.dom.addEventListener('cherry-milkdown:edit-link', onEditRequest);
-      view.dom.addEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions);
-      view.dom.addEventListener('pointerdown', onEditorPointer);
-      inspector.addEventListener('pointerdown', preserveSelection);
+      view.dom.addEventListener('cherry-milkdown:edit-link', onEditRequest, { signal: lifetime.signal });
+      view.dom.addEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions, { signal: lifetime.signal });
+      view.dom.addEventListener('pointerdown', onEditorPointer, { signal: lifetime.signal });
+      inspector.addEventListener('pointerdown', preserveSelection, { signal: lifetime.signal });
       const onCopy = () => {
         void copyLink();
       };
-      copy.addEventListener('click', onCopy);
-      edit.addEventListener('click', onEdit);
-      unlink.addEventListener('click', removeLink);
-      inspector.addEventListener('keydown', onInspectorKeyDown);
-      document.addEventListener('pointerdown', onOutsidePointer, true);
-      const releaseViewport = watchContextViewport(document, viewportFrame.schedule);
-      form.addEventListener('submit', onSubmit);
-      textInput.addEventListener('input', () => {
-        error.hidden = true;
-        error.textContent = '';
+      copy.addEventListener('click', onCopy, { signal: lifetime.signal });
+      edit.addEventListener('click', onEdit, { signal: lifetime.signal });
+      unlink.addEventListener('click', removeLink, { signal: lifetime.signal });
+      inspector.addEventListener('keydown', onInspectorKeyDown, { signal: lifetime.signal });
+      document.addEventListener('pointerdown', onOutsidePointer, { capture: true, signal: lifetime.signal });
+      const releaseLayout = watchContextLayout(overlayHost, {
+        controls: [inspector, form],
+        anchor: () => {
+          const anchor = active && anchorForRange(active);
+          return anchor ? lastClientRect(anchor) : view.coordsAtPos(active?.from ?? view.state.selection.from);
+        },
+        scroll: () => {
+          if (!editorOpen) hideInspector();
+        },
+        layout: () => {
+          if (editorOpen) placeForm();
+          else if (!inspector.hidden) placeInspector();
+        },
       });
-      hrefInput.addEventListener('input', () => {
-        error.hidden = true;
-        error.textContent = '';
-      });
-      form.addEventListener('keydown', onKeyDown);
-      cancel.addEventListener('click', onCancel);
+      form.addEventListener('submit', onSubmit, { signal: lifetime.signal });
+      textInput.addEventListener(
+        'input',
+        () => {
+          error.hidden = true;
+          error.textContent = '';
+        },
+        { signal: lifetime.signal },
+      );
+      hrefInput.addEventListener(
+        'input',
+        () => {
+          error.hidden = true;
+          error.textContent = '';
+        },
+        { signal: lifetime.signal },
+      );
+      form.addEventListener('keydown', onKeyDown, { signal: lifetime.signal });
+      cancel.addEventListener('click', onCancel, { signal: lifetime.signal });
 
       return {
         update: (_view, previousState) => {
@@ -540,25 +572,15 @@ export const cherryLinkEditor = $prose((ctx) => {
           showForSelection();
         },
         destroy: () => {
-          disposed = true;
+          lifetime.abort();
           if (uiVisible) notifyUi(false);
-          view.dom.removeEventListener('cherry-milkdown:edit-link', onEditRequest);
-          view.dom.removeEventListener('cherry-milkdown:focus-link-actions', onFocusLinkActions);
-          view.dom.removeEventListener('pointerdown', onEditorPointer);
-          inspector.removeEventListener('pointerdown', preserveSelection);
-          copy.removeEventListener('click', onCopy);
-          edit.removeEventListener('click', onEdit);
-          unlink.removeEventListener('click', removeLink);
-          inspector.removeEventListener('keydown', onInspectorKeyDown);
+
           if (copyFeedbackTimer !== undefined) window.clearTimeout(copyFeedbackTimer);
-          document.removeEventListener('pointerdown', onOutsidePointer, true);
-          releaseViewport();
-          viewportFrame.cancel();
+
+          releaseLayout();
           inspectorFrame.cancel();
           selectionFrame.cancel();
-          form.removeEventListener('submit', onSubmit);
-          form.removeEventListener('keydown', onKeyDown);
-          cancel.removeEventListener('click', onCancel);
+
           inspector.remove();
           form.remove();
         },

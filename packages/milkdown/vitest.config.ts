@@ -12,10 +12,13 @@ const coverageThresholds = process.env.COVERAGE_THRESHOLDS
 
 export default createBrowserTestConfig({
   test: {
+    // Complete-manual DOM fixtures and coverage share a bounded CPU/memory budget.
+    // Run this package serially; the other packages keep their own concurrency.
+    maxWorkers: 1,
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.spec.ts'],
     coverage: {
-      enabled: true,
+      enabled: Boolean(process.env.COVERAGE_THRESHOLDS),
       include: ['src/**/*.ts'],
       exclude: [...coverageConfigDefaults.exclude, '**/*.d.ts'],
       thresholds: coverageThresholds,

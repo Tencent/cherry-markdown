@@ -1,5 +1,6 @@
 const SAFE_HTML_TAGS = new Set([
   'A',
+  'AUDIO',
   'B',
   'BLOCKQUOTE',
   'BR',
@@ -37,6 +38,7 @@ const SAFE_HTML_TAGS = new Set([
   'TR',
   'UL',
   'U',
+  'VIDEO',
 ]);
 
 const SAFE_HTML_ATTRIBUTES = new Set([
@@ -44,9 +46,11 @@ const SAFE_HTML_ATTRIBUTES = new Set([
   'aria-label',
   'class',
   'colspan',
+  'controls',
   'height',
   'href',
   'id',
+  'poster',
   'rel',
   'role',
   'rowspan',
@@ -93,7 +97,7 @@ export function sanitizedEngineFragment(html: string, inline = false, restricted
       }
       if (
         name.startsWith('on') ||
-        (['href', 'src', 'xlink:href', 'formaction', 'srcset'].includes(name) && unsafeHtmlUrl(value)) ||
+        (['href', 'src', 'poster', 'xlink:href', 'formaction', 'srcset'].includes(name) && unsafeHtmlUrl(value)) ||
         (name === 'style' && unsafeInlineStyle(value))
       ) {
         element.removeAttribute(attribute.name);

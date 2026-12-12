@@ -1,11 +1,5 @@
-# =============================================================================
-# PR 测试 — 单元测试与浏览器交互
-#
-# 触发时机: 提交 PR 到 main 或 dev 分支，且修改相关包或共享构建配置时运行
-# 功能: 通过 Vite+ 统一调度各包测试；Milkdown 补充完整浏览器测试
-# 保留现有 workflow 和汇总 job 名称
-# =============================================================================
-
+# Core tests and Milkdown validation run independently. Ordinary Milkdown PRs
+# run tagged interaction regressions; shared boundaries and dev/main run all.
 name: 'PR: Unit Test'
 
 on:
@@ -14,7 +8,7 @@ on:
     paths:
       - 'packages/milkdown/**'
       - 'packages/cherry-markdown/**'
-      # 共享依赖、构建输入和包元数据也会影响测试。
+      - 'packages/miniProgram/**'
       - 'package.json'
       - 'yarn.lock'
       - '.node-version'
@@ -26,9 +20,25 @@ on:
       - 'examples/**'
       - '.changeset/**'
       - '.github/workflows/pr-test.yml'
+  push:
+    branches: [main, dev]
+    paths:
+      - 'packages/milkdown/**'
+      - 'packages/cherry-markdown/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.npmrc'
+      - '.yarnrc*'
+      - '.node-version'
+      - 'tsconfig*.json'
+      - 'vite.config.*'
+      - 'build/**'
+      - 'examples/**'
+      - '.github/workflows/pr-test.yml'
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,7 +48,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
     steps:
       - uses: actions/checkout@v6
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
@@ -46,41 +55,87 @@ jobs:
           version-file: package.json
           node-version-file: '.node-version'
           cache: true
-      - name: Install dependencies
-        run: vp install
-
-      - name: Test
-        run: vp run test
-      - name: Upload coverage reports
+      - name: Core and MiniProgram tests
+        run: vp run -F cherry-markdown test && vp run -F @cherry-markdown/miniprogram test
+      - name: Upload core coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-coverage
-          path: |
-            packages/cherry-markdown/coverage
-            packages/milkdown/coverage
+          path: packages/cherry-markdown/coverage
           if-no-files-found: ignore
 
   milkdown:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: changes
+        with:
+          # PRs use their base; branch pushes compare only the pushed commits.
+          base: ${{ github.ref }}
+          filters: |
+            milkdown:
+              - 'packages/milkdown/{src,scripts,test,e2e,examples}/**'
+              - 'packages/milkdown/*.{json,ts,mjs,css}'
+              - 'packages/cherry-markdown/{src,build}/**'
+              - 'packages/cherry-markdown/package.json'
+              - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
+              - 'build/**'
+              - 'examples/**'
+              - '.github/workflows/pr-test.yml'
+            full:
+              - 'packages/milkdown/src/{index,editor,shadow-host,document-*,markdown-*,composition-gate,types,options,option-contract,native-layout}.ts'
+              - 'packages/milkdown/src/wysiwyg/{index,editor-dom,native-selection,config,contextual-ui,render-lifecycle,node-view-utils,clipboard,plugin,transform*,markdown-*,syntax-policy,input-rule-utils}.ts'
+              - 'packages/milkdown/src/wysiwyg/nodes/node-schemas.ts'
+              - 'packages/milkdown/scripts/**'
+              - 'packages/milkdown/src/generated/**'
+              - 'packages/milkdown/test/**'
+              - 'packages/milkdown/e2e/**'
+              - 'packages/milkdown/styles.css'
+              - 'packages/milkdown/{package.json,tsconfig*.json,playwright.config.ts,vitest.config.ts,vite.demo.config.mjs}'
+              - 'packages/cherry-markdown/{src,build}/**'
+              - 'packages/cherry-markdown/package.json'
+              - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
+              - 'build/**'
+              - 'examples/**'
+              - '.github/workflows/pr-test.yml'
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        if: steps.changes.outputs.milkdown == 'true'
         with:
           version-file: package.json
           node-version-file: '.node-version'
           cache: true
-      - name: Build Cherry and Milkdown artifacts
-        run: |
-          vp run -F cherry-markdown build
-          vp run -F @cherry-markdown/milkdown build:demo:prepared
+      - name: Build shared runtime and demo once
+        if: steps.changes.outputs.milkdown == 'true'
+        run: vp run -F @cherry-markdown/milkdown build:test
+      - name: Milkdown unit and public entry tests
+        if: steps.changes.outputs.milkdown == 'true'
+        run: vp run -F @cherry-markdown/milkdown test:prepared
+        env:
+          COVERAGE_THRESHOLDS: ${{ (steps.changes.outputs.full == 'true' || github.event_name == 'push') && '1' || '' }}
       - name: Install Chromium
+        if: steps.changes.outputs.milkdown == 'true'
         run: vp exec playwright install --with-deps chromium
       - name: Browser interactions
-        run: vp run -F @cherry-markdown/milkdown test:e2e --fully-parallel --workers=2
+        if: steps.changes.outputs.milkdown == 'true'
         env:
+          FULL_SUITE: ${{ steps.changes.outputs.full == 'true' || github.event_name == 'push' }}
           MILKDOWN_E2E_DEMO_PREBUILT: '1'
+        run: |
+          if [ "$FULL_SUITE" = true ]; then
+            vp run -F @cherry-markdown/milkdown test:e2e --fully-parallel --workers=2
+          else
+            vp run -F @cherry-markdown/milkdown test:e2e:smoke --fully-parallel --workers=2
+          fi
+      - name: Upload Milkdown coverage
+        if: ${{ !cancelled() && steps.changes.outputs.milkdown == 'true' && (steps.changes.outputs.full == 'true' || github.event_name == 'push') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: milkdown-coverage
+          path: packages/milkdown/coverage
+          if-no-files-found: ignore
       - name: Upload Milkdown diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
@@ -91,13 +146,14 @@ jobs:
             packages/milkdown/test-results
           if-no-files-found: ignore
 
-  # Keep the existing required check name and fail if any suite did not succeed.
+  # Preserve the required check name. An unrelated/docs-only Milkdown job is a
+  # successful no-op; failures and cancellations still block this aggregate.
   milkdown-browser-consumer:
     if: ${{ always() }}
     needs: [test, milkdown]
     runs-on: ubuntu-latest
     steps:
-      - name: Verify all Milkdown checks passed
+      - name: Verify all checks passed
         env:
           UNIT_RESULT: ${{ needs.test.result }}
           MILKDOWN_RESULT: ${{ needs.milkdown.result }}

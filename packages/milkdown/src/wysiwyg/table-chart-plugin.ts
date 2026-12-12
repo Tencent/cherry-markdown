@@ -6,9 +6,10 @@ import { EXTERNAL_MARKDOWN_UPDATE } from '../document-update.js';
 import { cherryWysiwygConfigCtx, type CherryWysiwygConfig } from './config.js';
 import { sanitizedEngineFragment } from './html-sanitizer.js';
 import type { CherryVisualRendererResult } from './types.js';
-import { reportRendererError } from './renderer-cleanup.js';
+import { createRenderErrorReporter, reportRendererError } from './renderer-cleanup.js';
 import { createRenderLifecycle } from './render-lifecycle.js';
-import { tableChartCellType } from './table-chart.js';
+import { tableChartCellType, tableChartControlText } from './table-chart.js';
+import { escapeTableCell, escapeTableChartControl } from './table-chart-render-engine.js';
 
 interface TableChartRevision {
   position: number;
@@ -32,10 +33,6 @@ function insideDescriptor(doc: ProseNode, selection: Selection, position: number
   const cell = table.firstChild?.firstChild;
   const from = position + 2; // table opening + first row opening
   return Boolean(cell && selection.from >= from && selection.to <= from + cell.nodeSize);
-}
-
-function escapeCell(value: string) {
-  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
 function delimiterFor(cell: ProseNode) {
@@ -63,13 +60,19 @@ export function tableChartRevision(node: ProseNode, position: number): TableChar
   revisionCache.set(node, undefined);
   const header = node.firstChild;
   if (!header?.childCount) return undefined;
-  const syntax = tableChartCellType(header.firstChild?.textContent ?? '');
+  const syntax = tableChartCellType(header.firstChild ? (tableChartControlText(header.firstChild) ?? '') : '');
   if (!syntax) return undefined;
 
   const rows: string[][] = [];
   node.forEach((row) => {
     const cells: string[] = [];
-    row.forEach((cell) => cells.push(escapeCell(cell.textContent)));
+    row.forEach((cell, _offset, index) =>
+      cells.push(
+        rows.length === 0 && index === 0
+          ? escapeTableChartControl(cell.textContent.trim())
+          : escapeTableCell(cell.textContent),
+      ),
+    );
     rows.push(cells);
   });
   const width = Math.max(...rows.map((row) => row.length));
@@ -105,7 +108,7 @@ function tableChartRevisions(doc: ProseNode) {
   return revisions;
 }
 
-function createChartPreview() {
+function createChartPreview(document: Document) {
   const preview = document.createElement('div');
   preview.className = 'cherry-table-chart__preview';
   const mount = document.createElement('figure');
@@ -114,54 +117,28 @@ function createChartPreview() {
   return { preview, mount };
 }
 
-class TableChartPreview {
-  private source = '';
-  private syntax = '';
-  private destroyed = false;
-  private timer?: ReturnType<typeof setTimeout>;
-  private readonly rendering;
-  private preview: HTMLElement;
+function createTableChartPreview(dom: HTMLElement, config: CherryWysiwygConfig) {
+  const document = dom.ownerDocument;
+  let previewElement: HTMLElement;
+  let source = '';
+  let syntax = '';
+  let destroyed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(
-    private readonly dom: HTMLElement,
-    private readonly config: CherryWysiwygConfig,
-  ) {
-    this.rendering = createRenderLifecycle((error) => config.onError?.(error, 'render'));
-    const { preview, mount } = createChartPreview();
-    // Reserve the same figure (including Cherry's margins) as the rendered
-    // chart, so lazy ECharts loading cannot move a cell between mouse clicks.
-    mount.style.minHeight = '300px';
-    this.preview = preview;
-    dom.append(this.preview);
-  }
+  const rendering = createRenderLifecycle((error) => config.onError?.(error, 'render'));
+  const { preview, mount } = createChartPreview(document);
+  // Reserve the same figure (including Cherry's margins) as the rendered
+  // chart, so lazy ECharts loading cannot move a cell between mouse clicks.
+  mount.style.minHeight = '300px';
+  previewElement = preview;
+  dom.append(previewElement);
 
-  update(revision: TableChartRevision, immediate = false) {
-    if (revision.source === this.source && revision.syntax === this.syntax) return;
-    const firstRevision = !this.source;
-    this.source = revision.source;
-    this.syntax = revision.syntax;
-    if (this.timer) clearTimeout(this.timer);
-    if (immediate || firstRevision) this.render();
-    else {
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
-        this.render();
-      }, this.config.debounce);
-    }
-  }
-
-  destroy() {
-    this.destroyed = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.rendering.destroy();
-  }
-
-  private render() {
-    if (this.destroyed) return;
-    const renderer = this.config.renderers?.tableChart;
+  function render() {
+    if (destroyed) return;
+    const renderer = config.renderers?.tableChart;
     if (!renderer) return;
-    this.timer = undefined;
-    const revision = this.rendering.begin();
+    timer = undefined;
+    const revision = rendering.begin();
 
     // Render the next revision outside document flow. The current chart stays
     // visible until the replacement succeeds, preventing cell edits from
@@ -169,22 +146,22 @@ class TableChartPreview {
     const staging = document.createElement('div');
     staging.className = 'cherry-table-chart__staging';
     staging.setAttribute('aria-hidden', 'true');
-    const { preview: nextPreview, mount } = createChartPreview();
+    const { preview: nextPreview, mount } = createChartPreview(document);
     staging.append(nextPreview);
-    this.dom.append(staging);
+    dom.append(staging);
     revision.addCleanup(() => staging.remove());
 
     let result: CherryVisualRendererResult | Promise<CherryVisualRendererResult>;
     try {
       result = renderer({
         container: mount,
-        engine: this.config.engine,
-        source: this.source,
-        syntax: this.syntax,
+        source: source,
+        syntax: syntax,
         signal: revision.signal,
+        onError: createRenderErrorReporter(revision.signal, (error) => config.onError?.(error, 'render')),
       });
     } catch (error) {
-      if (revision.fail()) this.reportError(error);
+      if (revision.fail()) reportError(error);
       return;
     }
 
@@ -193,67 +170,87 @@ class TableChartPreview {
         if (typeof value === 'string') mount.replaceChildren(sanitizedEngineFragment(value));
       },
       commit: () => {
-        this.preview.replaceWith(nextPreview);
-        this.preview = nextPreview;
+        previewElement.replaceWith(nextPreview);
+        previewElement = nextPreview;
         staging.remove();
       },
-      failure: (error) => this.reportError(error),
+      failure: (error) => reportError(error),
     });
   }
-
-  private reportError(error: unknown) {
-    if (this.destroyed) return;
-    this.preview.dataset.renderError = 'true';
-    if (!this.rendering.hasActive) {
+  function reportError(error: unknown) {
+    if (destroyed) return;
+    previewElement.dataset.renderError = 'true';
+    if (!rendering.hasActive) {
       const status = document.createElement('p');
       status.setAttribute('role', 'alert');
       status.textContent = '图表暂时无法渲染，请检查表格内容。';
-      this.preview.replaceChildren(status);
+      previewElement.replaceChildren(status);
     }
-    reportRendererError(error, (cause) => this.config.onError?.(cause, 'render'));
+    reportRendererError(error, (cause) => config.onError?.(cause, 'render'));
   }
+  return {
+    update(revision: TableChartRevision, immediate = false) {
+      if (revision.source === source && revision.syntax === syntax) return;
+      const firstRevision = !source;
+      source = revision.source;
+      syntax = revision.syntax;
+      if (timer) clearTimeout(timer);
+      if (immediate || firstRevision) render();
+      else {
+        timer = setTimeout(() => {
+          timer = undefined;
+          render();
+        }, config.debounce);
+      }
+    },
+    destroy() {
+      destroyed = true;
+      if (timer) clearTimeout(timer);
+      rendering.destroy();
+    },
+  };
 }
 
-class TableChartPreviewManager {
-  private readonly previews = new Map<HTMLElement, TableChartPreview>();
-  private destroyed = false;
+function createTableChartPreviewManager(config: CherryWysiwygConfig) {
+  const previews = new Map<HTMLElement, ReturnType<typeof createTableChartPreview>>();
+  let destroyed = false;
 
-  constructor(private readonly config: CherryWysiwygConfig) {}
-
-  sync(view: EditorView, initial = false) {
-    if (this.destroyed) return;
-    const revisions = previewKey.getState(view.state) ?? new Map<number, TableChartRevision>();
-    const mounted = new Set<HTMLElement>();
-    view.dom.querySelectorAll<HTMLElement>(widgetSelector).forEach((dom) => {
-      const position = widgetPositions.get(dom)?.();
-      if (position === undefined) return;
-      dom.dataset.cherryMilkdownTableChartPosition = String(position);
-      const revision = revisions.get(position);
-      if (!revision) return;
-      mounted.add(dom);
-      let preview = this.previews.get(dom);
-      if (!preview) {
-        preview = new TableChartPreview(dom, this.config);
-        this.previews.set(dom, preview);
-      }
-      preview.update(revision, initial);
-    });
-    this.previews.forEach((preview, dom) => {
-      if (mounted.has(dom)) return;
-      preview.destroy();
-      this.previews.delete(dom);
-    });
-  }
-
-  destroy() {
-    this.destroyed = true;
-    this.previews.forEach((preview) => preview.destroy());
-    this.previews.clear();
-  }
+  return {
+    sync(view: EditorView, initial = false) {
+      if (destroyed) return;
+      const revisions = previewKey.getState(view.state) ?? new Map<number, TableChartRevision>();
+      const mounted = new Set<HTMLElement>();
+      view.dom.querySelectorAll<HTMLElement>(widgetSelector).forEach((dom) => {
+        const position = widgetPositions.get(dom)?.();
+        if (position === undefined) return;
+        dom.dataset.cherryMilkdownTableChartPosition = String(position);
+        const revision = revisions.get(position);
+        if (!revision) return;
+        mounted.add(dom);
+        let preview = previews.get(dom);
+        if (!preview) {
+          preview = createTableChartPreview(dom, config);
+          previews.set(dom, preview);
+        }
+        preview.update(revision, initial);
+      });
+      previews.forEach((preview, dom) => {
+        if (mounted.has(dom)) return;
+        preview.destroy();
+        previews.delete(dom);
+      });
+    },
+    destroy() {
+      destroyed = true;
+      previews.forEach((preview) => preview.destroy());
+      previews.clear();
+    },
+  };
 }
 
 export const cherryTableChartPreview = $prose((ctx) => {
   const config = ctx.get(cherryWysiwygConfigCtx.key);
+  if (!config.renderers?.tableChart) return new Plugin({});
   return new Plugin({
     key: previewKey,
     state: {
@@ -318,7 +315,7 @@ export const cherryTableChartPreview = $prose((ctx) => {
       },
     },
     view: (view) => {
-      const manager = new TableChartPreviewManager(config);
+      const manager = createTableChartPreviewManager(config);
       let frame = 0;
       const schedule = (nextView: EditorView, initial = false) => {
         if (frame) cancelAnimationFrame(frame);

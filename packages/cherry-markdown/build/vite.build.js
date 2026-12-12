@@ -18,6 +18,20 @@ const streamExternal = [...engineExternal, 'codemirror', /^codemirror\//];
 
 const builds = [
   {
+    id: 'shared-esm',
+    entry: resolve(src, 'shared/index.js'),
+    file: 'cherry-markdown.shared.esm.js',
+    format: 'es',
+    external: [],
+  },
+  {
+    id: 'prism-esm',
+    entry: resolve(src, 'shared/prism.js'),
+    file: 'cherry-markdown.prism.esm.js',
+    format: 'es',
+    external: [],
+  },
+  {
     id: 'full-esm',
     entry: resolve(src, 'index.js'),
     file: 'cherry-markdown.esm.js',
