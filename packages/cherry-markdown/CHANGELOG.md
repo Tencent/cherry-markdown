@@ -1,5 +1,84 @@
 # Change Log
 
+## 0.11.15
+
+### Patch Changes
+
+#### 🐛 Bug 修复
+
+- fix(editor): 更正自定义列表中按回车后的多光标位置 [@lanqing431](https://github.com/lanqing431)([#2003](https://github.com/Tencent/cherry-markdown/pull/2003))([`3584dd1`](https://github.com/Tencent/cherry-markdown/commit/3584dd1e7f246984be17c52853561545885ba4f8))
+
+- fix(toolbar): 修复同时挂载多个编辑器时全屏工具栏图标状态不同步的问题 [@lanqing431](https://github.com/lanqing431)([#2010](https://github.com/Tencent/cherry-markdown/pull/2010))([`77fdf18`](https://github.com/Tencent/cherry-markdown/commit/77fdf18e45a81a86eee207a08dd45e16501da4c6))
+
+- fix(theme): 按实际类名识别当前自定义主题，避免打开主题菜单时报错 [@lanqing431](https://github.com/lanqing431)([#2007](https://github.com/Tencent/cherry-markdown/pull/2007))([`719abc4`](https://github.com/Tencent/cherry-markdown/commit/719abc4be69b56095819399d4ee735869e01277a))
+
+- fix(toolbar): 修复通过工具栏切换语言时，语言变更回调与当前语言不同步的问题 [@lanqing431](https://github.com/lanqing431)([#2008](https://github.com/Tencent/cherry-markdown/pull/2008))([`221bbdb`](https://github.com/Tencent/cherry-markdown/commit/221bbdb90c11dcbba9b1230b71915536dd4a2735))
+
+- fix(toolbar): 通过工具栏修改或移除较大选区中的面板时，保留面板前的换行 [@lanqing431](https://github.com/lanqing431)([#2009](https://github.com/Tencent/cherry-markdown/pull/2009))([`29113d0`](https://github.com/Tencent/cherry-markdown/commit/29113d09a0f50871c7311a4b63577dc44e967a19))
+
+- fix(previewer): 修复编辑器偏离视口左边缘时脚注浮层超出容器 [@lanqing431](https://github.com/lanqing431)([#1994](https://github.com/Tencent/cherry-markdown/pull/1994))([`666fc30`](https://github.com/Tencent/cherry-markdown/commit/666fc307266b6033bc61d33022edfc4ba3349aba))
+
+- fix(previewer): 公式导出为 JPG 时使用 JPEG 编码 [@lanqing431](https://github.com/lanqing431)([#1995](https://github.com/Tencent/cherry-markdown/pull/1995))([`93b6a5c`](https://github.com/Tencent/cherry-markdown/commit/93b6a5c2b971bce2bfcb977acbb843fbfbb656f3))
+
+- fix: 关闭标题锚点时保留目录中的标题链接 [@lanqing431](https://github.com/lanqing431)([#1985](https://github.com/Tencent/cherry-markdown/pull/1985))([`2725a11`](https://github.com/Tencent/cherry-markdown/commit/2725a119bb59007039eb89bf905aba5ff5fad0c1))
+
+- fix(paste): 修复将 HTML 表格转换为 Markdown 时，表头文字中的空格丢失的问题 [@lanqing431](https://github.com/lanqing431)([#1988](https://github.com/Tencent/cherry-markdown/pull/1988))([`82c2128`](https://github.com/Tencent/cherry-markdown/commit/82c212881fda74741b54775e11cdd4d1bbdc393d))
+
+- fix(blockquote): 保留普通引用中的行内提示标记 [@lanqing431](https://github.com/lanqing431)([#2002](https://github.com/Tencent/cherry-markdown/pull/2002))([`36c7687`](https://github.com/Tencent/cherry-markdown/commit/36c7687df94843c6e17794af8abf1af13f1d487a))
+
+- fix(editor): 修复通过 `insert` 或 `insertValue` 插入 CRLF 多行文本时，光标位置越界的问题 [@lanqing431](https://github.com/lanqing431)([#1986](https://github.com/Tencent/cherry-markdown/pull/1986))([`f9c536b`](https://github.com/Tencent/cherry-markdown/commit/f9c536ba11beea70e1c72a896c4b8110c26533f3))
+
+- fix(search): 一次撤销即可恢复全部替换 [@lanqing431](https://github.com/lanqing431)([#2004](https://github.com/Tencent/cherry-markdown/pull/2004))([`090dc90`](https://github.com/Tencent/cherry-markdown/commit/090dc90d342b739a4c7f08f8d923ff1760cf73ab))
+
+- fix: 保留通过 Front Matter API 写入的含冒号或换行的元数据键，避免再次读取时键名被拆分或遗漏 [@cowdedroyal](https://github.com/cowdedroyal)([#2012](https://github.com/Tencent/cherry-markdown/pull/2012))([`cfe7931`](https://github.com/Tencent/cherry-markdown/commit/cfe7931aee3c0059ff7205a763b16d0bec978c53))
+
+- fix: 保留通过 Front Matter API 写入的多行文本 [@lanqing431](https://github.com/lanqing431)([#1983](https://github.com/Tencent/cherry-markdown/pull/1983))([`7c21d10`](https://github.com/Tencent/cherry-markdown/commit/7c21d10818fd93a793f78dbaa26e2074f47c3c8a))
+
+- fix(paste): 保留从 HTML 转为 Markdown 时有序列表的起始编号 [@lanqing431](https://github.com/lanqing431)([#1987](https://github.com/Tencent/cherry-markdown/pull/1987))([`e5c8d72`](https://github.com/Tencent/cherry-markdown/commit/e5c8d7280476fc2d9ef1d875a4485c0e1d9efcd9))
+
+- fix: 不再请求 KaTeX 严格模式警告 [@lnuxe](https://github.com/lnuxe)([#1981](https://github.com/Tencent/cherry-markdown/pull/1981))([`55290e2`](https://github.com/Tencent/cherry-markdown/commit/55290e2afdc25156b4e67af9871354cdbee1b4db))
+
+- fix(search): 允许将搜索结果替换为空文本或空白字符 [@lanqing431](https://github.com/lanqing431)([#1999](https://github.com/Tencent/cherry-markdown/pull/1999))([`ebcdcc3`](https://github.com/Tencent/cherry-markdown/commit/ebcdcc32e9c16d11ab7d8dba57157f073cc2d624))
+
+- fix(suggester): 闭合字符输入后不再弹出联想列表 [@lnuxe](https://github.com/lnuxe)([#1982](https://github.com/Tencent/cherry-markdown/pull/1982))([`aebe451`](https://github.com/Tencent/cherry-markdown/commit/aebe45155e69e1f34efca67f014d34fda09ba7ba))
+
+  - 输入唤醒符的闭合对应字符（如 `【` 后的 `】`）时停止联想，不再弹出空列表（#1551）
+  - 自闭合的唤醒符（反引号）除外：它的开启与闭合是同一个字符，输入它仍会给出 `inlineCode` / `codeBlock` 候选
+  - `startRelate` 的首次显示排在下一帧，若会话在该帧之前已停止，则该帧不再显示面板，避免留下空的联想框
+
+- fix: 读取编辑器内容时立即返回修改后的文本 [@lanqing431](https://github.com/lanqing431)([#1984](https://github.com/Tencent/cherry-markdown/pull/1984))([`9743f52`](https://github.com/Tencent/cherry-markdown/commit/9743f5227f9b7a7a5e499a761fc063b8d5740c65))
+
+- fix(export): 下载 Markdown 后释放临时对象 URL [@lanqing431](https://github.com/lanqing431)([#1993](https://github.com/Tencent/cherry-markdown/pull/1993))([`b94c8ea`](https://github.com/Tencent/cherry-markdown/commit/b94c8ea5c65988346d8e5c119a36e53e0c117a96))
+
+- fix(events): 修复调用 `off` 后无法移除通过 `on` 注册的 `afterInit` 和 `afterChange` 回调的问题 [@lanqing431](https://github.com/lanqing431)([#1990](https://github.com/Tencent/cherry-markdown/pull/1990))([`2f674bc`](https://github.com/Tencent/cherry-markdown/commit/2f674bcde3571cc0dfb7c592897319586e85a358))
+
+- fix(export): 截图导出失败后恢复页面滚动样式并清理临时预览 [@lanqing431](https://github.com/lanqing431)([#1992](https://github.com/Tencent/cherry-markdown/pull/1992))([`cea4b91`](https://github.com/Tencent/cherry-markdown/commit/cea4b911fbf4ac0555c63445deddacaeac473541))
+
+- fix(previewer): 避免已加载的同源图片重复进入懒加载队列 [@lanqing431](https://github.com/lanqing431)([#1998](https://github.com/Tencent/cherry-markdown/pull/1998))([`c8f3796`](https://github.com/Tencent/cherry-markdown/commit/c8f3796ed37fa5d3df47d0eda6194f7740283095))
+
+- fix(export): 单行文档导出时使用文档标题作为默认文件名 [@lanqing431](https://github.com/lanqing431)([#1996](https://github.com/Tencent/cherry-markdown/pull/1996))([`b818a5a`](https://github.com/Tencent/cherry-markdown/commit/b818a5abbb4195773889482641661940f60eef4c))
+
+- fix(tapd): 修复三个独立插件的类型和注册 [@RSS1102](https://github.com/RSS1102)([#1973](https://github.com/Tencent/cherry-markdown/pull/1973))([`55a3e6f`](https://github.com/Tencent/cherry-markdown/commit/55a3e6fcbb9edda5120747562e85d980459faa85))
+
+  - 补齐 TAPD 清单、HTML 标签和表格插件的 UMD 与 ESM 声明
+  - 支持通过 `engine.customSyntax` 注册这三个独立插件并渲染对应的 TAPD 内容
+
+- fix(previewer): 在移动端和桌面端预览模式之间切换时保留预览节点 [@lanqing431](https://github.com/lanqing431)([#2011](https://github.com/Tencent/cherry-markdown/pull/2011))([`c104373`](https://github.com/Tencent/cherry-markdown/commit/c1043737c793b8b507494dd7aa66e46a6e0fe1b8))
+
+- fix(color): 在无法读写最近颜色时保持调色盘可用 [@lanqing431](https://github.com/lanqing431)([#2000](https://github.com/Tencent/cherry-markdown/pull/2000))([`441c40c`](https://github.com/Tencent/cherry-markdown/commit/441c40c92ae022816d144a2183b0b569ec7a8c96))
+
+- fix(word-count): 修复字数统计在本地存储不可用时无法打开或切换的问题，并让无效的历史模式回退到默认按钮 [@lanqing431](https://github.com/lanqing431)([#2005](https://github.com/Tencent/cherry-markdown/pull/2005))([`6acb37f`](https://github.com/Tencent/cherry-markdown/commit/6acb37f8d79dd7e6ab3146cbdf5ec70a0414251a))
+
+- fix(previewer): 修复销毁并重建编辑器后操作预览图片工具栏时报错 [@lanqing431](https://github.com/lanqing431)([#1978](https://github.com/Tencent/cherry-markdown/pull/1978))([`607b072`](https://github.com/Tencent/cherry-markdown/commit/607b0724e8515584f2f7fb0bd407335d22fa2835))
+
+- fix(editor): 每个编辑器独立显示并处理 HTML 粘贴后的格式切换按钮 [@lanqing431](https://github.com/lanqing431)([#2006](https://github.com/Tencent/cherry-markdown/pull/2006))([`fa23a74`](https://github.com/Tencent/cherry-markdown/commit/fa23a74f3a0af61715a8f9895b1765daeccab356))
+
+- fix(heading): 生成标题锚点时保留补充平面的 Unicode 字符 [@lanqing431](https://github.com/lanqing431)([#1997](https://github.com/Tencent/cherry-markdown/pull/1997))([`8c5fd73`](https://github.com/Tencent/cherry-markdown/commit/8c5fd73b3d11cc793d150a385d3afe00a9938a49))
+
+- fix(front-matter): 修复通过 `setFrontMatter` 更新或移除文档开头的空元数据块时，空分隔线被保留的问题 [@lanqing431](https://github.com/lanqing431)([#1989](https://github.com/Tencent/cherry-markdown/pull/1989))([`e43096b`](https://github.com/Tencent/cherry-markdown/commit/e43096bfde062b8bcaad640f3391ea10b92cd607))
+
+- fix(export): 微信公众号导出时加载失败的图片保留原链接，避免导出一直等待 [@lanqing431](https://github.com/lanqing431)([#1991](https://github.com/Tencent/cherry-markdown/pull/1991))([`2fbe955`](https://github.com/Tencent/cherry-markdown/commit/2fbe955c595e38b7825b22ea4332c7120ea146d9))
+
 ## 0.11.14
 
 ### Patch Changes
