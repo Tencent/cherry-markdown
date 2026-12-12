@@ -19,7 +19,7 @@ const module = getModule(entry);
 await module.link((specifier, parent) => {
   const path = decodeURI(specifier.split('?')[0]);
   let file = resolve(dirname(parent.identifier), path);
-  if (path.startsWith('/@fs/')) file = resolve(path.slice(4));
+  if (path.startsWith('/@fs/')) file = resolve('/', path.slice(5));
   else if (path.startsWith('/')) file = resolve(root, `.${path}`);
   return getModule(file);
 });

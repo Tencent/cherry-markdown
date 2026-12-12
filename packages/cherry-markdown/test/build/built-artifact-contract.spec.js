@@ -135,7 +135,8 @@ describe('built Cherry Markdown artifact contract', () => {
   });
 
   it('keeps the full CDN UMD bundle parseable as ES5', () => {
-    execFileSync(process.execPath, [require.resolve('es-check'), 'es5', resolve(distRoot, 'cherry-markdown.js')], {
+    execFileSync(process.execPath, [require.resolve('es-check'), 'es5', 'cherry-markdown.js'], {
+      cwd: distRoot,
       stdio: 'pipe',
     });
   });
