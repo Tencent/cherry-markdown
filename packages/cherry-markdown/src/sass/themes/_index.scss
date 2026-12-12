@@ -1,0 +1,10 @@
+@use 'sass:meta';
+
+$names: 'default', 'dark', 'abyss', 'green', 'red', 'gray', 'violet', 'blue';
+
+// Keep both CSS entry points in the same cascade order.
+@mixin built-in {
+  @each $name in $names {
+    @include meta.load-css('./#{$name}');
+  }
+}
