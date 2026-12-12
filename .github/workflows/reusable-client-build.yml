@@ -39,31 +39,26 @@ jobs:
             platform_name: macos
             arch: arm64
             args: '--target aarch64-apple-darwin'
-            bundle_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
           - platform: macos-latest
             target: x86_64-apple-darwin
             platform_name: macos
             arch: x64
             args: '--target x86_64-apple-darwin'
-            bundle_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             platform_name: windows
             arch: x64
             args: '--target x86_64-pc-windows-msvc'
-            bundle_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
             platform_name: windows
             arch: arm64
             args: '--target aarch64-pc-windows-msvc'
-            bundle_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
           - platform: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform_name: linux
             arch: x64
             args: '--target x86_64-unknown-linux-gnu'
-            bundle_artifacts: [{type: appimage, path: 'appimage/*.AppImage'}, {type: deb, path: 'deb/*.deb'}]
 
     steps:
       - uses: actions/checkout@v6
@@ -110,21 +105,63 @@ jobs:
       # Preview 模式: 上传 artifact（保留 5 天）
       # =========================================================================
 
-      - name: Upload Preview ${{ matrix.bundle_artifacts[0].type }}
-        if: inputs.mode == 'preview'
+      # macOS: Upload DMG
+      - name: Upload DMG
+        if: inputs.mode == 'preview' && matrix.platform_name == 'macos'
         uses: actions/upload-artifact@v4
         with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.bundle_artifacts[0].type }}
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[0].path }}
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-dmg
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
           retention-days: 5
           if-no-files-found: warn
 
-      - name: Upload Preview ${{ matrix.bundle_artifacts[1].type }}
-        if: inputs.mode == 'preview'
+      # macOS: Upload App
+      - name: Upload App
+        if: inputs.mode == 'preview' && matrix.platform_name == 'macos'
         uses: actions/upload-artifact@v4
         with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.bundle_artifacts[1].type }}
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[1].path }}
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-app
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app
+          retention-days: 5
+          if-no-files-found: warn
+
+      # Windows: Upload MSI
+      - name: Upload MSI
+        if: inputs.mode == 'preview' && matrix.platform_name == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-msi
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+          retention-days: 5
+          if-no-files-found: warn
+
+      # Windows: Upload NSIS Exe
+      - name: Upload NSIS Installer
+        if: inputs.mode == 'preview' && matrix.platform_name == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-exe
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+          retention-days: 5
+          if-no-files-found: warn
+
+      # Linux: Upload AppImage
+      - name: Upload AppImage
+        if: inputs.mode == 'preview' && matrix.platform_name == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-appimage
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+          retention-days: 5
+          if-no-files-found: warn
+
+      # Linux: Upload Deb
+      - name: Upload Deb
+        if: inputs.mode == 'preview' && matrix.platform_name == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-deb
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
           retention-days: 5
           if-no-files-found: warn
 
@@ -132,18 +169,28 @@ jobs:
       # Release 模式: 上传到 GitHub Release
       # =========================================================================
 
-      - name: Upload Release ${{ matrix.bundle_artifacts[0].type }}
-        if: inputs.mode == 'release'
+      # macOS: Upload Release Assets
+      - name: Upload macOS Release Asset
+        if: inputs.mode == 'release' && matrix.platform_name == 'macos'
         uses: AButler/upload-release-assets@v3.0
         with:
-          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[0].path }}
+          files: |
+            packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
           release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload Release ${{ matrix.bundle_artifacts[1].type }}
-        if: inputs.mode == 'release' && matrix.platform_name != 'macos'
+      - name: Upload MSI or DEB Release Asset
+        if: &windows_or_linux_release inputs.mode == 'release' && (matrix.platform_name == 'windows' || matrix.platform_name == 'linux')
         uses: AButler/upload-release-assets@v3.0
         with:
-          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[1].path }}
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.platform_name == 'windows' && 'msi/*.msi' || 'deb/*.deb' }}
+          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload NSIS or AppImage Release Asset
+        if: *windows_or_linux_release
+        uses: AButler/upload-release-assets@v3.0
+        with:
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.platform_name == 'windows' && 'nsis/*.exe' || 'appimage/*.AppImage' }}
           release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
           repo-token: ${{ secrets.GITHUB_TOKEN }}
