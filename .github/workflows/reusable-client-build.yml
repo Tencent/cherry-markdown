@@ -39,26 +39,31 @@ jobs:
             platform_name: macos
             arch: arm64
             args: '--target aarch64-apple-darwin'
+            release_files: 'dmg/*.dmg'
           - platform: macos-latest
             target: x86_64-apple-darwin
             platform_name: macos
             arch: x64
             args: '--target x86_64-apple-darwin'
+            release_files: 'dmg/*.dmg'
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             platform_name: windows
             arch: x64
             args: '--target x86_64-pc-windows-msvc'
+            release_files: '{msi/*.msi,nsis/*.exe}'
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
             platform_name: windows
             arch: arm64
             args: '--target aarch64-pc-windows-msvc'
+            release_files: '{msi/*.msi,nsis/*.exe}'
           - platform: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform_name: linux
             arch: x64
             args: '--target x86_64-unknown-linux-gnu'
+            release_files: '{deb/*.deb,appimage/*.AppImage}'
 
     steps:
       - uses: actions/checkout@v6
@@ -169,30 +174,10 @@ jobs:
       # Release 模式: 上传到 GitHub Release
       # =========================================================================
 
-      # macOS: Upload Release Assets
-      - name: Upload macOS Release Asset
-        if: inputs.mode == 'release' && matrix.platform_name == 'macos'
+      - name: Upload Release Assets
+        if: inputs.mode == 'release'
         uses: AButler/upload-release-assets@v3.0
         with:
-          files: |
-            packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
-          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Windows: Upload Release Assets
-      - name: Upload Windows Release Asset
-        if: inputs.mode == 'release' && matrix.platform_name == 'windows'
-        uses: AButler/upload-release-assets@v3.0
-        with:
-          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi;packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
-          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Linux: Upload Release Assets
-      - name: Upload Linux Release Asset
-        if: inputs.mode == 'release' && matrix.platform_name == 'linux'
-        uses: AButler/upload-release-assets@v3.0
-        with:
-          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb;packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.release_files }}
           release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
           repo-token: ${{ secrets.GITHUB_TOKEN }}
