@@ -39,36 +39,31 @@ jobs:
             platform_name: macos
             arch: arm64
             args: '--target aarch64-apple-darwin'
-            release_files: 'dmg/*.dmg'
-            preview_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
+            bundle_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
           - platform: macos-latest
             target: x86_64-apple-darwin
             platform_name: macos
             arch: x64
             args: '--target x86_64-apple-darwin'
-            release_files: 'dmg/*.dmg'
-            preview_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
+            bundle_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             platform_name: windows
             arch: x64
             args: '--target x86_64-pc-windows-msvc'
-            release_files: '{msi/*.msi,nsis/*.exe}'
-            preview_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
+            bundle_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
             platform_name: windows
             arch: arm64
             args: '--target aarch64-pc-windows-msvc'
-            release_files: '{msi/*.msi,nsis/*.exe}'
-            preview_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
+            bundle_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
           - platform: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform_name: linux
             arch: x64
             args: '--target x86_64-unknown-linux-gnu'
-            release_files: '{deb/*.deb,appimage/*.AppImage}'
-            preview_artifacts: [{type: appimage, path: 'appimage/*.AppImage'}, {type: deb, path: 'deb/*.deb'}]
+            bundle_artifacts: [{type: appimage, path: 'appimage/*.AppImage'}, {type: deb, path: 'deb/*.deb'}]
 
     steps:
       - uses: actions/checkout@v6
@@ -115,21 +110,21 @@ jobs:
       # Preview 模式: 上传 artifact（保留 5 天）
       # =========================================================================
 
-      - name: Upload Preview ${{ matrix.preview_artifacts[0].type }}
+      - name: Upload Preview ${{ matrix.bundle_artifacts[0].type }}
         if: inputs.mode == 'preview'
         uses: actions/upload-artifact@v4
         with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.preview_artifacts[0].type }}
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.preview_artifacts[0].path }}
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.bundle_artifacts[0].type }}
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[0].path }}
           retention-days: 5
           if-no-files-found: warn
 
-      - name: Upload Preview ${{ matrix.preview_artifacts[1].type }}
+      - name: Upload Preview ${{ matrix.bundle_artifacts[1].type }}
         if: inputs.mode == 'preview'
         uses: actions/upload-artifact@v4
         with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.preview_artifacts[1].type }}
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.preview_artifacts[1].path }}
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.bundle_artifacts[1].type }}
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[1].path }}
           retention-days: 5
           if-no-files-found: warn
 
@@ -137,10 +132,18 @@ jobs:
       # Release 模式: 上传到 GitHub Release
       # =========================================================================
 
-      - name: Upload Release Assets
+      - name: Upload Release ${{ matrix.bundle_artifacts[0].type }}
         if: inputs.mode == 'release'
         uses: AButler/upload-release-assets@v3.0
         with:
-          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.release_files }}
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[0].path }}
+          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Release ${{ matrix.bundle_artifacts[1].type }}
+        if: inputs.mode == 'release' && matrix.platform_name != 'macos'
+        uses: AButler/upload-release-assets@v3.0
+        with:
+          files: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.bundle_artifacts[1].path }}
           release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
           repo-token: ${{ secrets.GITHUB_TOKEN }}
