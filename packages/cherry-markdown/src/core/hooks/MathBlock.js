@@ -92,6 +92,8 @@ export default class MathBlock extends ParagraphBase {
           html = this.katex.renderToString($content, {
             throwOnError: false,
             displayMode: true,
+            // see InlineMath: strict mode warns about input KaTeX renders anyway
+            strict: false,
           });
         } catch (e) {
           html = renderMathFallback($content, true);

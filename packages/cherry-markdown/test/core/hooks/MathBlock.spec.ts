@@ -4,7 +4,7 @@ import { hashHex } from '../../../src/utils/hash';
 
 interface MathExternals {
   katex?: {
-    renderToString: (formula: string, options: { throwOnError: boolean; displayMode: boolean }) => string;
+    renderToString: (formula: string, options: { throwOnError: boolean; displayMode: boolean; strict?: boolean }) => string;
   };
   MathJax?: {
     tex2svg?: (formula: string) => Element;
@@ -78,7 +78,7 @@ describe('core/hooks/MathBlock', () => {
     const cacheKey = hook.toHtml('\n~D~Dx^2~D~D\n', '\n', '', 'x^2');
     const html = hook.restoreCache(cacheKey);
 
-    expect(renderToString).toHaveBeenCalledWith('x^2', { throwOnError: false, displayMode: true });
+    expect(renderToString).toHaveBeenCalledWith('x^2', { throwOnError: false, displayMode: true, strict: false });
     expect(html).toContain('class="Cherry-Math"');
     expect(html).toContain('<span class="katex-display">rendered</span>');
     expect(html).toContain('data-formula-source="x%5E2"');

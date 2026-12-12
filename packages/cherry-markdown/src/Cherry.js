@@ -298,13 +298,18 @@ export default class Cherry extends CherryStatic {
     this.$event.clearAll();
   }
 
+  /** @private */
+  formattedEventHandlers = new WeakMap();
+
   on(eventName, callback) {
     if (this.$event.Events[eventName]) {
       if (/^(afterInit|afterChange)$/.test(eventName)) {
-        // 做特殊处理
-        return this.$event.on(eventName, (msg) => {
-          callback(msg.markdownText, msg.html);
-        });
+        let handler = this.formattedEventHandlers.get(callback);
+        if (!handler) {
+          handler = (msg) => callback(msg.markdownText, msg.html);
+          this.formattedEventHandlers.set(callback, handler);
+        }
+        return this.$event.on(eventName, handler);
       }
       return this.$event.on(eventName, callback);
     }
@@ -319,7 +324,10 @@ export default class Cherry extends CherryStatic {
 
   off(eventName, callback) {
     if (this.$event.Events[eventName]) {
-      return this.$event.off(eventName, callback);
+      const handler = /^(afterInit|afterChange)$/.test(eventName)
+        ? this.formattedEventHandlers.get(callback) ?? callback
+        : callback;
+      return this.$event.off(eventName, handler);
     }
     this.options.callback[eventName] = () => {};
   }
@@ -442,7 +450,7 @@ export default class Cherry extends CherryStatic {
    * @returns markdown源码内容
    */
   getValue() {
-    return this.lastMarkdownText || this.editor?.editor?.view?.state?.doc?.toString() || '';
+    return this.editor?.editor?.view?.state?.doc?.toString() ?? this.lastMarkdownText;
   }
 
   /**
@@ -494,7 +502,7 @@ export default class Cherry extends CherryStatic {
     const headerRegex = /<h([1-6])([^>]*?) id="([^"]+?)"[^>]*?>(.+?)<\/h[0-6]>/g;
     str.replace(headerRegex, (match, level, attrs, id, text) => {
       const isInBlockquote = attrs.includes('data-in-blockquote="true"');
-      headerList.push({ level: +level, id, text: text.replace(/<a .+?<\/a>/, ''), isInBlockquote });
+      headerList.push({ level: +level, id, text: text.replace(/^<a class="anchor" href="#[^"]*"><\/a>/, ''), isInBlockquote });
       return match;
     });
     return headerList;
@@ -533,11 +541,12 @@ export default class Cherry extends CherryStatic {
       insertPos = editorView.state.selection.main.head;
     }
 
+    const inserted = editorView.state.toText(content);
     const transaction = {
       changes: {
         from: insertPos,
         to: insertPos,
-        insert: content,
+        insert: inserted,
       },
     };
 
@@ -545,12 +554,12 @@ export default class Cherry extends CherryStatic {
       // 选中插入的内容
       transaction.selection = {
         anchor: insertPos,
-        head: insertPos + content.length,
+        head: insertPos + inserted.length,
       };
     } else {
       // 光标移到插入内容的末尾
       transaction.selection = {
-        anchor: insertPos + content.length,
+        anchor: insertPos + inserted.length,
       };
     }
 
@@ -1217,7 +1226,7 @@ export default class Cherry extends CherryStatic {
         innerText = this.getValue().replace(/[#*|$>`]/g, '');
       }
     }
-    return /^\s*([^\s][^\n]*)\n/.test(innerText) ? innerText.match(/^\s*([^\s][^\n]*)\n/)[1] : defaultText;
+    return innerText.match(/^\s*([^\s][^\r\n]*)/)?.[1] ?? defaultText;
   }
 
   /**

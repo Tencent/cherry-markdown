@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from './SyntaxBase';
-import ParagraphBase from './ParagraphBase';
+import ParagraphBase, { PARAGRAPH_HOOK } from './ParagraphBase';
 import { $expectTarget } from '@/utils/error';
 import Logger from '@/Logger';
 
@@ -75,7 +75,10 @@ function isProtoOfSyntaxBase(value) {
  * @returns { value is typeof ParagraphBase }
  */
 function isProtoOfParagraphBase(value) {
-  return Object.prototype.isPrototypeOf.call(ParagraphBase, value);
+  return (
+    Object.prototype.isPrototypeOf.call(ParagraphBase, value) ||
+    (typeof value === 'function' && value[PARAGRAPH_HOOK] === true && value.HOOK_TYPE === ParagraphBase.HOOK_TYPE)
+  );
 }
 
 /**
@@ -162,7 +165,7 @@ export default class HookCenter {
       let HookClass;
       const customHookConfig = {};
       const hookClassOrConfig = customHooks[hookName];
-      if (isProtoOfSyntaxBase(hookClassOrConfig)) {
+      if (isHookValid(hookClassOrConfig)) {
         HookClass = hookClassOrConfig;
       } else if (isCustomSyntaxConfig(hookClassOrConfig)) {
         HookClass = hookClassOrConfig.syntaxClass;
@@ -224,7 +227,7 @@ export default class HookCenter {
       if (typeof HookClass === 'function') {
         const funcHook = HookClass;
         instance = funcHook(editorConfig);
-        if (!instance || !isHookValid(instance.constructor)) {
+        if (!instance || !isProtoOfSyntaxBase(instance.constructor)) {
           return WARN_NOT_A_VALID_HOOK;
         }
         hookName = instance.getName();
@@ -236,6 +239,23 @@ export default class HookCenter {
       // TODO: 需要考虑自定义 hook 配置的传入方式
       const config = syntax?.[hookName] || {};
       instance = new HookClass({ externals, config, globalConfig: engine.global, cherry: $cherry, needCache: false });
+      /*
+       * 仅对满足以下条件的插件重新分配缓存前缀：
+       * 1. 通过原型链或静态标记确认为段落插件。
+       * 2. 实例未继承编辑器这份 ParagraphBase，使用的是外部基类副本。
+       * 3. 存在 needCache 属性且当前启用了缓存。
+       * 4. 已存在 cacheKey 属性；属性不存在时返回 false，不会报错，也不会新增属性。
+       * 外部插件已有的前缀仍可能与当前编辑器重复，因此由编辑器统一重新分配。
+       */
+      if (
+        isProtoOfParagraphBase(HookClass) &&
+        !(instance instanceof ParagraphBase) &&
+        'needCache' in instance &&
+        instance.needCache &&
+        'cacheKey' in instance
+      ) {
+        instance.cacheKey = ParagraphBase.allocateCacheKey();
+      }
       // @hack inject externals
       instance.$externals = externals;
       instance.afterInit(() => {

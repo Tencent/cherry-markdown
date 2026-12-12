@@ -2,10 +2,9 @@
  * HTML paste cursor regression tests.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import type { EditorView } from '@codemirror/view';
 import Editor from '../../src/Editor';
-import pasteHelper from '../../src/utils/pasteHelper';
 import { createCm6View, getDoc, getSelection } from '../helpers/cM6View';
 
 /**
@@ -31,17 +30,12 @@ function createCm6Adapter(view: EditorView) {
 }
 
 describe('HTML paste cursor position', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('moves the cursor to the end of converted Markdown', () => {
     const view = createCm6View('AAABBB', 3);
     const adapter = createCm6Adapter(view);
-    vi.spyOn(pasteHelper, 'showSwitchBtnAfterPasteHtml').mockImplementation(() => {});
-
     const editor = Object.create(Editor.prototype);
     editor.$cherry = {};
+    editor.pasteHelper = { showSwitchBtnAfterPasteHtml: vi.fn() };
 
     editor.formatHtml2MdWhenPaste(null, '<span>PASTED</span>', 'PASTED', adapter);
 
@@ -54,10 +48,9 @@ describe('HTML paste cursor position', () => {
   it('places the cursor after content that replaces a selection', () => {
     const view = createCm6View('AAA-old-BBB', 4, 7);
     const adapter = createCm6Adapter(view);
-    vi.spyOn(pasteHelper, 'showSwitchBtnAfterPasteHtml').mockImplementation(() => {});
-
     const editor = Object.create(Editor.prototype);
     editor.$cherry = {};
+    editor.pasteHelper = { showSwitchBtnAfterPasteHtml: vi.fn() };
 
     editor.formatHtml2MdWhenPaste(null, '<strong>NEW</strong>', 'NEW', adapter);
 

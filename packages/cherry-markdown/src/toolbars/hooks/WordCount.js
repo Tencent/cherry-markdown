@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 import MenuBase from '@/toolbars/MenuBase';
+
+const COUNT_STATE_KEY = 'cherry-wordCountState';
+
 /**
  * 字数统计
  */
@@ -23,8 +26,15 @@ export default class wordCount extends MenuBase {
     this.setName('wordCount', 'wordCount');
     this.noIcon = true;
     this.countEvent = new Event('count');
-    // 强制转成数字
-    this.countState = Number(localStorage.getItem('cherry-wordCountState')) || 0;
+    this.countState = 0;
+    try {
+      const stored = Number(localStorage.getItem(COUNT_STATE_KEY));
+      if (Number.isInteger(stored) && stored >= 0 && stored <= 3) {
+        this.countState = stored;
+      }
+    } catch {
+      // Storage is optional for an embedded editor.
+    }
   }
 
   $dealEditorChange() {
@@ -86,8 +96,11 @@ export default class wordCount extends MenuBase {
     if (this.countState > 3) {
       this.countState = 0;
     }
-    // 转成string格式
-    localStorage.setItem('cherry-wordCountState', String(this.countState));
+    try {
+      localStorage.setItem(COUNT_STATE_KEY, String(this.countState));
+    } catch {
+      // Keep the selected mode in memory when storage is unavailable.
+    }
     this.btnDom.dispatchEvent(this.countEvent);
     return selection;
   }

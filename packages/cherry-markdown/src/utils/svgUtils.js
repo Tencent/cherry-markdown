@@ -47,7 +47,7 @@ export function svg2img(svgElement, options = {}) {
     backgroundColor = 'white',
     filename = 'formula',
     format = 'png',
-    mimeType = 'image/png',
+    mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png',
   } = options;
   const svgString = getSvgString(svgElement);
   // 创建一个新的 Canvas 元素

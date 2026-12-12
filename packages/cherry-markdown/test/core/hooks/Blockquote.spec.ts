@@ -46,6 +46,17 @@ describe('core/hooks/Blockquote', () => {
     expect(quote?.querySelector('h1')?.textContent).toContain('# Heading');
   });
 
+  it('recognizes alert markers only when they occupy the first quote line', () => {
+    const { hook, makeHtmlForBlockquote } = createBlockquote();
+    const inline = hook.restoreCache(hook.makeHtml('> [!NOTE] this is a quotation', sentenceMake));
+    const alert = hook.restoreCache(hook.makeHtml('> [!NOTE]  \n> Alert content', sentenceMake));
+
+    expect(inline).not.toContain('cherry-alert');
+    expect(makeHtmlForBlockquote).toHaveBeenCalledWith(' [!NOTE] this is a quotation');
+    expect(alert).toContain('data-alert-type="note"');
+    expect(alert).toContain('Alert content');
+  });
+
   it('reuses both the paragraph cache and nested rendering cache', () => {
     const { hook, makeHtmlForBlockquote } = createBlockquote();
     const markdown = '> cached quote';

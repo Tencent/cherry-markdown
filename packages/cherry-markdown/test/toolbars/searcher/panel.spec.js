@@ -19,6 +19,11 @@ function createMockAdapter(text = 'hello world hello') {
     replaceRange: (replacement, from, to) => {
       doc = doc.slice(0, from) + replacement + doc.slice(to);
     },
+    replaceRanges: (replacement, ranges) => {
+      for (const { from, to } of [...ranges].reverse()) {
+        doc = doc.slice(0, from) + replacement + doc.slice(to);
+      }
+    },
     setSearchQuery: vi.fn(),
     clearSearchQuery: vi.fn(),
     focus: vi.fn(),
@@ -224,6 +229,23 @@ describe('SearcherPanel', () => {
     panel.replaceClearButton?.click();
     expect(panel.replaceInput?.value).toBe('');
     expect(panel.dom.querySelector('.cherry-searcher__replace-clear')?.classList.contains('is-visible')).toBe(false);
+    panel.destroy();
+  });
+
+  it.each(['', ' '])('allows a replacement consisting of %j', (replacement) => {
+    const adapter = createMockAdapter('foo foo');
+    const panel = new SearcherPanel({ editorAdapter: adapter, mountTarget: document.body });
+
+    panel.show('foo', { expandReplace: true });
+    panel.replaceInput.value = replacement;
+    panel.replaceInput.dispatchEvent(new Event('input'));
+
+    expect(panel.replaceButton.disabled).toBe(false);
+    expect(panel.replaceAllButton.disabled).toBe(false);
+    panel.replaceButton.click();
+    expect(adapter.getDocString()).toBe(`${replacement} foo`);
+    panel.replaceAllButton.click();
+    expect(adapter.getDocString()).toBe(`${replacement} ${replacement}`);
     panel.destroy();
   });
 

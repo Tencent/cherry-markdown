@@ -30,7 +30,7 @@ export default class FullScreen extends MenuBase {
    */
   onClick() {
     const cherryClass = this.editor.options.editorDom.parentElement.classList;
-    const cherryToolbarFullscreen = document.querySelector('.cherry-toolbar-fullscreen');
+    const cherryToolbarFullscreen = this.dom;
     while (cherryToolbarFullscreen && cherryToolbarFullscreen.firstChild) {
       // 循环删除父元素下的第一个子元素，直到父元素下没有子元素
       cherryToolbarFullscreen.removeChild(cherryToolbarFullscreen.firstChild);

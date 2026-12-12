@@ -89,6 +89,11 @@ export default class InlineMath extends ParagraphBase {
         try {
           html = this.katex.renderToString($m1, {
             throwOnError: false,
+            // KaTeX warns about LaTeX-incompatible input (for example the CJK minus
+            // "﹣" U+FE63) even though it still renders it. The warning is written to
+            // the page console on every keystroke and does not affect the output, so
+            // do not ask for it.
+            strict: false,
           });
         } catch (e) {
           html = renderMathFallback($m1, false);

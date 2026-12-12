@@ -71,3 +71,11 @@ describe('toolbars/hooks block insertion', () => {
     expect(hook.getSubMenuConfig()).toHaveLength(3);
   });
 });
+
+it('preserves the separation before a panel in a wider selection', () => {
+  const doc = 'before\n\n::: warning Title\nbody\n:::\n\nafter';
+  const { hook } = createHook(Panel, doc);
+
+  expect(hook.onClick(doc, 'danger')).toBe('before\n\n::: danger Title\nbody\n:::\n\nafter');
+  expect(hook.onClick(doc, 'warning')).toBe('before\n\nTitle\nbody\n\nafter');
+});

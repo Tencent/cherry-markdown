@@ -63,7 +63,7 @@ export default class FootnoteHoverHandler {
     if (bubbleTop < 0) {
       bubbleTop = top + height + 5;
     }
-    const bubbleLeft = Math.min(Math.max(0, left + width / 2 - bubbleWidth / 2), maxLeft - bubbleWidth - 5);
+    const bubbleLeft = Math.max(0, Math.min(left + width / 2 - bubbleWidth / 2, maxLeft - bubbleWidth - 5));
     this.setStyle(bubble, 'top', `${bubbleTop}px`);
     this.setStyle(bubble, 'left', `${bubbleLeft}px`);
   }
@@ -118,7 +118,7 @@ export default class FootnoteHoverHandler {
       left: position.left - editorPosition.left,
       width: position.width,
       height: position.height,
-      maxLeft: editorPosition.width + editorPosition.left,
+      maxLeft: editorPosition.width,
     };
   }
 

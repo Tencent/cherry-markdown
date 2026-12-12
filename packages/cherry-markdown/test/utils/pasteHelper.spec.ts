@@ -5,7 +5,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import pasteHelper from '../../src/utils/pasteHelper';
+import createPasteHelper from '../../src/utils/pasteHelper';
+import Cherry from '../../src/index.core';
 
 /**
  * 构造一个 CM6 适配器形态的 mock 编辑器：
@@ -61,14 +62,12 @@ const createMockEditorView = (content: string, cursor = content.length) => {
 };
 
 describe('utils/pasteHelper', () => {
+  let pasteHelper: ReturnType<typeof createPasteHelper>;
+
   beforeEach(() => {
     localStorage.clear();
     document.body.innerHTML = '';
-    // 清理 pasteHelper 在模块单例上残留的状态，避免用例之间互相污染
-    pasteHelper.bubbleDom = undefined;
-    pasteHelper.switchText = undefined;
-    pasteHelper.switchMd = undefined;
-    pasteHelper.hasBindListener = false;
+    pasteHelper = createPasteHelper();
   });
 
   afterEach(() => {
@@ -118,6 +117,37 @@ describe('utils/pasteHelper', () => {
     pasteHelper.switchTextClick();
 
     expect(editorView.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('keeps paste controls and replacements inside each editor', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    const firstHost = document.createElement('div');
+    const secondHost = document.createElement('div');
+    firstHost.id = 'paste-first-editor';
+    secondHost.id = 'paste-second-editor';
+    document.body.append(firstHost, secondHost);
+    const first = new Cherry({ id: firstHost.id, value: '' });
+    const second = new Cherry({ id: secondHost.id, value: '' });
+    try {
+      first.editor!.formatHtml2MdWhenPaste(null, '<strong>first</strong>', 'first', first.editor!.editor!);
+      second.editor!.formatHtml2MdWhenPaste(null, '<strong>second</strong>', 'second', second.editor!.editor!);
+
+      expect(first.getMarkdown()).toContain('**first**');
+      expect(second.getMarkdown()).toContain('**second**');
+      const firstButton = firstHost.querySelector<HTMLElement>('.cherry-text-btn');
+      const secondButton = secondHost.querySelector<HTMLElement>('.cherry-text-btn');
+      expect(firstButton).not.toBeNull();
+      expect(secondButton).not.toBeNull();
+
+      firstButton?.click();
+      expect(first.getMarkdown()).toBe('first');
+      expect(second.getMarkdown()).not.toBe('second');
+      secondButton?.click();
+      expect(second.getMarkdown()).toBe('second');
+    } finally {
+      first.destroy();
+      second.destroy();
+    }
   });
 
   it('localStorage 记忆 TEXT 时应自动切换且不被 data-type 判断拦截', () => {

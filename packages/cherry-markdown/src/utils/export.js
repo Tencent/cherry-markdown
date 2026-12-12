@@ -106,7 +106,7 @@ export function exportPDF(previewDom, fileName) {
  * @param {String} fileName 导出图片文件名
  */
 export function exportScreenShot(previewDom, fileName) {
-  getReadyToExport(previewDom, (/** @type {HTMLElement}*/ cherryPreviewer, /** @type {function}*/ thenFinish) => {
+  getReadyToExport(previewDom, (/** @type {HTMLElement}*/ cherryPreviewer, /** @type {() => void}*/ thenFinish) => {
     window.scrollTo(0, 0);
     // 去掉audio和video标签
     cherryPreviewer.innerHTML = cherryPreviewer.innerHTML.replace(/<audio [^>]+?>([^\n]*?)<\/audio>/g, '$1');
@@ -136,11 +136,15 @@ export function exportScreenShot(previewDom, fileName) {
         }
         return true;
       },
-    }).then((canvas) => {
-      const imgData = canvas.toDataURL('image/png');
-      fileDownload(imgData, `${fileName}.png`);
-      thenFinish();
-    });
+    })
+      .then((canvas) => {
+        const imgData = canvas.toDataURL('image/png');
+        fileDownload(imgData, `${fileName}.png`);
+      })
+      .catch((error) => {
+        console.error('Failed to export a screenshot:', error);
+      })
+      .finally(thenFinish);
   });
 }
 
@@ -205,6 +209,7 @@ export function exportMarkdownFile(markdownText, fileName) {
   document.body.appendChild(aLink);
   aLink.click();
   document.body.removeChild(aLink);
+  URL.revokeObjectURL(aLink.href);
 }
 
 /**

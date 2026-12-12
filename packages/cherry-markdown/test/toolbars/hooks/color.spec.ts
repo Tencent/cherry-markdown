@@ -178,6 +178,31 @@ describe('toolbars/hooks Color', () => {
     expect(localStorage.getItem('cherry-recent-colors')).toContain('#');
   });
 
+  it.each(['{', '{}'])('still opens the color picker with invalid color history %s', (history) => {
+    localStorage.setItem('cherry-recent-colors', history);
+    const { color, picker } = createColor();
+
+    picker.toggle({ left: 0, top: 0, $color: color });
+    expect(picker.dom.style.display).toBe('block');
+    expect(picker.recentColors).toEqual([]);
+    picker.saveRecentColor('#ff0000');
+    expect(picker.recentColors).toEqual(['#ff0000']);
+  });
+
+  it('updates recent colors in memory when storage is unavailable', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable', 'SecurityError');
+    });
+    const { color, picker } = createColor();
+
+    picker.toggle({ left: 0, top: 0, $color: color });
+    picker.saveRecentColor('#ff0000');
+    expect(picker.recentColors).toEqual(['#ff0000']);
+  });
+
   it('preserves other submenu visibility while hiding the picker', () => {
     const { color, picker } = createColor();
     picker.dom.style.display = 'block';

@@ -1160,3 +1160,80 @@ describe('core/hooks/Suggester', () => {
     });
   });
 });
+
+
+describe('core/hooks/Suggester #1551 闭合字符后应停止联想', () => {
+  it('应该在唤醒词的闭合字符被输入后停止联想', () => {
+    const config = {
+      suggester: [{ keyword: '【', suggestList: vi.fn(() => undefined) }],
+    };
+    const customCherry = createMockCherry(config);
+    const suggester = createSuggesterInstance(config, customCherry);
+    suggester.suggesterPanel.editor = editorShell(customCherry);
+    suggester.suggesterPanel.setSuggester(suggester.suggester);
+    suggester.suggesterPanel.tryCreatePanel = vi.fn();
+    suggester.suggesterPanel.relocatePanelWithBoundaryCheck = vi.fn();
+    suggester.suggesterPanel.$suggesterPanel = createPanelDom();
+
+    // 输入 "【" 开启联想
+    suggester.suggesterPanel.startRelate(customCherry.editor.editor, '【', 0);
+    expect(suggester.suggesterPanel.enableRelate()).toBe(true);
+
+    // 再输入闭合的 "】"：标签已经闭合，联想应当停止（#1551）
+    const evt = { text: ['】'], from: 1, to: 1, origin: '+input' };
+    suggester.suggesterPanel.onCodeMirrorChange(customCherry.editor.editor, evt);
+
+    expect(suggester.suggesterPanel.enableRelate()).toBe(false);
+  });
+});
+
+describe('core/hooks/Suggester 自闭合唤醒符与延迟显示', () => {
+  it('输入反引号（自闭合唤醒符）时不应停止联想', () => {
+    const config = { suggester: [{ keyword: '`', suggestList: vi.fn((word: string, cb: Function) => cb([{ label: 'inlineCode', value: '``' }])) }] };
+    const customCherry = createMockCherry(config);
+    const suggester = createSuggesterInstance(config, customCherry);
+    suggester.suggesterPanel.editor = editorShell(customCherry);
+    suggester.suggesterPanel.setSuggester(suggester.suggester);
+    suggester.suggesterPanel.tryCreatePanel = vi.fn();
+    suggester.suggesterPanel.relocatePanelWithBoundaryCheck = vi.fn();
+    suggester.suggesterPanel.$suggesterPanel = createPanelDom();
+
+    const evt = { text: ['`'], from: 0, to: 1, origin: '+input' };
+    suggester.suggesterPanel.onCodeMirrorChange(customCherry.editor.editor, evt);
+
+    // 反引号的开启与闭合是同一个字符：输入它等于开启代码片段联想（inlineCode / codeBlock），
+    // 当成闭合符会把候选列表吞掉，还会留下一个空面板
+    expect(suggester.suggesterPanel.enableRelate()).toBe(true);
+  });
+
+  it('会话在首帧之前停止时，那一帧不应再显示空面板', () => {
+    const frames: FrameRequestCallback[] = [];
+    const originalRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return 0;
+    }) as any;
+
+    try {
+      const config = { suggester: [{ keyword: '【', suggestList: vi.fn() }] };
+      const customCherry = createMockCherry(config);
+      const suggester = createSuggesterInstance(config, customCherry);
+      suggester.suggesterPanel.editor = editorShell(customCherry);
+      suggester.suggesterPanel.setSuggester(suggester.suggester);
+      suggester.suggesterPanel.$suggesterPanel = createPanelDom();
+      suggester.suggesterPanel.relocatePanelWithBoundaryCheck = vi.fn();
+
+      suggester.suggesterPanel.startRelate(customCherry.editor.editor, '【', 0);
+      expect(frames.length).toBe(1);
+
+      suggester.suggesterPanel.stopRelate();
+      frames.forEach((cb) => cb(0));
+
+      // startRelate 把首次显示排进 requestAnimationFrame：会话在那一帧之前就停掉了，
+      // 那一帧就绝不能再把面板显示出来
+      expect(suggester.suggesterPanel.relocatePanelWithBoundaryCheck).not.toHaveBeenCalled();
+    } finally {
+      globalThis.requestAnimationFrame = originalRaf;
+    }
+  });
+});

@@ -124,7 +124,8 @@ export default class Panel extends MenuBase {
         return $selection.replace(this.panelRule, (match, preLines, name, content) => {
           const $name = name.trim();
           const $title = /\s/.test($name) ? $name.replace(/[^\s]+\s/, '') : '';
-          return `${$title}\n${content}`;
+          const prefix = match.slice(0, match.indexOf(':::'));
+          return `${prefix}${$title}\n${content}`;
         });
       }
       // 修改name
@@ -135,7 +136,8 @@ export default class Panel extends MenuBase {
       return $selection.replace(this.panelRule, (match, preLines, name, content) => {
         const $name = name.trim();
         const $title = /\s/.test($name) ? $name.replace(/[^\s]+\s/, '') : '';
-        return `::: ${shortKey} ${$title}\n${content.replace(/\n+$/, '')}\n:::`;
+        const prefix = match.slice(0, match.indexOf(':::'));
+        return `${prefix}::: ${shortKey} ${$title}\n${content.replace(/\n+$/, '')}\n:::`;
       });
     }
     this.registerAfterClickCb(() => {

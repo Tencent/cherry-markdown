@@ -37,6 +37,24 @@ describe('utils/lazyLoadImg state and HTML conversion', () => {
     expect(lazyLoad.isFailLoadedMax('failed.png')).toBe(true);
   });
 
+  it('uses the already-loaded source for a repeated preview image', () => {
+    const { lazyLoad, previewerDom, callbacks } = createLazyLoad();
+    previewerDom.innerHTML = '<img data-src="/picture.png"><img data-src="/picture.png">';
+    let complete: () => void;
+    const startLoad = vi.spyOn(lazyLoad, 'tryLoadOneImg').mockImplementation((_src, done) => {
+      complete = done;
+    });
+
+    lazyLoad.loadOneImg();
+    expect(startLoad).toHaveBeenCalledOnce();
+    complete();
+
+    expect(previewerDom.querySelectorAll('img[src="/picture.png"]')).toHaveLength(2);
+    expect(previewerDom.querySelectorAll('img[data-src]')).toHaveLength(0);
+    expect(startLoad).toHaveBeenCalledOnce();
+    expect(callbacks.beforeLoadOneImgCallback).toHaveBeenCalledOnce();
+  });
+
   it('reports each newly completed all-images state once', () => {
     const { lazyLoad, callbacks } = createLazyLoad();
     lazyLoad.srcLoadedList.push('one.png');

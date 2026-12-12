@@ -24,15 +24,28 @@ describe('toolbars/hooks configuration controls', () => {
       locale: 'en_US',
       toolbars: { toolbar: ['bold'], config: {} },
     };
-    Object.assign(context.cherry, { options, locales, resetToolbar });
+    const setLocale = vi.fn((key: keyof typeof locales) => {
+      if (!locales[key]) return false;
+      options.locale = key;
+      context.cherry.locale = locales[key];
+      context.$event.emit('afterChangeLocale', key);
+      resetToolbar('toolbar', options.toolbars.toolbar || []);
+      return true;
+    });
+    Object.assign(context.cherry, { options, locales, resetToolbar, setLocale });
     const locale = new ChangeLocale(context.cherry as never);
 
     expect(locale.name).toBe('English');
     expect(locale.getSubMenuConfig()).toHaveLength(3);
     expect(locale.onClick('', 'missing')).toBeUndefined();
 
+    const seenLocale: unknown[] = [];
+    vi.mocked(context.$event.emit).mockImplementation((event) => {
+      if (event === 'afterChangeLocale') seenLocale.push(options.locale, context.cherry.locale);
+    });
     locale.onClick('', 'zh_CN');
     expect(context.$event.emit).toHaveBeenCalledWith('afterChangeLocale', 'zh_CN');
+    expect(seenLocale).toEqual(['zh_CN', locales.zh_CN]);
     expect(options.locale).toBe('zh_CN');
     expect(context.cherry.locale).toBe(locales.zh_CN);
     expect(resetToolbar).toHaveBeenCalledWith('toolbar', ['bold']);
@@ -93,6 +106,19 @@ describe('toolbars/hooks configuration controls', () => {
 
     wrapperDom.className = 'cherry';
     expect(theme.getActiveSubMenuIndex(panel)).toBe(-1);
+  });
+
+
+  it('finds a custom theme by its literal class token', () => {
+    const context = createMenuContext();
+    const wrapperDom = document.createElement('div');
+    wrapperDom.className = 'cherry theme__brand:dark';
+    Object.assign(context.cherry, { wrapperDom, options: { theme: [{ className: 'brand:dark', label: 'Brand' }] } });
+    const theme = new Theme(context.cherry as never);
+    const panel = document.createElement('div');
+    panel.innerHTML = '<button class="cherry-dropdown-item"><i class="ch-icon-brand:dark"></i></button>';
+
+    expect(theme.getActiveSubMenuIndex(panel)).toBe(0);
   });
 
   it('falls back to themeSettings when no direct theme list is configured', () => {
