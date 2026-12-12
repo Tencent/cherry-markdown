@@ -40,30 +40,35 @@ jobs:
             arch: arm64
             args: '--target aarch64-apple-darwin'
             release_files: 'dmg/*.dmg'
+            preview_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
           - platform: macos-latest
             target: x86_64-apple-darwin
             platform_name: macos
             arch: x64
             args: '--target x86_64-apple-darwin'
             release_files: 'dmg/*.dmg'
+            preview_artifacts: [{type: dmg, path: 'dmg/*.dmg'}, {type: app, path: 'macos/*.app'}]
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             platform_name: windows
             arch: x64
             args: '--target x86_64-pc-windows-msvc'
             release_files: '{msi/*.msi,nsis/*.exe}'
+            preview_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
             platform_name: windows
             arch: arm64
             args: '--target aarch64-pc-windows-msvc'
             release_files: '{msi/*.msi,nsis/*.exe}'
+            preview_artifacts: [{type: msi, path: 'msi/*.msi'}, {type: exe, path: 'nsis/*.exe'}]
           - platform: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             platform_name: linux
             arch: x64
             args: '--target x86_64-unknown-linux-gnu'
             release_files: '{deb/*.deb,appimage/*.AppImage}'
+            preview_artifacts: [{type: appimage, path: 'appimage/*.AppImage'}, {type: deb, path: 'deb/*.deb'}]
 
     steps:
       - uses: actions/checkout@v6
@@ -110,63 +115,21 @@ jobs:
       # Preview 模式: 上传 artifact（保留 5 天）
       # =========================================================================
 
-      # macOS: Upload DMG
-      - name: Upload DMG
-        if: inputs.mode == 'preview' && matrix.platform_name == 'macos'
+      - name: Upload Preview ${{ matrix.preview_artifacts[0].type }}
+        if: inputs.mode == 'preview'
         uses: actions/upload-artifact@v4
         with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-dmg
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.preview_artifacts[0].type }}
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.preview_artifacts[0].path }}
           retention-days: 5
           if-no-files-found: warn
 
-      # macOS: Upload App
-      - name: Upload App
-        if: inputs.mode == 'preview' && matrix.platform_name == 'macos'
+      - name: Upload Preview ${{ matrix.preview_artifacts[1].type }}
+        if: inputs.mode == 'preview'
         uses: actions/upload-artifact@v4
         with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-app
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app
-          retention-days: 5
-          if-no-files-found: warn
-
-      # Windows: Upload MSI
-      - name: Upload MSI
-        if: inputs.mode == 'preview' && matrix.platform_name == 'windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-msi
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
-          retention-days: 5
-          if-no-files-found: warn
-
-      # Windows: Upload NSIS Exe
-      - name: Upload NSIS Installer
-        if: inputs.mode == 'preview' && matrix.platform_name == 'windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-exe
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
-          retention-days: 5
-          if-no-files-found: warn
-
-      # Linux: Upload AppImage
-      - name: Upload AppImage
-        if: inputs.mode == 'preview' && matrix.platform_name == 'linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-appimage
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
-          retention-days: 5
-          if-no-files-found: warn
-
-      # Linux: Upload Deb
-      - name: Upload Deb
-        if: inputs.mode == 'preview' && matrix.platform_name == 'linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-deb
-          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+          name: client-${{ matrix.platform_name }}-${{ matrix.arch }}-${{ matrix.preview_artifacts[1].type }}
+          path: ./packages/client/src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.preview_artifacts[1].path }}
           retention-days: 5
           if-no-files-found: warn
 
