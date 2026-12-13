@@ -15,6 +15,54 @@
  */
 import ParagraphBase from '@/core/ParagraphBase';
 import { escapeHTMLSpecialChar, isValidScheme } from '@/utils/sanitize';
+
+// 流式输入会累积全文，避免未锚定的前缀正则从每个位置重复扫描。
+// 标签中的 [ 保留为内容；未闭合 URL 可以跨行，遇到 ) 才失效。
+function findUnclosedLink(str, media = false) {
+  let label = null;
+  let unclosed = null;
+  for (let i = 0; i < str.length; i++) {
+    const char = str[i];
+    if (char === ')') {
+      unclosed = null;
+    }
+    if (char === '\n') {
+      label = null;
+    } else if (char === ']') {
+      if (label && !unclosed && (str[i + 1] === '(' || i === str.length - 1)) {
+        unclosed = { ...label, contentEnd: i, urlStart: i };
+      }
+      label = null;
+    } else if (char === '[' && !label) {
+      let index = i;
+      let type = '';
+      if (media) {
+        if (str[i - 1] === '!') {
+          index = i - 1;
+        } else if (i >= 6 && str.slice(i - 6, i) === '!video') {
+          index = i - 6;
+          type = 'video';
+        } else if (i >= 6 && str.slice(i - 6, i) === '!audio') {
+          index = i - 6;
+          type = 'audio';
+        } else {
+          continue;
+        }
+      }
+      label = { index, type, contentStart: i + 1, contentEnd: str.length, urlStart: str.length };
+    }
+  }
+  const match = unclosed || label;
+  return match
+    ? {
+        index: match.index,
+        type: match.type,
+        content: str.slice(match.contentStart, match.contentEnd),
+        url: str.slice(match.urlStart),
+      }
+    : null;
+}
+
 /**
  * AI 流式输出场景，自动闭合语法，避免语法被截断，涉及语法：
  * - 加粗、斜体
@@ -94,24 +142,25 @@ export default class AiFlowAutoClose extends ParagraphBase {
     } else {
       return str;
     }
-    let $str = str;
     const selfClosingRender =
       !!this.$cherry.options.engine.syntax.image && this.$cherry.options.engine.syntax.image.selfClosingRender
         ? this.$cherry.options.engine.syntax.image.selfClosingRender
         : false;
-    $str = $str.replace(/([^[]*?)!(video|audio|)\[([^\n\]]*?)(\]\([^)]*|\]|)$/, (whole, before, type, content, url) => {
-      let ret = '';
-      const targetType = /(video|audio)/.test(type) ? type : 'img';
-      if (typeof selfClosingRender === 'function') {
-        const urlFix = url ? url.replace(/^\(/, '') : '';
-        ret = selfClosingRender(targetType, content, urlFix);
-      }
-      if (ret) {
-        return `${before}${ret}`;
-      }
-      return `${before}<${targetType} src></${targetType}>`;
-    });
-    return $str;
+    const match = findUnclosedLink(str, true);
+    if (!match) {
+      return str;
+    }
+    const { index, type, content, url } = match;
+    let ret = '';
+    const targetType = /(video|audio)/.test(type) ? type : 'img';
+    if (typeof selfClosingRender === 'function') {
+      const urlFix = url ? url.replace(/^\(/, '') : '';
+      ret = selfClosingRender(targetType, content, urlFix);
+    }
+    if (ret) {
+      return `${str.slice(0, index)}${ret}`;
+    }
+    return `${str.slice(0, index)}<${targetType} src></${targetType}>`;
   }
 
   // 自动补全最后一行的链接语法
@@ -123,13 +172,17 @@ export default class AiFlowAutoClose extends ParagraphBase {
     } else {
       return str;
     }
-    return str.replace(/([^[]*?)\[([^\n\]]*?)(\]\([^)]*|\]|)$/, (whole, before, content, url) => {
-      const urlFix = url ? url.replace(/^(\]\(|\])/, '') : '';
-      if (!isValidScheme(urlFix)) {
-        return `${before}<span>${escapeHTMLSpecialChar(content)}</span>`;
-      }
-      return `${before}<a href="${escapeHTMLSpecialChar(urlFix)}">${escapeHTMLSpecialChar(content)}</a>`;
-    });
+    const match = findUnclosedLink(str);
+    if (!match) {
+      return str;
+    }
+    const { index, content, url } = match;
+    const before = str.slice(0, index);
+    const urlFix = url ? url.replace(/^(\]\(|\])/, '') : '';
+    if (!isValidScheme(urlFix)) {
+      return `${before}<span>${escapeHTMLSpecialChar(content)}</span>`;
+    }
+    return `${before}<a href="${escapeHTMLSpecialChar(urlFix)}">${escapeHTMLSpecialChar(content)}</a>`;
   }
 
   makeHtml(str, sentenceMakeFunc) {
