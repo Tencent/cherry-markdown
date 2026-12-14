@@ -38,6 +38,23 @@ function replaceText(instance: CherryMilkdownInstance, before: string, after: st
 }
 
 describe('standalone contracts', () => {
+  it('keeps drag feedback local when another editor is destroyed during a drag', async () => {
+    const first = await create('One\nTwo');
+    const second = await create('Other');
+    const firstView = first.editor.action((ctx) => ctx.get(editorViewCtx));
+    const secondView = second.editor.action((ctx) => ctx.get(editorViewCtx));
+    const indicator = (root: ParentNode) => root.querySelector<HTMLElement>('.milkdown-drop-indicator')!;
+    const drag = () => new MouseEvent('dragover', { clientX: 10, clientY: 10 });
+    secondView.dom.dispatchEvent(drag());
+    expect(indicator(secondView.root).style.display).not.toBe('none');
+    expect(indicator(firstView.root).style.display).toBe('none');
+    secondView.dom.dispatchEvent(new Event('dragleave'));
+    await second.destroy();
+    firstView.dom.dispatchEvent(drag());
+    expect(indicator(firstView.root).style.display).not.toBe('none');
+    expect(first.getMarkdown()).toBe('One\nTwo');
+  });
+
   it('maps an external prepend to the live paragraph in a document ending with a diagram', async () => {
     const value = '# Heading\n\nFirst\n\n```mermaid\ngraph LR\n A-->B\n```';
     const instance = await create(value, { renderers: { mermaid: () => '<svg></svg>' } });

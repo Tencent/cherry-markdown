@@ -64,6 +64,8 @@ Plain Markdown paste transfers the configured parser's model directly into a Pro
 
 NodeViews may mount optional renderers only into elements they create and own. They must not discover, rewrite, or append controls to class names inside HTML returned by `CherryEngine.makeHtml()`. Renderer callbacks are trusted application code; returned HTML strings pass through the package sanitizer before mounting. Compound Cherry blocks therefore expose one block-level source editor unless Cherry publishes a stable child-rendering contract in the future.
 
+Kit retains the latest schema and ProseMirror plugin on shared plugin definitions. Keep hardbreak configuration outside the editor factory and create the drop target plugin per editor. Reuse Kit's indicator state and DOM. Never reset shared plugins during teardown. ProseMirror history can still retain the last edited plugin list until another history operation replaces it.
+
 Every editor owns its overlays, observers, timers, NodeViews, and renderer instances. `destroy()` removes only the child mount created by this package and never removes consumer-owned root content.
 
 ## Public surface and ownership

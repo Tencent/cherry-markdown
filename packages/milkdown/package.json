@@ -102,6 +102,7 @@
   "dependencies": {
     "@milkdown/kit": "7.23.0",
     "cherry-markdown": "0.11.15",
+    "prosemirror-drop-indicator": "^0.1.0",
     "remark-math": "^6.0.0"
   },
   "engines": {

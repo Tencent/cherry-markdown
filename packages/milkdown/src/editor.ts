@@ -6,8 +6,9 @@ import {
   remarkStringifyOptionsCtx,
   rootCtx,
 } from '@milkdown/kit/core';
+import type { Ctx } from '@milkdown/kit/ctx';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
-import { cursor } from '@milkdown/kit/plugin/cursor';
+import { cursor, dropIndicatorPlugin, dropIndicatorState } from '@milkdown/kit/plugin/cursor';
 import { history } from '@milkdown/kit/plugin/history';
 import { indent } from '@milkdown/kit/plugin/indent';
 import { trailing } from '@milkdown/kit/plugin/trailing';
@@ -24,6 +25,8 @@ import {
   wrapInBlockquoteInputRule,
 } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
+import { $prose } from '@milkdown/kit/utils';
+import { createDropIndicatorPlugin } from 'prosemirror-drop-indicator';
 import CherryEngine from './cherry-engine.js';
 import { configureReferenceSchemas } from './wysiwyg/references.js';
 import { navigateToHeading } from './wysiwyg/nodes/source-nodes.js';
@@ -49,6 +52,31 @@ export function getInternalEditor(instance: CherryMilkdownInstance): Editor {
   const editor = internalEditors.get(instance);
   if (!editor) throw new Error('The Cherry Milkdown instance is not active.');
   return editor;
+}
+
+// Kit caches the latest schema. Its DOM serializer must not close over the editor factory.
+function configureHardbreak(ctx: Ctx) {
+  // Cherry's default paragraph semantics display single newlines as breaks.
+  // Keep Milkdown's isInline attribute for lossless newline serialization.
+  ctx.update(hardbreakSchema.key, (getSchema) => (schemaCtx) => ({
+    ...getSchema(schemaCtx),
+    parseDOM: [
+      {
+        tag: 'br',
+        getAttrs: (dom) => ({ isInline: dom.getAttribute('data-is-inline') === 'true' }),
+      },
+    ],
+    toDOM: (node) => ['br', schemaCtx.get(hardbreakAttr.key)(node)],
+  }));
+}
+
+// Only the drop target plugin captures an EditorView. Keep Kit's other cursor plugins shared.
+function createCursorPlugins() {
+  const drop = $prose((ctx) => {
+    const indicator = ctx.use(dropIndicatorState.key);
+    return createDropIndicatorPlugin({ onShow: indicator.set, onHide: () => indicator.set(null) });
+  });
+  return cursor.map((plugin) => (plugin === dropIndicatorPlugin ? drop : plugin));
 }
 
 function requireCherryEngine(engine: object): CherryEngineLike {
@@ -131,18 +159,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         const spec = getSchema(schemaCtx);
         return { ...spec, attrs: { level: spec.attrs!.level } };
       });
-      // Cherry's default paragraph semantics display single newlines as breaks.
-      // Keep Milkdown's isInline attribute for lossless newline serialization.
-      ctx.update(hardbreakSchema.key, (getSchema) => (schemaCtx) => ({
-        ...getSchema(schemaCtx),
-        parseDOM: [
-          {
-            tag: 'br',
-            getAttrs: (dom) => ({ isInline: dom.getAttribute('data-is-inline') === 'true' }),
-          },
-        ],
-        toDOM: (node) => ['br', schemaCtx.get(hardbreakAttr.key)(node)],
-      }));
+      configureHardbreak(ctx);
       // Keep typing at the end of an inline code span inside the span.
       ctx.update(inlineCodeSchema.key, (getSchema) => (schemaCtx) => ({
         ...getSchema(schemaCtx),
@@ -223,7 +240,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     .use(history)
     .use(clipboard)
     .use(cherryNativeSelection)
-    .use(cursor)
+    .use(createCursorPlugins())
     .use(indent)
     .use(trailing)
     .use(content.changePlugin)
