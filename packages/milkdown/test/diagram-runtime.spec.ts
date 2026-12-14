@@ -18,9 +18,9 @@ describe('Mermaid renderer ownership', () => {
     light.className = 'cherry theme__default';
     const dark = document.body.appendChild(document.createElement('div'));
     dark.className = 'cherry theme__dark';
-    dark.style.setProperty('--primary-color', '#339af0');
-    dark.style.setProperty('--base-font-color', '#eee');
-    dark.style.setProperty('--base-previewer-bg', '#222');
+    dark.style.setProperty('--cherry-milkdown-theme-primary', '#339af0');
+    dark.style.setProperty('--cherry-milkdown-text', '#eee');
+    dark.style.setProperty('--cherry-milkdown-surface', '#222');
     await Promise.all([
       renderMermaid('graph LR\nA-->B', undefined, light),
       renderMermaid('graph LR\nC-->D', undefined, dark),

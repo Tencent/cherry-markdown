@@ -528,12 +528,13 @@ describe('Cherry chart mounting boundary', () => {
       },
     });
     const element = container.querySelector<HTMLElement>('.cherry-echarts-wrapper')!;
+    element.style.setProperty('--cherry-milkdown-muted', '#456789');
     await vi.waitFor(() => expect(element.dataset.mapStatus).toBe('failed'));
     expect(onError).toHaveBeenCalledExactlyOnceWith(error);
     const status = registry.get(element)!.getOption();
     expect(status.title).toEqual(expect.objectContaining({ text: cherryChartLocale.mapChartError }));
     const retry = status.graphic as { style: { text: string }; onclick(): void };
-    expect(retry.style.text).toBe(cherryChartLocale.mapChartRetry);
+    expect(retry.style).toMatchObject({ text: cherryChartLocale.mapChartRetry, fill: '#456789' });
     failing = false;
     retry.onclick();
     expect(element.dataset.mapStatus).toBe('success');

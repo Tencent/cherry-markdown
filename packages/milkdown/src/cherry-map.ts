@@ -88,7 +88,10 @@ export function createMapOptions<Table>(
           type: 'text',
           left: 'center',
           top: '60%',
-          style: { text: messages.mapChartRetry, fill: '#888' },
+          style: {
+            text: messages.mapChartRetry,
+            fill: getComputedStyle(mount).getPropertyValue('--cherry-milkdown-muted').trim(),
+          },
           onclick: () => {
             failed = false;
             refresh();

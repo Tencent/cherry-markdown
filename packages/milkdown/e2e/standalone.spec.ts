@@ -1,4 +1,5 @@
 import { beijingMap, test, expect, markdown, replaceTableCell, setMarkdown } from './fixtures';
+import { CHERRY_THEMES } from '../src/option-contract';
 import { cherryCompatibilityCases } from '../test/fixtures/compatibility';
 test.beforeEach(async ({ page }) => {
   await page.goto('/test.html');
@@ -34,15 +35,50 @@ test('standalone editor boots without Cherry editor, Previewer or top toolbar', 
 });
 
 test('runtime theme switching updates both Cherry scopes without editing Markdown', async ({ page }) => {
-  await setMarkdown(page, '# Theme');
-  await page.evaluate(() => window.milkdownEditor?.setTheme('dark'));
-  await expect(page.locator('.cherry.cherry-milkdown')).toHaveClass(/theme__dark/);
-  await expect(page.locator('.ProseMirror.cherry-markdown')).toHaveClass(/theme__dark/);
-  expect(await markdown(page)).toBe('# Theme');
-
-  await page.evaluate(() => window.milkdownEditor?.setTheme('default'));
-  await expect(page.locator('.cherry.cherry-milkdown')).toHaveClass(/theme__default/);
-  await expect(page.locator('.ProseMirror.cherry-markdown')).toHaveClass(/theme__default/);
+  const value = '[Theme](https://example.com)';
+  await setMarkdown(page, value);
+  await page.locator('.ProseMirror a').click();
+  await page.getByRole('button', { name: '编辑链接' }).click();
+  const dialog = page.getByRole('dialog', { name: '编辑链接' });
+  const input = dialog.getByLabel('链接地址');
+  const save = dialog.getByRole('button', { name: '保存' });
+  await input.focus();
+  const root = page.locator('.cherry.cherry-milkdown');
+  for (const theme of [...CHERRY_THEMES, 'default'] as const) {
+    await page.evaluate((theme) => window.milkdownEditor!.setTheme(theme), theme);
+    await expect(root).toHaveClass(new RegExp('theme__' + theme));
+    await expect(page.locator('.ProseMirror.cherry-markdown')).toHaveClass(new RegExp('theme__' + theme));
+    const primary = await root.evaluate((element) => {
+      const css = getComputedStyle(element);
+      const unresolved = Array.from(css).filter(
+        (key) => key.startsWith('--cherry-milkdown-') && !css.getPropertyValue(key).trim(),
+      );
+      if (unresolved.length) throw new Error(unresolved.join(', '));
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--primary-color)';
+      element.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await expect(save).toHaveCSS('background-color', primary);
+    await expect(input).toHaveCSS('outline-color', primary);
+    await expect(input).toBeFocused();
+  }
+  await root.evaluate((element) => {
+    const { style } = element as HTMLElement;
+    style.setProperty('--bubble-shadow', 'rgb(1, 2, 3) 0px 2px 7px 0px');
+    style.setProperty('--radius-xl', '11px');
+  });
+  await expect(dialog).toHaveCSS('box-shadow', 'rgb(1, 2, 3) 0px 2px 7px 0px');
+  await expect(dialog).toHaveCSS('border-radius', '11px');
+  await page.addStyleTag({
+    content: '#markdown { --milkdown-accent-color: rgb(11, 22, 33); --milkdown-font-family: monospace; }',
+  });
+  await expect(save).toHaveCSS('background-color', 'rgb(11, 22, 33)');
+  await expect(input).toHaveCSS('border-top-color', 'rgb(11, 22, 33)');
+  await expect(input).toHaveCSS('font-family', 'monospace');
+  expect(await markdown(page)).toBe(value);
 });
 
 for (const item of cherryCompatibilityCases) {
@@ -362,10 +398,17 @@ test('link inspector exposes and updates both visible text and href', async ({ p
   await expect(inspector.getByRole('link')).toHaveAttribute('title', 'https://old.example/path');
   await expect(inspector.locator('.cherry-milkdown-link-bubble__separator')).toHaveCount(2);
   await expect(page.getByRole('toolbar', { name: '文本格式' })).toBeHidden();
+  await inspector.evaluate((element) =>
+    element.closest<HTMLElement>('.cherry')!.style.setProperty('--color-success', 'rgb(1, 99, 3)'),
+  );
   await inspector.getByRole('button', { name: '复制链接' }).click();
   await expect(inspector.getByRole('button', { name: '已复制' })).toBeVisible();
   await expect(inspector.getByRole('button', { name: '已复制' })).toHaveClass(/is-success/);
   await expect(inspector.locator('.ch-icon-ok')).toBeVisible();
+  await expect(inspector.locator('.is-success .cherry-milkdown-context-button__content')).toHaveCSS(
+    'color',
+    'rgb(1, 99, 3)',
+  );
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('https://old.example/path');
   await inspector.getByRole('button', { name: '编辑链接' }).click();
   await expect(dialog).toBeVisible();
@@ -454,8 +497,13 @@ test('link inspector keeps adjacent links isolated and reports invalid input', a
   const dialog = page.getByRole('dialog', { name: '编辑链接' });
   await expect(dialog.getByLabel('链接地址')).toHaveValue('https://two.example');
 
+  await page
+    .locator('.cherry.cherry-milkdown')
+    .evaluate((element) => (element as HTMLElement).style.setProperty('--color-error', 'rgb(200, 10, 20)'));
   await dialog.getByLabel('链接地址').fill('javascript:alert(1)');
+
   await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog.locator('.cherry-milkdown-link-editor__error')).toHaveCSS('color', 'rgb(200, 10, 20)');
   await expect(dialog.locator('.cherry-milkdown-link-editor__error')).toHaveText('请输入有效的链接地址。');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: '取消', exact: true }).click();

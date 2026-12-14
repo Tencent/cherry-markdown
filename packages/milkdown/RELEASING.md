@@ -27,6 +27,12 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 
 现有 PR CI 按变更范围选择浏览器回归，发布前运行完整 Chrome 套件。验收不新增 CI job，也不维护第二套产物测试框架。
 
+## Cherry 主题升级
+
+升级精确依赖时，重新构建 Cherry 和 Milkdown。正文复用 Cherry 发布的 CSS，编辑控件与图表提示只在 `styles.css` 的 `.cherry.cherry-milkdown` 根规则映射 Cherry 变量。内部 `--cherry-milkdown-*` 可随实现变化，用户覆盖范围见 [配置说明](CONFIGURATION.md)。
+
+检查 `style-scope.spec.ts` 的变量作用域和 Chrome 的主题切换、链接表单及宿主覆盖用例。若上游更名或改变语义，同步调整映射并复查默认与深色下的焦点、状态色、表格浮层和图表。不要用旧变量或固定色值回退。
+
 ## 干净项目安装验收
 
 构建入口测试不等于 npm 消费测试。发布前做一次本地 tarball 安装，发布后再使用 registry 中的实际版本复验：

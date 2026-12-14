@@ -81,7 +81,7 @@ Shadow Root 自动加载正文和编辑态样式。在 root 容器上设置以�
 | `--milkdown-line-height`  | Cherry 当前段落行高                 |
 | `--milkdown-text-color`   | Cherry 当前正文颜色                 |
 | `--milkdown-background`   | 透明，显示 Cherry 编辑区背景        |
-| `--milkdown-accent-color` | Cherry 链接色，用于部分编辑控件强调 |
+| `--milkdown-accent-color` | Cherry 主题主色，用于保存按钮、输入焦点、选中边框和强调底色 |
 | `--milkdown-highlight-background` | 浏览器默认的标记背景色，作用于 `==高亮==` |
 | `--milkdown-chart-height` | 300px，内置 ECharts 容器            |
 

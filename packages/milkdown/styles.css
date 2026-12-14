@@ -14,8 +14,64 @@
   min-width: 0;
 }
 
+/* Cherry token boundary. Resolve on the themed root, inside the shadow tree. */
 .cherry.cherry-milkdown {
-  font-family: var(--milkdown-font-family, var(--font-family-sans));
+  --cherry-milkdown-accordion-bg: var(--accordion-bg);
+  --cherry-milkdown-accordion-body-bg: var(--accordion-body-bg);
+  --cherry-milkdown-accordion-body-border: var(--accordion-body-border);
+  --cherry-milkdown-accordion-body-color: var(--accordion-body-color);
+  --cherry-milkdown-accordion-border: var(--accordion-border);
+  --cherry-milkdown-accordion-radius: var(--accordion-radius);
+  --cherry-milkdown-accordion-shadow: var(--accordion-shadow);
+  --cherry-milkdown-accordion-summary-bg: var(--accordion-summary-bg);
+  --cherry-milkdown-accordion-summary-color: var(--accordion-summary-color);
+  --cherry-milkdown-border: var(--base-border-color);
+  --cherry-milkdown-bubble-bg: var(--bubble-bg);
+  --cherry-milkdown-bubble-border: var(--bubble-border);
+  --cherry-milkdown-bubble-padding: var(--bubble-padding);
+  --cherry-milkdown-bubble-shadow: var(--bubble-shadow);
+  --cherry-milkdown-bubble-z-index: var(--bubble-z-index);
+  --cherry-milkdown-code-bg: var(--md-inline-code-bg);
+  --cherry-milkdown-context-control-height: var(--bubble-btn-height);
+  --cherry-milkdown-context-gap: var(--spacing-sm);
+  --cherry-milkdown-context-radius: var(--bubble-radius);
+  --cherry-milkdown-error: var(--color-error);
+  --cherry-milkdown-font: var(--milkdown-font-family, var(--font-family-sans));
+  --cherry-milkdown-font-size-lg: var(--font-size-lg);
+  --cherry-milkdown-font-size-sm: var(--font-size-sm);
+  --cherry-milkdown-font-size-xs: var(--font-size-xs);
+  --cherry-milkdown-font-weight-bold: var(--font-weight-bold);
+  --cherry-milkdown-font-weight-semibold: var(--font-weight-semibold);
+  --cherry-milkdown-line-height-normal: var(--line-height-normal);
+  --cherry-milkdown-line-height-relaxed: var(--line-height-relaxed);
+  --cherry-milkdown-muted: var(--base-sub-font-color);
+  --cherry-milkdown-on-primary: var(--oc-white);
+  --cherry-milkdown-theme-primary: var(--primary-color);
+  --cherry-milkdown-primary: var(--milkdown-accent-color, var(--cherry-milkdown-theme-primary));
+  --cherry-milkdown-radius-lg: var(--radius-lg);
+  --cherry-milkdown-radius-md: var(--radius-md);
+  --cherry-milkdown-radius-sm: var(--radius-sm);
+  --cherry-milkdown-radius-xl: var(--radius-xl);
+  --cherry-milkdown-shadow-sm: var(--shadow-sm);
+  --cherry-milkdown-spacing-2xl: var(--spacing-2xl);
+  --cherry-milkdown-spacing-lg: var(--spacing-lg);
+  --cherry-milkdown-spacing-md: var(--spacing-md);
+  --cherry-milkdown-spacing-xl: var(--spacing-xl);
+  --cherry-milkdown-spacing-xs: var(--spacing-xs);
+  --cherry-milkdown-stroke: var(--border-width-1);
+  --cherry-milkdown-success: var(--color-success);
+  --cherry-milkdown-surface: var(--base-previewer-bg);
+  --cherry-milkdown-text: var(--base-font-color);
+  --cherry-milkdown-toolbar-bg: var(--toolbar-bg);
+  --cherry-milkdown-toolbar-btn-bg: var(--toolbar-btn-bg);
+  --cherry-milkdown-toolbar-btn-color: var(--toolbar-btn-color);
+  --cherry-milkdown-toolbar-btn-hover-bg: var(--toolbar-btn-hover-bg);
+  --cherry-milkdown-toolbar-btn-hover-color: var(--toolbar-btn-hover-color);
+  --cherry-milkdown-toolbar-btn-radius: var(--toolbar-btn-radius);
+  --cherry-milkdown-tint: color-mix(in srgb, var(--cherry-milkdown-primary) 10%, transparent);
+  --cherry-milkdown-ring: color-mix(in srgb, var(--cherry-milkdown-primary) 16%, transparent);
+
+  font-family: var(--cherry-milkdown-font);
   font-size: var(--milkdown-font-size, var(--font-size-md));
   line-height: var(--milkdown-line-height, var(--md-paragraph-line-height));
 }
@@ -85,16 +141,6 @@
 }
 
 .cherry-milkdown {
-  --cherry-milkdown-primary: var(--milkdown-accent-color, var(--md-link-color, #366ef4));
-  --cherry-milkdown-border: var(--base-border-color, #d8dce5);
-  --cherry-milkdown-muted: var(--base-sub-font-color, #646a73);
-  --cherry-milkdown-soft: var(--md-inline-code-bg, #f5f7fa);
-  --cherry-milkdown-panel: var(--panel-primary-bg, #eef3ff);
-  --cherry-milkdown-context-control-height: var(--bubble-btn-height, 40px);
-  --cherry-milkdown-context-visual-size: 32px;
-  --cherry-milkdown-context-gap: var(--spacing-sm, 8px);
-  --cherry-milkdown-context-padding: var(--spacing-sm, 8px);
-  --cherry-milkdown-context-radius: var(--bubble-radius, 6px);
   min-width: 0;
   max-width: 100%;
 }
@@ -117,25 +163,25 @@
  * flow and prevents selection from changing line layout. */
 .cherry-milkdown .cherry-milkdown-context-bubble {
   position: fixed;
-  z-index: calc(var(--bubble-z-index, 1000) + 2);
+  z-index: calc(var(--cherry-milkdown-bubble-z-index) + 2);
   box-sizing: border-box;
   align-items: center;
   flex-wrap: nowrap;
-  min-height: var(--bubble-btn-height, 40px);
+  min-height: var(--cherry-milkdown-context-control-height);
 }
 
 .cherry-milkdown .cherry-milkdown-context-button {
   display: inline-flex;
-  flex: 0 0 var(--bubble-btn-height, 40px);
+  flex: 0 0 var(--cherry-milkdown-context-control-height);
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: var(--bubble-btn-height, 40px);
-  height: var(--bubble-btn-height, 40px);
-  min-height: var(--bubble-btn-height, 40px);
+  width: var(--cherry-milkdown-context-control-height);
+  height: var(--cherry-milkdown-context-control-height);
+  min-height: var(--cherry-milkdown-context-control-height);
   padding: 0;
   border: 0;
-  border-radius: var(--bubble-radius, 4px);
+  border-radius: var(--cherry-milkdown-context-radius);
   background: transparent;
   font: inherit;
   line-height: 1;
@@ -146,16 +192,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--cherry-milkdown-context-visual-size);
-  height: var(--cherry-milkdown-context-visual-size);
-  border-radius: var(--toolbar-btn-radius, 6px);
+  width: var(--cherry-milkdown-spacing-2xl);
+  height: var(--cherry-milkdown-spacing-2xl);
+  border-radius: var(--cherry-milkdown-toolbar-btn-radius);
   transition:
     color 0.15s ease,
     background-color 0.15s ease;
 }
 
 .cherry-milkdown-text-bubble__glyph--bold {
-  font-weight: var(--font-weight-bold, 700);
+  font-weight: var(--cherry-milkdown-font-weight-bold);
 }
 
 .cherry-milkdown-text-bubble__glyph--italic {
@@ -183,18 +229,18 @@
 .cherry-milkdown .cherry-milkdown-context-button:hover .cherry-milkdown-context-button__content,
 .cherry-milkdown .cherry-milkdown-context-button:focus-visible .cherry-milkdown-context-button__content,
 .cherry-milkdown .cherry-milkdown-context-button.is-active .cherry-milkdown-context-button__content {
-  color: var(--toolbar-btn-hover-color, var(--md-link-color, #366ef4));
-  background: var(--toolbar-btn-hover-bg, rgb(54 110 244 / 10%));
+  color: var(--cherry-milkdown-toolbar-btn-hover-color);
+  background: var(--cherry-milkdown-toolbar-btn-hover-bg);
 }
 
 .cherry-milkdown .cherry-milkdown-context-button.is-success .cherry-milkdown-context-button__content {
-  color: var(--success-color, #2ba471);
-  background: var(--toolbar-btn-hover-bg, rgb(54 110 244 / 10%));
+  color: var(--cherry-milkdown-success);
+  background: var(--cherry-milkdown-toolbar-btn-hover-bg);
 }
 
 .cherry-milkdown .cherry-milkdown-context-button.is-error .cherry-milkdown-context-button__content {
-  color: var(--error-color, #d54941);
-  background: var(--toolbar-btn-hover-bg, rgb(54 110 244 / 10%));
+  color: var(--cherry-milkdown-error);
+  background: var(--cherry-milkdown-toolbar-btn-hover-bg);
 }
 
 .cherry-milkdown-image-controls .img-tool-group {
@@ -205,19 +251,19 @@
 
 .cherry-milkdown-image-controls .img-tool-divider {
   width: 100%;
-  height: var(--border-width-1, 1px);
-  margin: var(--border-width-4, 4px) 0;
-  border-bottom: var(--border-width-1, 1px) dashed var(--base-border-color, #d8dce5);
+  height: var(--cherry-milkdown-stroke);
+  margin: var(--cherry-milkdown-spacing-xs) 0;
+  border-bottom: var(--cherry-milkdown-stroke) dashed var(--cherry-milkdown-border);
 }
 
 .cherry-milkdown-image-controls .img-tool-icon {
-  font-size: 18px;
+  font-size: var(--cherry-milkdown-font-size-lg);
   pointer-events: none;
 }
 
 .cherry-milkdown .cherry-milkdown-image-frame {
   position: fixed;
-  z-index: calc(var(--bubble-z-index, 1000) + 1);
+  z-index: calc(var(--cherry-milkdown-bubble-z-index) + 1);
   box-sizing: border-box;
   pointer-events: none;
 }
@@ -226,10 +272,10 @@
   position: absolute;
   width: 10px;
   height: 10px;
-  border: 2px solid #fff;
+  border: 2px solid var(--cherry-milkdown-on-primary);
   border-radius: 50%;
-  background: var(--md-link-color, #366ef4);
-  box-shadow: 0 0 0 1px var(--md-link-color, #366ef4);
+  background: var(--cherry-milkdown-primary);
+  box-shadow: 0 0 0 1px var(--cherry-milkdown-primary);
   pointer-events: auto;
 }
 
@@ -244,35 +290,35 @@
 
 .cherry-milkdown-context-form {
   position: fixed;
-  z-index: calc(var(--bubble-z-index, 1000) + 3);
+  z-index: calc(var(--cherry-milkdown-bubble-z-index) + 3);
   display: grid;
   gap: var(--cherry-milkdown-context-gap);
   box-sizing: border-box;
-  padding: var(--cherry-milkdown-context-padding);
-  border: var(--border-width-1, 1px) solid var(--bubble-border, var(--base-border-color, #d8dce5));
+  padding: var(--cherry-milkdown-context-gap);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-bubble-border);
   border-radius: var(--cherry-milkdown-context-radius);
-  color: var(--base-font-color, #3f4654);
-  background: var(--bubble-bg, var(--toolbar-bg, #fff));
-  box-shadow: var(--bubble-shadow, 0 6px 20px rgb(0 0 0 / 14%));
-  font: 13px/1.4 var(--font-family, sans-serif);
+  color: var(--cherry-milkdown-text);
+  background: var(--cherry-milkdown-bubble-bg);
+  box-shadow: var(--cherry-milkdown-bubble-shadow);
+  font: var(--cherry-milkdown-font-size-sm)/var(--cherry-milkdown-line-height-normal) var(--cherry-milkdown-font);
 }
 
 .cherry-milkdown-context-form__input {
   min-width: 0;
   height: var(--cherry-milkdown-context-control-height);
   box-sizing: border-box;
-  padding: var(--bubble-padding, 0 8px);
-  border: var(--border-width-1, 1px) solid var(--base-border-color, #d8dce5);
+  padding: var(--cherry-milkdown-bubble-padding);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
   border-radius: var(--cherry-milkdown-context-radius);
   color: inherit;
-  background: var(--base-previewer-bg, #fff);
+  background: var(--cherry-milkdown-surface);
   font: inherit;
   line-height: 1;
 }
 
 .cherry-milkdown-context-form__input:focus {
-  border-color: var(--toolbar-border, var(--md-link-color, #366ef4));
-  outline: 1px solid var(--toolbar-border, var(--md-link-color, #366ef4));
+  border-color: var(--cherry-milkdown-primary);
+  outline: 1px solid var(--cherry-milkdown-primary);
 }
 
 .cherry-milkdown-context-form .cherry-toolbar-button {
@@ -286,11 +332,11 @@
   height: var(--cherry-milkdown-context-control-height);
   min-height: var(--cherry-milkdown-context-control-height);
   margin: 0;
-  padding: var(--bubble-padding, 0 10px);
-  border: var(--border-width-1, 1px) solid var(--base-border-color, #d8dce5);
+  padding: var(--cherry-milkdown-bubble-padding);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
   border-radius: var(--cherry-milkdown-context-radius);
-  color: var(--toolbar-btn-color, #3f4654);
-  background: var(--toolbar-btn-bg, var(--bubble-bg, #fff));
+  color: var(--cherry-milkdown-toolbar-btn-color);
+  background: var(--cherry-milkdown-toolbar-btn-bg);
   cursor: pointer;
   font: inherit;
   line-height: 1;
@@ -298,26 +344,20 @@
 
 .cherry-milkdown-context-form .cherry-toolbar-button:hover,
 .cherry-milkdown-context-form .cherry-toolbar-button:focus-visible {
-  color: var(--toolbar-btn-hover-color, var(--md-link-color, #366ef4));
-  background: var(--toolbar-btn-hover-bg, rgb(54 110 244 / 10%));
+  color: var(--cherry-milkdown-toolbar-btn-hover-color);
+  background: var(--cherry-milkdown-toolbar-btn-hover-bg);
   outline: none;
 }
 
 .cherry-milkdown-context-form .cherry-toolbar-button.is-primary {
-  border-color: var(--toolbar-border, var(--md-link-color, #366ef4));
-  color: var(--oc-white, #fff);
-  background: var(--toolbar-border, var(--md-link-color, #366ef4));
-}
-
-.cherry-milkdown-context-form .cherry-toolbar-button.is-danger {
-  border-color: var(--error-color, #d54941);
-  color: var(--oc-white, #fff);
-  background: var(--error-color, #d54941);
+  border-color: var(--cherry-milkdown-primary);
+  color: var(--cherry-milkdown-on-primary);
+  background: var(--cherry-milkdown-primary);
 }
 
 .cherry-milkdown-image-source {
   grid-template-columns: minmax(0, 1fr);
-  padding: calc(var(--cherry-milkdown-context-padding) * 1.5);
+  padding: calc(var(--cherry-milkdown-context-gap) * 1.5);
 }
 
 .cherry-milkdown-image-source label {
@@ -335,9 +375,9 @@
 
 .cherry-milkdown-image-source__status {
   margin-left: 72px;
-  color: var(--base-sub-font-color, #646a73);
-  font-size: 12px;
-  line-height: 18px;
+  color: var(--cherry-milkdown-muted);
+  font-size: var(--cherry-milkdown-font-size-xs);
+  line-height: var(--cherry-milkdown-line-height-normal);
 }
 
 .cherry-milkdown-image-source__actions {
@@ -375,8 +415,8 @@
   height: 20px;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
-  color: var(--base-sub-font-color, #646a73);
+  border-radius: var(--cherry-milkdown-radius-md);
+  color: var(--cherry-milkdown-muted);
   line-height: 1;
   cursor: grab;
   opacity: 0;
@@ -406,7 +446,7 @@
 }
 
 .cherry-milkdown .cherry-drag-over {
-  box-shadow: inset 0 2px 0 var(--md-link-color, #366ef4);
+  box-shadow: inset 0 2px 0 var(--cherry-milkdown-primary);
 }
 
 .cherry-milkdown .milkdown,
@@ -451,7 +491,7 @@
   min-height: 24px;
   padding: 2px 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--cherry-milkdown-radius-md);
   color: var(--cherry-milkdown-muted);
   background: transparent;
   font: inherit;
@@ -462,7 +502,7 @@
 .cherry-milkdown .cherry-compound-item__disclosure:hover,
 .cherry-milkdown .cherry-embed__controls button:hover {
   color: var(--cherry-milkdown-primary);
-  background: rgb(54 110 244 / 8%);
+  background: var(--cherry-milkdown-tint);
 }
 
 .cherry-milkdown .cherry-milkdown-code-block {
@@ -470,18 +510,18 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  margin-bottom: var(--spacing-lg);
+  margin-bottom: var(--cherry-milkdown-spacing-lg);
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
-  font-size: var(--font-size-sm);
+  border-radius: var(--cherry-milkdown-radius-sm);
+  font-size: var(--cherry-milkdown-font-size-sm);
 }
 
 .cherry-milkdown .cherry-milkdown-code-block:focus-within,
 .cherry-milkdown .cherry-milkdown-code-block.is-selected {
   outline: 1px solid var(--cherry-milkdown-primary);
   outline-offset: -1px;
-  box-shadow: 0 0 0 2px rgb(54 110 244 / 10%);
+  box-shadow: 0 0 0 2px var(--cherry-milkdown-ring);
 }
 
 .cherry-milkdown .cherry-milkdown-code-block > pre {
@@ -500,8 +540,8 @@
   min-height: 1.45em;
   margin-left: 42px;
   outline: none;
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--cherry-milkdown-font-size-sm);
+  line-height: var(--cherry-milkdown-line-height-normal);
   white-space: pre;
   tab-size: 2;
 }
@@ -518,8 +558,8 @@
   display: grid;
   width: 28px;
   color: currentcolor;
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--cherry-milkdown-font-size-sm);
+  line-height: var(--cherry-milkdown-line-height-normal);
   text-align: left;
   opacity: 1;
   pointer-events: none;
@@ -554,17 +594,17 @@
   box-sizing: border-box;
   height: 27px;
   padding: 3px 8px;
-  border: 1px solid var(--cherry-milkdown-border);
-  border-radius: 4px;
-  color: var(--toolbar-btn-color, var(--cherry-milkdown-muted));
-  background: var(--toolbar-bg, #fff);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
+  border-radius: var(--cherry-milkdown-radius-md);
+  color: var(--cherry-milkdown-toolbar-btn-color);
+  background: var(--cherry-milkdown-toolbar-bg);
   font: inherit;
 }
 
 .cherry-milkdown .cherry-milkdown-code-block__copy:hover,
 .cherry-milkdown .cherry-milkdown-code-block__language:hover {
-  color: var(--toolbar-btn-hover-color, var(--cherry-milkdown-primary));
-  background: var(--toolbar-btn-hover-bg, #f5f7fa);
+  color: var(--cherry-milkdown-toolbar-btn-hover-color);
+  background: var(--cherry-milkdown-toolbar-btn-hover-bg);
 }
 
 .cherry-milkdown .cherry-wysiwyg-color,
@@ -573,7 +613,7 @@
 .cherry-milkdown .cherry-wysiwyg-sub,
 .cherry-milkdown .cherry-wysiwyg-sup,
 .cherry-milkdown .cherry-wysiwyg-underline {
-  border-radius: 2px;
+  border-radius: var(--cherry-milkdown-radius-sm);
 }
 
 .cherry-milkdown .cherry-wysiwyg-underline {
@@ -582,7 +622,7 @@
 }
 
 .cherry-milkdown .cherry-math {
-  border-radius: 5px;
+  border-radius: var(--cherry-milkdown-radius-lg);
 }
 
 .cherry-milkdown .cherry-math--inline {
@@ -600,7 +640,7 @@
 }
 
 .cherry-milkdown .cherry-math.is-selected {
-  box-shadow: 0 0 0 2px rgb(54 110 244 / 20%);
+  box-shadow: 0 0 0 2px var(--cherry-milkdown-ring);
 }
 
 .cherry-milkdown .cherry-math__field {
@@ -627,7 +667,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--cherry-milkdown-font-weight-semibold);
 }
 
 .cherry-milkdown .cherry-compound__title::placeholder,
@@ -664,28 +704,28 @@
 /* Keep the structured Detail node visually identical to Cherry's native
  * details/summary renderer while leaving the title as a real editable input. */
 .cherry-milkdown .cherry-detail .cherry-compound-item--detail {
-  margin-bottom: var(--spacing-md);
+  margin-bottom: var(--cherry-milkdown-spacing-md);
   overflow: hidden;
-  border: 1px solid var(--accordion-border);
-  border-radius: calc(var(--accordion-radius) + 1px);
-  background: var(--accordion-bg);
-  box-shadow: var(--accordion-shadow);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-accordion-border);
+  border-radius: calc(var(--cherry-milkdown-accordion-radius) + 1px);
+  background: var(--cherry-milkdown-accordion-bg);
+  box-shadow: var(--cherry-milkdown-accordion-shadow);
 }
 
 .cherry-milkdown .cherry-detail .cherry-compound-item--detail > .cherry-compound-item__header {
   position: relative;
-  font-weight: 600;
-  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-md) calc(var(--spacing-lg) + var(--spacing-xl));
+  font-weight: var(--cherry-milkdown-font-weight-semibold);
+  padding: var(--cherry-milkdown-spacing-md) var(--cherry-milkdown-spacing-lg) var(--cherry-milkdown-spacing-md) calc(var(--cherry-milkdown-spacing-lg) + var(--cherry-milkdown-spacing-xl));
   cursor: pointer;
   user-select: none;
-  color: var(--accordion-summary-color);
-  background: var(--accordion-summary-bg);
+  color: var(--cherry-milkdown-accordion-summary-color);
+  background: var(--cherry-milkdown-accordion-summary-bg);
 }
 
 .cherry-milkdown .cherry-detail .cherry-compound-item--detail > .cherry-compound-item__header::before {
   position: absolute;
   top: 50%;
-  left: var(--spacing-md);
+  left: var(--cherry-milkdown-spacing-md);
   content: '▼';
   transform: translateY(-50%);
   transition: transform 0.2s ease;
@@ -696,15 +736,15 @@
 }
 
 .cherry-milkdown .cherry-detail .cherry-compound-item--detail[data-open='false'] > .cherry-compound-item__header {
-  border-radius: var(--accordion-radius);
+  border-radius: var(--cherry-milkdown-accordion-radius);
 }
 
 .cherry-milkdown .cherry-detail .cherry-compound-item--detail > .cherry-detail-body {
-  padding: var(--spacing-lg);
-  color: var(--accordion-body-color);
-  background: var(--accordion-body-bg);
-  border-top: 1px solid var(--accordion-body-border);
-  line-height: var(--line-height-relaxed);
+  padding: var(--cherry-milkdown-spacing-lg);
+  color: var(--cherry-milkdown-accordion-body-color);
+  background: var(--cherry-milkdown-accordion-body-bg);
+  border-top: 1px solid var(--cherry-milkdown-accordion-body-border);
+  line-height: var(--cherry-milkdown-line-height-relaxed);
 }
 
 .cherry-milkdown .cherry-source-node {
@@ -712,9 +752,9 @@
   box-sizing: border-box;
   margin: 16px 0;
   padding: 10px 12px;
-  border: 1px solid var(--cherry-milkdown-border);
-  border-radius: 8px;
-  background: var(--base-previewer-bg, #fff);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
+  border-radius: var(--cherry-milkdown-radius-xl);
+  background: var(--cherry-milkdown-surface);
 }
 
 .cherry-milkdown .cherry-embed {
@@ -726,14 +766,14 @@
 .cherry-milkdown .cherry-embed__controls button.is-active,
 .cherry-milkdown .cherry-embed__controls button[aria-expanded='true'] {
   color: var(--cherry-milkdown-primary);
-  background: rgb(54 110 244 / 10%);
+  background: var(--cherry-milkdown-tint);
 }
 
 .cherry-milkdown .cherry-source-node__header {
   display: flex;
   justify-content: space-between;
   color: var(--cherry-milkdown-muted);
-  font-size: 12px;
+  font-size: var(--cherry-milkdown-font-size-xs);
 }
 
 .cherry-milkdown .cherry-source-node__source,
@@ -744,9 +784,9 @@
   max-height: min(40vh, 360px);
   margin-top: 8px;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--cherry-milkdown-radius-lg);
   outline: 0;
-  background: var(--md-inline-code-bg, #f6f8fa);
+  background: var(--cherry-milkdown-code-bg);
   white-space: pre-wrap;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -792,7 +832,7 @@
 
 .cherry-milkdown .cherry-embed.is-selected {
   border-color: var(--cherry-milkdown-primary);
-  box-shadow: 0 0 0 2px rgb(54 110 244 / 14%);
+  box-shadow: 0 0 0 2px var(--cherry-milkdown-ring);
 }
 
 /* Cherry-owned directives already contain their complete native layout.
@@ -845,7 +885,7 @@
   min-height: 24px;
   margin-top: 6px;
   color: var(--cherry-milkdown-muted);
-  font-size: 12px;
+  font-size: var(--cherry-milkdown-font-size-xs);
   opacity: 0;
   transition: opacity 120ms ease;
 }
@@ -906,10 +946,10 @@
 }
 
 .cherry-milkdown [data-cherry-table-control].cell-handle {
-  border: 1px solid var(--cherry-milkdown-border);
-  border-radius: 4px;
-  background: var(--base-previewer-bg, #fff);
-  box-shadow: 0 1px 4px rgb(31 35 41 / 10%);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
+  border-radius: var(--cherry-milkdown-radius-md);
+  background: var(--cherry-milkdown-surface);
+  box-shadow: var(--cherry-milkdown-shadow-sm);
   cursor: grab;
 }
 
@@ -931,10 +971,10 @@
   display: none;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--cherry-milkdown-border);
-  border-radius: 6px;
-  background: var(--base-previewer-bg, #fff);
-  box-shadow: 0 6px 20px rgb(31 35 41 / 14%);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
+  border-radius: var(--cherry-milkdown-radius-lg);
+  background: var(--cherry-milkdown-surface);
+  box-shadow: var(--cherry-milkdown-bubble-shadow);
   white-space: nowrap;
 }
 
@@ -963,14 +1003,14 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--cherry-milkdown-radius-lg);
   color: inherit;
   background: transparent;
 }
 
 .cherry-milkdown [data-cherry-table-control] .button-group button:hover,
 .cherry-milkdown [data-cherry-table-control] .add-button:hover {
-  color: #fff;
+  color: var(--cherry-milkdown-on-primary);
   background: var(--cherry-milkdown-primary);
 }
 
@@ -994,7 +1034,7 @@
 
 .cherry-milkdown [data-cherry-table-control].line-handle::before {
   position: absolute;
-  border-radius: 2px;
+  border-radius: var(--cherry-milkdown-radius-sm);
   background: var(--cherry-milkdown-primary);
   opacity: 0.35;
   content: "";
@@ -1019,9 +1059,9 @@
   z-index: 1;
   width: 18px;
   height: 18px;
-  border: 1px solid var(--cherry-milkdown-border);
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-border);
   border-radius: 50%;
-  background: var(--base-previewer-bg, #fff);
+  background: var(--cherry-milkdown-surface);
 }
 
 .cherry-milkdown [data-cherry-table-control].line-handle[data-display-type="indicator"] .add-button {
@@ -1085,10 +1125,10 @@
   height: 30px;
   min-height: 30px;
   padding: 2px;
-  border: var(--border-width-1, 1px) solid var(--bubble-border, var(--cherry-milkdown-border));
-  border-radius: var(--bubble-radius, 4px);
-  background-color: var(--bubble-bg, var(--toolbar-bg, #fff));
-  box-shadow: var(--bubble-shadow, 0 2px 8px rgb(0 0 0 / 10%));
+  border: var(--cherry-milkdown-stroke) solid var(--cherry-milkdown-bubble-border);
+  border-radius: var(--cherry-milkdown-context-radius);
+  background-color: var(--cherry-milkdown-bubble-bg);
+  box-shadow: var(--cherry-milkdown-bubble-shadow);
 }
 
 .cherry-milkdown .cherry-embed__controls button {
@@ -1101,11 +1141,11 @@
   min-height: 24px;
   padding: 0 6px;
   border: 0;
-  border-radius: var(--bubble-radius, 4px);
-  color: var(--toolbar-btn-color, var(--cherry-milkdown-muted));
-  background: var(--toolbar-btn-bg, transparent);
+  border-radius: var(--cherry-milkdown-context-radius);
+  color: var(--cherry-milkdown-toolbar-btn-color);
+  background: var(--cherry-milkdown-toolbar-btn-bg);
   cursor: pointer;
-  font: 12px/24px var(--font-family, sans-serif);
+  font: var(--cherry-milkdown-font-size-xs)/24px var(--cherry-milkdown-font);
   transition: color 150ms, background-color 150ms;
 }
 
@@ -1113,8 +1153,8 @@
 .cherry-milkdown .cherry-embed__controls button:focus-visible,
 .cherry-milkdown .cherry-embed__controls button.is-active,
 .cherry-milkdown .cherry-embed__controls button[aria-expanded='true'] {
-  color: var(--toolbar-btn-hover-color, var(--cherry-milkdown-primary));
-  background-color: var(--toolbar-btn-hover-bg, rgb(54 110 244 / 10%));
+  color: var(--cherry-milkdown-toolbar-btn-hover-color);
+  background-color: var(--cherry-milkdown-toolbar-btn-hover-bg);
   outline: none;
 }
 
@@ -1122,7 +1162,7 @@
  * inspector stays outside editor content, so it cannot alter line wrapping,
  * selection, clipboard content or serialized Markdown. */
 .cherry-milkdown-link-bubble {
-  z-index: calc(var(--bubble-z-index, 1000) + 3);
+  z-index: calc(var(--cherry-milkdown-bubble-z-index) + 3);
   max-width: min(420px, calc(100vw - 16px));
 }
 
@@ -1136,10 +1176,10 @@
   align-items: center;
   box-sizing: border-box;
   min-width: 0;
-  height: var(--bubble-btn-height, 40px);
-  padding: var(--bubble-padding, 0 8px);
+  height: var(--cherry-milkdown-context-control-height);
+  padding: var(--cherry-milkdown-bubble-padding);
   overflow: hidden;
-  color: var(--toolbar-btn-color, #3f4654);
+  color: var(--cherry-milkdown-toolbar-btn-color);
   text-overflow: ellipsis;
   text-decoration: none;
   white-space: nowrap;
@@ -1147,22 +1187,22 @@
 
 .cherry-milkdown-link-bubble__href:hover,
 .cherry-milkdown-link-bubble__href:focus-visible {
-  color: var(--toolbar-btn-hover-color, var(--md-link-color, #366ef4));
-  background: var(--toolbar-btn-hover-bg, rgb(54 110 244 / 10%));
-  border-radius: var(--toolbar-btn-radius, 6px);
+  color: var(--cherry-milkdown-toolbar-btn-hover-color);
+  background: var(--cherry-milkdown-toolbar-btn-hover-bg);
+  border-radius: var(--cherry-milkdown-toolbar-btn-radius);
 }
 
 .cherry-milkdown .cherry-milkdown-link-bubble a:focus-visible,
 .cherry-milkdown .cherry-milkdown-link-bubble button:focus-visible {
-  outline: 2px solid var(--md-link-color, #366ef4);
+  outline: 2px solid var(--cherry-milkdown-primary);
   outline-offset: -2px;
 }
 
 .cherry-milkdown-link-bubble__separator {
-  flex: 0 0 var(--border-width-1, 1px);
-  height: calc(var(--bubble-btn-height, 40px) * 0.5);
-  margin: 0 var(--spacing-xs, 4px);
-  background: var(--bubble-border, var(--base-border-color, #d8dce5));
+  flex: 0 0 var(--cherry-milkdown-stroke);
+  height: calc(var(--cherry-milkdown-context-control-height) * 0.5);
+  margin: 0 var(--cherry-milkdown-spacing-xs);
+  background: var(--cherry-milkdown-bubble-border);
 }
 
 .cherry-milkdown-link-bubble__unlink-icon {
@@ -1183,9 +1223,9 @@
   overflow-y: auto;
   gap: 12px;
   padding: 16px;
-  border-color: color-mix(in srgb, var(--base-font-color, #3f4654) 16%, var(--bubble-bg, #fff));
-  border-radius: 8px;
-  font-size: 14px;
+  border-color: color-mix(in srgb, var(--cherry-milkdown-text) 16%, var(--cherry-milkdown-bubble-bg));
+  border-radius: var(--cherry-milkdown-radius-xl);
+  font-size: var(--cherry-milkdown-font-size-sm);
 }
 
 .cherry-milkdown-link-editor label {
@@ -1199,13 +1239,13 @@
   width: 100%;
   height: 36px;
   padding: 0 10px;
-  border-color: color-mix(in srgb, var(--base-font-color, #3f4654) 20%, var(--bubble-bg, #fff));
-  border-radius: 7px;
+  border-color: color-mix(in srgb, var(--cherry-milkdown-text) 20%, var(--cherry-milkdown-bubble-bg));
+  border-radius: var(--cherry-milkdown-radius-xl);
 }
 
 .cherry-milkdown-link-editor .cherry-milkdown-context-form__input:focus {
-  border-color: var(--md-link-color, #366ef4);
-  outline-color: var(--md-link-color, #366ef4);
+  border-color: var(--cherry-milkdown-primary);
+  outline-color: var(--cherry-milkdown-primary);
 }
 
 .cherry-milkdown-link-editor__target {
@@ -1232,9 +1272,9 @@
 
 .cherry-milkdown-link-editor__error {
   margin: -2px 0 0 84px;
-  color: var(--error-color, #d54941);
-  font-size: 12px;
-  line-height: 18px;
+  color: var(--cherry-milkdown-error);
+  font-size: var(--cherry-milkdown-font-size-xs);
+  line-height: var(--cherry-milkdown-line-height-normal);
 }
 
 .cherry-milkdown-link-editor__actions {
@@ -1248,12 +1288,12 @@
   min-width: 60px;
   height: 36px;
   min-height: 36px;
-  border-radius: 7px;
+  border-radius: var(--cherry-milkdown-radius-xl);
 }
 
 .cherry-milkdown .cherry-compound__title:focus::placeholder,
 .cherry-milkdown .cherry-compound-item__label:focus::placeholder {
-  color: var(--base-sub-font-color);
+  color: var(--cherry-milkdown-muted);
 }
 
 .cherry-milkdown .cherry-compound-item__label {
@@ -1266,7 +1306,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc(var(--spacing-lg) + var(--spacing-xl));
+  width: calc(var(--cherry-milkdown-spacing-lg) + var(--cherry-milkdown-spacing-xl));
   min-height: 0;
   padding: 0;
   opacity: 0;
@@ -1276,7 +1316,7 @@
   /* Native Cherry's table wrapper includes the table's 16px trailing
    * margin in its own box before the next block. The editable TableBlock
    * exposes that margin outside the box, so add the same 6px remainder. */
-  margin: 0 0 calc(var(--spacing-lg) + 16px);
+  margin: 0 0 calc(var(--cherry-milkdown-spacing-lg) + 16px);
   padding: 0;
 }
 
@@ -1332,11 +1372,11 @@
  * margin and the following panel top margin do not collapse. Milkdown keeps
  * the editable table as a direct ProseMirror child; restore the same gap. */
 .cherry-milkdown .ProseMirror > table + .cherry-panel {
-  margin-top: calc(var(--spacing-lg) + 10px);
+  margin-top: calc(var(--cherry-milkdown-spacing-lg) + 10px);
 }
 
 .cherry-milkdown :where(figure).cherry-embed {
-  margin: var(--spacing-lg) 0;
+  margin: var(--cherry-milkdown-spacing-lg) 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1437,12 +1477,12 @@
 .cherry-milkdown .cherry-milkdown-text-bubble__label {
   flex-basis: auto;
   width: auto;
-  min-width: var(--bubble-btn-height, 40px);
+  min-width: var(--cherry-milkdown-context-control-height);
 }
 
 .cherry-milkdown .cherry-milkdown-text-bubble__label .cherry-milkdown-context-button__content {
   width: auto;
-  min-width: var(--cherry-milkdown-context-visual-size);
+  min-width: var(--cherry-milkdown-spacing-2xl);
   padding-inline: 6px;
 }
 
