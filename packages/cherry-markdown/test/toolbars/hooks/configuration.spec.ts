@@ -24,15 +24,28 @@ describe('toolbars/hooks configuration controls', () => {
       locale: 'en_US',
       toolbars: { toolbar: ['bold'], config: {} },
     };
-    Object.assign(context.cherry, { options, locales, resetToolbar });
+    const setLocale = vi.fn((key: keyof typeof locales) => {
+      if (!locales[key]) return false;
+      options.locale = key;
+      context.cherry.locale = locales[key];
+      context.$event.emit('afterChangeLocale', key);
+      resetToolbar('toolbar', options.toolbars.toolbar || []);
+      return true;
+    });
+    Object.assign(context.cherry, { options, locales, resetToolbar, setLocale });
     const locale = new ChangeLocale(context.cherry as never);
 
     expect(locale.name).toBe('English');
     expect(locale.getSubMenuConfig()).toHaveLength(3);
     expect(locale.onClick('', 'missing')).toBeUndefined();
 
+    const seenLocale: unknown[] = [];
+    vi.mocked(context.$event.emit).mockImplementation((event) => {
+      if (event === 'afterChangeLocale') seenLocale.push(options.locale, context.cherry.locale);
+    });
     locale.onClick('', 'zh_CN');
     expect(context.$event.emit).toHaveBeenCalledWith('afterChangeLocale', 'zh_CN');
+    expect(seenLocale).toEqual(['zh_CN', locales.zh_CN]);
     expect(options.locale).toBe('zh_CN');
     expect(context.cherry.locale).toBe(locales.zh_CN);
     expect(resetToolbar).toHaveBeenCalledWith('toolbar', ['bold']);

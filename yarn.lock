@@ -1239,10 +1239,10 @@
     human-id "^4.1.1"
     prettier "^2.7.1"
 
-"@cherry-markdown/changesets-changelog-github@^0.0.1":
-  version "0.0.1"
-  resolved "https://registry.npmjs.org/@cherry-markdown/changesets-changelog-github/-/changesets-changelog-github-0.0.1.tgz#776659a7a6b68a8b95b8932562b56042b4c4084c"
-  integrity sha512-OnSb5HzA63LMcnrNVWWhQmfH+OSnu+UsuEzk4nJoTfe/aa9QWLRxtbJJw7sPJNpUtdOHHWRhuMGq0J1gZHNHHQ==
+"@cherry-markdown/changesets-changelog-github@^0.1.0":
+  version "0.1.0"
+  resolved "https://registry.npmjs.org/@cherry-markdown/changesets-changelog-github/-/changesets-changelog-github-0.1.0.tgz#188e55b7c368049f1959b382803c943893e02beb"
+  integrity sha512-ZoIXH+LY2L32diRYQoB5UTVsGy4l+xBALngqukjGCwDAC8y86fa7pE9W2IRQ993xp7IkqfRocKlNpUK1r6EcHQ==
   dependencies:
     "@changesets/get-github-info" "^0.6.0"
     dotenv "^16.0.3"

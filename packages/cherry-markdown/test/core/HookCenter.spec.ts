@@ -115,6 +115,63 @@ describe('core/HookCenter', () => {
     });
   });
 
+  it('registers paragraph hooks from a separate addon bundle without sharing cache keys', async () => {
+    vi.resetModules();
+    const { default: Checklist } = await import('../../src/addons/advance/cherry-tapd-checklist-plugin');
+    const { default: Table } = await import('../../src/addons/advance/cherry-tapd-table-plugin');
+    expect(ParagraphBase.isPrototypeOf(Checklist)).toBe(false);
+
+    class LocalParagraph extends ParagraphBase {
+      static HOOK_NAME = 'localParagraph';
+
+      constructor() {
+        super({ needCache: true });
+      }
+    }
+
+    ParagraphBase.resetCacheCounter();
+    const hookCenter = createHookCenter(
+      [LocalParagraph],
+      createEditorConfig({ customSyntax: { checklist: Checklist, table: { syntaxClass: Table } } }),
+    );
+    const hooks = hookCenter.getHookList().paragraph as ParagraphBase[];
+    expect(hooks.map((hook) => hook.getName())).toEqual(['localParagraph', 'tapdCheckList', 'tapdTable']);
+    expect(hooks.map((hook) => hook.cacheKey)).toEqual(['~~C0', '~~C1', '~~C2']);
+
+    const factoryHookCenter = createHookCenter();
+    expect(factoryHookCenter.register(() => new Table(), createEditorConfig())).toBe(WARN_NOT_A_VALID_HOOK);
+  });
+
+  it.each([true, false])('respects needCache=%s when registering an external paragraph hook', async (needCache) => {
+    vi.resetModules();
+    const { default: ExternalParagraphBase } = await import('../../src/core/ParagraphBase');
+
+    class ExternalParagraph extends ExternalParagraphBase {
+      static HOOK_NAME = 'externalParagraph';
+
+      constructor() {
+        super({ needCache: true });
+        this.cacheKey = 'external-cache';
+        this.needCache = needCache;
+      }
+    }
+
+    expect(ParagraphBase.isPrototypeOf(ExternalParagraph)).toBe(false);
+    ParagraphBase.resetCacheCounter();
+    const allocateCacheKey = vi.spyOn(ParagraphBase, 'allocateCacheKey');
+    try {
+      const hookCenter = createHookCenter([], createEditorConfig({ customSyntax: { external: ExternalParagraph } }));
+      const hooks = hookCenter.getHookList().paragraph as ParagraphBase[];
+
+      expect(hooks).toHaveLength(1);
+      expect(hooks[0].needCache).toBe(needCache);
+      expect(hooks[0].cacheKey).toBe(needCache ? '~~C0' : 'external-cache');
+      expect(allocateCacheKey).toHaveBeenCalledTimes(needCache ? 1 : 0);
+    } finally {
+      allocateCacheKey.mockRestore();
+    }
+  });
+
   describe('registerInternalHooks', () => {
     it('应该按顺序注册所有内部 hooks', () => {
       const hook1 = createMockHookClass('hook1');
