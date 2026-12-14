@@ -647,6 +647,7 @@
   min-width: 1.6em;
   border: 0;
   outline: 0;
+  color: inherit;
   background: transparent;
   font-size: 1.08em;
 }

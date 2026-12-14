@@ -270,6 +270,12 @@ test('inline and block formula edits update Markdown without opening text Bubble
   // part is the input target; an early host box can point at a later toggle.
   const inlineContent = inline.locator('[part="content"]');
   await expect(inlineContent).toBeVisible();
+  const block = page.getByLabel('Block formula');
+  const blockContent = block.locator('[part="content"]');
+  await page.evaluate(() => window.milkdownEditor!.setTheme('dark'));
+  const textColor = await page.locator('.ProseMirror > p').first().evaluate((p) => getComputedStyle(p).color);
+  await expect(inlineContent).toHaveCSS('color', textColor);
+  await expect(blockContent).toHaveCSS('color', textColor);
   await inlineContent.click();
   // MathLive binds End to the whole field; Ctrl+Right only advances a group.
   await inline.press('End');
@@ -279,8 +285,6 @@ test('inline and block formula edits update Markdown without opening text Bubble
   expect(await markdown(page)).toContain('x');
   await expect(page.getByRole('toolbar', { name: '文本格式' })).toBeHidden();
 
-  const block = page.getByLabel('Block formula');
-  const blockContent = block.locator('[part="content"]');
   await expect(blockContent).toBeVisible();
   await blockContent.click();
   await block.press('End');
