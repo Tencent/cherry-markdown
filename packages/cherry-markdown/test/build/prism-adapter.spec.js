@@ -29,7 +29,7 @@ const getLoader = require('prismjs/dependencies.js');
 const components = require('prismjs/components.json');
 
 function createFixture(prefix = 'cherry-prism-') {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), prefix)));
   fixtures.push(root);
   writeFileSync(join(root, 'package.json'), '{"type":"module"}');
   symlinkSync(join(repoRoot, 'node_modules'), join(root, 'node_modules'), 'junction');
@@ -167,7 +167,7 @@ describe('shared Prism Babel adapter', () => {
       const graphFile = join(fixture.root, 'dev-graph.json');
       async function captureGraph(url, graph) {
         const path = decodeURI(url.split('?')[0]);
-        const file = path.startsWith('/@fs/') ? resolve(path.slice(4)) : resolve(server.config.root, `.${path}`);
+        const file = path.startsWith('/@fs/') ? resolve('/', path.slice(5)) : resolve(server.config.root, `.${path}`);
         if (file.startsWith(join(fixture.root, 'vite-cache')) || graph.has(file)) return;
         const result = await server.transformRequest(decodeURI(url));
         graph.set(file, result.code);
