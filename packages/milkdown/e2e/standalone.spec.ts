@@ -76,8 +76,12 @@ test('runtime theme switching updates both Cherry scopes without editing Markdow
     content: '#markdown { --milkdown-accent-color: rgb(11, 22, 33); --milkdown-font-family: monospace; }',
   });
   await expect(save).toHaveCSS('background-color', 'rgb(11, 22, 33)');
+  await expect(save).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(input).toHaveCSS('border-top-color', 'rgb(11, 22, 33)');
   await expect(input).toHaveCSS('font-family', 'monospace');
+  await page.addStyleTag({ content: '#markdown { --milkdown-accent-color: white; }' });
+  await expect(save).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(save).toHaveCSS('color', 'rgb(0, 0, 0)');
   expect(await markdown(page)).toBe(value);
 });
 

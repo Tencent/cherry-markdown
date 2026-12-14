@@ -45,9 +45,9 @@
   --cherry-milkdown-line-height-normal: var(--line-height-normal);
   --cherry-milkdown-line-height-relaxed: var(--line-height-relaxed);
   --cherry-milkdown-muted: var(--base-sub-font-color);
-  --cherry-milkdown-on-primary: var(--oc-white);
   --cherry-milkdown-theme-primary: var(--primary-color);
   --cherry-milkdown-primary: var(--milkdown-accent-color, var(--cherry-milkdown-theme-primary));
+  --cherry-milkdown-on-primary: contrast-color(var(--cherry-milkdown-primary));
   --cherry-milkdown-radius-lg: var(--radius-lg);
   --cherry-milkdown-radius-md: var(--radius-md);
   --cherry-milkdown-radius-sm: var(--radius-sm);
