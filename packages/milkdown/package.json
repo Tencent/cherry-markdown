@@ -1,6 +1,6 @@
 {
   "name": "@cherry-markdown/milkdown",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "type": "module",
   "description": "WYSIWYG Milkdown editor for Cherry Markdown",
   "keywords": [
@@ -101,7 +101,7 @@
   },
   "dependencies": {
     "@milkdown/kit": "7.23.0",
-    "cherry-markdown": "0.11.14",
+    "cherry-markdown": "0.11.15",
     "remark-math": "^6.0.0"
   },
   "engines": {
