@@ -80,6 +80,28 @@ describe('Cherry Markdown final rendering', () => {
     vi.useRealTimers();
   });
 
+  it('keeps accumulated paragraphs and the unfinished final link renderable in streaming mode', () => {
+    const paragraph = 'Generated response paragraph.';
+    const accumulated = `${paragraph}\n\n`.repeat(256);
+    const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
+    for (const tail of ['', '[reference', '[reference](https://example.com']) {
+      const container = document.createElement('div');
+      container.innerHTML = engine.makeHtml(`${accumulated}${tail}`);
+
+      expect([...container.querySelectorAll('p')].filter((element) => element.textContent === paragraph)).toHaveLength(
+        256,
+      );
+      const anchor = container.querySelector('a');
+      if (tail) {
+        expect(anchor?.textContent).toBe('reference');
+        expect(anchor?.getAttribute('href')).toBe(tail.includes('](') ? 'https://example.com' : '');
+      } else {
+        expect(anchor).toBeNull();
+      }
+      expect(container.innerHTML).not.toContain('CHERRYFLOWSESSIONCURSOR');
+    }
+  });
+
   it('renders JSON front matter as escaped metadata before the document body', () => {
     const container = render('---\n{"title":"A < B","draft":true}\n---\n\n# Document title');
     const metadata = container.querySelector('[data-type="frontMatter"]');
