@@ -417,6 +417,8 @@ const defaultConfig = {
          */
         needWhitespace: false,
       },
+      // 将原生 SVG 渲染为静态图片
+      svg: false,
       mathBlock: {
         selfClosing: false,
         engine: 'MathJax', // katex或MathJax

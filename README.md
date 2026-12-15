@@ -38,6 +38,7 @@ Cherry Markdown Writer is a JavaScript Markdown editor. It has the advantages su
 - [Headers with Auto Num](https://tencent.github.io/cherry-markdown/examples/head_num.html)
 - [Streaming rendering Mode (AI chat scenario)](https://tencent.github.io/cherry-markdown/examples/ai_chat.html)
 - [Streaming Mode - Lazy Loading Plugins](https://tencent.github.io/cherry-markdown/examples/ai_chat_stream.html)
+- [Compare regular and streaming SVG rendering](./examples/svg.html)
 - [VIM Editing Mode](https://tencent.github.io/cherry-markdown/examples/vim.html)
 - [Utilize Your Own Mermaid.js](https://tencent.github.io/cherry-markdown/examples/mermaid.html)
 - [Custom Code Block Wrapper](https://tencent.github.io/cherry-markdown/examples/custom_codeblock_wrapper.html)
@@ -107,6 +108,33 @@ Cherry provides multiple build artifacts (Full / Core / Stream / Engine) to fit 
 ### Finishing a stream
 
 With `engine.global.flowSessionContext` enabled, pass the accumulated Markdown to `stream.setMarkdown(content)` on each update. On completion or cancellation, call `stream.setMarkdown(content, { final: true })` or `stream.setValue(content, { final: true })`. This hides the cursor and stops stream-only completion even when the text is unchanged. Each syntax keeps its own `selfClosing` setting. Omit `final` to resume streaming.
+
+### Native SVG in Markdown
+
+Set `engine.syntax.svg` to `true` to render raw `<svg>…</svg>` in Cherry, CherryStream or the standalone Engine (including Node.js). The syntax is off by default and requires no plugin. MiniProgram builds omit it. Inline code and fenced code blocks still display SVG as code.
+
+```js
+import Cherry from 'cherry-markdown';
+import CherryStream from 'cherry-markdown/dist/cherry-markdown.stream.esm.js';
+
+const markdown = 'Circle <svg width="24" height="24"><circle cx="12" cy="12" r="10" fill="#2459cb"/></svg>';
+const editor = new Cherry({ id: 'editor', value: markdown, engine: { syntax: { svg: true } } });
+
+const stream = new CherryStream({
+  id: 'stream',
+  engine: { syntax: { svg: true }, global: { flowSessionContext: true } },
+});
+stream.setMarkdown(markdown.slice(0, -6)); // Send the accumulated text. The open SVG shows a placeholder.
+stream.setMarkdown(markdown, { final: true }); // Send the last snapshot on completion or cancellation.
+```
+
+With `flowSessionContext` enabled, each graphic appears as soon as it closes. If generation stops, call `stream.setMarkdown(stream.getMarkdown(), { final: true })` even if the text has not changed. Unclosed tags then appear as escaped text, as in regular preview. Omit `final` on the next update to resume streaming. Hiding the idle cursor does not finish a stream.
+
+Cherry renders sanitized static graphics as `<img class="cherry-svg">` with a `data:image/svg+xml;base64,…` source. Your Content Security Policy must permit `data:` images in `img-src`. Basic shapes, paths, text, gradients, clipping and markers are supported. Use presentation attributes such as `fill` and `stroke` and local references such as `url(#gradient)`. Scripts, event handlers, external resources, CSS styles, animation, `foreignObject` and `use` are excluded. The original Markdown is preserved.
+
+The first `<title>` supplies the image alt text (up to 256 UTF-16 code units). If the HTML blacklist blocks `img` or `svg`, Cherry displays the escaped source.
+
+Each snapshot allows up to 128 graphics and 1,048,576 UTF-16 code units of SVG source in total, with a limit of 262,144 per graphic after Cherry's internal escaping. Each graphic allows up to 4,096 elements and 64 levels of nesting. Individual paths and point lists are limited to 65,536 code units. Root width and height support unitless values or px up to 8,192, percentages up to 100%, and em or rem up to 512. Oversized graphics display `⚠ SVG` and the source remains editable.
 
 ## Contribution Guidelines
 

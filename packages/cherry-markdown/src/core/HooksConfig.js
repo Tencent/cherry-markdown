@@ -22,6 +22,7 @@ import Size from './hooks/Size';
 import Strikethrough from './hooks/Strikethrough';
 import Sup from './hooks/Sup';
 import Sub from './hooks/Sub';
+import platformHooks from '@/core/PlatformHooks';
 import InlineCode from './hooks/InlineCode';
 import CodeBlock from './hooks/CodeBlock';
 import Link from './hooks/Link';
@@ -80,6 +81,8 @@ const hooksConfig = [
   Transfer,
   AiFlowAutoClose,
   HtmlBlock,
+  // afterMakeHtml runs in reverse: restore protected content before HTML sanitization.
+  ...platformHooks,
   Footnote,
   CommentReference,
   Br,

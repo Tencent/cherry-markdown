@@ -6,6 +6,7 @@ export default createBrowserTestConfig({
   plugins: [prismLanguagePlugin()],
   resolve: {
     alias: {
+      '@/core/PlatformHooks': resolve(import.meta.dirname, './src/shared/PlatformHooks.miniProgram.js'),
       '@/Sanitizer': resolve(import.meta.dirname, './src/shared/Sanitizer.miniProgram.js'),
       '@': resolve(import.meta.dirname, '../cherry-markdown/src'),
       '@cherry': resolve(import.meta.dirname, '../cherry-markdown/src'),

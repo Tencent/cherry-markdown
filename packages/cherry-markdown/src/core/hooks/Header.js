@@ -117,7 +117,9 @@ export default class Header extends ParagraphBase {
     const headerTextRaw = this.$parseTitleText(html);
     if (!anchorID) {
       const replaceFootNote = /~fn#([0-9]+)#/g;
-      anchorID = this.generateIDNoDup(headerTextRaw.replace(replaceFootNote, ''));
+      const title = headerTextRaw.replace(replaceFootNote, '');
+      const clean = this.$engine.sourceToken ? title.replace(this.$engine.sourceToken, '') : title;
+      anchorID = this.generateIDNoDup(clean === title ? title : clean.trim());
     }
     const safeAnchorID = `safe_${anchorID}`; // transform header id to avoid being sanitized
     const sign = this.$engine.hash(`${level}-${processedText.sign}-${anchorID}-${dataLines}`);

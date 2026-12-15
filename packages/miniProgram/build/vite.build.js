@@ -19,6 +19,7 @@ await build(
       },
       resolve: {
         alias: {
+          '@/core/PlatformHooks': resolve(root, 'src/shared/PlatformHooks.miniProgram.js'),
           '@/Sanitizer': sanitizer,
           '@': cherrySrc,
           '@cherry': cherrySrc,

@@ -38,6 +38,7 @@ Cherry Markdown Writer 是一款 JavaScript Markdown 编辑器，具有开箱即
 - [自动编号标题](https://tencent.github.io/cherry-markdown/examples/head_num.html)
 - [流式输入模式（AI chat 场景）](https://tencent.github.io/cherry-markdown/examples/ai_chat.html)
 - [流式输入模式 - 可选插件懒加载](https://tencent.github.io/cherry-markdown/examples/ai_chat_stream.html)
+- [普通模式与流式 SVG 渲染对比](./examples/svg.html)
 - [VIM 编辑模式](https://tencent.github.io/cherry-markdown/examples/vim.html)
 - [使用自带或自定义的 Mermaid.js](https://tencent.github.io/cherry-markdown/examples/mermaid.html)
 - [自定义代码块外层容器](https://tencent.github.io/cherry-markdown/examples/custom_codeblock_wrapper.html)
@@ -107,6 +108,33 @@ Cherry 提供多种构建产物（完整包 / 核心包 / 流式输出包 / 引�
 ### 结束流式输入
 
 启用 `engine.global.flowSessionContext` 后，每次调用 `stream.setMarkdown(content)` 传入累计文本。生成结束或中断时，调用 `stream.setMarkdown(content, { final: true })` 或 `stream.setValue(content, { final: true })`。即使文本未变化，也会隐藏光标并停止仅由流式模式开启的自动补全。各语法自身的 `selfClosing` 配置仍然生效。下一次省略 `final` 即可继续流式输入。
+
+### Markdown 中的原生 SVG
+
+将 `engine.syntax.svg` 设为 `true`，即可在普通预览、CherryStream 和独立 Engine（含 Node.js）中渲染直接写在 Markdown 里的 `<svg>…</svg>`。默认关闭，无需注册插件。小程序构建不包含此语法。行内代码和围栏代码块中的 SVG 仍作为代码展示。
+
+```js
+import Cherry from 'cherry-markdown';
+import CherryStream from 'cherry-markdown/dist/cherry-markdown.stream.esm.js';
+
+const markdown = '圆形 <svg width="24" height="24"><circle cx="12" cy="12" r="10" fill="#2459cb"/></svg>';
+const editor = new Cherry({ id: 'editor', value: markdown, engine: { syntax: { svg: true } } });
+
+const stream = new CherryStream({
+  id: 'stream',
+  engine: { syntax: { svg: true }, global: { flowSessionContext: true } },
+});
+stream.setMarkdown(markdown.slice(0, -6)); // 传入累计文本，未闭合时显示占位
+stream.setMarkdown(markdown, { final: true }); // 结束或中断时传入最后一份累计文本
+```
+
+启用 `flowSessionContext` 后，完整 SVG 到达时立即显示。生成中断时，即使文本没有变化，也可调用 `stream.setMarkdown(stream.getMarkdown(), { final: true })` 撤去占位。此时未闭合部分按普通预览处理，标签转义显示。下一次省略 `final` 即可继续流式更新。光标超时隐藏不会结束输入。
+
+Cherry 将过滤后的图形输出为 `<img class="cherry-svg">`，图片使用 `data:image/svg+xml;base64,…`。页面的内容安全策略需允许 `img-src` 加载 `data:` 图片。支持基本形状、路径、文本、渐变、裁剪和箭头标记。请使用 `fill`、`stroke` 等属性和图内引用（如 `url(#gradient)`）。脚本、事件、外部资源、CSS 样式、动画、`foreignObject` 和 `use` 不在支持范围内。原始 Markdown 保持不变。
+
+首个 `<title>` 提供图片替代文本（最多 256 个 UTF-16 代码单元）。禁用 `img` 或 `svg` 的 HTML 黑名单会使图形按转义文本显示。
+
+为控制渲染开销，每份累计文本最多处理 128 张图，SVG 源码合计上限为 1,048,576，单图上限为 262,144（按 Cherry 内部转义后的 UTF-16 代码单元计）。单图最多 4,096 个元素、64 层，单个路径或点集上限为 65,536。根元素的宽高支持无单位或 px（最大 8,192）、百分比（最大 100%）、em 或 rem（最大 512）。超限图形显示 `⚠ SVG`，原文仍可编辑。
 
 ## 贡献指南
 

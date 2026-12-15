@@ -4,6 +4,13 @@
   word-break: break-all;
   color: var(--md-paragraph-color);
   background-color: var(--base-previewer-bg);
+
+  img.cherry-svg {
+    max-width: 100%;
+    height: auto;
+    vertical-align: middle;
+  }
+
   h1,
   h2,
   h3,

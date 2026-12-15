@@ -6,6 +6,14 @@ import { htmlToMiniProgramBlocks } from '../src/shared/transform';
 import { markdownToHtml } from '../src/renderer';
 
 describe('@cherry-markdown/miniprogram stream', () => {
+  it('excludes DOM-based SVG syntax even when enabled in shared options', () => {
+    vi.stubGlobal('BUILD_ENV', 'production');
+    const svg = '<svg><circle r="5"/></svg>';
+    const options = { engine: { syntax: { svg: true } } };
+    expect(markdownToHtml(svg, options)).toBe(markdownToHtml(svg));
+    expect(markdownToHtml('<svg>', options)).not.toContain('cherry-svg-loading');
+  });
+
   it.each([
     ['bash', 'tar -czvf filename.tar.gz directory_name', 'token function'],
     ['python', 'def example():\n    return True', 'token keyword'],

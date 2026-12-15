@@ -194,6 +194,7 @@ describe('Cherry Markdown published artifact configuration', () => {
       exports: 'named',
     });
     expect(miniBuild.resolve.alias).toEqual({
+      '@/core/PlatformHooks': resolve(root, 'src/shared/PlatformHooks.miniProgram.js'),
       '@/Sanitizer': resolve(root, 'src/shared/Sanitizer.miniProgram.js'),
       '@': src,
       '@cherry': src,

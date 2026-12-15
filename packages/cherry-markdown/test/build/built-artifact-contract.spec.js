@@ -60,6 +60,17 @@ describe('built Cherry Markdown artifact contract', () => {
     35000,
   );
 
+  it('renders a self-contained static SVG in the Node engine without browser globals', async () => {
+    const { default: Engine } = await import('../../dist/cherry-markdown.engine.core.node.js');
+    const engine = new Engine({ engine: { syntax: { svg: true } } });
+    const html = engine.makeHtml('<svg><text>中文 **SVG**</text><script>unsafe()</script></svg>');
+    const src = new JSDOM(html).window.document.querySelector('img.cherry-svg')?.src;
+    expect(src).toMatch(/^data:image\/svg\+xml;base64,/);
+    const xml = Buffer.from(src.split(',')[1], 'base64').toString('utf8');
+    expect(xml).toContain('<text>中文 **SVG**</text>');
+    expect(xml).not.toContain('unsafe');
+  });
+
   it('publishes the complete UMD and ESM bundle matrix with declarations', () => {
     expect(glob.sync('*.js', { cwd: distRoot }).sort()).toEqual([...publishedBundleNames].sort());
     [...publishedBundleNames, ...declarationNames].forEach((file) => {

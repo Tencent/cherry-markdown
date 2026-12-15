@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cherry Markdown · SVG 渲染对比</title>
+  <link rel="stylesheet" href="../packages/cherry-markdown/dist/cherry-markdown.css">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f4f6fa; color: #19263a; font: 15px/1.6 system-ui,sans-serif }
+    main { max-width: 1100px; margin: 5vh auto; padding: 0 24px }
+    header, h2 { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    h1 { font-size: 26px; letter-spacing: -.5px }
+    h2 { font-size: 16px; margin: 0; padding: 14px 20px; border-bottom: 1px solid #e6ebf1 }
+    output { font-size: 13px; color: #087966 }
+    article { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,380px),1fr)); gap: 18px }
+    section,details { background: white; border: 1px solid #dfe5ef; border-radius: 12px; overflow: hidden; min-width: 0 }
+    .preview { height: 330px }
+    .preview .cherry { box-shadow: none }
+    header { flex-wrap: wrap }
+    #stop { background: #eef3ff; color: #2459cb }
+    button:disabled { opacity: .5; cursor: default }
+    .cherry-svg-loading { display: block; background: #f3f6fb; padding: 58px; text-align: center; border-radius: 10px }
+    .cherry-svg-loading::before { content: '正在接收图形' }
+    details { margin-top: 18px; padding: 14px 20px }
+    summary { cursor: pointer }
+    textarea { width: 100%; margin-top: 12px; padding: 14px; background: #f7f9fc; border: 1px solid #dfe5ef; font: 13px/1.6 monospace; resize: vertical }
+    button { cursor: pointer; border: none; background: #2459cb; color: white; padding: 10px 16px; border-radius: 8px; font: inherit }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>SVG 渲染对比</h1><div><button id="stop">中断</button> <button id="replay">重播流式输出</button></div></header>
+  <article>
+    <section><h2>Cherry <output>完整输入</output></h2><div id="normal" class="preview"></div></section>
+    <section><h2>CherryStream <output id="progress"></output></h2><div id="stream" class="preview"></div></section>
+  </article>
+  <details open><summary>Markdown 源文 · 编辑后点击重播</summary>
+    <textarea rows="8" aria-label="Markdown 源文" id="source">**本周访问量** · 周一至周日
+
+<svg width="420" height="168" viewBox="0 0 420 168">
+  <defs>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#3175ef" stop-opacity=".38" offset="0"/>
+      <stop stop-color="#3175ef" stop-opacity=".02" offset="1"/>
+    </linearGradient>
+  </defs>
+  <rect width="420" height="168" rx="12" fill="#f5f8ff"/>
+  <path d="M24 48H396M24 88H396M24 128H396" stroke="#d9e3f5"/>
+  <path d="M24 113L86 88L148 96L210 57L272 70L334 49L396 28V128H24Z" fill="url(#area)"/>
+  <path d="M24 113L86 88L148 96L210 57L272 70L334 49L396 28" stroke="#2459cb" stroke-width="3" fill="none"/>
+  <circle cx="396" cy="28" r="5" fill="#2459cb"/>
+  <g font-size="13" fill="#475977">
+    <text x="22" y="26">趋势 **+24%**</text>
+    <text x="22" y="151">周一</text>
+    <text x="370" y="151">周日</text>
+  </g>
+</svg>
+
+行内代码保留原文 `<svg><path/></svg>`</textarea>
+  </details>
+</main>
+<script src="../packages/cherry-markdown/dist/cherry-markdown.js"></script>
+<script>const FullCherry = window.Cherry;</script>
+<script src="../packages/cherry-markdown/dist/cherry-markdown.stream.js"></script>
+<script>
+  const source = document.querySelector('#source');
+  const progress = document.querySelector('#progress');
+  const normal = new FullCherry({
+    id: 'normal', value: source.value, editor: { defaultModel: 'previewOnly' },
+    toolbars: { toolbar: false }, engine: { syntax: { svg: true } }
+  });
+  const stream = new window.Cherry({
+    id: 'stream', engine: { syntax: { svg: true }, global: { flowSessionContext: true } }
+  });
+  const stopButton = document.querySelector('#stop');
+  let timer;
+  stopButton.onclick = () => {
+    clearInterval(timer);
+    stream.setMarkdown(stream.getMarkdown(), { final: true });
+    progress.value = '已中断';
+    stopButton.disabled = true;
+  };
+  function replay() {
+    clearInterval(timer);
+    const markdown = source.value;
+    normal.setMarkdown(markdown);
+    stopButton.disabled = false;
+    let length = 0;
+    const step = Math.max(1, Math.ceil(markdown.length / 60));
+    timer = setInterval(() => {
+      length = Math.min(length + step, markdown.length);
+      const final = length === markdown.length;
+      stream.setMarkdown(markdown.slice(0, length), { final });
+      progress.value = final ? '输入完成' : '接收中 · ' + Math.floor(length / markdown.length * 100) + '%';
+      if (final) {
+        clearInterval(timer);
+        stopButton.disabled = true;
+      }
+    }, 55);
+  }
+  document.querySelector('#replay').onclick = replay;
+  replay();
+</script>
+</body>
+</html>

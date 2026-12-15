@@ -463,6 +463,8 @@ export interface CherryEngineOptions {
            */
           needWhitespace?: boolean;
         };
+    /** 将原生 SVG 渲染为静态图片，默认关闭 */
+    svg?: boolean;
     mathBlock?:
       | false
       | {

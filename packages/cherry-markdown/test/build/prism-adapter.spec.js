@@ -228,6 +228,7 @@ describe('shared Prism Babel adapter', () => {
       timeout: 30000,
     });
     expect(readFileSync(fixture.entryFile, 'utf8')).toBe(source);
+    expect(readFileSync(join(mini, 'dist/miniProgram.esm.js'), 'utf8')).not.toContain('cherry-svg-loading');
     execFileSync(
       process.execPath,
       [

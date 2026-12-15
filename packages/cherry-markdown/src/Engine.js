@@ -61,6 +61,10 @@ export default class Engine {
     this.currentStrMd5 = [];
     this.globalConfig = markdownParams.engine.global;
     this.flowSessionFinished = false;
+    const sourceHooks = this.hooks.paragraph?.filter((hook) => 'protectSource' in hook) ?? [];
+    this.hasSourceHooks = sourceHooks.length > 0;
+    const keys = sourceHooks.map((hook) => ('cacheKey' in hook ? hook.cacheKey : '')).filter(Boolean);
+    this.sourceToken = keys.length ? new RegExp(`(?:${keys.join('|')})I!\\w+\\$`, 'g') : null;
     this.htmlWhiteListAppend = this.globalConfig.htmlWhiteList;
     this.htmlBlackList = this.globalConfig.htmlBlackList;
   }
@@ -452,6 +456,9 @@ export default class Engine {
     // 1. 用户文档中的裸 `~` 会被转义为 `~T`，使攻击者无法伪造带裸 `~` 的占位符；
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
     $md = this.$encodeReservedKeywords($md);
+    // Let opaque syntax protect its source before long-text and code caches
+    // split it. User-written cache delimiters have already been encoded.
+    if (this.hasSourceHooks) $md = this.$fireHookAction($md, 'paragraph', 'protectSource');
     $md = this.$cacheBigData($md);
     $md = this.$beforeMakeHtml($md);
     $md = this.$dealParagraph($md);
