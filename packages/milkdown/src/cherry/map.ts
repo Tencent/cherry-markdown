@@ -1,4 +1,4 @@
-import { reportRendererError } from './wysiwyg/renderer-cleanup.js';
+import { reportRendererError } from '../wysiwyg/renderer-cleanup.js';
 
 /** Milkdown owns network requests; Cherry still generates all map styling/data. */
 export function createMapOptions<Table>(
@@ -66,8 +66,7 @@ export function createMapOptions<Table>(
     const registered =
       resolvedSource ??
       sources.find(
-        (source, index) =>
-          (typeof options.mapDataSource !== 'string' || index === 0) && echarts.getMap(source),
+        (source, index) => (typeof options.mapDataSource !== 'string' || index === 0) && echarts.getMap(source),
       );
     if (registered) {
       mount.dataset.mapStatus = 'success';

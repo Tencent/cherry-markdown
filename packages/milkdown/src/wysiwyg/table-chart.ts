@@ -1,4 +1,4 @@
-import CherryEngine from '../cherry-engine.js';
+import CherryEngine from '../cherry/engine.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import {
   TableChartDescriptorEngine,

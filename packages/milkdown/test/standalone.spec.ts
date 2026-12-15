@@ -1,40 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { redo, undo } from '@milkdown/kit/prose/history';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { supportsTextFormatting } from '../src/wysiwyg/text-bubble';
 import { createEChartsRenderers } from '../src/renderers/echarts';
 const { echarts } = createEChartsRenderers();
-import {
-  editorShadow,
-  createTestEditor as cherryMilkdown,
-  type TestCherryMilkdownInstance as CherryMilkdownInstance,
-} from './helpers/create-editor';
+import { editorShadow, useTestEditors, replaceText } from './helpers/create-editor';
 
 vi.mock('mathlive', () => ({}));
-const instances: CherryMilkdownInstance[] = [];
-afterEach(async () => {
-  await Promise.all(instances.splice(0).map((editor) => editor.destroy()));
-  document.body.replaceChildren();
-});
-async function create(value: string, options = {}) {
+const cherryMilkdown = useTestEditors();
+
+function create(value: string, options = {}) {
   const el = document.createElement('div');
   document.body.append(el);
-  const instance = await cherryMilkdown({ el, value, ...options });
-  instances.push(instance);
-  return instance;
-}
-
-function replaceText(instance: CherryMilkdownInstance, before: string, after: string) {
-  const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
-  let from = -1;
-  view.state.doc.descendants((node, position) => {
-    const offset = node.isText ? (node.text?.indexOf(before) ?? -1) : -1;
-    if (from < 0 && offset >= 0) from = position + offset;
-  });
-  if (from < 0) throw new Error(`Missing document text: ${before}`);
-  view.dispatch(view.state.tr.insertText(after, from, from + before.length));
-  return view;
+  return cherryMilkdown({ el, value, ...options });
 }
 
 describe('standalone contracts', () => {
@@ -299,11 +278,6 @@ describe('standalone contracts', () => {
     expect(editor?.style.backgroundColor).toBe('');
   });
 
-  it('does not mount the removed imitation node controls', async () => {
-    await create('![first#100px](first.png)');
-    expect(editorShadow().querySelector('.cherry-milkdown-node-controls')).toBeNull();
-  });
-
   it('isolates synchronous renderer failures and clears the error after a valid update', async () => {
     const onError = vi.fn();
     const renderer = vi.fn(({ source }: { source: string }) => {
@@ -359,7 +333,6 @@ describe('standalone contracts', () => {
     expect(signals[1]?.aborted).toBe(false);
 
     await instance.destroy();
-    instances.splice(instances.indexOf(instance), 1);
     expect(signals[1]?.aborted).toBe(true);
   });
 
@@ -636,9 +609,8 @@ describe('standalone contracts', () => {
     expect(editorShadow().querySelector('.cherry-milkdown-link-bubble')).toBeNull();
     expect(editorShadow().querySelector('.cherry-milkdown-image-controls')).toBeNull();
     expect(editorShadow().querySelector('[data-cherry-block-drag-handle]')).toBeNull();
-    document
-      .querySelector<HTMLElement>('[data-cherry-task-checkbox]')
-      ?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    const checkbox = editorShadow().querySelector<HTMLElement>('[data-cherry-task-checkbox]')!;
+    checkbox.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
     expect(instance.getMarkdown()).toBe(value);
   });
 

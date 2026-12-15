@@ -1,4 +1,4 @@
-import { inlineRules as cherryInlineRules } from '../cherry-shared.js';
+import { inlineRules as cherryInlineRules } from 'cherry-markdown/shared.js';
 
 /** The same Cherry grammar feeds document import and live input rules. */
 interface InlineSyntax {

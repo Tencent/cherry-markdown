@@ -1,8 +1,13 @@
+import EChartsCodeBlockEngine from 'cherry-markdown/dist/addons/advance/cherry-codeblock-echarts-plugin.esm.js';
 import EChartsTableEngine from 'cherry-markdown/dist/addons/advance/cherry-table-echarts-plugin.esm.js';
 import type { EChartsOption } from 'echarts';
-import { chartLocale as cherryChartLocale } from './cherry-shared.js';
-import { createMapOptions } from './cherry-map.js';
-import { reportRendererError } from './wysiwyg/renderer-cleanup.js';
+import { chartLocale as cherryChartLocale } from 'cherry-markdown/shared.js';
+import { createMapOptions } from './map.js';
+import { reportRendererError } from '../wysiwyg/renderer-cleanup.js';
+
+export function parseCodeBlockOption(echarts: typeof import('echarts'), source: string) {
+  return new EChartsCodeBlockEngine({ echarts }).parseOption(source);
+}
 
 type TableEngine = InstanceType<typeof EChartsTableEngine>;
 type TableData = Parameters<TableEngine['$generateChartOptions']>[1];

@@ -20,8 +20,8 @@ Milkdown 发布 job 在全新 workspace 中先运行已有 `build:cherry-runtime
 ```sh
 vp install --frozen-lockfile
 vp run -F @cherry-markdown/milkdown typecheck
-vp run -F @cherry-markdown/milkdown test:coverage
 vp run -F @cherry-markdown/milkdown build:test
+COVERAGE_THRESHOLDS=1 vp run -F @cherry-markdown/milkdown test:prepared
 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --workers=1 --retries=0
 ```
 

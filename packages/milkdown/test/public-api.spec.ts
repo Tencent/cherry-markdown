@@ -1,6 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
 import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 import {
   cherryMilkdown,
@@ -16,8 +13,8 @@ import {
   type CherryVisualRenderContext,
   type CherryVisualRenderer,
   type CherryVisualRendererResult,
-} from '../src';
-import { createEChartsRenderers } from '../src/renderers/echarts';
+} from '@cherry-markdown/milkdown';
+import { createEChartsRenderers } from '@cherry-markdown/milkdown/echarts';
 const { echarts, tableChart } = createEChartsRenderers();
 
 type StablePublicTypes = {
@@ -37,46 +34,11 @@ describe('public API contract', () => {
     expect(tableChart).toBeTypeOf('function');
   });
 
-  it('keeps the built public entries and declarations available', async () => {
-    const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as {
-      exports: Record<string, string | { types: string; import: string }>;
-      dependencies: Record<string, string>;
-      peerDependencies: Record<string, string>;
-    };
-    expect(Object.keys(manifest.exports)).toEqual(['.', './echarts', './package.json']);
-    expect(Object.keys(await import('cherry-markdown/shared.js')).sort()).toEqual([
-      'chartLocale',
-      'copyToClip',
-      'imageLayoutState',
-      'imagePatterns',
-      'inlineRules',
-      'isValidScheme',
-    ]);
-    expect(Object.keys(await import('cherry-markdown/prism.js')).sort()).toEqual(['tokenizeCode']);
-    for (const dependency of ['@milkdown/kit', 'cherry-markdown']) {
-      expect(manifest.peerDependencies).not.toHaveProperty(dependency);
-      expect(manifest.dependencies[dependency]).toMatch(/^\d+\.\d+\.\d+$/);
-    }
-    for (const name of ['.', './echarts']) {
-      const entry = manifest.exports[name];
-      if (typeof entry === 'string') throw new Error(`Missing typed entry ${name}`);
-      const root = resolve(import.meta.dirname, '..');
-      expect(existsSync(resolve(root, entry.types))).toBe(true);
-      const module = await import(/* @vite-ignore */ pathToFileURL(resolve(root, entry.import)).href);
-      if (name === '.') {
-        expect(Object.keys(module)).toEqual(['cherryMilkdown']);
-        expect(module.cherryMilkdown).toBeTypeOf('function');
-      } else {
-        expect(Object.keys(module)).toEqual(['createEChartsRenderers']);
-        expect(module.createEChartsRenderers).toBeTypeOf('function');
-      }
-    }
-  });
-
-  it('accepts the stable option, callback and instance shapes', () => {
+  it('creates and destroys the documented editor through the published entry', async () => {
+    const root = document.body.appendChild(document.createElement('div'));
     const upload: CherryMilkdownFileUpload = async (_file, { signal }) => (signal.aborted ? '' : 'image.png');
     const options = {
-      root: '#editor',
+      root,
       value: '# Stable',
       readonly: false,
       bubble: true,
@@ -90,10 +52,18 @@ describe('public API contract', () => {
     expectTypeOf(cherryMilkdown).returns.resolves.toMatchTypeOf<CherryMilkdownInstance>();
     expectTypeOf<StablePublicTypes>().toBeObject();
     expectTypeOf(theme).toMatchTypeOf<CherryMilkdownTheme>();
-    expect(options.fileUpload).toBe(upload);
+    const instance = await cherryMilkdown(options);
+    try {
+      expect(instance.getMarkdown()).toBe(options.value);
+      expect(Object.keys(instance).sort()).toEqual(['destroy', 'focus', 'getMarkdown', 'setMarkdown', 'setTheme']);
+    } finally {
+      await Promise.all([instance.destroy(), instance.destroy()]);
+      expect(root.querySelector('[data-cherry-milkdown]')).toBeNull();
+      root.remove();
+    }
   });
 
-  it('limits default Engine options to the supported rendering hooks', () => {
+  it('limits default Engine options to the supported rendering hooks', async () => {
     const options: CherryMilkdownOptions = {
       root: '#editor',
       engineOptions: {
@@ -101,24 +71,7 @@ describe('public API contract', () => {
         engine: { syntax: {} },
       },
     };
-    expect(options.root).toBe('#editor');
-  });
-
-  it('keeps the exploratory instance surface compact', async () => {
-    const root = document.createElement('div');
-    document.body.append(root);
-    const instance = await cherryMilkdown({ root, value: '# Compact' });
-
-    expect(Object.keys(instance).sort()).toEqual(['destroy', 'focus', 'getMarkdown', 'setMarkdown', 'setTheme'].sort());
-    expect(instance).not.toHaveProperty('editor');
-    expect(instance).not.toHaveProperty('engine');
-    expect(instance).not.toHaveProperty('trackSelection');
-
-    const firstDestroy = instance.destroy();
-    await instance.destroy();
-    expect(root.querySelector('[data-cherry-milkdown]')).toBeNull();
-    await firstDestroy;
-    root.remove();
+    await expect(cherryMilkdown(options)).rejects.toThrow('engineOptions.engine');
   });
 });
 

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { mountCherryChart } from '../src/cherry-echarts';
-import { chartLocale as cherryChartLocale } from '../src/cherry-shared';
-import { chartLocale } from 'cherry-markdown/shared.js';
+import { mountCherryChart } from '../src/cherry/echarts';
+import { chartLocale as cherryChartLocale } from 'cherry-markdown/shared.js';
 import { util } from 'echarts';
 
 const table = { header: ['', 'Jan'], rows: [['Sales', '1']], colLength: 2, rowLength: 1 };
@@ -117,30 +116,20 @@ describe('Cherry chart mounting boundary', () => {
     root.className = 'cherry theme__dark';
     root.style.setProperty('--base-font-color', '#ced4da');
     mount();
-    expect(charts[0].setOption).toHaveBeenCalledWith(
-      expect.objectContaining({
-        xAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
-        yAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
-      }),
-      false,
-      true,
-    );
     window.dispatchEvent(new Event('cherry:export:done'));
     expect(charts).toHaveLength(2);
-    expect(charts[1].setOption).toHaveBeenCalledWith(
-      expect.objectContaining({
-        xAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
-        yAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
-      }),
-      false,
-      true,
-    );
+    for (const chart of charts) {
+      expect(chart.setOption).toHaveBeenCalledWith(
+        expect.objectContaining({
+          xAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
+          yAxis: [expect.objectContaining({ axisLabel: expect.objectContaining({ color: '#ced4da' }) })],
+        }),
+        false,
+        true,
+      );
+    }
   });
 
-  it('uses the published Cherry locale without a generated translation table', () => {
-    expect(cherryChartLocale).toBe(chartLocale);
-    expect(cherryChartLocale.chartRenderError).toBeTypeOf('string');
-  });
   it.each(['table', 'codeblock'])('owns only its %s mount and releases it once', (kind) => {
     const { container, sibling, library, mount, charts, registry, observers } = fixture();
     const controller = new AbortController();

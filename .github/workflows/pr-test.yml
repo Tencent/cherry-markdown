@@ -128,7 +128,7 @@ jobs:
           if [ "$FULL_SUITE" = true ]; then
             vp run -F @cherry-markdown/milkdown test:e2e --fully-parallel --workers=2
           else
-            vp run -F @cherry-markdown/milkdown test:e2e:smoke --fully-parallel --workers=2
+            vp run -F @cherry-markdown/milkdown test:e2e --grep @smoke --fully-parallel --workers=2
           fi
       - name: Upload Milkdown coverage
         if: ${{ !cancelled() && steps.changes.outputs.milkdown == 'true' && (steps.changes.outputs.full == 'true' || github.event_name == 'push') }}

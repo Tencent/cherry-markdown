@@ -1,21 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
 import { undo, redo } from '@milkdown/kit/prose/history';
 import { TextSelection } from '@milkdown/kit/prose/state';
-import { createTestEditor, type TestCherryMilkdownInstance } from './helpers/create-editor';
+import { useTestEditors } from './helpers/create-editor';
 
 vi.mock('mathlive', () => ({}));
-const instances: TestCherryMilkdownInstance[] = [];
-afterEach(async () => {
-  await Promise.all(instances.splice(0).map((instance) => instance.destroy()));
-  document.body.replaceChildren();
-});
+const createTestEditor = useTestEditors();
 
 async function create(options = {}) {
   const root = document.createElement('div');
   document.body.append(root);
   const instance = await createTestEditor({ el: root, value: '开始：结束', debounce: 0, ...options });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 4)));
   view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
@@ -33,7 +28,6 @@ describe('external updates across composition completion', () => {
         throw new Error('Reporter failed');
       },
     });
-    instances.push(instance);
     instance.editor.action((ctx) =>
       ctx.set(parserCtx, () => {
         throw new Error('Parser failed');

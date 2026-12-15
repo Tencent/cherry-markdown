@@ -2,14 +2,10 @@ import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
 import { Fragment, Slice } from '@milkdown/kit/prose/model';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { redo, undo } from '@milkdown/kit/prose/history';
-import { afterEach, expect, it } from 'vite-plus/test';
-import { createTestEditor } from './helpers/create-editor';
+import { expect, it } from 'vite-plus/test';
+import { useTestEditors } from './helpers/create-editor';
 
-const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
-afterEach(async () => {
-  for (const instance of instances.splice(0)) await instance.destroy();
-  document.body.replaceChildren();
-});
+const createTestEditor = useTestEditors();
 
 function clipboard(data: Record<string, string | undefined>) {
   return { clipboardData: { getData: (type: string) => data[type] ?? '' } } as unknown as ClipboardEvent;
@@ -25,7 +21,6 @@ it.each([
     el: document.body.appendChild(document.createElement('div')),
     value: '# Title\n\nBody',
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const position = atStart ? 1 : view.state.doc.content.size - 1;
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, position)));
@@ -55,7 +50,6 @@ it.each([
 it('pastes the configured Markdown model directly, retaining mark whitespace and undo boundaries', async () => {
   const value = 'Before\n\nPlaceholder\n\nAfter';
   const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const from = view.state.doc.firstChild!.nodeSize + 1;
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, from + 'Placeholder'.length)));
@@ -78,7 +72,6 @@ it('inherits the active mark for an ordinary plain-text paste', async () => {
     el: document.body.appendChild(document.createElement('div')),
     value: '!!red Replace!!',
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 8)));
   expect(
@@ -95,7 +88,6 @@ it.each([
   { value: '`Code`', data: { 'text/plain': '!!red literal!!' } },
 ])('delegates non-Markdown clipboard ownership for $value', async ({ value, data }) => {
   const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
   const before = view.state.doc;

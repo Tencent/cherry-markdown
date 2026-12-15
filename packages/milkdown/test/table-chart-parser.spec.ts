@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import CherryEngine from '../src/cherry-engine';
+import CherryEngine from '../src/cherry/engine';
 import { createTableChartParser, tableChartCellType } from '../src/wysiwyg/table-chart';
 import { TableChartDescriptorEngine, readTableChartDescriptor } from '../src/wysiwyg/table-chart-render-engine';
 
@@ -79,8 +79,9 @@ it('inherits Cherry option filtering without evaluating option text', () => {
   expect(parse(source)?.options).toEqual({ title: 'Safe' });
   const encodedPrototype = 'prototype'.replace('t', '&#116;');
   expect(
-    parse(table(`:line:{"&#95;_proto__":{"polluted":true},"co&#110;structor":1,"${encodedPrototype}":2,"title":"Safe"}`))
-      ?.options,
+    parse(
+      table(`:line:{"&#95;_proto__":{"polluted":true},"co&#110;structor":1,"${encodedPrototype}":2,"title":"Safe"}`),
+    )?.options,
   ).toEqual({ title: 'Safe' });
   const before = Object.prototype.hasOwnProperty.call(globalThis, '__chartExecuted');
   expect(parse(table(':line:{title: (globalThis.__chartExecuted = true)}'))?.options.title).toBe(

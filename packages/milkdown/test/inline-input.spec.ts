@@ -1,23 +1,17 @@
 import { parseTableChart } from '../src/wysiwyg/table-chart';
 import { tableChartRevision } from '../src/wysiwyg/table-chart-plugin';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fullManual as manual } from './helpers/manual';
 import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { CellSelection } from '@milkdown/kit/prose/tables';
-import { afterEach, expect, it } from 'vite-plus/test';
-import { createTestEditor } from './helpers/create-editor';
+import { expect, it } from 'vite-plus/test';
+import { useTestEditors } from './helpers/create-editor';
 
-const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
-afterEach(async () => {
-  for (const instance of instances.splice(0)) await instance.destroy();
-  document.body.replaceChildren();
-});
+const createTestEditor = useTestEditors();
 
 async function type(source: string, code = false) {
   const el = document.body.appendChild(document.createElement('div'));
   const instance = await createTestEditor({ el, value: code ? '`literal `' : '' });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const end = 1 + view.state.doc.firstChild!.content.size;
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
@@ -62,7 +56,6 @@ it('preserves unrelated source formatting while typing and converting an escaped
   const value = `${prefix}https\\://example\n\nAfter URL`;
   const el = document.body.appendChild(document.createElement('div'));
   const instance = await createTestEditor({ el, value });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   let position = -1;
   view.state.doc.descendants((node, pos) => {
@@ -89,7 +82,6 @@ it('honors escaped autolinks while retaining bare URLs and email links', async (
     value:
       'https\\://example.com www\\.example.com user\\@example.com\n\nhttps://example.com user@example.com www.example.com',
   });
-  instances.push(instance);
   const doc = instance.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
   doc.firstChild!.forEach((node) => expect(node.marks).toEqual([]));
   let links = 0;
@@ -100,7 +92,6 @@ it('honors escaped autolinks while retaining bare URLs and email links', async (
 });
 
 it('resolves titled references throughout the full manual after native block segmentation', async () => {
-  const manual = readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8');
   const source =
     '[acceptance-ref]: https://example.com/reference "Reference title"\n\n[[toc]]\n\n[Reference label][acceptance-ref]\n\n```text\n[acceptance-ref]: https://example.com/code-only\n```';
   const el = document.body.appendChild(document.createElement('div'));
@@ -108,7 +99,6 @@ it('resolves titled references throughout the full manual after native block seg
     el,
     value: manual.replace('\n## 注释/说明', () => `\n# Reference验收\n\n${source}\n## 注释/说明`),
   });
-  instances.push(instance);
   const doc = instance.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
   let found = false;
   doc.descendants((node) => {
@@ -127,7 +117,6 @@ it('resolves titled references throughout the full manual after native block seg
 it('parses a labelled formula followed by ordinary content', async () => {
   const el = document.body.appendChild(document.createElement('div'));
   const instance = await createTestEditor({ el, value: 'start' });
-  instances.push(instance);
   const doc = instance.editor.action((ctx) => ctx.get(parserCtx)('label:$$\nx+1\n$$\n\nafter'));
   expect(doc?.child(0).type.name).toBe('cherry_labelled_math');
   expect(doc?.child(1).textContent).toBe('after');
@@ -140,7 +129,6 @@ it.each([
 ])('keeps literal or unfinished labelled formula syntax in its original context: %s', async (value, type) => {
   const el = document.body.appendChild(document.createElement('div'));
   const instance = await createTestEditor({ el, value });
-  instances.push(instance);
   const doc = instance.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
   expect(doc.firstChild!.type.name).toBe(type);
   expect(doc.firstChild!.textContent).toContain('label:$$');
@@ -154,7 +142,6 @@ it.each([
 ])('keeps labelled math content inside its own lexical boundary: %s', async (value, expression, quoted) => {
   const el = document.body.appendChild(document.createElement('div'));
   const instance = await createTestEditor({ el, value });
-  instances.push(instance);
   const doc = instance.editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
   const wrapper = quoted ? doc.firstChild!.firstChild! : doc.firstChild!;
   expect(wrapper.type.name).toBe('cherry_labelled_math');
@@ -169,7 +156,6 @@ async function typeInTable(source: string, column = 0, row = 0, cellSelection = 
     el,
     value: `${prefix}| First | Second |\n| --- | --- |\n| Third | Fourth |`,
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const parsedSourceSizes: number[] = [];
   if (prefix) {
@@ -254,7 +240,6 @@ it('retains a literal chart header when recursive document fragments are merged'
   const control = ':line:{"title":"Merged fragments"}';
   const value = `:::info Before\nPanel\n:::\n\n| ${control} | Value |\n| --- | --- |\n| Sales | 20 |`;
   const instance = await createTestEditor({ el, value });
-  instances.push(instance);
   const headers = () => {
     const cells: string[] = [];
     instance.editor.action((ctx) =>
@@ -273,7 +258,6 @@ it('retains a literal chart header when recursive document fragments are merged'
 });
 
 it('preserves the complete manual source when typing entity-like chart parameters', async () => {
-  const manual = readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8');
   const source = ':line:{"title":"Entities &amp; &#124; &quot;"}';
   const { instance, parsedSourceSizes } = await typeInTable(source, 0, 0, true, `${manual}\n\n`);
   const saved = instance.getMarkdown();
@@ -321,7 +305,6 @@ it('preserves outside control whitespace while rendering the trimmed chart descr
 it('retains ordinary Markdown formatting after a composition commit', async () => {
   const el = document.body.appendChild(document.createElement('div'));
   const instance = await createTestEditor({ el, value: '' });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   view.dispatch(view.state.tr.insertText('**预算**'));
   view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '**预算**' }));

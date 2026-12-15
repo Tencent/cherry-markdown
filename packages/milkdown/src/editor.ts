@@ -27,7 +27,7 @@ import {
 import { gfm } from '@milkdown/kit/preset/gfm';
 import { $prose } from '@milkdown/kit/utils';
 import { createDropIndicatorPlugin } from 'prosemirror-drop-indicator';
-import CherryEngine from './cherry-engine.js';
+import CherryEngine from './cherry/engine.js';
 import { configureReferenceSchemas } from './wysiwyg/references.js';
 import { navigateToHeading } from './wysiwyg/nodes/source-nodes.js';
 import { CHERRY_THEMES, readOptions, validateTheme } from './options.js';

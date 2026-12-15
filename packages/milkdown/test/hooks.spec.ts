@@ -1,21 +1,15 @@
 import CherryEngine from 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js';
 import { editorViewCtx } from '@milkdown/kit/core';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import {
-  editorShadow,
-  createTestEditor as cherryMilkdown,
-  type TestCherryMilkdownInstance as CherryMilkdownInstance,
-} from './helpers/create-editor';
+import { fullManual } from './helpers/manual';
+import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { editorShadow, useTestEditors } from './helpers/create-editor';
 
 vi.mock('mathlive', () => ({}));
 vi.mock('mermaid', () => ({
   default: { initialize: vi.fn(), render: vi.fn(async () => ({ svg: '<svg></svg>' })) },
 }));
 
-const instances: CherryMilkdownInstance[] = [];
-const fullManual = readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8');
+const cherryMilkdown = useTestEditors();
 
 const normalizeHtml = (html: string) =>
   html
@@ -29,14 +23,6 @@ const normalizeHtml = (html: string) =>
 
 beforeAll(() => {
   vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  vi.stubGlobal(
     'IntersectionObserver',
     class {
       observe() {}
@@ -44,11 +30,6 @@ beforeAll(() => {
       disconnect() {}
     },
   );
-});
-
-afterEach(async () => {
-  await Promise.all(instances.splice(0).map((instance) => instance.destroy()));
-  document.body.replaceChildren();
 });
 
 const fixtures = [
@@ -93,7 +74,6 @@ describe('Cherry built-in hook fixtures', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const instance = await cherryMilkdown({ el: root, value });
-    instances.push(instance);
     const markdown = instance.getMarkdown();
     expect(markdown.trim().length).toBeGreaterThan(0);
     const directEngine = new CherryEngine({});
@@ -108,7 +88,6 @@ describe('Cherry built-in hook fixtures', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const instance = await cherryMilkdown({ el: root, value: fullManual });
-    instances.push(instance);
     const first = instance.getMarkdown();
     const engine = new CherryEngine({});
     expect(first.length).toBeGreaterThan(fullManual.length * 0.9);
@@ -162,11 +141,10 @@ describe('Cherry built-in hook fixtures', () => {
   it('renders GFM footnote references as inline nodes instead of literal heading text', async () => {
     const root = document.createElement('div');
     document.body.append(root);
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: root,
       value: '## 流程图[^不通用提醒]\n\n[^不通用提醒]: 该语法不是通用语法\n\n脚注之后的正文',
     });
-    instances.push(instance);
     const heading = editorShadow(root).querySelector('h2');
     expect(heading?.outerHTML).toContain('cherry-footnote-number');
     expect(heading?.textContent).toBe('流程图[1]');

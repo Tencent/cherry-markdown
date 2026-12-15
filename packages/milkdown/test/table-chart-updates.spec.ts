@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx } from '@milkdown/kit/core';
-import CherryEngine from '../src/cherry-engine';
+import CherryEngine from '../src/cherry/engine';
 import { parseTableChart } from '../src/wysiwyg/table-chart';
 import { editorShadow, createTestEditor } from './helpers/create-editor';
 import { TextSelection } from '@milkdown/kit/prose/state';

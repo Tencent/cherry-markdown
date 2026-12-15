@@ -50,7 +50,5 @@ writeFileSync(
     '',
   ].join('\n'),
 );
-if (process.argv.includes('--dist')) {
-  mkdirSync(new URL('../dist/generated/', import.meta.url), { recursive: true });
-  copyFileSync(output, new URL('../dist/generated/cherry-styles.js', import.meta.url));
-}
+mkdirSync(new URL('../dist/generated/', import.meta.url), { recursive: true });
+copyFileSync(output, new URL('../dist/generated/cherry-styles.js', import.meta.url));

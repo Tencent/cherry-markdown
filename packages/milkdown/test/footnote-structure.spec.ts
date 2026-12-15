@@ -2,58 +2,53 @@ import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import { DOMParser, DOMSerializer } from '@milkdown/kit/prose/model';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { redo, undo } from '@milkdown/kit/prose/history';
-import { afterEach, expect, it } from 'vite-plus/test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { createTestEditor, editorShadow } from './helpers/create-editor';
+import { expect, it } from 'vite-plus/test';
+import { fullManual as manual } from './helpers/manual';
+import { useTestEditors, editorShadow } from './helpers/create-editor';
 
-const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
+const createTestEditor = useTestEditors();
 
 // Full-manual parsing plus delete/undo/redo exceeds the unit default on CI runners.
-it.each(['reference', 'definition'])('preserves the full manual when deleting a later footnote %s', { timeout: 15_000 }, async (kind) => {
-  const manual = readFileSync(
-    resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'),
-    'utf8',
-  ).trimEnd();
-  const value = `${manual}\n\nReviewBoundaryStart\n\nAudit reference[^audit]\n\n[^audit]: Audit definition\n\nReviewBoundaryEnd`;
-  const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
-  instances.push(instance);
-  const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
-  let from = -1;
-  let to = -1;
-  view.state.doc.forEach((node, position) => {
-    if (
-      kind === 'reference'
-        ? node.textContent === 'Audit reference'
-        : node.type.name === 'footnote_definition' && node.attrs.label === 'audit'
-    ) {
-      from = position;
-      to = position + node.nodeSize;
+it.each(['reference', 'definition'])(
+  'preserves the full manual when deleting a later footnote %s',
+  { timeout: 15_000 },
+  async (kind) => {
+    const trimmed = manual.trimEnd();
+    const value = `${trimmed}\n\nReviewBoundaryStart\n\nAudit reference[^audit]\n\n[^audit]: Audit definition\n\nReviewBoundaryEnd`;
+    const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    let from = -1;
+    let to = -1;
+    view.state.doc.forEach((node, position) => {
+      if (
+        kind === 'reference'
+          ? node.textContent === 'Audit reference'
+          : node.type.name === 'footnote_definition' && node.attrs.label === 'audit'
+      ) {
+        from = position;
+        to = position + node.nodeSize;
+      }
+    });
+    expect(from).toBeGreaterThan(0);
+    view.dispatch(view.state.tr.delete(from, to));
+    expect(instance.getMarkdown().startsWith(`${trimmed}\n\n`)).toBe(true);
+    if (kind === 'reference') {
+      expect(instance.getMarkdown()).not.toContain('Audit reference');
+      expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
+    } else {
+      expect(instance.getMarkdown()).toContain('Audit reference');
+      expect(instance.getMarkdown()).not.toContain('[^audit]:');
     }
-  });
-  expect(from).toBeGreaterThan(0);
-  view.dispatch(view.state.tr.delete(from, to));
-  expect(instance.getMarkdown().startsWith(`${manual}\n\n`)).toBe(true);
-  if (kind === 'reference') {
-    expect(instance.getMarkdown()).not.toContain('Audit reference');
+    const deleted = instance.getMarkdown();
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown().startsWith(`${trimmed}\n\n`)).toBe(true);
+    expect(instance.getMarkdown()).toContain('Audit reference[^audit]');
     expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
-  } else {
-    expect(instance.getMarkdown()).toContain('Audit reference');
-    expect(instance.getMarkdown()).not.toContain('[^audit]:');
-  }
-  const deleted = instance.getMarkdown();
-  expect(undo(view.state, view.dispatch)).toBe(true);
-  expect(instance.getMarkdown().startsWith(`${manual}\n\n`)).toBe(true);
-  expect(instance.getMarkdown()).toContain('Audit reference[^audit]');
-  expect(instance.getMarkdown()).toContain('[^audit]: Audit definition');
-  if (kind === 'reference') expect(instance.getMarkdown().trimEnd()).toBe(value);
-  expect(redo(view.state, view.dispatch)).toBe(true);
-  expect(instance.getMarkdown().trimEnd()).toBe(deleted.trimEnd());
-});
-afterEach(async () => {
-  for (const instance of instances.splice(0)) await instance.destroy();
-  document.body.replaceChildren();
-});
+    if (kind === 'reference') expect(instance.getMarkdown().trimEnd()).toBe(value);
+    expect(redo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown().trimEnd()).toBe(deleted.trimEnd());
+  },
+);
 
 it('uses the Markdown tokenizer for escaped, undefined and fragment footnote references', async () => {
   const value =
@@ -62,7 +57,6 @@ it('uses the Markdown tokenizer for escaped, undefined and fragment footnote ref
     el: document.body.appendChild(document.createElement('div')),
     value,
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const references: unknown[] = [];
   view.state.doc.descendants((node) => {
@@ -84,7 +78,6 @@ it('shares numbers with native columns and refreshes unchanged views after a ref
     el: document.body.appendChild(document.createElement('div')),
     value,
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const shadow = editorShadow();
   const column = () => shadow.querySelector<HTMLAnchorElement>('a.footnote[data-key="two"]')!;
@@ -109,13 +102,11 @@ it('shares numbers with native columns and refreshes unchanged views after a ref
 });
 
 it('keeps the full manual native-column references and later pasted reference in one numbering context', async () => {
-  const manual = readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8');
   const value = manual.replace('\n## 注释/说明', '\nAcceptance[^new]\n\n[^new]: New definition\n\n## 注释/说明');
   const instance = await createTestEditor({
     el: document.body.appendChild(document.createElement('div')),
     value,
   });
-  instances.push(instance);
   const shadow = editorShadow();
   const references = [...shadow.querySelectorAll<HTMLAnchorElement>('a.footnote[data-key="苏轼年龄"]')];
   expect(references).toHaveLength(3);
@@ -136,7 +127,6 @@ it('removes a deleted definition from typed and native references and restores b
     el: document.body.appendChild(document.createElement('div')),
     value,
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const shadow = editorShadow();
   expect(shadow.querySelectorAll('a.footnote[data-key="note"]')).toHaveLength(2);
@@ -164,7 +154,6 @@ it.each([1, 2])(
       el: document.body.appendChild(document.createElement('div')),
       value,
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const before = view.state.doc;
     const definitions = Array.from({ length: count }, (_, index) => `[^new${index}]: New definition ${index}`);
@@ -213,10 +202,8 @@ it.each([1, 2])(
 );
 
 it('preserves every untouched manual byte when native paste adds a reference and footer definition', async () => {
-  const manual = readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8');
   const value = manual.replace('\n## 注释/说明', '\n# Paste acceptance\n\nPaste marker\n\n## 注释/说明');
   const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const payload = 'Acceptance[^new]\n\n[^new]: New definition';
   const parsed = instance.editor.action((ctx) => ctx.get(parserCtx)(payload))!;

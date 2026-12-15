@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fullManual } from './helpers/manual';
 import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
 import { redo, undo } from '@milkdown/kit/prose/history';
-import { afterEach, expect, it } from 'vite-plus/test';
-import { createTestEditor, editorShadow } from './helpers/create-editor';
+import { expect, it } from 'vite-plus/test';
+import { useTestEditors, editorShadow } from './helpers/create-editor';
 
-const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
+const createTestEditor = useTestEditors();
 
 it('does not reparse an already parsed external value when definitions disappear', async () => {
   const { instance, view } = await fixture('[Audit][ref]\n\n[ref]: /before');
@@ -40,14 +39,8 @@ it('removing a definition preserves formatted link metadata and restores referen
   expect(instance.getMarkdown().trimEnd()).toBe(value);
 });
 
-afterEach(async () => {
-  for (const instance of instances.splice(0)) await instance.destroy();
-  document.body.replaceChildren();
-});
-
 async function fixture(value: string) {
   const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   const replace = (before: string, after: string) => {
     let position = -1;
@@ -92,13 +85,10 @@ it('renders a newly inserted TOC even when heading metadata is unchanged', async
 
 it.each([false, true])(
   'updates reference links and images with their definition in one undoable source edit (manual: %s)',
-  async (fullManual) => {
+  async (includeManual) => {
     const fixtureValue =
       '# Keep\n\n[**Audit** link][ref] and [Direct](/before.png)\n\n![photo][ref]\n\n[ref]: /before.png';
-    const manual = fullManual
-      ? readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8').trimEnd() +
-        '\n\n'
-      : '';
+    const manual = includeManual ? fullManual.trimEnd() + '\n\n' : '';
     const value = manual + fixtureValue;
     const { instance, view, shadow } = await fixture(value);
     expect(

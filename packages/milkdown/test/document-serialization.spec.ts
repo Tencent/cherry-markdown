@@ -1,13 +1,9 @@
 import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
-import { afterEach, expect, it } from 'vite-plus/test';
+import { expect, it } from 'vite-plus/test';
 import { withEditableTail } from '../src/document-update';
-import { createTestEditor } from './helpers/create-editor';
+import { useTestEditors } from './helpers/create-editor';
 
-const instances: Awaited<ReturnType<typeof createTestEditor>>[] = [];
-afterEach(async () => {
-  for (const instance of instances.splice(0)) await instance.destroy();
-  document.body.replaceChildren();
-});
+const createTestEditor = useTestEditors();
 
 it.each([
   '# Cherry Markdown  { 简明手册 | jiǎn míng shǒu cè }',
@@ -26,7 +22,6 @@ it.each([
   '+++ Title\nBody\n\n++ Second\nSecond body\n+++',
 ])('preserves the actual model through canonical serialization: %s', async (value) => {
   const instance = await createTestEditor({ el: document.body.appendChild(document.createElement('div')), value });
-  instances.push(instance);
   instance.editor.action((ctx) => {
     const document = ctx.get(editorViewCtx).state.doc;
     if (value.includes('`zi`')) {
@@ -63,7 +58,6 @@ it('preserves untouched source while entering unfinished marks', async () => {
     el: document.body.appendChild(document.createElement('div')),
     value,
   });
-  instances.push(instance);
   const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
   let position = -1;
   view.state.doc.descendants((node, from) => {

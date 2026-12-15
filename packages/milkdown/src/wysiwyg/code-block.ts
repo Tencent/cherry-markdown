@@ -1,4 +1,4 @@
-import { copyToClip } from '../cherry-shared.js';
+import { copyToClip } from 'cherry-markdown/shared.js';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';

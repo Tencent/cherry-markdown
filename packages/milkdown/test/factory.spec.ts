@@ -2,14 +2,14 @@ import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { redo, undo } from '@milkdown/kit/prose/history';
 import { DOMParser, DOMSerializer } from '@milkdown/kit/prose/model';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fullManual } from './helpers/manual';
 import type { CherryVisualRenderer } from '../src/types';
 import { withEditableTail } from '../src/document-update';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   editorShadow,
-  createTestEditor as cherryMilkdown,
+  useTestEditors,
+  replaceText,
   type TestCherryMilkdownInstance as CherryMilkdownInstance,
 } from './helpers/create-editor';
 
@@ -22,21 +22,9 @@ vi.mock('mermaid', () => ({
 
 vi.mock('mathlive', () => ({}));
 
-const instances: CherryMilkdownInstance[] = [];
-const fullManual = readFileSync(resolve(import.meta.dirname, '../../../examples/assets/markdown/index.md'), 'utf8');
+const cherryMilkdown = useTestEditors();
 
-beforeAll(() => {
-  class ResizeObserverMock {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  vi.stubGlobal('ResizeObserver', ResizeObserverMock);
-});
-
-afterEach(async () => {
-  await Promise.all(instances.splice(0).map((instance) => instance.destroy()));
-  document.body.replaceChildren();
+afterEach(() => {
   vi.restoreAllMocks();
 });
 
@@ -56,24 +44,11 @@ function selectNode(instance: CherryMilkdownInstance, typeName: string) {
   return view;
 }
 
-function replaceText(instance: CherryMilkdownInstance, before: string, after: string) {
-  const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
-  let from = -1;
-  view.state.doc.descendants((node, position) => {
-    const offset = node.isText ? (node.text?.indexOf(before) ?? -1) : -1;
-    if (from < 0 && offset >= 0) from = position + offset;
-  });
-  if (from < 0) throw new Error(`Missing document text: ${before}`);
-  view.dispatch(view.state.tr.insertText(after, from, from + before.length));
-  return view;
-}
-
 describe('cherryMilkdown WYSIWYG', () => {
   it('flushes a synchronous Markdown read once and publishes one native change', async () => {
     const onChange = vi.fn();
     const value = '# Same\n\n# Same\n\n[[toc]]\n\n1. First\n2. Second\n\nBefore';
     const instance = await cherryMilkdown({ el: root(), value, debounce: 1, onChange });
-    instances.push(instance);
     const serialize = instance.editor.action((ctx) => {
       const wrapped = vi.fn(ctx.get(serializerCtx));
       ctx.set(serializerCtx, wrapped);
@@ -90,7 +65,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('does not emit an old draft after a silent API update', async () => {
     const onChange = vi.fn();
     const instance = await cherryMilkdown({ el: root(), value: 'Before', debounce: 10, onChange });
-    instances.push(instance);
     instance.setMarkdown('Pending');
     instance.setMarkdown('Latest', { emit: false });
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -105,7 +79,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     container.append(sibling);
     const first = await cherryMilkdown({ el: container, value: 'One' });
     const second = await cherryMilkdown({ el: root(), value: 'Two' });
-    instances.push(first, second);
     await first.destroy();
     await first.destroy();
     expect(container.textContent).toBe('Consumer-owned');
@@ -122,7 +95,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       debounce: 1000,
       onChange,
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, pos) => {
@@ -140,11 +112,10 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('renders a single editable content surface with no raw cards or preview pane', async () => {
     const element = root();
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: '# Hello\n\n[[toc]]\n\nText !!red color!!, ==highlight== and $E=mc^2$.',
     });
-    instances.push(instance);
 
     expect(editorShadow(element).querySelector('h1')?.textContent).toBe('Hello');
     expect(editorShadow(element).querySelector('.toc')).not.toBeNull();
@@ -158,12 +129,14 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('keeps native controls limited to compound labels', async () => {
     const element = root();
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: [
         '---',
         'title: Cherry',
         '---',
+        '',
+        '![first#100px](first.png)',
         '',
         ':::warning Notice',
         'Body',
@@ -176,7 +149,6 @@ describe('cherryMilkdown WYSIWYG', () => {
         '```',
       ].join('\n'),
     });
-    instances.push(instance);
 
     expect(editorShadow(element).querySelectorAll('input')).not.toHaveLength(0);
     expect(editorShadow(element).querySelector('.ProseMirror select, .ProseMirror textarea')).toBeNull();
@@ -192,7 +164,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       'Text !!#f00 red!!, !!!#fff bg!!!, !18 size!, ^^sub^^, ^sup^, {字|zi}, /under/, ==mark==.',
     ].join('\n');
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
     const markdown = instance.getMarkdown();
 
     for (const syntax of ['[[toc]]', '!!#f00 red!!', '!!!#fff bg!!!', '!18 size!', '^^sub^^', '^sup^']) {
@@ -209,7 +180,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: '[Cherry](https://example.com){target=\\_blank}',
     });
-    instances.push(instance);
 
     const link = editorShadow(element).querySelector<HTMLAnchorElement>('.ProseMirror a');
     expect(editorShadow(element).querySelector('.ProseMirror')?.textContent).toBe('Cherry');
@@ -230,7 +200,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('edits Cherry typography directly while preserving its Markdown mark', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: 'Text !!red color!!.' });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let colorTextPosition = 0;
     view.state.doc.descendants((node, position) => {
@@ -245,11 +214,10 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('preserves parameterized Cherry marks when parsing editor DOM', async () => {
     const element = root();
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: '!!#f00 red!! !20 large! {字|zi}',
     });
-    instances.push(instance);
 
     const color = editorShadow(element).querySelector('.cherry-wysiwyg-color');
     const size = editorShadow(element).querySelector('.cherry-wysiwyg-size');
@@ -263,7 +231,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const value = '[!!#ffffff !!!#000000 black on white!!!!!](https://example.com)';
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
 
     const foreground = editorShadow(element).querySelector<HTMLElement>('.cherry-wysiwyg-color');
     const background = editorShadow(element).querySelector<HTMLElement>('.cherry-wysiwyg-bg');
@@ -276,11 +243,10 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('uses native editable GFM table nodes', async () => {
     const element = root();
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: '| Name | Value |\n| --- | --- |\n| Milkdown | WYSIWYG |',
     });
-    instances.push(instance);
     expect(editorShadow(element).querySelector('.ProseMirror table')).not.toBeNull();
     expect(editorShadow(element).querySelectorAll('.ProseMirror td')).toHaveLength(2);
     expect(editorShadow(element).querySelector('.ProseMirror table')?.closest('[data-cherry-visual]')).toBeNull();
@@ -290,7 +256,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const source = '| Default | Left | Center | Right |\n| --- | :--- | :---: | ---: |\n| A | B | C | D |';
     const instance = await cherryMilkdown({ el: element, value: source });
-    instances.push(instance);
     const headers = [...editorShadow(element).querySelectorAll<HTMLTableCellElement>('th')];
     expect(headers.map((header) => header.style.textAlign)).toEqual(['', 'left', 'center', 'right']);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
@@ -314,7 +279,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: '- [ ] todo\n- [x] done',
     });
-    instances.push(instance);
 
     const items = [...editorShadow(element).querySelectorAll<HTMLLIElement>('li[data-item-type="task"]')];
     expect(items).toHaveLength(2);
@@ -343,7 +307,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const secondRoot = root();
     const first = await cherryMilkdown({ el: firstRoot, value: '- [ ] first', debounce: 0 });
     const second = await cherryMilkdown({ el: secondRoot, value: '- [ ] second', debounce: 0 });
-    instances.push(first, second);
     editorShadow(firstRoot)
       .querySelector<HTMLElement>('[data-cherry-task-checkbox]')
       ?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
@@ -360,7 +323,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       return cleanup;
     });
     const instance = await cherryMilkdown({ el: element, value, renderers: { tableChart: renderer }, debounce: 0 });
-    instances.push(instance);
 
     expect(instance.getMarkdown().trim()).toBe(value);
     await vi.waitFor(() => expect(editorShadow(element).querySelector('[data-table-chart]')).not.toBeNull());
@@ -372,7 +334,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(instance.getMarkdown()).toContain('Revenue');
     await vi.waitFor(() => expect(renderer).toHaveBeenCalledTimes(2));
     await instance.destroy();
-    instances.splice(instances.indexOf(instance), 1);
     expect(cleanup).toHaveBeenCalled();
   });
 
@@ -387,12 +348,11 @@ describe('cherryMilkdown WYSIWYG', () => {
       'Panel body.',
       ':::',
     ].join('\n');
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value,
       renderers: { tableChart: () => '<svg data-table-chart="true"></svg>' },
     });
-    instances.push(instance);
 
     const chart = editorShadow(element).querySelector('.cherry-table-chart');
     expect(chart).not.toBeNull();
@@ -414,8 +374,7 @@ describe('cherryMilkdown WYSIWYG', () => {
           '<div class="cherry-panel-cols cherry-panel-cols__2cols"><pre><code>example</code></pre><div class="cherry-table-wrapper"><table><thead><tr><th>Ordinary</th></tr></thead></table></div><div class="cherry-table-wrapper" data-chart-table><table><thead><tr><th>:line:{"title":"Real"}</th></tr></thead></table></div></div>',
       ),
     };
-    const instance = await cherryMilkdown({ el: element, value, engine, renderers: { tableChart: renderer } });
-    instances.push(instance);
+    await cherryMilkdown({ el: element, value, engine, renderers: { tableChart: renderer } });
 
     expect(renderer).not.toHaveBeenCalled();
     expect(editorShadow(element).querySelector('[data-nested-table-chart]')).toBeNull();
@@ -432,7 +391,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       debounce: 0,
       onChange,
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let frontmatterCount = 0;
     view.state.doc.descendants((node) => {
@@ -445,7 +403,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(editorShadow(element).querySelectorAll('.milkdown-table-block')).toHaveLength(12);
 
     await instance.destroy();
-    instances.splice(instances.indexOf(instance), 1);
   }, 15_000);
 
   it('preserves the complete manual source when editing a literal fence paragraph', async () => {
@@ -454,7 +411,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       '\\`\\`\\`\n**效果校验**\n\n> 野火烧不尽，春风吹又生',
     );
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = 0;
     view.state.doc.descendants((node, from) => {
@@ -470,7 +426,6 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('preserves untouched manual source when typing at the editable footer and undoing', async () => {
     const instance = await cherryMilkdown({ el: root(), value: fullManual });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const original = view.state.doc;
     const parse = instance.editor.action((ctx) => {
@@ -502,7 +457,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it.each(['**', '*'])('retains formatted link whitespace when reloading %s labels', async (delimiter) => {
     const value = `[${delimiter}Label${delimiter}](https://example.com)`;
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, from) => {
@@ -521,7 +475,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       '[acceptance-ref]: https://example.com/reference "Reference title"\n\n[[toc]]\n\n[Reference label][acceptance-ref]\n\n```text\n[acceptance-ref]: https://example.com/code-only\n```';
     const value = fullManual.replace(marker, `\n# Reference acceptance\n\n${reference}\n${marker}`);
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const parse = instance.editor.action((ctx) => {
       const tracked = vi.fn(ctx.get(parserCtx));
@@ -561,7 +514,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const marker = '\n## 注释/说明';
     const value = fullManual.replace(marker, `\n# Source acceptance\n\nAcceptance paragraph text\n${marker}`);
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, from) => {
@@ -581,7 +533,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       const before = value.slice(0, value.indexOf('Acceptance marked text'));
       const after = value.slice(value.indexOf('Acceptance marked text') + 'Acceptance marked text'.length);
       const instance = await cherryMilkdown({ el: root(), value });
-      instances.push(instance);
       const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
       let position = 0;
       view.state.doc.descendants((node, from) => {
@@ -612,7 +563,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const source = kinds.map((kind) => `> [!${kind}]\n> **Body ${kind}**`).join('\n\n');
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: source });
-    instances.push(instance);
     expect(editorShadow(element).querySelectorAll('blockquote.cherry-alert')).toHaveLength(5);
     expect(editorShadow(element).querySelectorAll('.cherry-alert--title[contenteditable="false"]')).toHaveLength(5);
     expect(editorShadow(element).querySelector('[data-cherry-alert-body] strong')?.textContent).toBe('Body NOTE');
@@ -636,7 +586,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     async (source) => {
       const element = root();
       const instance = await cherryMilkdown({ el: element, value: source });
-      instances.push(instance);
       expect(editorShadow(element).querySelector('blockquote.cherry-alert')).toBeNull();
       expect(editorShadow(element).querySelector('blockquote')?.textContent).toContain('[!NOTE]');
       expect(instance.getMarkdown()).toBe(source);
@@ -657,7 +606,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const source = '> [!UNKNOWN]\n> Ordinary quote';
     const instance = await cherryMilkdown({ el: element, value: source });
-    instances.push(instance);
     expect(editorShadow(element).querySelector('blockquote.cherry-alert')).toBeNull();
     expect(editorShadow(element).querySelector('blockquote')?.textContent).toContain('[!UNKNOWN]');
     expect(instance.getMarkdown()).toBe(source);
@@ -666,7 +614,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('updates the visual TOC when a heading is edited', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: '# Before\n\n[[toc]]' });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let headingTextPosition = 0;
     view.state.doc.descendants((node, position) => {
@@ -680,11 +627,10 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('shows Cherry panels and Mermaid as rendered visual nodes by default', async () => {
     const element = root();
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: '::: warning\nPanel body\n:::\n\n```mermaid\ngraph TD; A-->B;\n```',
     });
-    instances.push(instance);
     const nodes = editorShadow(element).querySelectorAll<HTMLElement>(
       '.cherry-compound, .cherry-embed--cherry_diagram',
     );
@@ -707,7 +653,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: ':::p Alias title\nPanel body\n:::',
     });
-    instances.push(instance);
 
     const panel = editorShadow(element).querySelector<HTMLElement>('.cherry-compound');
     expect(panel).not.toBeNull();
@@ -720,12 +665,11 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('uses a custom renderer for other visual diagram nodes', async () => {
     const element = root();
     const renderer = vi.fn(async () => '<div data-rendered-echarts="true">Chart</div>');
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: '```echarts\n{"series": []}\n```',
       renderers: { echarts: renderer },
     });
-    instances.push(instance);
 
     await vi.waitFor(() => expect(editorShadow(element).querySelector('[data-rendered-echarts]')).not.toBeNull());
     expect(renderer).toHaveBeenCalledWith(
@@ -750,7 +694,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       return () => {};
     });
     const instance = await cherryMilkdown({ el: element, value, renderers: { [syntax]: renderer }, onError });
-    instances.push(instance);
     await vi.waitFor(() => expect(report).toBeTypeOf('function'));
     expect(() => report!(error)).not.toThrow();
     expect(onError).toHaveBeenCalledExactlyOnceWith(error, 'render');
@@ -767,7 +710,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: '::: warning\nBefore\n:::',
       debounce: 0,
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, pos) => {
@@ -784,7 +726,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: ':::warning Before\nBody\n:::',
     });
-    instances.push(instance);
     const title = editorShadow(element).querySelector<HTMLInputElement>('.cherry-compound__title');
 
     expect(title?.readOnly).toBe(false);
@@ -799,7 +740,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('undoes deleting a compound separately from its just-finished title edit', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: ':::warning Before\nBody\n:::' });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const title = editorShadow(element).querySelector<HTMLInputElement>('.cherry-compound__title')!;
     title.focus();
@@ -818,7 +758,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const prefix = '# Keep\n\n* Unchanged\n\n';
     const instance = await cherryMilkdown({ el: element, value: `${prefix}+++ First\nBody\n+++` });
-    instances.push(instance);
     const shadow = editorShadow(element);
     const title = shadow.querySelector<HTMLInputElement>('.cherry-compound-item__label')!;
     title.focus();
@@ -851,7 +790,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const prefix = `* Unchanged\n\n${block}\n\nBetween\n\n`;
     const suffix = '\n\nAfter';
     const instance = await cherryMilkdown({ el: element, value: prefix + block + suffix });
-    instances.push(instance);
     const blocks = editorShadow(element).querySelectorAll<HTMLElement>('.cherry-embed--cherry_native_block');
     const input = blocks[1]!.querySelector<HTMLElement>('.cherry-embed__source code')!;
     for (const draft of ['', ':', '::: right\nSecond edited\n:::']) {
@@ -886,7 +824,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     async ({ source, prefix, suffix, type, draft }) => {
       const element = root();
       const instance = await cherryMilkdown({ el: element, value: prefix + source + suffix });
-      instances.push(instance);
       const input = editorShadow(element).querySelector<HTMLElement>(`.cherry-source-node--${type} code`)!;
       for (const value of ['', '-', draft]) {
         input.textContent = value;
@@ -906,7 +843,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: '![dog](assets/images/demo-dog.png)\n\n::: center\nSource\n:::\n\nAfter',
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
     expect((view.state.selection as NodeSelection).node.type.name).toBe('image');
@@ -927,7 +863,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   ])('binds focused $type source to its own model selection', async ({ value, type }) => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = 0;
     view.state.doc.descendants((node, pos) => {
@@ -971,7 +906,6 @@ describe('cherryMilkdown WYSIWYG', () => {
           },
         },
       });
-      instances.push(instance);
       const shadow = editorShadow(element);
       await vi.waitFor(() => expect(shadow.querySelector('[data-signal-control]')).not.toBeNull());
       const button = shadow.querySelector<HTMLButtonElement>('[data-signal-control]')!;
@@ -988,7 +922,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('separates explicit source editing sessions without splitting consecutive input', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: '::: center\nOriginal\n:::' });
-    instances.push(instance);
     const shadow = editorShadow(element);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const toggle = shadow.querySelector<HTMLButtonElement>('[aria-label="编辑整个区块源码"]')!;
@@ -1014,7 +947,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('removes the final Detail container and undoes each remove-button action separately', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: '+++ A\nBody A\n\n++ B\nBody B\n+++' });
-    instances.push(instance);
     const shadow = editorShadow(element);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const remove = () => Array.from(shadow.querySelectorAll<HTMLButtonElement>('[aria-label="删除项目"]')).at(-1)!;
@@ -1034,7 +966,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: '+++ 更多能力\n正文\n+++',
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const detail = editorShadow(element).querySelector<HTMLElement>('[data-role="detail-item"]');
     const header = detail?.querySelector<HTMLElement>('.cherry-compound-item__header');
@@ -1065,7 +996,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: '```js\nconst value = 1;\n```',
       debounce: 0,
     });
-    instances.push(instance);
 
     const codeBlock = editorShadow(element).querySelector<HTMLElement>('.cherry-milkdown-code-block');
     expect(codeBlock).not.toBeNull();
@@ -1110,7 +1040,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const markdown = `\`\`\`${language}\n${code}\n\`\`\``;
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: markdown });
-    instances.push(instance);
     const native = document.createElement('div');
     native.innerHTML = instance.engine.makeHtml(markdown);
     const styledCharacters = (root: Element) => {
@@ -1137,7 +1066,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('edits inline math in place through MathLive input events', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: 'Formula $x+1$.' });
-    instances.push(instance);
     const field = editorShadow(element).querySelector<HTMLElement & { value: string }>('math-field');
     expect(field?.textContent).toBe('x+1');
     if (field) {
@@ -1151,7 +1079,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const value = 'Before\n\n**Formula**:$$\nx+1\n\n$$\n\nAfter';
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
     const wrapper = editorShadow(element).querySelector('[data-cherry-labelled-math]');
     expect(wrapper?.querySelector('p strong')?.textContent).toBe('Formula');
     expect(wrapper?.querySelectorAll('[data-cherry-math="block"]')).toHaveLength(1);
@@ -1184,7 +1111,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const placeholder = 'Acceptance paste placeholder';
     const value = fullManual.replace('\n## 注释/说明', () => `\n# Paste acceptance\n\n${placeholder}\n\n## 注释/说明`);
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const formula = 'Acceptance formula:$$\nx+1\n$$';
     const parsed = instance.editor.action((ctx) => ctx.get(parserCtx)(formula));
@@ -1207,7 +1133,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('retains combined color and background marks when applying bold and reloading', async () => {
     const value = '* Untouched\n\n!!red !!!yellow Accent!!!!!\n\n[^note]: Definition\n\nTail[^note]';
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, from) => {
@@ -1235,7 +1160,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const marker = '\n## 注释/说明';
     const value = fullManual.replace(marker, () => `\n# Color acceptance\n\n!!red !!!yellow Accent!!!!!\n${marker}`);
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, from) => {
@@ -1261,7 +1185,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const formula = `${originalLabel}$$\ny^2+3\n$$`;
     const value = fullManual.replace(marker, () => `\n# Label acceptance\n\n${formula}\n${marker}`);
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const parse = instance.editor.action((ctx) => {
       const tracked = vi.fn(ctx.get(parserCtx));
@@ -1297,9 +1220,9 @@ describe('cherryMilkdown WYSIWYG', () => {
       // Only the space-ending drafts exercise the formerly lossy boundary.
       // Reparse those in full; byte preservation is checked on every character.
       if (character === ' ')
-        expect(
-          instance.editor.action((ctx) => withEditableTail(ctx.get(parserCtx)(saved)!).eq(view.state.doc)),
-        ).toBe(true);
+        expect(instance.editor.action((ctx) => withEditableTail(ctx.get(parserCtx)(saved)!).eq(view.state.doc))).toBe(
+          true,
+        );
     }
     expect(instance.getMarkdown()).toBe(value.replace(originalLabel, () => label));
     expect(undo(view.state, view.dispatch)).toBe(true);
@@ -1311,7 +1234,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     async (label) => {
       const value = 'Before\n\nOriginal label:$$\nx+1\n$$\n\nAfter';
       const instance = await cherryMilkdown({ el: root(), value });
-      instances.push(instance);
       replaceText(instance, 'Original label:', label);
       const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
       const saved = instance.getMarkdown();
@@ -1325,7 +1247,6 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('keeps Ruby annotations out of the copied body text', async () => {
     const instance = await cherryMilkdown({ el: root(), value: '{字|zi}' });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const content = DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content);
     const container = document.createElement('div');
@@ -1338,11 +1259,10 @@ describe('cherryMilkdown WYSIWYG', () => {
 
   it('exposes Milkdown table row and column controls', async () => {
     const element = root();
-    const instance = await cherryMilkdown({
+    await cherryMilkdown({
       el: element,
       value: '| A | B |\n| --- | --- |\n| 1 | 2 |',
     });
-    instances.push(instance);
     expect(editorShadow(element).querySelector('.milkdown-table-block')).not.toBeNull();
   });
 
@@ -1352,7 +1272,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: '---\ntitle: Before\nowner: Cherry\n---\n\nBody',
     });
-    instances.push(instance);
     expect(editorShadow(element).querySelector('.cherry-source-node--cherry_frontmatter input')).toBeNull();
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
@@ -1376,7 +1295,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const value = ':::tabs\n:: First\nOne\n:::\n';
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
     expect(instance.getMarkdown().trim()).toBe(value.trim());
     expect(editorShadow(element).querySelector('.cherry-embed--cherry_native_block .cherry-tabs')).not.toBeNull();
     editorShadow(element).querySelector<HTMLButtonElement>('.cherry-embed__controls button')?.click();
@@ -1396,7 +1314,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: '```mermaid\ngraph TD; A-->B;\n```\n\n+++ More\nBody\n+++',
       debounce: 0,
     });
-    instances.push(instance);
     selectNode(instance, 'cherry_diagram');
     const sourcePanel = editorShadow(element).querySelector<HTMLElement>('.cherry-embed__source');
     expect(sourcePanel?.hidden).toBe(true);
@@ -1430,7 +1347,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const html = '<span style="color:#345678"><span>Nested</span> <strong>Styled</strong></span>';
     const value = `Before ${html} after and \`<span>literal</span>\`.`;
     const instance = await cherryMilkdown({ el: element, value });
-    instances.push(instance);
     const shadow = editorShadow(element);
     const previews = shadow.querySelectorAll('.cherry-embed--cherry_html_inline .cherry-embed__preview');
     expect(previews).toHaveLength(1);
@@ -1448,7 +1364,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const prefix = `* Unchanged\n\nBefore ${html} between `;
     const suffix = ' after';
     const instance = await cherryMilkdown({ el: element, value: prefix + html + suffix });
-    instances.push(instance);
     const nodes = editorShadow(element).querySelectorAll('.cherry-embed--cherry_html_inline');
     const input = nodes[1]!.querySelector<HTMLElement>('.cherry-embed__source code')!;
     for (const draft of ['', '<', '<span style="color:blue">Second edited</span>']) {
@@ -1471,7 +1386,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const prefix = `${fullManual.slice(0, index)}\n# Inline acceptance\n\nBefore `;
     const suffix = ` after\n${fullManual.slice(index)}`;
     const instance = await cherryMilkdown({ el: element, value: prefix + html + suffix });
-    instances.push(instance);
     const input = editorShadow(element).querySelector<HTMLElement>(
       '#inline-acceptance + p .cherry-embed--cherry_html_inline .cherry-embed__source code',
     )!;
@@ -1494,7 +1408,6 @@ describe('cherryMilkdown WYSIWYG', () => {
         '<div>\nsafe\n<script>window.__bad = true</script>\n<a href="java&#x0A;script:alert(1)">bad</a>\n<a href="https://example.com">safe link</a>\n<span style="background:url(https://tracker.example/pixel)">styled</span>\n</div>',
       engine: { makeHtml },
     });
-    instances.push(instance);
     selectNode(instance, 'cherry_html_block');
     const shell = editorShadow(element).querySelector<HTMLElement>('.cherry-native-html');
     expect(makeHtml).toHaveBeenCalledWith(expect.stringContaining('<div>'));
@@ -1520,7 +1433,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: source,
       engine: { makeHtml: (value: string) => value },
     });
-    instances.push(instance);
     expect(editorShadow(element).querySelector('.cherry-embed--cherry_native_block')).not.toBeNull();
     selectNode(instance, 'cherry_native_block');
     editorShadow(element).querySelector<HTMLButtonElement>('.cherry-embed__controls button')?.click();
@@ -1541,7 +1453,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: `# Before\n\n${opaqueSource}\n\nAfter`,
       engine: { makeHtml: (value: string) => value },
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let headingTextPosition = -1;
     let nativeSource = '';
@@ -1560,7 +1471,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     const element = root();
     const onChange = vi.fn();
     const instance = await cherryMilkdown({ el: element, debounce: 0, onChange });
-    instances.push(instance);
     instance.setMarkdown('# Updated\n\n$E=mc^2$');
     await vi.waitFor(() => {
       expect(editorShadow(element).querySelector('h1')?.textContent).toBe('Updated');
@@ -1573,7 +1483,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('preserves original list markers when editing repeated text', async () => {
     const element = root();
     const instance = await cherryMilkdown({ el: element, value: '* repeated\n* repeated', debounce: 0 });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const positions: number[] = [];
     view.state.doc.descendants((node, position) => {
@@ -1592,7 +1501,6 @@ describe('cherryMilkdown WYSIWYG', () => {
         value: `\`\`\`${language}\nsource\n\`\`\``,
         renderers: { [language]: () => '<span>Rendered</span>' },
       });
-      instances.push(instance);
       const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
       const container = document.createElement('div');
       container.append(DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content));
@@ -1608,7 +1516,6 @@ describe('cherryMilkdown WYSIWYG', () => {
     'Text[^one][^two]\n\n[^one]: First\n\n[^two]: Second',
   ])('keeps footnote document structure stable across repeated serialization: %s', async (value) => {
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     instance.editor.action((ctx) => {
       const parse = ctx.get(parserCtx);
       const serialize = ctx.get(serializerCtx);
@@ -1624,7 +1531,6 @@ describe('cherryMilkdown WYSIWYG', () => {
   it('preserves every manual node when repeatedly saving canonical Markdown', async () => {
     const value = `${fullManual}\n\n\\!\\!\\!yellow Accent\\!\\!`;
     const instance = await cherryMilkdown({ el: root(), value });
-    instances.push(instance);
     instance.editor.action((ctx) => {
       const parse = ctx.get(parserCtx);
       const serialize = ctx.get(serializerCtx);
@@ -1646,7 +1552,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: '[^note]: repeated\n\nText repeated.[^note]',
       debounce: 0,
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     let position = -1;
     view.state.doc.descendants((node, offset) => {
@@ -1664,7 +1569,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: 'Before selected text after.',
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const paragraph = view.state.doc.firstChild;
     const start = (paragraph?.textContent.indexOf('selected text') ?? 0) + 1;
@@ -1682,7 +1586,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       el: element,
       value: 'Stable paragraph.\n\nBefore.',
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     const unchangedParagraph = view.state.doc.firstChild;
 
@@ -1699,7 +1602,6 @@ describe('cherryMilkdown WYSIWYG', () => {
       value: '```mermaid\ngraph TD; A-->B;\n```',
       readonly: true,
     });
-    instances.push(instance);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     expect(view.editable).toBe(false);
     selectNode(instance, 'cherry_diagram');

@@ -1,6 +1,6 @@
 import { editorShadow } from './helpers/create-editor';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { copyToClip, isValidScheme } from '../src/cherry-shared';
+import { copyToClip, isValidScheme } from 'cherry-markdown/shared.js';
 import { imageLayoutState, imageAltText, replaceImageAltText } from '../src/native-layout';
 import { findCherryInlineMatches } from '../src/wysiwyg/transform';
 

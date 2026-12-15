@@ -13,7 +13,7 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 
 结果位于 `packages/milkdown/playwright-report/index.html`。要求无失败、无重试；公共 fixture 同时检查未捕获异常、console error 和遗留的渲染错误。剪贴板是系统共享资源，验收采用单 worker，执行期间不要同时操作其他复制粘贴任务。
 
-CI 保留一次重试用于收集诊断，同时启用 `failOnFlakyTests`：只在重试后通过的用例仍使检查失败。`test/ci-policy.spec.ts` 用不启动浏览器的探针验证此退出行为。
+CI 保留一次重试用于收集诊断，同时启用 `failOnFlakyTests`。只在重试后通过的用例仍使检查失败。
 
 覆盖：选区、Bubble、链接、行内代码、高亮及颜色覆盖、撤销重做、输入法协议事件、真实剪贴板、表格编辑、源码编辑、图表数据变换与重绘、CSS 变量和 `::part`、Cherry 同页样式隔离、长文档、图片与公式、错误恢复和销毁。
 
@@ -21,7 +21,7 @@ CI 保留一次重试用于收集诊断，同时启用 `failOnFlakyTests`：只�
 
 长文档用例在 300 节正文、6 个表格图表和 6 个 Mermaid 全部就绪后记录渲染及编辑耗时，并采样 Chromium 的堆内存和 DOM 指标。Mermaid 按视口延迟渲染，测量包括逐张滚动并等待图表就绪的时间。结果附在 `long-document-baseline`，同时写入 CI 日志；用于同条件对比，不以一次堆快照证明不存在内存泄漏。
 
-升级 Cherry 时运行完整 Chrome 测试并在实际消费项目核验所用 Cherry 版本；图表内部方法的适配集中在 `src/cherry-echarts.ts`，不向其他模块扩散，也不修改 Cherry 源码。
+升级 Cherry 时运行完整 Chrome 测试并在实际消费项目核验所用 Cherry 版本；图表内部方法的适配集中在 `src/cherry/echarts.ts`，不向其他模块扩散，也不修改 Cherry 源码。
 
 ## 可见 Chrome 与重复验证
 
@@ -43,15 +43,15 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 
 ## 日常 PR 与发布接口检查
 
-`test:e2e:smoke` 复用带 `@smoke` 标签的关键交互；共享边界或构建配置变更、合并到 dev/main 后执行全量。完整用例继续保留，不复制成另一套测试。
+`test:e2e --grep @smoke` 复用带 `@smoke` 标签的关键交互；共享边界或构建配置变更、合并到 dev/main 后执行全量。完整用例继续保留，不复制成另一套测试。
 
 ```sh
-vp run -F @cherry-markdown/milkdown test
 vp run -F @cherry-markdown/milkdown build:test
-MILKDOWN_CHROME=1 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:smoke
+vp run -F @cherry-markdown/milkdown test:prepared
+MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --grep @smoke
 ```
 
-`test/public-api.spec.ts` 检查公开接口、导出路径、生成后的类型文件和实际构建入口导入。已移除临时 npm 安装与模拟发布脚本；这些接口检查不能替代真实 npm 安装。发布前可执行 `npm pack --dry-run`，发布后在实际消费项目安装正式包复验。
+`test/public-api.spec.ts` 直接通过包名导入编辑器和图表入口，验证创建、配置和销毁。类型检查使用这两个入口的声明。已移除临时 npm 安装与模拟发布脚本；这些接口检查不能替代真实 npm 安装。发布前可执行 `npm pack --dry-run`，发布后在实际消费项目安装正式包复验。
 
 ## 动态布局回归
 
