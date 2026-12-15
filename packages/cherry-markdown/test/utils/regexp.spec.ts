@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { URL_INLINE_NO_SLASH } from '../../src/utils/regexp';
+import { getListFromStr, URL_INLINE_NO_SLASH } from '../../src/utils/regexp';
 
 describe('utils/regexp', () => {
+  it('preserves a leading word followed by a period when formatting a list', () => {
+    expect(getListFromStr('Note. Keep this text\n  Dr. Smith', 'ul')).toBe('- Note. Keep this text\n  - Dr. Smith');
+  });
+
+  it('converts existing list markers without leaving a second marker', () => {
+    expect(getListFromStr('1. first\n  en-b. nested\n* last', 'ul')).toBe('- first\n  - nested\n- last');
+  });
   it('ip address', () => {
     const cases = [
       {

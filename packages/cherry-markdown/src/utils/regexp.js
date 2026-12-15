@@ -232,7 +232,7 @@ export function getListFromStr(selection, type) {
       pre = '- [x]';
       break;
   }
-  $selection = $selection.replace(/^(\s*)([0-9a-zA-Z]+\.|- \[x\]|- \[ \]|-) /gm, '$1');
+  $selection = $selection.replace(/^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/gm, '$1');
   // 对有序列表进行序号自增处理
   if (pre === '1.') {
     const listNum = {};

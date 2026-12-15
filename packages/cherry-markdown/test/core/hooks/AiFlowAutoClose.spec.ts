@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import AiFlowAutoClose from '../../../src/core/hooks/AiFlowAutoClose';
 
 type MediaType = 'img' | 'video' | 'audio';
@@ -102,6 +102,51 @@ describe('core/hooks/AiFlowAutoClose', () => {
   });
 
   it.each([
+    ['![', '<img src></img>'],
+    ['![]', '<img src></img>'],
+    ['![](', '<img src></img>'],
+    ['![]()', '![]()'],
+    ['![closed](image.png)\n!audio[stream', '![closed](image.png)\n<audio src></audio>'],
+    ['prefix ![outer !video[inner', 'prefix <img src></img>'],
+    ['!video[clip](https://example.com/\nnext', '<video src></video>'],
+    ['!video[clip) name](https://example.com/\nnext', '<video src></video>'],
+    ['![first](one\n!audio[second', '<img src></img>'],
+    ['![first](one !video[clip) tail', '![first](one <video src></video>'],
+    ['![closed](image.png)\nplain text', '![closed](image.png)\nplain text'],
+    ['![label]\n', '![label]\n'],
+  ])('preserves media suffix behavior in %s', (markdown, expected) => {
+    const hook = createAutoClose({ image: true });
+
+    expect(hook.dealMedia(markdown)).toBe(expected);
+  });
+
+  it.each([
+    ['![alt', 'img', 'alt', ''],
+    ['!video[clip]', 'video', 'clip', ']'],
+    ['!audio[song](https://example.com/\nnext', 'audio', 'song', '](https://example.com/\nnext'],
+  ])('preserves custom media renderer arguments for %s', (markdown, type, content, url) => {
+    const render = vi.fn(() => '<span>custom media</span>');
+    const hook = createAutoClose({ image: true, selfClosingRender: render });
+
+    expect(hook.dealMedia(`prefix ${markdown}`)).toBe('prefix <span>custom media</span>');
+    expect(render).toHaveBeenCalledExactlyOnceWith(type, content, url);
+  });
+
+  it('uses the default placeholder when the custom renderer returns an empty string', () => {
+    const hook = createAutoClose({ image: true, selfClosingRender: () => '' });
+
+    expect(hook.dealMedia('!video[clip')).toBe('<video src></video>');
+  });
+
+  it('does not call the custom renderer for complete media', () => {
+    const render = vi.fn(() => '<span>custom media</span>');
+    const hook = createAutoClose({ image: true, selfClosingRender: render });
+
+    expect(hook.dealMedia('![alt](image.png)')).toBe('![alt](image.png)');
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['[label', '<a href="">label</a>'],
     ['prefix [label]', 'prefix <a href="">label</a>'],
     ['[label](https://example.com/path', '<a href="https://example.com/path">label</a>'],
@@ -118,6 +163,41 @@ describe('core/hooks/AiFlowAutoClose', () => {
     expect(hook.dealLink('[label] trailing')).toBe('[label] trailing');
   });
 
+  it.each([
+    ['[', '<a href=""></a>'],
+    ['[]', '<a href=""></a>'],
+    ['[](', '<a href=""></a>'],
+    ['[]()', '[]()'],
+    ['[closed](https://example.com)\n[stream', '[closed](https://example.com)\n<a href="">stream</a>'],
+    ['prefix [outer [inner', 'prefix <a href="">outer [inner</a>'],
+    ['[outer [inner](url', '<a href="url">outer [inner</a>'],
+    ['[label](https://example.com/\nnext', '<a href="https://example.com/\nnext">label</a>'],
+    ['[label) name](url\nnext', '<a href="url\nnext">label) name</a>'],
+    ['[first](one\n[second', '<a href="one\n[second">first</a>'],
+    ['[first](one [second](two', '<a href="one [second](two">first</a>'],
+    ['[first](one [second) tail', '[first](one <a href="">second) tail</a>'],
+    ['[[closed] trailing [last', '[[closed] trailing <a href="">last</a>'],
+    ['[label]\n', '[label]\n'],
+  ])('preserves link suffix behavior in %s', (markdown, expected) => {
+    const hook = createAutoClose({ link: true });
+
+    expect(hook.dealLink(markdown)).toBe(expected);
+  });
+
+  it('keeps unsafe schemes blocked when the unfinished URL spans lines', () => {
+    const hook = createAutoClose({ link: true });
+
+    expect(hook.dealLink('[<unsafe>](java\nscript:alert')).toBe('<span>&lt;unsafe&gt;</span>');
+  });
+
+  it('escapes the unfinished link label and URL in their HTML contexts', () => {
+    const hook = createAutoClose({ link: true });
+
+    expect(hook.dealLink('[<b>"quoted"&](https://example.com/?a="b"&c=1')).toBe(
+      '<a href="https://example.com/?a=&quot;b&quot;&amp;c=1">&lt;b&gt;&quot;quoted&quot;&amp;</a>',
+    );
+  });
+
   it('enables every self-closing rule in flow-session context', () => {
     const hook = createAutoClose({ flowSessionContext: true });
 
@@ -132,6 +212,17 @@ describe('core/hooks/AiFlowAutoClose', () => {
     expect(hook.makeHtml('**streamCHERRYFLOWSESSIONCURSOR')).toBe('**stream**CHERRYFLOWSESSIONCURSOR');
     expect(hook.makeHtml('**closedCHERRYFLOWSESSIONCURSOR**')).toBe('**closed**CHERRYFLOWSESSIONCURSOR');
     expect(hook.makeHtml('[linkCHERRYFLOWSESSIONCURSOR\n')).toBe('<a href="">link</a>CHERRYFLOWSESSIONCURSOR\n');
+  });
+
+  it('preserves the cursor and newline after an unfinished URL across lines', () => {
+    const hook = createAutoClose({ flowSessionContext: true });
+
+    expect(hook.makeHtml('[link](https://example.com/\nnextCHERRYFLOWSESSIONCURSOR\n')).toBe(
+      '<a href="https://example.com/\nnext">link</a>CHERRYFLOWSESSIONCURSOR\n',
+    );
+    expect(hook.makeHtml('before\n!audio[clipCHERRYFLOWSESSIONCURSOR\n')).toBe(
+      'before\n<audio src></audio>CHERRYFLOWSESSIONCURSOR\n',
+    );
   });
 
   it('keeps ordinary input stable when no cursor or unfinished syntax exists', () => {
