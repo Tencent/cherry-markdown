@@ -43,7 +43,7 @@ beforeAll(async () => {
 
 const bundleMatrix = [
   ['shared/index.js', 'cherry-markdown.shared.esm.js', 'es'],
-  ['shared/prism.js', 'cherry-markdown.prism.esm.js', 'es'],
+  ['shared/tokenize.js', 'cherry-markdown.prism.esm.js', 'es'],
   ['index.js', 'cherry-markdown.esm.js', 'es'],
   ['index.umd.js', 'cherry-markdown.js', 'umd', 'Cherry'],
   ['index.core.umd.js', 'cherry-markdown.core.js', 'umd', 'Cherry'],

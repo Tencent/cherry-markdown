@@ -1,82 +1,21 @@
 import { isLookbehindSupported } from '../utils/regexp.js';
 
-// One grammar source for Cherry hooks and standalone editors. Each hook owns its RegExp.
-const builders = {
-  Color: () => {
-    const ret = {
-      begin: isLookbehindSupported() ? '((?<!\\\\))!!' : '(^|[^\\\\])!!',
-      end: '!!',
-      content: '(#[0-9a-zA-Z]{3,6}|[a-z]{3,20})[\\s]([\\w\\W]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  BackgroundColor: () => {
-    const ret = {
-      begin: isLookbehindSupported() ? '((?<!\\\\))!!!' : '(^|[^\\\\])!!!',
-      end: '!!!',
-      content: '(#[0-9a-zA-Z]{3,6}|[a-z]{3,10})[\\s]([\\w\\W]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  Size: () => {
-    const ret = {
-      begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
-      end: '!',
-      content: '([0-9]{1,2})[\\s]([\\w\\W]*?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  Sub: () => {
-    const ret = {
-      begin: isLookbehindSupported() ? '((?<!\\\\))\\^\\^' : '(^|[^\\\\])\\^\\^',
-      end: '\\^\\^',
-      content: '([\\w\\W]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  Sup: () => {
-    const ret = {
-      begin: isLookbehindSupported() ? '((?<!\\\\))\\^' : '(^|[^\\\\])\\^',
-      end: '\\^',
-      content: '([\\w\\W]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  Ruby: () => {
-    const ret = { begin: '(^| )\\{', end: '\\}( |$)', content: '([^\n]+?)\\|([^\n]+?)' };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  Underline: () => {
-    const ret = { begin: '(^| )\\/', end: '\\/( |$)', content: '([^\\n]+?)' };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-  HighLight: () => {
-    const ret = {
-      begin: '(^| )==',
-      end: '==( |$|\\n)',
-      content: '([^\\n]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
-  },
-};
+const prefix = isLookbehindSupported() ? '((?<!\\\\))' : '(^|[^\\\\])';
+const rule = (begin, content, end) => Object.freeze({ begin, content, end });
 
+export const inlineRules = Object.freeze({
+  Color: rule(prefix + '!!', '(#[0-9a-zA-Z]{3,6}|[a-z]{3,20})[\\s]([\\w\\W]+?)', '!!'),
+  BackgroundColor: rule(prefix + '!!!', '(#[0-9a-zA-Z]{3,6}|[a-z]{3,10})[\\s]([\\w\\W]+?)', '!!!'),
+  Size: rule(prefix + '!', '([0-9]{1,2})[\\s]([\\w\\W]*?)', '!'),
+  Sub: rule(prefix + '\\^\\^', '([\\w\\W]+?)', '\\^\\^'),
+  Sup: rule(prefix + '\\^', '([\\w\\W]+?)', '\\^'),
+  Ruby: rule('(^| )\\{', '([^\n]+?)\\|([^\n]+?)', '\\}( |$)'),
+  Underline: rule('(^| )\\/', '([^\\n]+?)', '\\/( |$)'),
+  HighLight: rule('(^| )==', '([^\\n]+?)', '==( |$|\\n)'),
+});
+
+// A global RegExp has mutable lastIndex. Only the grammar is shared.
 export function createInlineRule(name) {
-  return builders[name]();
+  const { begin, content, end } = inlineRules[name];
+  return { begin, content, end, reg: new RegExp(begin + content + end, 'g') };
 }
-
-export const inlineRules = Object.freeze(
-  Object.fromEntries(
-    Object.entries(builders).map(([name, create]) => {
-      const { begin, content, end } = create();
-      return [name, Object.freeze({ begin, content, end })];
-    }),
-  ),
-);

@@ -15,15 +15,20 @@ await module.link((specifier) => {
   throw new Error(`Unexpected Prism runtime dependency: ${specifier}`);
 });
 await module.evaluate();
-const { highlightCode, tokenizeCode, resolveCodeLanguage } = module.namespace;
-assert.equal(resolveCodeLanguage('unknown-language'), 'javascript');
+const { tokenizeCode } = module.namespace;
+function hasToken(tokens, type) {
+  if (Array.isArray(tokens)) return tokens.some((token) => hasToken(token, type));
+  return typeof tokens !== 'string' && (tokens.type === type || hasToken(tokens.content, type));
+}
 for (const [alias, language] of [
+  ['unknown-language', 'javascript'],
+  ['', 'javascript'],
   ['ts', 'typescript'],
   ['py', 'python'],
   ['shell', 'bash'],
   ['yml', 'yaml'],
 ]) {
-  assert.equal(highlightCode('const value = 1;', alias), highlightCode('const value = 1;', language), alias);
+  assert.deepEqual(tokenizeCode('const value = 1;', alias), tokenizeCode('const value = 1;', language), alias);
 }
 for (const [language, source, expected] of [
   ['typescript', 'const answer: number = 42;', 'builtin'],
@@ -33,8 +38,6 @@ for (const [language, source, expected] of [
   ['javascript', 'const view = html`<div>Hello</div>`;', 'tag'],
   ['csharp', '/// <summary>Hello</summary>', 'doc-comment'],
 ]) {
-  assert.equal(resolveCodeLanguage(language), language);
-  assert.ok(tokenizeCode(source, language).length > 0);
-  assert.ok(highlightCode(source, language).includes(`token ${expected}`), `${language}: ${expected}`);
+  assert.ok(hasToken(tokenizeCode(source, language), expected), `${language}: ${expected}`);
 }
 console.log('Verified standalone Prism languages, aliases and dependent extensions without browser/Node globals.');

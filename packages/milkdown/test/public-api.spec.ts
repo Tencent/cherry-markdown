@@ -47,17 +47,12 @@ describe('public API contract', () => {
     expect(Object.keys(await import('cherry-markdown/shared.js')).sort()).toEqual([
       'chartLocale',
       'copyToClip',
-      'encodeURIOnce',
       'imageLayoutState',
       'imagePatterns',
       'inlineRules',
       'isValidScheme',
     ]);
-    expect(Object.keys(await import('cherry-markdown/prism.js')).sort()).toEqual([
-      'highlightCode',
-      'resolveCodeLanguage',
-      'tokenizeCode',
-    ]);
+    expect(Object.keys(await import('cherry-markdown/prism.js')).sort()).toEqual(['tokenizeCode']);
     for (const dependency of ['@milkdown/kit', 'cherry-markdown']) {
       expect(manifest.peerDependencies).not.toHaveProperty(dependency);
       expect(manifest.dependencies[dependency]).toMatch(/^\d+\.\d+\.\d+$/);

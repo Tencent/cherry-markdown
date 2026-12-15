@@ -14,7 +14,6 @@ export function imageLayoutState(source: string): {
   radius: boolean;
 };
 export function isValidScheme(url: string): boolean;
-export function encodeURIOnce(url: string): string;
 export function copyToClip(text?: string, html?: string): Promise<void>;
 export const chartLocale: Readonly<{
   mapChartLoading: string;

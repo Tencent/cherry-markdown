@@ -79,8 +79,9 @@ jobs:
             milkdown:
               - 'packages/milkdown/{src,scripts,test,e2e,examples}/**'
               - 'packages/milkdown/*.{json,ts,mjs,css}'
-              - 'packages/cherry-markdown/{src,build}/**'
-              - 'packages/cherry-markdown/package.json'
+              # Shared Engine, styles, addons and package entry points. MenuBase is exported by Engine.
+              - &cherrySource 'packages/cherry-markdown/src/{*.js,toolbars/MenuBase.js,core/**,shared/**,addons/**,sass/**,libs/**,locales/**,utils/**}'
+              - &cherryBuild 'packages/cherry-markdown/{build/**,package.json,tsconfig*.json,shared.js,shared.d.ts,prism.js,prism.d.ts}'
               - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
               - 'build/**'
               - 'examples/**'
@@ -95,8 +96,8 @@ jobs:
               - 'packages/milkdown/e2e/**'
               - 'packages/milkdown/styles.css'
               - 'packages/milkdown/{package.json,tsconfig*.json,playwright.config.ts,vitest.config.ts,vite.demo.config.mjs}'
-              - 'packages/cherry-markdown/{src,build}/**'
-              - 'packages/cherry-markdown/package.json'
+              - *cherrySource
+              - *cherryBuild
               - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
               - 'build/**'
               - 'examples/**'

@@ -26,7 +26,7 @@ const builds = [
   },
   {
     id: 'prism-esm',
-    entry: resolve(src, 'shared/prism.js'),
+    entry: resolve(src, 'shared/tokenize.js'),
     file: 'cherry-markdown.prism.esm.js',
     format: 'es',
     external: [],

@@ -1,6 +1,6 @@
 export { inlineRules } from './inline-rules.js';
 export { imagePatterns } from './image-patterns.js';
-export { isValidScheme, encodeURIOnce } from '../utils/sanitize.js';
+export { isValidScheme } from '../utils/sanitize.js';
 export { copyToClip } from '../utils/copy.js';
 export { default as chartLocale } from '../locales/zh_CN.js';
 import image from '../utils/image.js';
