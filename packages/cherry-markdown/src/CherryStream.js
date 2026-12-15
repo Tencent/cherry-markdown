@@ -446,11 +446,14 @@ export default class CherryStream extends CherryStatic {
   /**
    * 设置markdown内容并渲染（流式渲染核心方法）
    * @param {string} content markdown内容
+   * @param {{final?: boolean}} [options] 最后一帧（含中断）停止流式补全和光标，保留各语法单独配置的 selfClosing
    */
-  setValue(content) {
+  setValue(content, options = {}) {
     try {
       const markdownText = content || '';
-      if (markdownText !== this.lastMarkdownText) {
+      const finished = options?.final === true;
+      if (markdownText !== this.lastMarkdownText || finished !== this.engine.flowSessionFinished) {
+        this.engine.flowSessionFinished = finished;
         this.lastMarkdownText = markdownText;
         const html = this.engine.makeHtml(markdownText);
         this.previewer.update(html);
@@ -467,9 +470,10 @@ export default class CherryStream extends CherryStatic {
   /**
    * 设置markdown内容并渲染
    * @param {string} content markdown内容
+   * @param {{final?: boolean}} [options] 结束时可传入与上一帧相同的内容
    */
-  setMarkdown(content) {
-    return this.setValue(content);
+  setMarkdown(content, options = {}) {
+    return this.setValue(content, options);
   }
 
   /**

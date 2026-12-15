@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isFlowSessionActive } from '@/utils/config';
 import ParagraphBase from '@/core/ParagraphBase';
 import { escapeHTMLSpecialChar, isValidScheme } from '@/utils/sanitize';
 
@@ -81,7 +82,7 @@ export default class AiFlowAutoClose extends ParagraphBase {
     if (
       (!!this.$cherry.options.engine.syntax.fontEmphasis &&
         this.$cherry.options.engine.syntax.fontEmphasis.selfClosing) ||
-      this.$cherry.options.engine.global.flowSessionContext
+      isFlowSessionActive(this.$cherry)
     ) {
     } else {
       return str;
@@ -137,7 +138,7 @@ export default class AiFlowAutoClose extends ParagraphBase {
   dealMedia(str) {
     if (
       (!!this.$cherry.options.engine.syntax.image && this.$cherry.options.engine.syntax.image.selfClosing) ||
-      this.$cherry.options.engine.global.flowSessionContext
+      isFlowSessionActive(this.$cherry)
     ) {
     } else {
       return str;
@@ -167,7 +168,7 @@ export default class AiFlowAutoClose extends ParagraphBase {
   dealLink(str) {
     if (
       (!!this.$cherry.options.engine.syntax.link && this.$cherry.options.engine.syntax.link?.selfClosing) ||
-      this.$cherry.options.engine.global.flowSessionContext
+      isFlowSessionActive(this.$cherry)
     ) {
     } else {
       return str;

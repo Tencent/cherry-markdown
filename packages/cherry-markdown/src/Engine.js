@@ -60,6 +60,7 @@ export default class Engine {
     this.markdownParams = markdownParams;
     this.currentStrMd5 = [];
     this.globalConfig = markdownParams.engine.global;
+    this.flowSessionFinished = false;
     this.htmlWhiteListAppend = this.globalConfig.htmlWhiteList;
     this.htmlBlackList = this.globalConfig.htmlBlackList;
   }
@@ -443,6 +444,7 @@ export default class Engine {
    * @returns {string|object} 获取html
    */
   makeHtml(md, returnType = 'string', forceNoCursor = false) {
+    forceNoCursor = forceNoCursor || this.flowSessionFinished;
     this.$prepareMakeHtml(md);
     this.cachedBigData = {};
     let $md = this.$setFlowSessionCursorCache(md, forceNoCursor);
