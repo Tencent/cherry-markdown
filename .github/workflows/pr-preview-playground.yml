@@ -1,35 +1,36 @@
-# =============================================================================
-# Reusable Workflow: Playground 构建
-#
-# 构建 Cherry Markdown 和 Milkdown 的 Playground 预览产物
-# 产物: playground/ 目录 + pr-id.txt
-# =============================================================================
-
-name: 'Reusable: Playground Build'
+# 在 PR 打开、更新或重新打开时构建 Playground，上传站点供独立部署。
+name: 'PR Preview: Playground'
 
 on:
-  workflow_call:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
+  playground:
+    name: playground / build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - run: echo ${{ github.event.number }} > pr-id.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pr-id
           path: pr-id.txt
           retention-days: 5
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           version-file: package.json
           node-version-file: '.node-version'
           cache: true
-
-      - run: vp install
 
       - name: Build playground dependencies
         run: vp run -F cherry-markdown build
@@ -50,7 +51,7 @@ jobs:
           test -f packages/milkdown/preview/index.html
           mv packages/milkdown/preview playground/milkdown
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playground
           path: playground

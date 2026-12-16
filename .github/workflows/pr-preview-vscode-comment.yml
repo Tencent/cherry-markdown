@@ -1,0 +1,65 @@
+# VSCode 插件构建成功后，查找本次运行的 VSIX 并更新下载评论。
+name: 'PR Preview: VSCode Plugin Comment'
+
+on:
+  workflow_run:
+    workflows:
+      - 'PR Preview: VSCode Plugin'
+    types: [completed]
+
+permissions: {}
+
+# 同一来源的同类预览串行处理，排队后再校验最新提交。
+concurrency:
+  group: preview-${{ github.event.workflow_run.workflow_id }}-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  queue: max
+
+jobs:
+  verify:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/pr-preview-vscode.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/reusable-preview-verify-pr.yml
+
+  collect:
+    needs: verify
+    if: needs.verify.outputs.number != ''
+    permissions:
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      short_sha: ${{ steps.artifacts.outputs.short_sha }}
+      vsix: ${{ steps.artifacts.outputs.vsix }}
+    steps:
+      - name: Find VSIX download link
+        id: artifacts
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            core.setOutput('short_sha', run.head_sha.slice(0, 7));
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: run.id, per_page: 100
+            });
+            const vsix = artifacts.find(a => a.name === 'vscode-plugin-vsix' && !a.expired);
+            if (vsix) {
+              core.setOutput('vsix', `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${run.id}/artifacts/${vsix.id}`);
+            }
+
+  comment-vscode:
+    needs: [verify, collect]
+    if: needs.collect.outputs.vsix != ''
+    uses: ./.github/workflows/reusable-preview-comment.yml
+    secrets:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+    with:
+      number: ${{ needs.verify.outputs.number }}
+      marker: VSCODE
+      body: |
+        ### 🔌 VSCode Plugin 构建产物（基于 [${{ needs.collect.outputs.short_sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha }}) 构建）
+        [下载 .vsix](${{ needs.collect.outputs.vsix }})
+        > ⏰ 产物保留 5 天
