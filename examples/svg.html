@@ -21,7 +21,6 @@
     #stop { background: #eef3ff; color: #2459cb }
     button:disabled { opacity: .5; cursor: default }
     .cherry-svg-loading { display: block; background: #f3f6fb; padding: 58px; text-align: center; border-radius: 10px }
-    .cherry-svg-loading::before { content: '正在接收图形' }
     details { margin-top: 18px; padding: 14px 20px }
     summary { cursor: pointer }
     textarea { width: 100%; margin-top: 12px; padding: 14px; background: #f7f9fc; border: 1px solid #dfe5ef; font: 13px/1.6 monospace; resize: vertical }
@@ -71,7 +70,16 @@
     toolbars: { toolbar: false }, engine: { syntax: { svg: true } }
   });
   const stream = new window.Cherry({
-    id: 'stream', engine: { syntax: { svg: true }, global: { flowSessionContext: true } }
+    id: 'stream',
+    engine: {
+      syntax: {
+        svg: {
+          selfClosingRender: (content) =>
+            `<span class="cherry-svg-loading" aria-busy="true">正在绘图（${content.length}）</span>`,
+        },
+      },
+      global: { flowSessionContext: true },
+    }
   });
   const stopButton = document.querySelector('#stop');
   let timer;

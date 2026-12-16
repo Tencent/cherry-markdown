@@ -464,7 +464,14 @@ export interface CherryEngineOptions {
           needWhitespace?: boolean;
         };
     /** 将原生 SVG 渲染为静态图片，默认关闭 */
-    svg?: boolean;
+    svg?:
+      | boolean
+      | {
+          /** 普通预览也为未闭合图形显示占位。流式输入自动启用，final 时撤去。 */
+          selfClosing?: boolean;
+          /** 接收已输入的 SVG 内部源码，返回占位 HTML。空字符串使用默认占位。 */
+          selfClosingRender?: (content: string) => string;
+        };
     mathBlock?:
       | false
       | {

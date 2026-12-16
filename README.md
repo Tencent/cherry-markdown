@@ -130,6 +130,17 @@ stream.setMarkdown(markdown, { final: true }); // Send the last snapshot on comp
 
 With `flowSessionContext` enabled, each graphic appears as soon as it closes. If generation stops, call `stream.setMarkdown(stream.getMarkdown(), { final: true })` even if the text has not changed. Unclosed tags then appear as escaped text, as in regular preview. Omit `final` on the next update to resume streaming. Hiding the idle cursor does not finish a stream.
 
+To customize the placeholder, replace `true` in `engine.syntax.svg` with an options object.
+
+```js
+const svg = {
+  selfClosing: false,
+  selfClosingRender: (content) => `<span aria-busy="true">Drawing (${content.length})</span>`,
+};
+```
+
+Streaming automatically shows a placeholder. Set `selfClosing: true` to show it in regular preview too. The callback receives the unfinished SVG body, or an empty string until the opening tag is complete. Return an empty string for the default placeholder. Avoid inserting unescaped source into HTML. An explicit `final: true` removes the SVG placeholder even when `selfClosing` is enabled.
+
 Cherry renders sanitized static graphics as `<img class="cherry-svg">` with a `data:image/svg+xml;base64,…` source. Your Content Security Policy must permit `data:` images in `img-src`. Basic shapes, paths, text, gradients, clipping and markers are supported. Use presentation attributes such as `fill` and `stroke` and local references such as `url(#gradient)`. Scripts, event handlers, external resources, CSS styles, animation, `foreignObject` and `use` are excluded. The original Markdown is preserved.
 
 The first `<title>` supplies the image alt text (up to 256 UTF-16 code units). If the HTML blacklist blocks `img` or `svg`, Cherry displays the escaped source.

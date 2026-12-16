@@ -130,6 +130,17 @@ stream.setMarkdown(markdown, { final: true }); // 结束或中断时传入最后
 
 启用 `flowSessionContext` 后，完整 SVG 到达时立即显示。生成中断时，即使文本没有变化，也可调用 `stream.setMarkdown(stream.getMarkdown(), { final: true })` 撤去占位。此时未闭合部分按普通预览处理，标签转义显示。下一次省略 `final` 即可继续流式更新。光标超时隐藏不会结束输入。
 
+需要自定义占位时，可将 `engine.syntax.svg` 从 `true` 换成以下对象。
+
+```js
+const svg = {
+  selfClosing: false,
+  selfClosingRender: (content) => `<span aria-busy="true">正在绘图（${content.length}）</span>`,
+};
+```
+
+流式输入自动显示占位。设为 `selfClosing: true` 后，普通预览也会显示占位。回调接收已输入的图形内部源码，起始标签未完成时收到空字符串。返回空字符串时使用默认占位。请勿将未经转义的源码插入 HTML。显式传入 `final: true` 会撤去 SVG 占位，即使启用了 `selfClosing`。
+
 Cherry 将过滤后的图形输出为 `<img class="cherry-svg">`，图片使用 `data:image/svg+xml;base64,…`。页面的内容安全策略需允许 `img-src` 加载 `data:` 图片。支持基本形状、路径、文本、渐变、裁剪和箭头标记。请使用 `fill`、`stroke` 等属性和图内引用（如 `url(#gradient)`）。脚本、事件、外部资源、CSS 样式、动画、`foreignObject` 和 `use` 不在支持范围内。原始 Markdown 保持不变。
 
 首个 `<title>` 提供图片替代文本（最多 256 个 UTF-16 代码单元）。禁用 `img` 或 `svg` 的 HTML 黑名单会使图形按转义文本显示。

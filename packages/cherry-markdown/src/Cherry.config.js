@@ -417,7 +417,7 @@ const defaultConfig = {
          */
         needWhitespace: false,
       },
-      // 将原生 SVG 渲染为静态图片
+      // 原生 SVG 静态图片。true 启用，也可配置 { selfClosing, selfClosingRender(content) }。
       svg: false,
       mathBlock: {
         selfClosing: false,

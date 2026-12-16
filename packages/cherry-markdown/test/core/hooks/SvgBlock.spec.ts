@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import AiFlowAutoClose from '../../../src/core/hooks/AiFlowAutoClose';
 import * as svgRenderer from '../../../src/utils/renderSvgImage';
+import type { CherryEngineOptions } from '../../../types/source/cherry';
 import CherryStream from '../../../src/CherryStream';
 import CherryEngine from '../../../src/index.engine.core';
 
-function preview(stream = false, svg = true, htmlWhiteList = '') {
+function preview(stream = false, svg: NonNullable<CherryEngineOptions['syntax']>['svg'] = true, htmlWhiteList = '') {
   const engine = new CherryEngine({
     engine: { syntax: { svg }, global: { flowSessionContext: stream, htmlWhiteList } },
   });
@@ -117,7 +118,8 @@ describe('SVG integration', () => {
     const input = 'a<b\n\n<svg>\n  <g>\n\n    <rect width="8"/>\n    <text>`Hi`</text>\n  </g>\n</svg>';
     const el = preview()(input);
     expect(el.textContent).toContain('a<b');
-    expect(imageSource(el)).toContain('<rect width="8">');
+    const xml = new DOMParser().parseFromString(imageSource(el), 'image/svg+xml');
+    expect(xml.querySelector('rect')?.getAttribute('width')).toBe('8');
     expect(imageSource(el)).toContain('<text>`Hi`</text>');
     expect(imageSource(el)).not.toContain('~~C');
   });
@@ -307,5 +309,101 @@ describe('protected SVG ranges', () => {
   it('does not replace SVG in YAML front matter', () => {
     const md = '---\ntitle: "<svg/>"\n---\n\nbody';
     expect(preview()(md).innerHTML).toBe(preview(false, false)(md).innerHTML);
+  });
+});
+
+describe('SVG options and static image output', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('supports object options without enabling completion in regular preview', () => {
+    const render = preview(false, {});
+    expect(render('<svg><circle').textContent?.trim()).toBe('<svg><circle');
+    expect(imageSource(render('<svg><circle/></svg>'))).toContain('<circle');
+    expect(preview(false, { selfClosing: true })('<svg').querySelector('.cherry-svg-loading')).not.toBeNull();
+  });
+
+  it('passes only the unfinished body to the renderer and refreshes the placeholder', () => {
+    const selfClosingRender = vi.fn((body: string) => `<span class="progress">${body.length} ~D</span>`);
+    const render = preview(true, { selfClosing: false, selfClosingRender });
+    expect(render('<svg width="').querySelector('.progress')?.textContent).toBe('0 ~D');
+    const body = '<text>$5 ~ ok</text>';
+    const start = '<svg title="a > b">';
+    for (const tail of ['', '</s', '</sv', '</svg']) {
+      const el = render(start + body + tail);
+      expect(selfClosingRender).toHaveBeenLastCalledWith(body);
+      expect(el.querySelector('.progress')?.textContent).toBe(`${body.length} ~D`);
+    }
+    expect(render(`${start + body}</svg>`).querySelector('img')).not.toBeNull();
+    expect(selfClosingRender).toHaveBeenCalledTimes(5);
+  });
+
+  it('uses the normal HTML sanitizer for custom placeholders and falls back on empty output', () => {
+    const render = preview(false, { selfClosing: true, selfClosingRender: () => '<span onclick="noop()">wait</span>' });
+    const el = render('<svg><text>');
+    expect(el.querySelector('span')?.textContent).toBe('wait');
+    expect(el.querySelector('[onclick]')).toBeNull();
+    const fallback = preview(true, { selfClosingRender: () => '' });
+    expect(fallback('<svg>').querySelector('.cherry-svg-loading')).not.toBeNull();
+  });
+
+  it('finishes even explicit SVG placeholders on cancellation and resumes on the next snapshot', () => {
+    const stream = new CherryStream({
+      forceAppend: true,
+      engine: { syntax: { svg: { selfClosing: true, selfClosingRender: () => '<span>Waiting</span>' } } },
+    });
+    try {
+      const update = vi.spyOn(stream.previewer, 'update').mockImplementation(() => {});
+      stream.setMarkdown('<svg>');
+      expect(update.mock.lastCall?.[0]).toContain('Waiting');
+      stream.setMarkdown('<svg>', { final: true });
+      expect(update.mock.lastCall?.[0]).toContain('&lt;svg&gt;');
+      stream.setMarkdown('<svg>');
+      expect(update.mock.lastCall?.[0]).toContain('Waiting');
+    } finally {
+      stream.destroy();
+    }
+  });
+
+  it('checks the blocklist and source budget before calling a renderer', () => {
+    const selfClosingRender = vi.fn(() => '<span>wait</span>');
+    const blocked = new CherryEngine({
+      engine: { syntax: { svg: { selfClosing: true, selfClosingRender } }, global: { htmlBlackList: 'svg' } },
+    });
+    expect(blocked.makeHtml('<svg>')).toContain('&lt;svg&gt;');
+    const render = preview(true, { selfClosingRender });
+    expect(render(`<svg>${'x'.repeat(262144)}`).querySelector('.cherry-svg-error')).not.toBeNull();
+    expect(selfClosingRender).not.toHaveBeenCalled();
+  });
+
+  it('only decodes repeated graphics on a cache miss', () => {
+    const engine = new CherryEngine({ engine: { syntax: { svg: {} } } });
+    const decode = vi.spyOn(engine, '$decodeReservedKeywords');
+    const svg = '<svg><text>~ $</text></svg>';
+    engine.makeHtml(svg + svg);
+    engine.makeHtml(`${svg}\n\nmore`);
+    expect(decode.mock.calls.filter(([str]) => str === '<svg><text>~T ~D</text></svg>')).toHaveLength(1);
+  });
+
+  it('keeps a thousand sibling elements and valid XML without building a source DOM', () => {
+    const graphic = `<svg viewBox="0 0 1000 10">${'<circle r="3" fill="#aba"/>'.repeat(1000)}</svg>`;
+    const xml = svgRenderer.renderSvgImage(graphic);
+    const el = document.createElement('div');
+    el.innerHTML = xml;
+    const doc = new DOMParser().parseFromString(imageSource(el), 'image/svg+xml');
+    expect(doc.documentElement.getAttribute('viewBox')).toBe('0 0 1000 10');
+    expect(doc.documentElement.children).toHaveLength(1000);
+  });
+
+  it('rebuilds only static elements and escapes entity and CDATA content once', () => {
+    const el = preview()(
+      '<svg xmlns="other"><g id="a&amp;b&quot;c"><text><![CDATA[<tag>&]]></text>' +
+        '<unknown><rect/></unknown><circle fill="url(#local)" stroke="none"/></g></svg>',
+    );
+    const doc = new DOMParser().parseFromString(imageSource(el), 'image/svg+xml');
+    expect(doc.documentElement.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(doc.querySelector('g')?.id).toBe('a&b"c');
+    expect(doc.querySelector('text')?.textContent).toBe('<tag>&');
+    expect(doc.querySelector('rect, unknown, tag')).toBeNull();
+    expect(doc.querySelector('circle')?.getAttribute('fill')).toBe('url(#local)');
   });
 });
