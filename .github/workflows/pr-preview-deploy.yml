@@ -1,7 +1,7 @@
 # =============================================================================
 # PR Preview: Deploy — 部署预览并发布 PR 评论
 #
-# 触发时机: Playground 和工具构建各自完成后独立触发 (workflow_run)
+# 触发时机: Playground、Client 和 VSCode Plugin 构建各自完成后独立触发 (workflow_run)
 # 功能:
 #   1. Playground → 部署到 surge.sh → 独立评论
 #   2. Client → 收集多平台 artifact 链接 → 独立评论
@@ -17,7 +17,8 @@ on:
   workflow_run:
     workflows:
       - 'PR Preview: Build'
-      - 'PR Preview: Client and VSCode'
+      - 'PR Preview: Client'
+      - 'PR Preview: VSCode Plugin'
     types:
       - completed
 
@@ -134,7 +135,7 @@ jobs:
 
   # ── Client: 收集链接 + 评论 ──
   comment-client:
-    if: "github.event.workflow_run.name == 'PR Preview: Client and VSCode'"
+    if: "github.event.workflow_run.name == 'PR Preview: Client'"
     needs: get-pr-id
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -208,7 +209,7 @@ jobs:
 
   # ── VSCode Plugin: 收集链接 + 评论 ──
   comment-vscode:
-    if: "github.event.workflow_run.name == 'PR Preview: Client and VSCode'"
+    if: "github.event.workflow_run.name == 'PR Preview: VSCode Plugin'"
     needs: get-pr-id
     runs-on: ubuntu-latest
     timeout-minutes: 10

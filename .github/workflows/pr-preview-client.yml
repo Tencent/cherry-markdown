@@ -1,0 +1,26 @@
+name: 'PR Preview: Client'
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'packages/cherry-markdown/**'
+      - 'packages/client/**'
+      - '.github/workflows/pr-preview-client.yml'
+      - '.github/workflows/reusable-client-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-id:
+    uses: ./.github/workflows/reusable-preview-pr-id.yml
+
+  client:
+    uses: ./.github/workflows/reusable-client-build.yml
+    with:
+      mode: preview
