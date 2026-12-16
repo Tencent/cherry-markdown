@@ -84,6 +84,7 @@ function setupMathJax(engine, syntax) {
       return;
     }
     // MathJax 在脚本启动时读取配置，首次同步渲染前需要先加载 color 等扩展。
+    /** @type {NonNullable<Window['MathJax']>} */
     const config = {};
     window.MathJax = config;
     configureMathJax(syntax.mathBlock.plugins);
