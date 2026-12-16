@@ -1,7 +1,7 @@
 # =============================================================================
 # Reusable Workflow: Client 全平台构建
 #
-#     pr-preview-build.yml                     release.yml
+#     pr-preview-tools.yml                     release.yml
 #               │                                   │
 #         mode: preview                       mode: release
 #               │                                   │
