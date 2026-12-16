@@ -1,3 +1,4 @@
+import { tokenizeCode } from 'cherry-markdown/prism.js';
 import { expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { undo } from '@milkdown/kit/prose/history';
@@ -40,3 +41,34 @@ it.each(['forward', 'backward'])(
     }
   },
 );
+
+vi.mock('cherry-markdown/prism.js', { spy: true });
+
+it('maps untouched code highlights and refreshes only the changed block', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  const instance = await createTestEditor({
+    el: root,
+    value: 'Intro\n\n```js\nconst a = 1;\n```\n\n```js\nconst b = 2;\n```',
+  });
+  try {
+    instance.editor.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const tokenize = vi.mocked(tokenizeCode);
+      tokenize.mockClear();
+      view.dispatch(view.state.tr.insertText('x', 1));
+      expect(tokenize).not.toHaveBeenCalled();
+      const pos = view.state.doc.firstChild!.nodeSize;
+      view.dispatch(view.state.tr.setNodeAttribute(pos, 'language', 'python'));
+      expect(tokenize).toHaveBeenCalledExactlyOnceWith('const a = 1;', 'python');
+      tokenize.mockClear();
+      view.dispatch(view.state.tr.insertText('x', pos + 1));
+      expect(tokenize).toHaveBeenCalledExactlyOnceWith('xconst a = 1;', 'python');
+      view.dispatch(view.state.tr.setBlockType(pos, pos + 2, view.state.schema.nodes.paragraph!));
+      expect(view.dom.querySelector('p .token')).toBeNull();
+      expect(view.dom.querySelector('.token.keyword')?.textContent).toBe('const');
+    });
+  } finally {
+    await instance.destroy();
+    root.remove();
+  }
+});

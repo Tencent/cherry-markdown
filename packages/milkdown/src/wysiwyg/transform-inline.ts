@@ -11,7 +11,7 @@ interface InlineSourceMatch extends CherryInlineMatch {
 
 const INLINE_MATCHERS = [
   ...cherryInlineMatchers,
-  { type: 'cherry_emoji', pattern: /:[+\w-]+:/, attrs: () => ({}), text: undefined, trailingGroup: undefined },
+  { type: 'cherry_emoji', pattern: /:[+\w-]+:/, attrs: () => ({}), groups: undefined },
 ];
 
 function collectInlineMatches(source: string, original = source, withRanges = false): InlineSourceMatch[] {
@@ -25,8 +25,8 @@ function collectInlineMatches(source: string, original = source, withRanges = fa
       search.lastIndex = cursor;
       const match = search.exec(source);
       if (!match) continue;
-      const leading = descriptor.type === 'cherry_emoji' ? 0 : (match[1]?.length ?? 0);
-      const trailing = descriptor.trailingGroup ? (match[descriptor.trailingGroup]?.length ?? 0) : 0;
+      const leading = descriptor.groups ? (match[descriptor.groups.leading]?.length ?? 0) : 0;
+      const trailing = descriptor.groups?.trailing ? (match[descriptor.groups.trailing]?.length ?? 0) : 0;
       const from = match.index + leading;
       const to = match.index + match[0].length - trailing;
       if (!selected || from < selected.from || (from === selected.from && to > selected.to)) {
@@ -36,7 +36,7 @@ function collectInlineMatches(source: string, original = source, withRanges = fa
     if (!selected) break;
     const { descriptor, match, from, to } = selected;
     const { indices } = match as RegExpExecArray & { indices?: Array<[number, number]> };
-    const payload = 'textGroup' in descriptor ? indices?.[descriptor.textGroup] : undefined;
+    const payload = descriptor.groups ? indices?.[descriptor.groups.text] : undefined;
     const captures =
       original === source
         ? match
@@ -48,7 +48,7 @@ function collectInlineMatches(source: string, original = source, withRanges = fa
       from,
       to,
       type: descriptor.type,
-      text: descriptor.text?.(captures),
+      text: descriptor.groups ? captures[descriptor.groups.text] : undefined,
       attrs: descriptor.attrs?.(captures),
       source: original.slice(from, to),
       textFrom: payload?.[0],
@@ -201,7 +201,7 @@ function joinInlineHtml(children: MarkdownNode[], source: string) {
     if (node.type !== 'html') return;
     const value = String(node.value ?? '').trim();
     const tag = /^<(\/?)([A-Za-z][\w:-]*)(?=[\s/>])/.exec(value);
-    if (!tag || /\/>$/.test(value)) return;
+    if (!tag || value.endsWith('/>')) return;
     const name = tag[2]!.toLowerCase();
     const stack = openings.get(name) ?? [];
     if (tag[1]) {

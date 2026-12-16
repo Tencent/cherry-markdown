@@ -2,7 +2,12 @@ import Prism from 'prismjs';
 Prism.manual = true;
 
 export function resolveCodeLanguage(language) {
-  return language && Prism.languages[language] ? language : 'javascript';
+  return language &&
+    Object.prototype.hasOwnProperty.call(Prism.languages, language) &&
+    typeof Prism.languages[language] === 'object' &&
+    Prism.languages[language] !== null
+    ? language
+    : 'javascript';
 }
 
 export function highlightCode(source, language) {

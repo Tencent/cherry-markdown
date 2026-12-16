@@ -22,6 +22,8 @@ function hasToken(tokens, type) {
 }
 for (const [alias, language] of [
   ['unknown-language', 'javascript'],
+  ['constructor', 'javascript'],
+  ['extend', 'javascript'],
   ['', 'javascript'],
   ['ts', 'typescript'],
   ['py', 'python'],

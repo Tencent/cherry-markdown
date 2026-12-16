@@ -2,11 +2,12 @@ import { copyToClip } from 'cherry-markdown/shared.js';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import { AttrStep } from '@milkdown/kit/prose/transform';
 import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
-import { tokenizeCode } from 'cherry-markdown/prism.js';
+import { tokenizeCode, type CodeToken } from 'cherry-markdown/prism.js';
 import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 const CODE_LANGUAGES = [
@@ -30,15 +31,13 @@ const CODE_LANGUAGES = [
   'yaml',
 ] as const;
 
-type PrismToken = string | { alias?: string | string[]; content: PrismToken | PrismToken[]; type: string };
-
 function languageName(value: unknown) {
   return String(value ?? '')
     .trim()
     .toLowerCase();
 }
 
-function tokenDecorations(token: PrismToken, position: number, decorations: Decoration[]): number {
+function tokenDecorations(token: CodeToken, position: number, decorations: Decoration[]): number {
   if (typeof token === 'string') return position + token.length;
   const from = position;
   const children = Array.isArray(token.content) ? token.content : [token.content];
@@ -52,10 +51,13 @@ function tokenDecorations(token: PrismToken, position: number, decorations: Deco
   return position;
 }
 
-function buildHighlights(doc: ProseNode) {
+function buildHighlights(doc: ProseNode, previous = DecorationSet.empty, from = 0, to = doc.content.size) {
+  const stale: Decoration[] = [];
   const decorations: Decoration[] = [];
-  doc.descendants((node, position) => {
-    if (node.type.name !== 'code_block' || !node.textContent) return;
+  doc.nodesBetween(from, to, (node, position) => {
+    if (!node.isTextblock) return;
+    for (const item of previous.find(position + 1, position + node.nodeSize - 1)) stale.push(item);
+    if (node.type.name !== 'code_block' || !node.textContent) return false;
     let cursor = position + 1;
     try {
       for (const token of tokenizeCode(node.textContent, languageName(node.attrs.language)))
@@ -64,8 +66,9 @@ function buildHighlights(doc: ProseNode) {
       // Highlighting is progressive enhancement; editing and source fidelity
       // must keep working even when a custom Prism grammar fails.
     }
+    return false;
   });
-  return DecorationSet.create(doc, decorations);
+  return previous.remove(stale).add(doc, decorations);
 }
 
 function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => number | undefined): NodeView {
@@ -132,6 +135,7 @@ function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => nu
     pre.className = languageClass;
     contentDOM.className = `cherry-milkdown-code-block__content ${languageClass}`;
     const lines = Math.max(1, currentNode.textContent.split('\n').length);
+    if (gutter.childElementCount === lines) return;
     dom.dataset.lines = String(lines);
     gutter.replaceChildren(
       ...Array.from({ length: lines }, (_, index) =>
@@ -274,8 +278,22 @@ export const cherryCodeBlockHighlightPlugin = $prose(
     new Plugin<DecorationSet>({
       state: {
         init: (_config, state) => buildHighlights(state.doc),
-        apply: (transaction, previous, _oldState, state) =>
-          transaction.docChanged ? buildHighlights(state.doc) : previous,
+        apply(transaction, previous) {
+          if (!transaction.docChanged) return previous;
+          const { doc, mapping } = transaction;
+          const mapped = previous.map(mapping, doc);
+          let range = transaction.changedRange();
+          // Attribute steps change the grammar without moving any document positions.
+          transaction.steps.forEach((step, index) => {
+            if (!(step instanceof AttrStep) || step.attr !== 'language') return;
+            const pos = mapping.slice(index + 1).map(step.pos);
+            if (doc.nodeAt(pos)?.type.name !== 'code_block') return;
+            range = range
+              ? { from: Math.min(range.from, pos), to: Math.max(range.to, pos + 1) }
+              : { from: pos, to: pos + 1 };
+          });
+          return range ? buildHighlights(doc, mapped, range.from, range.to) : mapped;
+        },
       },
       props: {
         handleTextInput(view, from, to, text) {
@@ -309,7 +327,7 @@ export const cherryCodeBlockHighlightPlugin = $prose(
           const offset = selection.$head.parentOffset;
           const lineEnd = text.indexOf('\n', offset);
           let lineOffset = text.length;
-          if (event.key === 'Home') lineOffset = text.lastIndexOf('\n', offset - 1) + 1;
+          if (event.key === 'Home') lineOffset = offset === 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
           else if (lineEnd >= 0) lineOffset = lineEnd;
           const target = selection.$head.start() + lineOffset;
           view.dispatch(

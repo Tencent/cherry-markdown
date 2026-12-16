@@ -152,11 +152,11 @@ export const cherryWysiwygMarkInputRules = definitions.flatMap((definition, inde
             // Capture indices distinguish a payload from an identical attribute
             // (e.g. !!red red!!), without reparsing the shared Cherry grammar.
             const range = (match as RegExpMatchArray & { indices?: Array<[number, number]> }).indices?.[
-              syntax.textGroup
+              syntax.groups.text
             ];
             if (!range || range[1] <= range[0]) return null;
-            const leading = match[1]?.length ?? 0;
-            const trailing = syntax.trailingGroup ? (match[syntax.trailingGroup]?.length ?? 0) : 0;
+            const leading = match[syntax.groups.leading]?.length ?? 0;
+            const trailing = syntax.groups.trailing ? (match[syntax.groups.trailing]?.length ?? 0) : 0;
             const transaction = state.tr;
             transaction.delete(start + range[1], end - trailing);
             transaction.delete(start + leading, start + range[0]);

@@ -47,6 +47,13 @@ describe('core/hooks/Image', () => {
     expect(urlProcessor).toHaveBeenCalledWith('https://example.com/a%20b.png', 'image');
   });
 
+  it('keeps descriptive hashtags separate from layout directives', () => {
+    const { hook } = createImage();
+    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide';
+    expect(imageLayoutState(alt)).toEqual({ alignment: '', border: false, shadow: false, radius: false });
+    expect(render(hook, `![${alt}](image.png)`)).not.toMatch(/cherry-img-(deco|align)|width:100px/);
+  });
+
   it('renders size, decoration, alignment, and explicit attributes', () => {
     const { hook } = createImage();
     const alt = 'preview #300px #200px #border #shadow #radius #center';

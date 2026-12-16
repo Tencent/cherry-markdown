@@ -637,9 +637,10 @@ test('Mermaid renders and source editing stays open without text Bubble', async 
   await node.hover();
   const afterHover = await node.boundingBox();
   expect(afterHover).toEqual(beforeHover);
-  await expect(node.locator('.cherry-embed__controls')).toHaveCSS('position', 'absolute');
-  const controlBox = await node.locator('.cherry-embed__controls').boundingBox();
-  expect(controlBox!.height).toBeLessThanOrEqual(30);
+  const controlBox = (await node.locator('.cherry-embed__controls').boundingBox())!;
+  const graphic = (await node.locator('.cherry-embed__preview svg').boundingBox())!;
+  expect(controlBox.height).toBeLessThanOrEqual(30);
+  expect(controlBox.y + controlBox.height).toBeLessThanOrEqual(graphic.y);
   await node.locator('.cherry-embed__preview svg').click();
   await expect(page.getByRole('toolbar', { name: '图片设置' })).toBeHidden();
   await toggle.click();
@@ -810,8 +811,15 @@ test('image controls update Cherry-compatible layout directives without Cherry U
   await expect(frame).toBeVisible();
 });
 
-test('manual ECharts example renders including its final semicolon', async ({ page }) => {
+test('manual charts render with a trailing semicolon and survive source control styling', async ({ page }) => {
   await page.getByRole('link', { name: 'echarts直接渲染', exact: true }).click();
+  const chart = page.locator('.cherry-table-chart--derived .cherry-echarts-wrapper svg').first();
+  await expect(chart).toBeVisible();
+  const original = await chart.elementHandle();
+  await page.locator('.cherry-source-node, .footnote-ref').evaluateAll((controls) => {
+    for (const control of controls) (control as HTMLElement).style.caretColor = 'transparent';
+  });
+  expect(await original.evaluate((svg) => svg.isConnected)).toBe(true);
   await expect(
     page.locator('.cherry-embed--cherry_diagram:not([data-type="mermaid"])').first().locator('svg'),
   ).toBeVisible();
@@ -1045,7 +1053,7 @@ test('table chart cell undo and external revisions stay deterministic', async ({
   await expect(node.locator('svg')).toContainText('输入中');
 
   await descriptor.press('ControlOrMeta+z');
-  await expect.poll(() => markdown(page)).toContain('Before');
+  await expect.poll(() => markdown(page)).toBe(before);
 
   await setMarkdown(page, external);
   await expect(page.locator('.milkdown-table-block th p').first()).toContainText('External');

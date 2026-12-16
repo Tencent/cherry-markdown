@@ -66,7 +66,7 @@ const SAFE_HTML_CSS =
   /^(?:background(?:-color)?|border(?:-(?:bottom|left|radius|right|top)(?:-color|-style|-width)?)?|color|font(?:-size|-style|-weight)?|margin(?:-(?:bottom|left|right|top))?|padding(?:-(?:bottom|left|right|top))?|text-align|text-decoration|white-space|width|height)$/i;
 
 function unsafeHtmlUrl(value: string) {
-  const normalized = value.replace(/[\u0000-\u0020\u007f-\u009f]/g, '').toLowerCase();
+  const normalized = value.replace(/[\p{Cc} ]/gu, '').toLowerCase();
   return /^(?:javascript|vbscript|data:text\/html)/.test(normalized);
 }
 

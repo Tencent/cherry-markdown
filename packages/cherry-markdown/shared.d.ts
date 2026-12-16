@@ -2,6 +2,8 @@ export interface InlineRule {
   readonly begin: string;
   readonly content: string;
   readonly end: string;
+  readonly nestedContent?: string;
+  readonly groups: Readonly<{ leading: number; text: number; attribute?: number; trailing?: number }>;
 }
 export const inlineRules: Readonly<
   Record<'Color' | 'BackgroundColor' | 'Size' | 'Sub' | 'Sup' | 'Ruby' | 'Underline' | 'HighLight', InlineRule>

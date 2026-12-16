@@ -61,7 +61,7 @@ function createEmbedView(
   previewElement.className = 'cherry-embed__preview';
   const controls = document.createElement(node.isInline ? 'span' : 'figcaption');
   controls.className = 'cherry-embed__controls';
-  controls.hidden = node.type.name === 'cherry_emoji';
+  controls.hidden = config.readonly || node.type.name === 'cherry_emoji';
   const nativeBlock = node.type.name === 'cherry_native_block';
   const edit = createNodeAction(
     nativeBlock ? '编辑区块' : '源码',

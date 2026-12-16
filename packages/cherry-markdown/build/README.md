@@ -7,7 +7,7 @@
 | 模块                   | 使用方                              | Cherry 专属职责                                                                     |
 | ---------------------- | ----------------------------------- | ----------------------------------------------------------------------------------- |
 | `prism-languages.json` | `prism.js`                          | 维护 Cherry 支持的 Prism 语言清单                                                   |
-| `prism.js`             | Cherry Vite 插件、Milkdown 生成脚本 | 按 Cherry 语言清单加载 Babel 依赖与别名，并执行限定于 Prism core 的全局变量兼容转换 |
+| `prism.js`             | Cherry Vite 插件                    | 按 Cherry 语言清单加载 Babel 依赖与别名，并执行限定于 Prism core 的全局变量兼容转换 |
 | `prism.plugin.js`      | Cherry 开发、测试和发布构建、小程序 | 将 Cherry Prism 转换接入 Vite 与依赖预构建流程                                      |
 
-Prism 转换的归属保持在 Cherry 主包，因为语言支持与兼容策略由 Cherry 定义。Milkdown 直接调用转换函数，保留 TypeScript 发布和独立高亮运行时生成流程，不调用 Vite 插件钩子，也不将这些构建脚本带入发布产物。
+Cherry 主包维护 Prism 的语言清单、别名与构建转换。代码块高亮和独立分词入口共用 `src/shared/prism.js`。Milkdown 通过 [共享入口](../SHARED.md) 调用 `tokenizeCode`，无需自行生成 Prism 运行时。

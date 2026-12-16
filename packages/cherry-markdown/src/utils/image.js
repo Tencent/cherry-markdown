@@ -92,7 +92,7 @@ const imgAltHelper = {
    * @returns {string}
    */
   $getAlignment(alt) {
-    const styleRegex = new RegExp(imagePatterns.alignment, 'i');
+    const styleRegex = new RegExp(imagePatterns.alignment);
     const match = alt.match(styleRegex);
     return match ? match[1] : '';
   },

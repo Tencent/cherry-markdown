@@ -872,8 +872,19 @@
   white-space: normal;
 }
 
-/* The native fit-content figure is empty before lazy rendering. Keep its
- * absolutely positioned source control inside the clipped figure. */
+/* Mermaid labels can occupy every corner of the SVG. Reserve the source
+ * action's own row before lazy rendering so hover never covers a label. */
+.cherry-milkdown .cherry-embed[data-type='mermaid'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.cherry-milkdown .cherry-embed[data-type='mermaid'] > .cherry-embed__controls {
+  position: static;
+  order: -1;
+  align-self: flex-end;
+}
+
 .cherry-milkdown .cherry-embed[data-type='mermaid']:has(> .cherry-embed__preview:empty) {
   min-inline-size: 56px;
   min-block-size: 42px;

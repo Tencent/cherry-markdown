@@ -39,6 +39,15 @@ export function createDocumentController(
   let currentMarkdown = options.value ?? OPTION_DEFAULTS.value;
   let serializedBaseline = '';
   const sourceCache = createMarkdownSourceCache();
+  // History restores the model, not authored whitespace (for example table
+  // padding). Keep only the latest imported source, never a second undo stack.
+  let imported: { document: ProseMirrorNode; markdown: string } | undefined;
+  const rememberImport = (document: ProseMirrorNode) => {
+    previousDocument = document;
+    serializedBaseline = editor.action(getMarkdown());
+    imported =
+      sourceIsParsed && currentMarkdown !== serializedBaseline ? { document, markdown: currentMarkdown } : undefined;
+  };
 
   let composition:
     ReturnType<typeof createCompositionGate<{ document: ProseMirrorNode; revision: number }>> | undefined;
@@ -95,6 +104,17 @@ export function createDocumentController(
       const parser = ctx.get(parserCtx);
       const serialize = ctx.get(serializerCtx);
       const document = target ?? ctx.get(editorViewCtx).state.doc;
+      if (
+        !target &&
+        imported &&
+        document.content.size === imported.document.content.size &&
+        document.eq(imported.document)
+      ) {
+        sourceIsParsed = true;
+        sourceEdits.reset();
+        validationScope.reset();
+        return imported.markdown;
+      }
       const scoped =
         !target && sourceIsParsed && previousDocument && raw !== previous
           ? validationScope.prepare(raw, previousDocument, document, () => readMarkdownTree(raw), parser)
@@ -211,11 +231,10 @@ export function createDocumentController(
           );
         }
         currentMarkdown = reconciled;
-        serializedBaseline = editor.action(getMarkdown());
-        previousDocument = view.state.doc;
+        sourceIsParsed = !requested || update.doc.eq(next);
+        rememberImport(view.state.doc);
         sourceEdits.reset();
         validationScope.reset();
-        sourceIsParsed = !requested || update.doc.eq(next);
         // emit:false silences external edits, not a concurrently committed IME edit.
         notify = emit !== false || localChanged || nativeNotificationPending;
       });
@@ -269,8 +288,7 @@ export function createDocumentController(
         const tail = createEditableTail(view.state.doc);
         if (tail) view.dispatch(view.state.tr.insert(view.state.doc.content.size, tail));
       });
-      serializedBaseline = editor.action(getMarkdown());
-      previousDocument = editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
+      rememberImport(editor.action((ctx) => ctx.get(editorViewCtx).state.doc));
       acceptingChanges = true;
     },
     mount() {
@@ -285,6 +303,7 @@ export function createDocumentController(
       if (destroyed) return false;
       destroyed = true;
       previousDocument = undefined;
+      imported = undefined;
       sourceEdits.reset();
       validationScope.reset();
       sourceCache.clear();

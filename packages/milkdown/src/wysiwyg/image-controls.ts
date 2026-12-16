@@ -354,11 +354,13 @@ export const cherryImageControls = $prose((ctx) => {
           return;
         }
         const nextAlt = replaceImageAltText(String(node.attrs.alt ?? ''), alt.value);
+        const src = source.value.trim();
+        if (nextAlt === node.attrs.alt && src === node.attrs.src) return closeSource();
         const transaction = view.state.tr.setNodeMarkup(activePosition, undefined, {
           ...node.attrs,
           alt: nextAlt,
-          src: source.value.trim(),
-          reference: source.value.trim() === node.attrs.src ? node.attrs.reference : '',
+          src,
+          reference: src === node.attrs.src ? node.attrs.reference : '',
         });
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, activePosition)));
         closeSource();

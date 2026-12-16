@@ -56,6 +56,9 @@ function createFootnoteDefinitionView(initialNode: ProseNode, view: EditorView):
       sync();
       return true;
     },
+    ignoreMutation(mutation) {
+      return reference.contains(mutation.target);
+    },
     stopEvent(event) {
       return event.target === reference;
     },

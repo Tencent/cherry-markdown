@@ -183,7 +183,8 @@ describe('standalone contracts', () => {
   );
 
   it('unlinks annotated text and restores both the link and its target in one undo', async () => {
-    const instance = await create('Before [**Link**](https://example.com){target=_blank} after.');
+    const original = 'Before [**Link**](https://example.com){target=_blank} after.';
+    const instance = await create(original);
     const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 9)));
     view.focus();
@@ -191,8 +192,7 @@ describe('standalone contracts', () => {
     expect(instance.getMarkdown().trimEnd()).toBe('Before **Link** after.');
     expect(editorShadow().querySelector('.cherry-link-target')).toBeNull();
     expect(undo(view.state, view.dispatch)).toBe(true);
-    expect(instance.getMarkdown()).toContain('[Link](https://example.com)');
-    expect(instance.getMarkdown()).toContain('{target=_blank}');
+    expect(instance.getMarkdown()).toBe(original);
     expect(editorShadow().querySelector('.ProseMirror strong')?.textContent).toBe('Link');
     expect(redo(view.state, view.dispatch)).toBe(true);
     expect(instance.getMarkdown().trimEnd()).toBe('Before **Link** after.');

@@ -2,7 +2,7 @@ import { activeElementFor, editableSurfaceOwnsNode } from '../editor-dom.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
-import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
+import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import { $prose, $view } from '@milkdown/kit/utils';
 import { cherryWysiwygConfigCtx } from '../config.js';
 import {
@@ -261,9 +261,9 @@ function createSourceLeafView(
       }
       return Boolean(sourceElement?.contains(event.target as Node) || sourceToggle?.contains(event.target as Node));
     },
-    ignoreMutation(mutation: ViewMutationRecord) {
-      if (currentNode.type.name === 'cherry_toc') return true;
-      return Boolean(sourceElement?.contains(mutation.target));
+    // This leaf owns its DOM. Only commitSource writes edits to the document.
+    ignoreMutation() {
+      return true;
     },
     destroy() {
       lifetime.abort();

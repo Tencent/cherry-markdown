@@ -117,6 +117,19 @@ test(
   },
 );
 
+test('saving an image preserves literal hashtags and untouched layout syntax', async ({ page }) => {
+  const value = '![dog#Blue#RIGHT #100px #B #right](assets/images/demo-dog.png)';
+  await openEditor(page, value);
+  const image = page.locator('.ProseMirror img[src]');
+  await image.click();
+  await page.getByRole('button', { name: '编辑图片', exact: true }).click();
+  const form = page.getByRole('dialog', { name: '编辑图片' });
+  await expect(form.getByLabel('图片替代文本')).toHaveValue('dog#Blue#RIGHT');
+  await form.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(form).toBeHidden();
+  expect(await markdown(page)).toBe(value);
+});
+
 test('typing an image creates an undoable node without consuming surrounding text', async ({ page }) => {
   await openEditor(page, 'Before **image**\n\nInsert image\n\nAfter **image**');
   const paragraph = page.locator('.ProseMirror > p').nth(1);

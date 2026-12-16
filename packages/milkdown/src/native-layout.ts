@@ -25,7 +25,7 @@ export function readMermaidLayout(source: string) {
 
 function sizeToken(value: unknown) {
   const raw = String(value).trim();
-  if (new RegExp(`^(?:${SIZE.slice(1)})$`, 'i').test(raw)) return `#${raw}`;
+  if (new RegExp(`^${SIZE}$`, 'i').test(`#${raw}`)) return `#${raw}`;
   const number = Math.round(Number.parseFloat(raw));
   return Number.isFinite(number) ? `#${number}px` : '';
 }
@@ -59,6 +59,7 @@ export function imageAltText(source: string) {
 }
 
 export function replaceImageAltText(source: string, text: string) {
+  if (text === imageAltText(source)) return source;
   const extensions = source.match(new RegExp(IMAGE_EXTENSION, 'g')) ?? [];
   return `${text.trimEnd()}${extensions.join('')}`;
 }

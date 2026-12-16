@@ -222,7 +222,7 @@ function parseDetail(source: string, parse: ParseMarkdown): MarkdownNode {
   const lines = source.split(/\r?\n/);
   const header = (lines.shift() ?? '+++ Detail').trim();
   lines.pop();
-  const firstOpen = /^\+\+\+-/.test(header);
+  const firstOpen = header.startsWith('+++-');
   const firstTitle = header.replace(/^\+\+\+-?\s*/, '');
   const body = lines.join('\n');
   const segments = body.split(/^\s*(\+\+-?\s+[^\n]+)\s*$/gm);
@@ -241,7 +241,7 @@ function parseDetail(source: string, parse: ParseMarkdown): MarkdownNode {
       type: 'cherryCompoundItem',
       role: 'detail-item',
       label: itemHeader.replace(/^\+\+-?\s*/, ''),
-      open: /^\+\+-/.test(itemHeader),
+      open: itemHeader.startsWith('++-'),
       children: parseChildren((segments[index + 1] ?? '').trim(), parse),
     });
   }
