@@ -373,6 +373,28 @@ export default class Engine {
   }
 
   /**
+   * 是否正在流式输入 <svg> 标签的内容（存在尚未闭合的 <svg 起始标签）
+   * @param {string} md 内容
+   * @returns {boolean}
+   */
+  $isUnclosedSvgTag(md) {
+    // 起始标签名后面必须是空白、/、> 或已经到结尾（流式输入时可能只输到 <svg）
+    const svgBeginReg = /<svg(?=[\s/>]|$)/gi;
+    // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
+    const svgEndReg = /<\/svg\s*>/gi;
+    let beginIndex = -1;
+    let endIndex = -1;
+    let match;
+    while ((match = svgBeginReg.exec(md)) !== null) {
+      beginIndex = match.index;
+    }
+    while ((match = svgEndReg.exec(md)) !== null) {
+      endIndex = match.index;
+    }
+    return beginIndex > endIndex;
+  }
+
+  /**
    * 流式输出场景时，在最后增加一个光标占位
    * @param {string} md 内容
    * @returns {string}
@@ -382,6 +404,10 @@ export default class Engine {
       return md;
     }
     if (this.$cherry.options.engine.global.flowSessionContext && this.$cherry.options.engine.global.flowSessionCursor) {
+      // 流式输入 <svg> 标签时，不追加光标占位
+      if (this.$isUnclosedSvgTag(md)) {
+        return md;
+      }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面
       if (/[*_~^]+\n*$/.test(md)) {
         return md.replace(/([*_~^]+\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');

@@ -354,6 +354,12 @@ export interface CherryEngineOptions {
           selfClosing?: boolean; // 自动闭合
           selfClosingRender?: (type: string, name: string, url: string) => string; // 触发自动闭合时调用的渲染器，为空则使用默认渲染器
         };
+    svg?:
+      | false
+      | {
+          selfClosing?: boolean; // 自动闭合
+          selfClosingRender?: (html: string) => string; // 触发自动闭合时调用的渲染器，为空则使用默认渲染器
+        };
     list?:
       | false
       | {

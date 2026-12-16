@@ -64,10 +64,52 @@ function findUnclosedLink(str, media = false) {
 }
 
 /**
+ * 外层 HtmlBlock 会把没输完的标签转义成 &#60;xxx，识别时需要同时兼容原始与转义两种形式。
+ * 注意：只兼容 &#60;，用户主动转义的 \<svg 会被转成 &lt;svg，不参与识别。
+ */
+const OPEN_BRACKET = '(?:<|&#0*60;)';
+const CLOSE_BRACKET = '(?:>|&#0*62;)';
+
+/**
+ * 找到最后一个未闭合的 <svg 起始标签
+ * @param {string} str markdown 内容
+ * @returns {{ index: number, content: string } | null} index：起始标签的位置；content：起始标签之后的内容
+ */
+function findUnclosedSvg(str) {
+  // 起始标签名后面必须是空白、/、> 或已经到结尾（流式输入时可能只输到 <svg）
+  const svgBeginReg = new RegExp(`${OPEN_BRACKET}svg(?=[\\s/>]|$)`, 'gi');
+  // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
+  const svgEndReg = new RegExp(`${OPEN_BRACKET}\\/svg\\s*${CLOSE_BRACKET}`, 'gi');
+  let beginIndex = -1;
+  let endIndex = -1;
+  let match;
+  while ((match = svgBeginReg.exec(str)) !== null) {
+    beginIndex = match.index;
+  }
+  while ((match = svgEndReg.exec(str)) !== null) {
+    endIndex = match.index;
+  }
+  if (beginIndex === -1 || beginIndex < endIndex) {
+    return null;
+  }
+  const tail = str.slice(beginIndex);
+  // 起始标签自身还没输入完时，svg 内还没有任何元素
+  const startTag = tail.match(new RegExp(`^${OPEN_BRACKET}svg(?=[\\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>`, 'i'));
+  return {
+    index: beginIndex,
+    content: startTag ? tail.slice(startTag[0].length) : '',
+  };
+}
+
+// 流式输入到 </svg 时，结尾残留的不完整结束标签，兜底补全前需要先去掉
+const PARTIAL_SVG_END_TAG_REG = new RegExp(`${OPEN_BRACKET}\\/s(?:v(?:g\\s*)?)?$`, 'i');
+
+/**
  * AI 流式输出场景，自动闭合语法，避免语法被截断，涉及语法：
  * - 加粗、斜体
  * - 图片、音频、视频
  * - 超链接
+ * - html 块（目前只支持 svg 标签）
  */
 export default class AiFlowAutoClose extends ParagraphBase {
   static HOOK_NAME = 'aiFlowAutoClose';
@@ -163,6 +205,33 @@ export default class AiFlowAutoClose extends ParagraphBase {
     return `${str.slice(0, index)}<${targetType} src></${targetType}>`;
   }
 
+  // 自动补全未闭合的 html 块，目前只支持 svg 标签
+  dealHtmlBlock(str) {
+    const svgSyntax = this.$cherry.options.engine.syntax.svg;
+    if ((!!svgSyntax && svgSyntax.selfClosing) || this.$cherry.options.engine.global.flowSessionContext) {
+    } else {
+      return str;
+    }
+    const match = findUnclosedSvg(str);
+    console.log(match);
+    if (!match) {
+      return str;
+    }
+    const { index, content } = match;
+    // svg 还不完整时统一展示 loading 图，避免渲染出残缺的图形
+    const selfClosingRender = !!svgSyntax && svgSyntax.selfClosingRender ? svgSyntax.selfClosingRender : false;
+    let ret = '';
+    if (typeof selfClosingRender === 'function') {
+      // 渲染器拿到的是 svg 内部已输入的内容，去掉结尾残留的不完整结束标签
+      ret = selfClosingRender(content.replace(PARTIAL_SVG_END_TAG_REG, ''));
+    }
+    if (ret) {
+      return `${str.slice(0, index)}${ret}`;
+    }
+    // 未配置 loading 渲染器时兜底补全结束标签，保证结构合法
+    return `${str.replace(PARTIAL_SVG_END_TAG_REG, '')}</svg>`;
+  }
+
   // 自动补全最后一行的链接语法
   dealLink(str) {
     if (
@@ -195,6 +264,8 @@ export default class AiFlowAutoClose extends ParagraphBase {
     $str = this.$dealEmphasis($str);
     // 自动补全最后一行的图片、音频、视频语法
     $str = this.dealMedia($str);
+    // 自动补全未闭合的 html 块（目前只支持 svg 标签）
+    $str = this.dealHtmlBlock($str);
     // 自动补全最后一行的链接语法
     $str = this.dealLink($str);
     $str = $str + flowCursor + lastN;
