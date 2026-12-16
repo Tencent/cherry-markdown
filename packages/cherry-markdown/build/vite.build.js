@@ -25,13 +25,6 @@ const builds = [
     external: [],
   },
   {
-    id: 'prism-esm',
-    entry: resolve(src, 'shared/tokenize.js'),
-    file: 'cherry-markdown.prism.esm.js',
-    format: 'es',
-    external: [],
-  },
-  {
     id: 'full-esm',
     entry: resolve(src, 'index.js'),
     file: 'cherry-markdown.esm.js',
@@ -79,7 +72,7 @@ const builds = [
   },
   {
     id: 'engine-core-esm',
-    entry: resolve(src, 'index.engine.core.js'),
+    entry: resolve(src, 'index.engine.core.browser.js'),
     file: 'cherry-markdown.engine.core.esm.js',
     format: 'es',
     external: engineExternal,

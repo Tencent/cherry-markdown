@@ -1,3 +1,4 @@
+import { sourceMarker } from '../source-marker.js';
 import CherryEngine from '../cherry/engine.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import {
@@ -35,7 +36,7 @@ export function createTableChartParser() {
     } else {
       // A short-lived engine bounds Cherry's own rendering caches as well as
       // this adapter's cache. No editor, Previewer or chart library is created.
-      const transport = crypto.randomUUID();
+      const transport = sourceMarker();
       class CaptureTableChart extends TableChartDescriptorEngine {
         override render(type: string, options: Record<string, unknown>, table: CherryTableChartDescriptor['table']) {
           return super

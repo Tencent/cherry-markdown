@@ -4,6 +4,8 @@ declare module 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js' {
     makeHtml(markdown: string): string;
   };
 
+  export type CodeToken = import('cherry-markdown/types/code-token.js').CodeToken;
+  export function tokenizeCode(source: string, language?: string): CodeToken[];
   export default CherryEngine;
 }
 

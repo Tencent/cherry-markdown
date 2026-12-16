@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CodeBlock from '../../../src/core/hooks/CodeBlock';
-import { tokenizeCode } from '../../../src/shared/tokenize';
+import { tokenizeCode } from '../../../src/shared/prism';
 import { hashHex } from '../../../src/utils/hash';
 
 interface CustomRenderOptions {

@@ -10,4 +10,4 @@
 | `prism.js`             | Cherry Vite 插件                    | 按 Cherry 语言清单加载 Babel 依赖与别名，并执行限定于 Prism core 的全局变量兼容转换 |
 | `prism.plugin.js`      | Cherry 开发、测试和发布构建、小程序 | 将 Cherry Prism 转换接入 Vite 与依赖预构建流程                                      |
 
-Cherry 主包维护 Prism 的语言清单、别名与构建转换。代码块高亮和独立分词入口共用 `src/shared/prism.js`。Milkdown 通过 [共享入口](../SHARED.md) 调用 `tokenizeCode`，无需自行生成 Prism 运行时。
+Cherry 主包维护 Prism 的语言清单、别名与构建转换。代码块高亮和浏览器 Engine Core ESM 分词接口共用 `src/shared/prism.js`。Milkdown 通过 [共享入口](../SHARED.md) 调用 `tokenizeCode`，无需自行生成 Prism 运行时。

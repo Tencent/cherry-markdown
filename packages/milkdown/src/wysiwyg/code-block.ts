@@ -7,7 +7,7 @@ import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
-import { tokenizeCode, type CodeToken } from 'cherry-markdown/prism.js';
+import { tokenizeCode, type CodeToken } from '../cherry/engine.js';
 import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 const CODE_LANGUAGES = [

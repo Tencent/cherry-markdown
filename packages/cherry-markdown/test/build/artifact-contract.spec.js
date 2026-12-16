@@ -43,14 +43,13 @@ beforeAll(async () => {
 
 const bundleMatrix = [
   ['shared/index.js', 'cherry-markdown.shared.esm.js', 'es'],
-  ['shared/tokenize.js', 'cherry-markdown.prism.esm.js', 'es'],
   ['index.js', 'cherry-markdown.esm.js', 'es'],
   ['index.umd.js', 'cherry-markdown.js', 'umd', 'Cherry'],
   ['index.core.umd.js', 'cherry-markdown.core.js', 'umd', 'Cherry'],
   ['index.core.js', 'cherry-markdown.core.esm.js', 'es'],
   ['index.engine.js', 'cherry-markdown.engine.esm.js', 'es'],
   ['index.engine.js', 'cherry-markdown.engine.js', 'umd', 'CherryEngine'],
-  ['index.engine.core.js', 'cherry-markdown.engine.core.esm.js', 'es'],
+  ['index.engine.core.browser.js', 'cherry-markdown.engine.core.esm.js', 'es'],
   ['index.engine.core.js', 'cherry-markdown.engine.core.node.js', 'es'],
   ['index.engine.core.js', 'cherry-markdown.engine.core.js', 'umd', 'CherryEngine'],
   ['index.stream.js', 'cherry-markdown.stream.esm.js', 'es'],
@@ -114,7 +113,6 @@ describe('Cherry Markdown published artifact configuration', () => {
   it('keeps each bundle external dependency boundary and UMD globals', () => {
     const externalMatrix = {
       'cherry-markdown.shared.esm.js': [],
-      'cherry-markdown.prism.esm.js': [],
       'cherry-markdown.esm.js': ['jsdom'],
       'cherry-markdown.js': ['jsdom'],
       'cherry-markdown.core.js': ['jsdom', 'mermaid', '@replit/codemirror-vim', 'codemirror', /^codemirror\//],
@@ -219,8 +217,6 @@ describe('Cherry Markdown published artifact configuration', () => {
       '!types/source',
       'shared.js',
       'shared.d.ts',
-      'prism.js',
-      'prism.d.ts',
       'PRISM-LICENSE',
       'SHARED.md',
     ]);

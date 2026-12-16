@@ -5,4 +5,4 @@
  * than a documented package subpath. Keep the import here so a packaging
  * change has one Milkdown runtime integration point.
  */
-export { default } from 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js';
+export { default, tokenizeCode, type CodeToken } from 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js';

@@ -51,7 +51,7 @@
     "build": "node ./scripts/sync-configuration.mjs --check && rimraf ./dist && tsc --project tsconfig.build.json && node ./scripts/build-shadow-style.mjs",
     "build:demo": "vp run build:cherry-runtime && vp run build:demo:prepared",
     "build:demo:prepared": "vp run build && vp build --config vite.demo.config.mjs",
-    "build:cherry-runtime": "node ../cherry-markdown/build/run-iconfont.js && NODE_ENV=production node ../cherry-markdown/build/styles.build.js && NODE_ENV=production node ../cherry-markdown/build/vite.build.js --targets=engine-core-esm,shared-esm,prism-esm && node ../cherry-markdown/build/addons.build.js --targets=advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
+    "build:cherry-runtime": "node ../cherry-markdown/build/run-iconfont.js && NODE_ENV=production node ../cherry-markdown/build/styles.build.js && NODE_ENV=production node ../cherry-markdown/build/vite.build.js --targets=engine-core-esm,shared-esm && node ../cherry-markdown/build/addons.build.js --targets=advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
     "dev:demo": "vp run build:cherry-runtime && vp run build && vp dev --config vite.demo.config.mjs",
     "test": "vp run build:cherry-runtime && vp run build && vp run test:prepared",
     "test:e2e": "playwright test --config playwright.config.ts",

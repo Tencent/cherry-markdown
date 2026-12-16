@@ -22,7 +22,7 @@
     "src/index.engine.js",
     "src/index.stream.js",
     "src/shared/index.js",
-    "src/shared/tokenize.js"
+    "src/index.engine.core.browser.js"
   ],
   "exclude": ["**/node_modules/**", "src/libs/**/*", "dist"],
   "files": ["types/codemirror.d.ts", "types/env.d.ts"]

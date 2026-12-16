@@ -1,3 +1,4 @@
+import { sourceMarker } from './source-marker.js';
 import type { MarkdownNode } from './wysiwyg/transform.js';
 
 function blockRanges(tree: MarkdownNode) {
@@ -35,7 +36,7 @@ function reconcileFootnoteDefinitions(
   if (new Set(original.map(label)).size !== original.length) return;
   const old = new Map(oldDefinitions);
   const updated = new Map(newDefinitions);
-  const namespace = `<!--milkdown-footnote-${crypto.randomUUID()}:`;
+  const namespace = `<!--milkdown-footnote-${sourceMarker()}:`;
   const owners = original.map((block, index) => ({
     ...block,
     label: label(block),

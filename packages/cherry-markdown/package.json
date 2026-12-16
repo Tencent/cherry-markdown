@@ -23,8 +23,6 @@
     "!types/source",
     "shared.js",
     "shared.d.ts",
-    "prism.js",
-    "prism.d.ts",
     "PRISM-LICENSE",
     "SHARED.md"
   ],

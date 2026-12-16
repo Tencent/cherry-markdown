@@ -15,7 +15,12 @@ export function highlightCode(source, language) {
   return Prism.highlight(source, Prism.languages[name], name);
 }
 
-/** Run the same public token hooks used by Prism.highlight, without owning DOM. */
+/**
+ * Run the same token hooks used by Prism.highlight.
+ * @param {string} source
+ * @param {string} [language]
+ * @returns {import('../../types/code-token.js').CodeToken[]}
+ */
 export function tokenizeCode(source, language) {
   const name = resolveCodeLanguage(language);
   const environment = { code: source, grammar: Prism.languages[name], language: name, tokens: [] };

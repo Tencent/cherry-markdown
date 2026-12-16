@@ -1,4 +1,4 @@
-import { tokenizeCode } from 'cherry-markdown/prism.js';
+import { tokenizeCode } from '../src/cherry/engine';
 import { expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { undo } from '@milkdown/kit/prose/history';
@@ -42,7 +42,10 @@ it.each(['forward', 'backward'])(
   },
 );
 
-vi.mock('cherry-markdown/prism.js', { spy: true });
+vi.mock(import('../src/cherry/engine'), async (load) => {
+  const engine = await load();
+  return { ...engine, tokenizeCode: vi.fn(engine.tokenizeCode) };
+});
 
 it('maps untouched code highlights and refreshes only the changed block', async () => {
   const root = document.body.appendChild(document.createElement('div'));

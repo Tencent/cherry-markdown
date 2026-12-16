@@ -34,7 +34,9 @@ test(
   },
 );
 
-test('typing after the full manual preserves the source before the final paragraph', async ({ page }) => {
+test('the full manual loads and preserves edits and undo without randomUUID', async ({ page }) => {
+  // Chrome omits randomUUID on non-local HTTP origins. The manual exercises charts and footnotes.
+  await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }));
   await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   const tail = 'Last paragraph after the manual';

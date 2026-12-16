@@ -81,7 +81,7 @@ jobs:
               - 'packages/milkdown/*.{json,ts,mjs,css}'
               # Shared Engine, styles, addons and package entry points. MenuBase is exported by Engine.
               - &cherrySource 'packages/cherry-markdown/src/{*.js,toolbars/MenuBase.js,core/**,shared/**,addons/**,sass/**,libs/**,locales/**,utils/**}'
-              - &cherryBuild 'packages/cherry-markdown/{build/**,package.json,tsconfig*.json,shared.js,shared.d.ts,prism.js,prism.d.ts}'
+              - &cherryBuild 'packages/cherry-markdown/{build/**,package.json,tsconfig*.json,shared.js,shared.d.ts,types/code-token.d.ts}'
               - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
               - 'build/**'
               - 'examples/**'
