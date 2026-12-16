@@ -115,6 +115,9 @@ describe('core/hooks/CodeBlock', () => {
 
   it('falls back to JavaScript highlighting while preserving the requested language', () => {
     const { hook } = createCodeBlock({ lineNumber: false });
+    for (const name of ['constructor', '__proto__', 'extend', 'insertBefore']) {
+      expect(hook.renderCodeBlock('const n = 1;', name, 'sign', 2)).toContain('<pre class="language-javascript">');
+    }
     const html = hook.renderCodeBlock('plain text', 'UnknownLang', 'sign', 2);
 
     expect(html).toContain('data-lang="unknownlang"');

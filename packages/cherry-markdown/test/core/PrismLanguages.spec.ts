@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
 // Inspect the core after the real Engine/CodeBlock import registers languages.
 import Prism from 'prismjs/components/prism-core.js';
+import { highlightCode } from '../../src/utils/prism';
+import { codePreviewLangSelectList } from '../../src/utils/code-preview-language-setting';
 import languages from '../../build/prism-languages.json';
 
 // These components extend another grammar rather than register a language.
@@ -17,6 +19,29 @@ describe('Prism language registration', () => {
     },
   );
 
+  it('offers only registered grammars and keeps the original fence label for aliases', () => {
+    const engine = new CherryEngine();
+    const aliases = new Map([
+      ['golang', 'go'],
+      ['c++', 'cpp'],
+      ['c#', 'csharp'],
+    ]);
+    expect(codePreviewLangSelectList).toEqual(
+      expect.arrayContaining([...aliases.keys(), 'kotlin', 'elixir', 'haskell', 'ts', 'py', 'yml']),
+    );
+    expect(codePreviewLangSelectList).not.toContain('extend');
+    expect(codePreviewLangSelectList).not.toContain('insertBefore');
+    for (const language of codePreviewLangSelectList) {
+      const grammar = aliases.get(language) ?? language;
+      expect(typeof Prism.languages[grammar], language).toBe('object');
+    }
+    for (const [label, grammar] of aliases) {
+      const html = engine.makeHtml(['```' + label, 'int x = 1;', '```'].join('\n'));
+      expect(html).toContain(`data-lang="${label}"`);
+      expect(html).toContain(`class="language-${grammar}"`);
+    }
+  });
+
   it('preserves grammar extensions as well as standalone languages', () => {
     expect(Prism.languages.css.selector.inside['pseudo-class']).toBeDefined();
     expect(Prism.languages.javascript.console).toBeDefined();
@@ -30,9 +55,14 @@ describe('Prism language registration', () => {
     ['shell', 'tar -czvf filename.tar.gz directory_name', 'function', 'tar'],
     ['python', 'def example():\n    return True', 'keyword', 'def'],
     ['tsx', 'const el = <div>Hello</div>;', 'tag', 'div'],
+    ['kotlin', 'fun main() {}', 'keyword', 'fun'],
+    ['elixir', 'defmodule Foo do', 'keyword', 'defmodule'],
+    ['haskell', 'module Foo where', 'keyword', 'module'],
     ['php', '<?php echo "hello";', 'keyword', 'echo'],
   ])('highlights %s using its grammar and dependencies', (language, code, token, value) => {
-    const html = Prism.highlight(code, Prism.languages[language], language);
+    const { html, language: resolved } = highlightCode(code, language);
+    expect(resolved).toBe(language);
+    expect(html).not.toMatch(/<(?:pre|code)\b/);
     expect(html).toContain(`token ${token}`);
     expect(html).toContain(value);
   });

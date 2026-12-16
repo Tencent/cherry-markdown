@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 import ParagraphBase from '@/core/ParagraphBase';
-import Prism from 'prismjs';
+import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
 import { getTableRule, getCodeBlockRule } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
-
-Prism.manual = true;
 
 const CUSTOM_WRAPPER = {
   figure: 'figure',
@@ -290,22 +288,15 @@ export default class CodeBlock extends ParagraphBase {
    * @param {number} lines
    */
   renderCodeBlock($code, $lang, sign, lines) {
-    let cacheCode = $code;
-    let lang = $lang;
-    // 兼容流式输出时占位光标影响代码块语言识别的场景
-    if (/\s*CHERRY_FLOW_SESSION_CURSOR/.test(lang)) {
-      lang = lang.replace(/\s*CHERRY_FLOW_SESSION_CURSOR/, '');
-    }
-    lang = lang.toLowerCase();
-    const oldLang = lang;
+    const oldLang = $lang.replace(/\s*CHERRY_FLOW_SESSION_CURSOR/, '').toLowerCase();
+    let lang = oldLang;
+    let cacheCode;
     if (this.customHighlighter) {
-      // 平台自定义代码块样式
-      cacheCode = this.customHighlighter(cacheCode, lang);
+      cacheCode = this.customHighlighter($code, oldLang);
     } else {
-      // 默认使用prism渲染代码块
-      if (!lang || !Prism.languages[lang]) lang = 'javascript'; // 如果没有写语言，默认用js样式渲染
-      cacheCode = Prism.highlight(cacheCode, Prism.languages[lang], lang);
-      cacheCode = this.renderLineNumber(cacheCode);
+      const highlighted = highlightCode($code, oldLang);
+      lang = highlighted.language;
+      cacheCode = this.renderLineNumber(highlighted.html);
     }
     const needUnExpand = this.expandCode && $code.match(/\n/g)?.length > 10; // 是否需要收起代码块
     const safeLang = escapeHTMLAttribute(lang);
@@ -337,7 +328,7 @@ export default class CodeBlock extends ParagraphBase {
   }
 
   customWrapperRender(lang, code, html) {
-    const customWrapperRender = this.$cherry.options.engine.syntax.codeBlock.wrapperRender ?? false;
+    const customWrapperRender = this.$cherry.options.engine.syntax.codeBlock.wrapperRender;
     if (typeof customWrapperRender === 'function') {
       return customWrapperRender(lang, code, html);
     }

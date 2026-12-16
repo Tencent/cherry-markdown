@@ -87,17 +87,22 @@ export default class CodeBlockHandler {
   $findCodeInEditor(selectLang = false) {
     this.$collectCodeBlockDom();
     this.$collectCodeBlockCode();
+    const { codeBlockIndex } = this.codeBlockEditor.info;
+    if (!this.codeBlockEditor.codeBlockCodes[codeBlockIndex]) return false;
     if (selectLang) {
-      this.$setLangSelection(this.codeBlockEditor.info.codeBlockIndex);
+      this.$setLangSelection(codeBlockIndex);
     } else {
-      this.$setBlockSelection(this.codeBlockEditor.info.codeBlockIndex);
+      this.$setBlockSelection(codeBlockIndex);
     }
+    return true;
   }
   /**
-   * 找到预览区被点击编辑按钮的代码块，并记录这个代码块在预览区域所有代码块中的顺位
+   * 找到预览区被点击编辑按钮的代码块，并记录这个代码块在同语言代码块中的顺位，避免公式、图表或回退为代码的 Mermaid 导致错位
    */
   $collectCodeBlockDom() {
-    const list = Array.from(this.previewerDom.querySelectorAll('[data-type="codeBlock"]'));
+    const list = Array.from(this.previewerDom.querySelectorAll('[data-type="codeBlock"]')).filter(
+      (block) => block.dataset.lang === this.target.dataset.lang,
+    );
     this.codeBlockEditor.info = {
       codeBlockNode: this.target,
       codeBlockIndex: list.indexOf(this.target),
@@ -105,16 +110,12 @@ export default class CodeBlockHandler {
   }
   $collectCodeBlockCode() {
     const codeBlockCodes = [];
-    this.codeMirror.view.state.doc.toString().replace(this.codeBlockReg, function (whole, ...args) {
-      const match = whole.replace(/^\n*/, '');
-      const offsetBegin = args[args.length - 2] + whole.match(/^\n*/)[0].length;
-      if (!match.startsWith('```mermaid')) {
-        codeBlockCodes.push({
-          code: match,
-          offset: offsetBegin,
-        });
-      }
-    });
+    const source = this.codeMirror.view.state.doc.toString();
+    for (const match of source.matchAll(this.codeBlockReg)) {
+      if (match[4].trim().toLowerCase() !== this.target.dataset.lang) continue;
+      const code = match[0].replace(/^\n*/, '');
+      codeBlockCodes.push({ code, offset: match.index + match[0].length - code.length });
+    }
     this.codeBlockEditor.codeBlockCodes = codeBlockCodes;
   }
   $setBlockSelection(index) {
@@ -139,8 +140,8 @@ export default class CodeBlockHandler {
     const codeBlockCode = this.codeBlockEditor.codeBlockCodes[index];
     const whole = this.codeMirror.view.state.doc.toString();
     const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
-    const firstLine = codeBlockCode.code.match(/```\s*[^\n]+/)[0] ?? '```';
-    const beginCh = 3;
+    const firstLine = codeBlockCode.code.split('\n', 1)[0];
+    const beginCh = firstLine.lastIndexOf('`') + 1;
     const endLine = firstLine.length;
     this.codeBlockEditor.info.selection = [
       { line: beginLine, ch: beginCh },
@@ -174,8 +175,8 @@ export default class CodeBlockHandler {
    * 展示代码块编辑区的编辑器
    */
   $showContentEditor() {
+    if (!this.$findCodeInEditor()) return;
     this.editing = true;
-    this.$findCodeInEditor();
     this.$drawEditor();
   }
   /**
@@ -300,7 +301,7 @@ export default class CodeBlockHandler {
    * 切换代码块的语言
    */
   $changeLang(lang) {
-    this.$findCodeInEditor(true);
+    if (!this.$findCodeInEditor(true)) return;
     this.codeMirror.replaceSelection(lang, 'around');
   }
   $drawEditor() {

@@ -48,6 +48,9 @@ describe('utils/code-preview-language-setting', () => {
 
     expect(select?.className).toBe(CODE_PREVIEWER_LANG_SELECT_CLASS_NAME);
     expect(select?.value).toBe('typescript');
+    const values = Array.from(container.querySelectorAll('option'), (option) => option.value);
+    expect(values).toEqual(expect.arrayContaining(['tex', 'plant-uml', 'plaintext']));
+    for (const name of ['latex', 'plantuml', 'markup-templating']) expect(values).not.toContain(name);
     expect(container.querySelector('option[value="typescript"]')?.getAttribute('selected')).toBe('selected');
     expect(container.querySelector('option[value="javascript"]')?.hasAttribute('selected')).toBe(false);
   });

@@ -244,7 +244,7 @@ describe('utils/codeBlockContentHandler', () => {
   });
 
   describe('$collectCodeBlockCode', () => {
-    it('collects fenced code blocks and skips mermaid source blocks', () => {
+    it('matches the original language even when Mermaid falls back to a code block', () => {
       const content = [
         'before',
         '```js',
@@ -261,14 +261,19 @@ describe('utils/codeBlockContentHandler', () => {
       ].join('\n');
       const handler = createHandler(content);
 
+      handler.target.dataset.lang = 'js';
       handler.$collectCodeBlockCode();
-
-      expect(handler.codeBlockEditor.codeBlockCodes).toHaveLength(2);
+      expect(handler.codeBlockEditor.codeBlockCodes).toHaveLength(1);
       expect(handler.codeBlockEditor.codeBlockCodes?.[0]).toMatchObject({
         code: '```js\nconsole.log(1)\n```',
         offset: content.indexOf('```js'),
       });
-      expect(handler.codeBlockEditor.codeBlockCodes?.[1].code).toBe('```\nplain\n```');
+      handler.target.dataset.lang = 'mermaid';
+      handler.$collectCodeBlockCode();
+      expect(handler.codeBlockEditor.codeBlockCodes?.[0].offset).toBe(content.indexOf('```mermaid'));
+      handler.target.dataset.lang = '';
+      handler.$collectCodeBlockCode();
+      expect(handler.codeBlockEditor.codeBlockCodes?.[0].code).toBe('```\nplain\n```');
     });
   });
 
@@ -311,6 +316,24 @@ describe('utils/codeBlockContentHandler', () => {
       expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(9, 11);
     });
 
+    it('selects only the opening fence label when renderers and repeated languages are mixed', () => {
+      const before = ['```js', 'first', '```', '```latex', 'x', '```', '```mermaid', 'graph', '```', ''].join('\n');
+      const handler = createHandler(before + '````JS\nsecond\n````');
+      for (const lang of ['js', 'mermaid', 'js']) {
+        const block = document.createElement('div');
+        block.dataset.type = 'codeBlock';
+        block.dataset.lang = lang;
+        handler.previewerDom.append(block);
+        handler.target = block;
+      }
+      handler.$changeLang('c++');
+      expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(before.length + 4, before.length + 6);
+      expect(handler.codeMirror.replaceSelection).toHaveBeenCalledWith('c++', 'around');
+      handler.target.remove();
+      handler.$changeLang('go');
+      expect(handler.codeMirror.replaceSelection).toHaveBeenCalledTimes(1);
+    });
+
     it('finds the clicked preview block and switches between body and language selection', () => {
       const content = ['```js', 'console.log(1)', '```'].join('\n');
       const handler = createHandler(content);
@@ -320,6 +343,7 @@ describe('utils/codeBlockContentHandler', () => {
       second.dataset.type = 'codeBlock';
       handler.previewerDom.append(first, second);
       handler.target = first;
+      first.dataset.lang = 'js';
       const blockSelectionSpy = vi.spyOn(handler, '$setBlockSelection');
       const langSelectionSpy = vi.spyOn(handler, '$setLangSelection');
 
@@ -371,7 +395,7 @@ describe('utils/codeBlockContentHandler', () => {
 
     it('sets editing state before drawing the content editor', () => {
       const handler = createHandler();
-      handler.$findCodeInEditor = vi.fn();
+      handler.$findCodeInEditor = vi.fn().mockReturnValue(true);
       handler.$drawEditor = vi.fn();
 
       handler.$showContentEditor();
@@ -383,7 +407,7 @@ describe('utils/codeBlockContentHandler', () => {
 
     it('changes language by selecting the fence info string', () => {
       const handler = createHandler();
-      handler.$findCodeInEditor = vi.fn();
+      handler.$findCodeInEditor = vi.fn().mockReturnValue(true);
 
       handler.$changeLang('typescript');
 
