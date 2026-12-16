@@ -15,7 +15,6 @@
  */
 import ParagraphBase from '@/core/ParagraphBase';
 import { escapeHTMLSpecialChar, isValidScheme } from '@/utils/sanitize';
-import { scanSvgTags, SVG_PARTIAL_END_TAG_REG } from '@/utils/svgTag';
 
 // 流式输入会累积全文，避免未锚定的前缀正则从每个位置重复扫描。
 // 标签中的 [ 保留为内容；未闭合 URL 可以跨行，遇到 ) 才失效。
@@ -65,37 +64,10 @@ function findUnclosedLink(str, media = false) {
 }
 
 /**
- * 找到最外层未闭合的 <svg 起始标签，支持嵌套 svg
- * @param {string} str markdown 内容
- * @returns {{ index: number, content: string } | null} index：起始标签的位置；content：起始标签之后的内容
- */
-function findUnclosedSvg(str) {
-  const stack = [];
-  for (const tag of scanSvgTags(str)) {
-    if (tag.type === 'begin') {
-      stack.push(tag);
-    } else if (tag.end !== -1 && stack.length > 0) {
-      // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
-      stack.pop();
-    }
-  }
-  if (stack.length === 0) {
-    return null;
-  }
-  // 栈底是最外层没闭合的起始标签
-  const outer = stack[0];
-  return {
-    index: outer.index,
-    content: outer.end === -1 ? '' : str.slice(outer.end),
-  };
-}
-
-/**
  * AI 流式输出场景，自动闭合语法，避免语法被截断，涉及语法：
  * - 加粗、斜体
  * - 图片、音频、视频
  * - 超链接
- * - html 块（目前只支持 svg 标签）
  */
 export default class AiFlowAutoClose extends ParagraphBase {
   static HOOK_NAME = 'aiFlowAutoClose';
@@ -191,32 +163,6 @@ export default class AiFlowAutoClose extends ParagraphBase {
     return `${str.slice(0, index)}<${targetType} src></${targetType}>`;
   }
 
-  // 自动补全未闭合的 html 块，目前只支持 svg 标签
-  dealHtmlBlock(str) {
-    const svgSyntax = this.$cherry.options.engine.syntax.svg;
-    if ((!!svgSyntax && svgSyntax.selfClosing) || this.$cherry.options.engine.global.flowSessionContext) {
-    } else {
-      return str;
-    }
-    const match = findUnclosedSvg(str);
-    if (!match) {
-      return str;
-    }
-    const { index, content } = match;
-    // svg 还不完整时统一展示 loading 图，避免渲染出残缺的图形
-    const selfClosingRender = !!svgSyntax && svgSyntax.selfClosingRender ? svgSyntax.selfClosingRender : false;
-    let ret = '';
-    if (typeof selfClosingRender === 'function') {
-      // 渲染器拿到的是 svg 内部已输入的内容，去掉结尾残留的不完整结束标签
-      ret = selfClosingRender(content.replace(SVG_PARTIAL_END_TAG_REG, ''));
-    }
-    if (ret) {
-      return `${str.slice(0, index)}${ret}`;
-    }
-    // 未配置 loading 渲染器时兜底补全结束标签，保证结构合法
-    return `${str.replace(SVG_PARTIAL_END_TAG_REG, '')}</svg>`;
-  }
-
   // 自动补全最后一行的链接语法
   dealLink(str) {
     if (
@@ -249,8 +195,6 @@ export default class AiFlowAutoClose extends ParagraphBase {
     $str = this.$dealEmphasis($str);
     // 自动补全最后一行的图片、音频、视频语法
     $str = this.dealMedia($str);
-    // 自动补全未闭合的 html 块（目前只支持 svg 标签）
-    $str = this.dealHtmlBlock($str);
     // 自动补全最后一行的链接语法
     $str = this.dealLink($str);
     $str = $str + flowCursor + lastN;

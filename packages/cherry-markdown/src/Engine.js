@@ -402,7 +402,7 @@ export default class Engine {
     }
     if (this.$cherry.options.engine.global.flowSessionContext && this.$cherry.options.engine.global.flowSessionCursor) {
       // 流式输入 <svg> 标签时，不追加光标占位
-      if (this.$isUnclosedSvgTag(md)) {
+      if (this.$cherry.options.engine.syntax.svg && this.$isUnclosedSvgTag(md)) {
         return md;
       }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面

@@ -41,12 +41,6 @@ const cherryConfig = {
           return '';
         },
       },
-      svg: {
-        selfClosing: false,
-        selfClosingRender: (content) => {
-          return `<img style="width:30px;height:30px;border-radius:15px;" src="assets/images/loading.gif" />`;
-        },
-      },
       mathBlock: {
         selfClosing: false,
         // engine: 'MathJax', // katex或MathJax

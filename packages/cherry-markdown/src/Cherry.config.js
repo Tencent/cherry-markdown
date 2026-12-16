@@ -296,8 +296,7 @@ const defaultConfig = {
         selfClosingRender: (type, name, url) => '', // 触发自动闭合时调用的渲染器，为空则使用默认渲染器
       },
       svg: {
-        selfClosing: false, // 自动闭合
-        selfClosingRender: (html) => '', // 触发自动闭合时调用的渲染器，为空则使用默认渲染器
+        selfClosing: false, // 流式模式默认渐进绘制，普通模式可手动开启
       },
       list: {
         listNested: false, // 同级列表类型转换后变为子级

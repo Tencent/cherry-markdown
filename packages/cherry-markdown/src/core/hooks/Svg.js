@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { sanitizer } from '@/Sanitizer';
 import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
-import { scanSvgTags } from '@/utils/svgTag';
+import { findTagEnd, scanSvgTags } from '@/utils/svgTag';
 
 // 行首前缀：svg 前面只有换行和缩进（全文开头也算行首）
 const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
@@ -40,14 +41,16 @@ export default class Svg extends ParagraphBase {
    * @returns {{ start: number, text: string }} start：本次替换片段的起始位置；text：替换后的内容
    */
   $cacheSvg(str, beginIndex, endIndex, cursor) {
-    const svg = str.slice(beginIndex, endIndex);
+    const source = str.slice(beginIndex, endIndex);
+    // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
+    const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
     if (prefix) {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
       // 行数需要把 svg 内部的换行一起算上
-      const lineCount = this.getLineCount(svg, prefix[1]);
+      const lineCount = this.getLineCount(source, prefix[1]);
       // 计算签名，签名可能会重复，符合预期
       const sign = this.$engine.hash(`svg${match}`);
       // lineCount 必须传给 pushCache，否则缓存块按 0 行统计，其后段落的行号会整体偏移
@@ -59,7 +62,7 @@ export default class Svg extends ParagraphBase {
       return { start, text: prependLineFeedForParagraph(match, placeHolder) };
     }
     // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
-    const lineCount = this.getLineCount(svg, '');
+    const lineCount = this.getLineCount(source, '');
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,
@@ -71,15 +74,18 @@ export default class Svg extends ParagraphBase {
     if (!HAS_SVG_TAG_REG.test(str)) {
       return str;
     }
-    const tags = scanSvgTags(str);
+    const { global, syntax } = this.$engine.$cherry.options.engine;
+    const autoClose = syntax.svg && (global.flowSessionContext || syntax.svg.selfClosing);
     let result = '';
     let cursor = 0;
     let depth = 0;
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
-    for (const tag of tags) {
+    let partial = -1;
+    for (const tag of scanSvgTags(str)) {
       if (tag.end === -1) {
-        // 遇到还没输完的标签，后面的内容无法配对，保持原样
+        // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。
+        if (depth || tag.type === 'begin') partial = tag.index;
         break;
       }
       if (tag.type === 'begin') {
@@ -103,7 +109,21 @@ export default class Svg extends ParagraphBase {
       cursor = tag.end;
       outerBegin = null;
     }
-    return cursor === 0 ? str : `${result}${str.slice(cursor)}`;
+    if (!autoClose || (!outerBegin && partial < 0)) {
+      return result + str.slice(cursor);
+    }
+
+    // 引擎追加的换行留在图外，避免改变 <text> 的内容。
+    const newline = str.endsWith('\n') ? '\n' : '';
+    if (!outerBegin) return result + str.slice(cursor, partial) + newline;
+
+    // 扫描器只识别 SVG 边界。图元标签也可能在属性中间被分片。
+    const last = str.lastIndexOf('<');
+    if (partial < 0 && findTagEnd(str, last + 1) === -1) partial = last;
+    const end = partial < 0 ? str.length - newline.length : partial;
+    const preview = str.slice(0, end) + '</svg>'.repeat(depth);
+    const { start, text } = this.$cacheSvg(preview, outerBegin.index, preview.length, cursor);
+    return result + str.slice(cursor, start) + text + newline;
   }
 
   rule() {
