@@ -66,23 +66,40 @@ function rerenderPendingMath(engine, { className, render }) {
  * @typedef {{ mathBlock: MathBlockOptions; inlineMath: InlineMathOptions }} ResolvedMathSyntax
  */
 
+/** @type {Promise<unknown> | undefined} */
+let pendingMathJaxScript;
+
 /**
  * 加载 MathJax 并在加载完成后回填渲染所有占位符
  * @param {import('../Engine').default} engine Engine 实例
  * @param {ResolvedMathSyntax} syntax syntax 配置（mathBlock / inlineMath 已确保不是 false）
  */
 function setupMathJax(engine, syntax) {
-  // 已经加载过 MathJax
-  if (getExternal('MathJax')) {
-    return;
-  }
-  const { plugins } = syntax.mathBlock;
-  configureMathJax(plugins);
-  const mathJaxSrc = syntax.mathBlock.src ? syntax.mathBlock.src : syntax.inlineMath.src;
+  const mathJaxSrc = syntax.mathBlock.src || syntax.inlineMath.src;
   if (!mathJaxSrc) {
     return;
   }
-  loadScript(mathJaxSrc, 'mathjax-js').then(() => {
+  if (!pendingMathJaxScript) {
+    if (getExternal('MathJax')) {
+      return;
+    }
+    // MathJax 在脚本启动时读取配置，首次同步渲染前需要先加载 color 等扩展。
+    /** @type {NonNullable<Window['MathJax']>} */
+    const config = {};
+    window.MathJax = config;
+    configureMathJax(syntax.mathBlock.plugins);
+    pendingMathJaxScript = loadScript(mathJaxSrc, 'mathjax-js')
+      .catch(() => {
+        if (window.MathJax === config) {
+          delete window.MathJax;
+        }
+      })
+      .finally(() => {
+        pendingMathJaxScript = undefined;
+      });
+  }
+  // 并发初始化的预览区共用脚本请求，各自回填占位符。
+  pendingMathJaxScript.then(() => {
     const resolvedMathJax =
       /** @type {{ tex2svg?: Function, startup?: { promise?: Promise<unknown> } } | undefined} */ (
         getExternal('MathJax')

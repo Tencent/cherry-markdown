@@ -1,3 +1,4 @@
+# 对命中路径的 PR 执行 npm 开发预览包发布演练，不实际发布。
 name: 'PR: npm Dev Preview'
 
 on:
