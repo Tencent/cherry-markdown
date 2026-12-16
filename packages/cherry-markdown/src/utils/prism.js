@@ -1,35 +1,41 @@
 import Prism from 'prismjs';
 
 Prism.manual = true;
-const { languages } = Prism;
 
-// Prism registers its own aliases. Keep only extra spellings accepted by Cherry here.
+// Prism 会注册原生别名，这里只补充 Cherry 支持的其他写法。
 const languageAliases = new Map([
   ['golang', 'go'],
   ['c++', 'cpp'],
   ['c#', 'csharp'],
 ]);
 
-function resolveCodeLanguage(language) {
-  const name = languageAliases.get(language) || language;
-  const grammar = languages[name];
-  return Object.prototype.hasOwnProperty.call(languages, name) && grammar && typeof grammar === 'object'
-    ? name
-    : undefined;
+function hasGrammar(name) {
+  const { languages } = Prism;
+  return (
+    Object.prototype.hasOwnProperty.call(languages, name) &&
+    typeof languages[name] === 'object' &&
+    languages[name] !== null
+  );
 }
 
-// Keep Prism's registry and helper methods out of the menu and renderer.
-export const codeLanguages = Object.keys(languages)
-  .concat(Array.from(languageAliases.keys()))
+function resolveCodeLanguage(language) {
+  if (hasGrammar(language)) return language;
+  const alias = languageAliases.get(language);
+  return alias && hasGrammar(alias) ? alias : undefined;
+}
+
+// 菜单列出内置语言，渲染时还会查找用户后续注册的语法。
+export const codeLanguages = Object.keys(Prism.languages)
+  .concat(Array.from(languageAliases.keys()).filter((name) => !hasGrammar(name)))
   .filter((name) => name !== 'markup-templating' && resolveCodeLanguage(name));
 
 /**
- * Return only inline markup. Cherry owns the fence, line numbers and controls.
+ * 仅生成行内高亮片段，代码块外层标签、行号和交互由 CodeBlock 处理。
  * @param {string} source
  * @param {string} requested
  * @returns {{ language: string, html: string }}
  */
 export function highlightCode(source, requested) {
   const language = resolveCodeLanguage(requested) || 'javascript';
-  return { language, html: Prism.highlight(source, languages[language], language) };
+  return { language, html: Prism.highlight(source, Prism.languages[language], language) };
 }

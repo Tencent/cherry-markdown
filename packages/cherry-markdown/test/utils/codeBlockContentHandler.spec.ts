@@ -316,6 +316,15 @@ describe('utils/codeBlockContentHandler', () => {
       expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(9, 11);
     });
 
+    it('inserts a language after an indented empty fence without selecting the first code line', () => {
+      const opening = '  ```';
+      const handler = createHandler([opening, 'const x = 1;', opening].join('\n'));
+      handler.target.dataset.lang = '';
+      handler.$collectCodeBlockCode();
+      handler.$setLangSelection(0);
+      expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(opening.length, opening.length);
+    });
+
     it('selects only the opening fence label when renderers and repeated languages are mixed', () => {
       const before = ['```js', 'first', '```', '```latex', 'x', '```', '```mermaid', 'graph', '```', ''].join('\n');
       const handler = createHandler(before + '````JS\nsecond\n````');

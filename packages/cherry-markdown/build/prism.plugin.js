@@ -7,9 +7,8 @@ function prismGlobalPlugin() {
   return { name: 'cherry-prism-global', transform: transformPrismCore };
 }
 
-// Share language injection across development, tests and all published bundles.
-// Only the Prism entry and the Prism core are transformed; UMD syntax compatibility stays
-// in legacyUmdPlugin and other source/dependency modules are left to Vite.
+// 开发、测试和发布构建共用同一套语言注入逻辑。
+// 这里只转换 Prism 入口和核心模块，UMD 语法兼容由 legacyUmdPlugin 处理。
 /** @returns {import('vite').Plugin} */
 export function prismLanguagePlugin() {
   return {

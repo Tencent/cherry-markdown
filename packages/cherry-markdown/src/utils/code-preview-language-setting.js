@@ -8,7 +8,7 @@ export const CODE_PREVIEWER_LANG_SELECT_CLASS_NAME = 'cherry-code-preview-lang-s
  * 生成preview区域的代码语言设置区域
  */
 export const getCodePreviewLangSelectElement = (lang) => {
-  // These fences switch renderers. Keep them in completion, but offer tex and plant-uml for code.
+  // latex 和 plantuml 会触发专用渲染，输入提示中保留，代码高亮菜单使用 tex 和 plant-uml。
   const optionsElement = codePreviewLangSelectList
     .filter((name) => name !== 'latex' && name !== 'plantuml')
     .map((item) => {

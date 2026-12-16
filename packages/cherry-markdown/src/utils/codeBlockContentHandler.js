@@ -140,6 +140,7 @@ export default class CodeBlockHandler {
     const codeBlockCode = this.codeBlockEditor.codeBlockCodes[index];
     const whole = this.codeMirror.view.state.doc.toString();
     const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
+    // 起始围栏可能有缩进或超过三个反引号。只在首行定位语言，避免未指定语言时选中正文。
     const firstLine = codeBlockCode.code.split('\n', 1)[0];
     const beginCh = firstLine.lastIndexOf('`') + 1;
     const endLine = firstLine.length;

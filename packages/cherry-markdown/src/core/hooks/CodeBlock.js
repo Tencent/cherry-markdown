@@ -288,6 +288,7 @@ export default class CodeBlock extends ParagraphBase {
    * @param {number} lines
    */
   renderCodeBlock($code, $lang, sign, lines) {
+    // 流式输出时，占位光标可能紧跟语言名，识别语言前先移除它。
     const oldLang = $lang.replace(/\s*CHERRY_FLOW_SESSION_CURSOR/, '').toLowerCase();
     let lang = oldLang;
     let cacheCode;

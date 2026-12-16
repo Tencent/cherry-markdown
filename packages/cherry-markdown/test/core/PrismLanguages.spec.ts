@@ -42,6 +42,23 @@ describe('Prism language registration', () => {
     }
   });
 
+  it('uses a registered grammar before a Cherry alias and follows registry replacement', () => {
+    const original = Prism.languages;
+    try {
+      Prism.languages = { ...original, 'c++': { custom: /alpha/ } };
+      expect(highlightCode('alpha', 'c++')).toEqual({
+        language: 'c++',
+        html: '<span class="token custom">alpha</span>',
+      });
+
+      Prism.languages = { ...original, example: { custom: /beta/ } };
+      expect(highlightCode('beta', 'example').html).toContain('token custom');
+      expect(highlightCode('alpha', 'c++').language).toBe('cpp');
+    } finally {
+      Prism.languages = original;
+    }
+  });
+
   it('preserves grammar extensions as well as standalone languages', () => {
     expect(Prism.languages.css.selector.inside['pseudo-class']).toBeDefined();
     expect(Prism.languages.javascript.console).toBeDefined();
