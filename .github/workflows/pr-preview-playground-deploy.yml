@@ -1,0 +1,110 @@
+# 校验 Playground 构建来源，部署到 Surge，成功后更新预览评论。
+name: 'PR Preview: Playground Deploy'
+
+on:
+  workflow_run:
+    workflows:
+      - 'PR Preview: Playground'
+    types: [completed]
+
+permissions: {}
+
+# 同一来源的同类预览串行处理，排队后再校验最新提交。
+concurrency:
+  group: preview-${{ github.event.workflow_run.workflow_id }}-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  queue: max
+
+jobs:
+  verify:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/pr-preview-playground.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    permissions:
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/reusable-preview-verify-pr.yml
+
+  deploy-playground:
+    needs: verify
+    if: needs.verify.outputs.number != ''
+    permissions:
+      actions: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+      short_sha: ${{ steps.deploy.outputs.short_sha }}
+      milkdown_link: ${{ steps.deploy.outputs.milkdown_link }}
+    steps:
+      - name: Download playground artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: playground
+          path: playground
+
+      - name: Install Surge CLI
+        run: |
+          test -f playground/index.html
+          npm install --prefix "$RUNNER_TEMP/surge-cli" --ignore-scripts --no-audit --no-fund surge@0.59.0
+
+      # 等待 Runner 和安装工具期间，PR 可能已更新。
+      - name: Check revision before deployment
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.verify.outputs.number }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'select(.state == "open") | .head.sha')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to surge.sh
+        if: steps.current.outputs.sha == github.event.workflow_run.head_sha
+        id: deploy
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
+        run: |
+          export DEPLOY_DOMAIN=https://preview-pr-${{ needs.verify.outputs.number }}-cherry-markdown.surge.sh
+          "$RUNNER_TEMP/surge-cli/node_modules/.bin/surge" --project ./playground --domain "$DEPLOY_DOMAIN"
+          echo "url=$DEPLOY_DOMAIN" >> $GITHUB_OUTPUT
+          echo "short_sha=${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          if [ -f playground/milkdown/index.html ]; then
+            printf 'milkdown_link=* ✍️ [Milkdown 编辑器](%s/milkdown/index.html)\n' "$DEPLOY_DOMAIN" >> "$GITHUB_OUTPUT"
+          fi
+
+  comment-playground:
+    needs: [verify, deploy-playground]
+    if: needs.deploy-playground.outputs.url != ''
+    uses: ./.github/workflows/reusable-preview-comment.yml
+    secrets:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+    with:
+      number: ${{ needs.verify.outputs.number }}
+      marker: PLAYGROUND
+      body: |
+        ### 🌐 Playground 预览（基于 [${{ needs.deploy-playground.outputs.short_sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha }}) 构建）
+
+        * 🏠 [Cherry Markdown 完整版](${{needs.deploy-playground.outputs.url}}/index.html)
+        * 💬 [AI Chat 流式输入（标准版）](${{needs.deploy-playground.outputs.url}}/ai_chat.html)
+        * ⚡ [AI Chat 流式输入（插件懒加载版）](${{needs.deploy-playground.outputs.url}}/ai_chat_stream.html)
+        * [API 演示](${{needs.deploy-playground.outputs.url}}/api.html)
+        * [表格编辑](${{needs.deploy-playground.outputs.url}}/table.html)
+        * [纯预览模式](${{needs.deploy-playground.outputs.url}}/preview_only.html)
+        * [Draw.io 集成](${{needs.deploy-playground.outputs.url}}/drawio_demo.html)
+        * [多实例](${{needs.deploy-playground.outputs.url}}/multiple.html)
+        * [最简实现](${{needs.deploy-playground.outputs.url}}/basic.html)
+        * 🛠️ [可视化配置生成器](${{needs.deploy-playground.outputs.url}}/config_helper/index.html)
+        * [Mermaid 流程图](${{needs.deploy-playground.outputs.url}}/mermaid.html)
+        ${{ needs.deploy-playground.outputs.milkdown_link }}
+        * [输入建议](${{needs.deploy-playground.outputs.url}}/suggester.html)
+        * [图表工具栏](${{needs.deploy-playground.outputs.url}}/chart_toolbar_demo.html)
+        * [图片编辑](${{needs.deploy-playground.outputs.url}}/img.html)
+        * [VIM 编辑模式](${{needs.deploy-playground.outputs.url}}/vim.html)
+        * [无工具栏](${{needs.deploy-playground.outputs.url}}/notoolbar.html)
+        * [XSS 与脚本注入](${{needs.deploy-playground.outputs.url}}/xss.html)（默认禁用，需配置后允许）
+        * [移动端](${{needs.deploy-playground.outputs.url}}/h5.html)
+        * [自定义代码块容器](${{needs.deploy-playground.outputs.url}}/custom_codeblock_wrapper.html)
+        * [自动编号标题](${{needs.deploy-playground.outputs.url}}/head_num.html)
