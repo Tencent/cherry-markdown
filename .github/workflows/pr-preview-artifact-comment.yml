@@ -1,4 +1,4 @@
-name: 'PR Preview: Comment'
+name: 'PR Preview: Artifact Comment'
 
 on:
   workflow_run:
@@ -18,13 +18,15 @@ jobs:
   verify:
     if: >-
       (github.event.workflow_run.name == 'PR Preview: Client' &&
-       github.event.workflow_run.path == '.github/workflows/pr-preview-client.yml') ||
+       github.event.workflow_run.path == '.github/workflows/pr-preview-client.yml' &&
+       (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')) ||
       (github.event.workflow_run.name == 'PR Preview: VSCode Plugin' &&
-       github.event.workflow_run.path == '.github/workflows/pr-preview-vscode.yml')
+       github.event.workflow_run.path == '.github/workflows/pr-preview-vscode.yml' &&
+       github.event.workflow_run.conclusion == 'success')
     permissions:
       actions: read
       pull-requests: read
-    uses: ./.github/workflows/reusable-preview-verify.yml
+    uses: ./.github/workflows/reusable-preview-verify-pr.yml
 
   collect:
     needs: verify
@@ -82,6 +84,8 @@ jobs:
       marker: CLIENT
       body: |
         ### 💻 Client 构建产物
+        ${{ github.event.workflow_run.conclusion == 'failure' && '⚠️ 本次构建有任务失败，下表仅列出已上传的安装包。' || '' }}
+
         | 平台 | 架构 | 产物类型 | 下载 |
         |------|------|----------|------|
         ${{ needs.collect.outputs.rows }}

@@ -22,17 +22,11 @@ on:
         description: '"package" | "release"'
         required: true
         type: string
-      pr_number:
-        description: 'package 模式下评论的 PR 编号'
-        required: false
-        type: number
-        default: 0
 
 jobs:
   vscode-plugin:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: ${{ inputs.mode == 'package' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -119,7 +113,7 @@ jobs:
           name: vscode-plugin-vsix
           path: packages/vscodePlugin/*.vsix
           retention-days: 5
-          if-no-files-found: warn
+          if-no-files-found: error
 
       # ── 5b. release 模式：打包一次，同一 .vsix 发布到双市场 ──
       - name: Package VSIX (release)

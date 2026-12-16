@@ -1,9 +1,9 @@
-name: 'PR Preview: Deploy'
+name: 'PR Preview: Playground Deploy'
 
 on:
   workflow_run:
     workflows:
-      - 'PR Preview: Build'
+      - 'PR Preview: Playground'
     types: [completed]
 
 permissions: {}
@@ -16,11 +16,12 @@ concurrency:
 jobs:
   verify:
     if: >-
-      github.event.workflow_run.path == '.github/workflows/pr-preview-build.yml'
+      github.event.workflow_run.path == '.github/workflows/pr-preview-playground.yml' &&
+      github.event.workflow_run.conclusion == 'success'
     permissions:
       actions: read
       pull-requests: read
-    uses: ./.github/workflows/reusable-preview-verify.yml
+    uses: ./.github/workflows/reusable-preview-verify-pr.yml
 
   deploy-playground:
     needs: verify

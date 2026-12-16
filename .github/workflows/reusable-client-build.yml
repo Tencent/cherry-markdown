@@ -43,7 +43,6 @@ jobs:
     env:
       BUNDLE_DIR: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle
     runs-on: ${{ matrix.platform }}
-    continue-on-error: ${{ inputs.mode == 'preview' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

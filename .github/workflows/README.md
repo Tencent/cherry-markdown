@@ -5,12 +5,12 @@
 ```mermaid
 flowchart TD
   PR[Pull request] --> Checks[代码检查、测试、包体积]
-  PR --> P[Playground]
-  PR -->|路径匹配| C[Client]
-  PR -->|路径匹配| V[VSCode Plugin]
-  P -->|workflow_run| D[PR Preview Deploy]
+  PR --> P["PR Preview: Playground"]
+  PR -->|路径匹配| C["PR Preview: Client"]
+  PR -->|路径匹配| V["PR Preview: VSCode Plugin"]
+  P -->|workflow_run| D["PR Preview: Playground Deploy"]
   D --> S[Surge 和预览评论]
-  C -->|workflow_run| A[PR Preview Comment]
+  C -->|workflow_run| A["PR Preview: Artifact Comment"]
   V -->|workflow_run| A
   A -->|Client| B[客户端下载评论]
   A -->|VSCode Plugin| E[VSIX 下载评论]
@@ -35,19 +35,21 @@ flowchart TD
 
 | 入口文件 | 构建工作流 | 触发范围 |
 | --- | --- | --- |
-| [`pr-preview-build.yml`](./pr-preview-build.yml) | [`reusable-playground-build.yml`](./reusable-playground-build.yml) | PR 打开、推送新提交或重新打开时。 |
+| [`pr-preview-playground.yml`](./pr-preview-playground.yml) | [`reusable-playground-build.yml`](./reusable-playground-build.yml) | PR 打开、推送新提交或重新打开时。 |
 | [`pr-preview-client.yml`](./pr-preview-client.yml) | [`reusable-client-build.yml`](./reusable-client-build.yml) | 同上，且涉及核心包、Client、Client 入口或对应构建工作流。 |
 | [`pr-preview-vscode.yml`](./pr-preview-vscode.yml) | [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 与 Playground 的事件相同，且涉及核心包、插件、插件入口或对应构建工作流。 |
 
 ### 部署和评论
 
-- [`pr-preview-deploy.yml`](./pr-preview-deploy.yml) 只处理 Playground。工具和站点产物分目录存放，只有发布步骤使用 Surge 令牌。部署成功后更新预览链接和提交短 SHA。
-- [`pr-preview-comment.yml`](./pr-preview-comment.yml) 只读取当前运行的产物元数据，按预期的安装包名称生成下载链接。Client 和 VSCode Plugin 分别触发，互不等待。
+- [`pr-preview-playground-deploy.yml`](./pr-preview-playground-deploy.yml) 只处理 Playground。工具和站点产物分目录存放，只有发布步骤使用 Surge 令牌。部署成功后更新预览链接和提交短 SHA。
+- [`pr-preview-artifact-comment.yml`](./pr-preview-artifact-comment.yml) 只读取当前运行的产物元数据，按预期的安装包名称生成下载链接。Client 和 VSCode Plugin 分别触发，互不等待。
+- Client 使用 `fail-fast: false`。某个平台失败时，其他平台继续构建，CI 保留失败状态。若仍有可用安装包，评论会标明构建有失败项并列出本次可下载的文件。没有可用产物或运行被取消时，保留原评论。
+- Playground 和 VSCode Plugin 只处理成功的构建。VSCode 打包未生成 VSIX 时，上传步骤报错。
 - 两个入口都通过默认分支的 `workflow_run` 运行，不检出 PR 代码。同一产品、来源仓库和分支的任务串行处理。调整构建入口名称或路径时，同步检查监听列表与来源判断。
 
 ### PR 归属与权限
 
-1. [`reusable-preview-verify.yml`](./reusable-preview-verify.yml) 优先使用 GitHub 关联的 PR 编号。关联为空时（例如 fork PR），从本次运行的 `pr-id` 产物读取候选编号。Playground 自行上传该产物，另外两个入口调用 [`reusable-preview-pr-id.yml`](./reusable-preview-pr-id.yml) 上传。
+1. [`reusable-preview-verify-pr.yml`](./reusable-preview-verify-pr.yml) 优先使用 GitHub 关联的 PR 编号。关联为空时（例如 fork PR），从本次运行的 `pr-id` 产物读取候选编号。Playground 自行上传该产物，另外两个入口调用 [`reusable-preview-pr-id.yml`](./reusable-preview-pr-id.yml) 上传。
 2. 只读任务查询 PR，核对打开状态、目标仓库、来源仓库、分支和提交 SHA。校验未通过时跳过发布和评论。
 3. [`reusable-preview-comment.yml`](./reusable-preview-comment.yml) 单独使用机器人令牌，写入前复核 PR 状态和 SHA。只更新机器人自己发布且标记匹配的评论。
 

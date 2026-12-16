@@ -1,5 +1,4 @@
-# 保留工作流名称，Playground 上传完成后即可触发 pr-preview-deploy。
-name: 'PR Preview: Build'
+name: 'PR Preview: Playground'
 
 on:
   pull_request:

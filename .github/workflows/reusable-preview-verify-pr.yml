@@ -15,8 +15,7 @@ jobs:
     if: >-
       github.repository == 'Tencent/cherry-markdown' &&
       github.event_name == 'workflow_run' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
