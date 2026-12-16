@@ -14,4 +14,4 @@ Prism 转换的归属保持在 Cherry 主包，因为语言支持与兼容策略
 
 高亮模块的内部约定只有两项。`codeLanguages` 提供可选语言和别名，`highlightCode(source, requested)` 同步返回 `{ language, html }`，其中 `html` 只包含已转义的行内高亮片段并保留换行。`CodeBlock` 负责行号、外层标签和交互，沿用现有自定义 `highlighter` 回调约定。
 
-新增语言时，在 `prism-languages.json` 中填写 Prism 组件名。Prism 自动注册依赖和原生别名，Cherry 特有的别名集中在 `src/utils/prism.js`。预览菜单和输入提示从已加载的语法生成，`code-preview-language-setting.js` 维护常用语言的显示顺序。代码高亮菜单使用 `tex` 和 `plant-uml`，保留 `latex` 和 `plantuml` 供输入提示触发专用渲染。
+新增语言时，在 `prism-languages.json` 中填写 Prism 组件名。Prism 自动注册依赖和原生别名，Cherry 特有的别名集中在 `src/utils/prism.js`。预览菜单和输入提示根据已加载的语法生成，按语言名称排序。代码高亮菜单使用 `tex` 和 `plant-uml`，保留 `latex` 和 `plantuml` 供输入提示触发专用渲染。

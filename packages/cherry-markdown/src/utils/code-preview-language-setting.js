@@ -21,13 +21,4 @@ export const getCodePreviewLangSelectElement = (lang) => {
     </select>`;
 };
 
-// Only the order of frequently used languages is curated here.
-const preferred =
-  'javascript typescript html css shell python golang java c c++ c# php ruby swift kotlin scala rust dart elixir haskell lua perl r sql xml svg'.split(
-    ' ',
-  );
-
-const names = codeLanguages.filter((name) => /^[a-z0-9+#-]+$/.test(name)).sort();
-export const codePreviewLangSelectList = Array.from(
-  new Set(preferred.filter((name) => names.includes(name)).concat(names)),
-);
+export const codePreviewLangSelectList = codeLanguages.filter((name) => /^[a-z0-9+#-]+$/.test(name)).sort();
