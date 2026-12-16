@@ -98,6 +98,43 @@ describe('utils/math-loader', () => {
     expect(engine.$cherry.previewer.options.previewerCache.html).toBe(engine.asyncRenderHandler.md);
   });
 
+  it('preloads TeX color before the first render and shares the request across previews', async () => {
+    const first = createEngine('cherry-mathjax-need-render');
+    const second = createEngine('cherry-mathjax-need-render');
+    const syntax = { mathBlock: { engine: 'MathJax', src: '/mathjax.js', plugins: true } } as const;
+    loadScriptMock.mockImplementation(() => {
+      expect(window.MathJax?.loader?.load).toContain('[tex]/color');
+      return Promise.resolve().then(() => {
+        Object.assign(window, { MathJax: { tex2svg: () => document.createElement('svg') } });
+      });
+    });
+
+    initMathEnginesForTest(first, { externals: {}, engine: { syntax } });
+    initMathEnginesForTest(second, { externals: {}, engine: { syntax } });
+
+    expect(loadScriptMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(first.asyncRenderHandler.done).toHaveBeenCalledTimes(2);
+      expect(second.asyncRenderHandler.done).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('removes only its own startup configuration when a script request fails', async () => {
+    const engine = createEngine('cherry-mathjax-need-render');
+    const syntax = { inlineMath: { engine: 'MathJax', src: '/mathjax.js' } } as const;
+    loadScriptMock.mockRejectedValue(new Error('unavailable'));
+
+    initMathEnginesForTest(engine, { externals: {}, engine: { syntax } });
+    await vi.waitFor(() => expect(window.MathJax).toBeUndefined());
+
+    initMathEnginesForTest(engine, { externals: {}, engine: { syntax } });
+    const external = { tex2svg: () => document.createElement('svg') };
+    Object.assign(window, { MathJax: external });
+    await vi.waitFor(() => expect(engine.asyncRenderHandler.done).toHaveBeenCalledTimes(2));
+    expect(loadScriptMock).toHaveBeenCalledTimes(2);
+    expect(window.MathJax).toBe(external);
+  });
+
   it('loads MathJax, waits for startup, and renders inline math with inline layout options', async () => {
     const engine = createEngine('cherry-mathjax-need-render');
     const tex2svg = vi.fn((content: string, options?: { display?: boolean }) => {
@@ -276,6 +313,7 @@ describe('utils/math-loader', () => {
     });
 
     expect(loadScriptMock).not.toHaveBeenCalled();
+    expect(window.MathJax).toBeUndefined();
   });
 
   it('accepts disabled syntax entries and does not load KaTeX without a source URL', () => {
