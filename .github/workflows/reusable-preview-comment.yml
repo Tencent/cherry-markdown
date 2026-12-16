@@ -1,3 +1,4 @@
+# 写入前复核 PR 状态和提交，只创建或更新预览机器人自己的同类评论。
 name: 'Reusable: Update preview comment'
 
 on:

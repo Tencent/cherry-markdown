@@ -1,3 +1,4 @@
+# 校验 Playground 构建来源，部署到 Surge，成功后更新预览评论。
 name: 'PR Preview: Playground Deploy'
 
 on:

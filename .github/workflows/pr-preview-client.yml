@@ -1,3 +1,4 @@
+# 核心包、客户端或相关构建配置变更时，构建各平台的 Client 预览安装包。
 name: 'PR Preview: Client'
 
 on:

@@ -1,3 +1,4 @@
+# 核对上游构建对应的 PR、来源仓库、分支及提交，仅输出通过校验的 PR 编号。
 name: 'Reusable: Verify preview PR'
 
 on:

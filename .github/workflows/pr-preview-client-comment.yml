@@ -1,10 +1,10 @@
-name: 'PR Preview: Artifact Comment'
+# 收集本次 Client 构建的安装包并更新下载评论。部分平台失败时仍列出可用产物。
+name: 'PR Preview: Client Comment'
 
 on:
   workflow_run:
     workflows:
       - 'PR Preview: Client'
-      - 'PR Preview: VSCode Plugin'
     types: [completed]
 
 permissions: {}
@@ -17,12 +17,8 @@ concurrency:
 jobs:
   verify:
     if: >-
-      (github.event.workflow_run.name == 'PR Preview: Client' &&
-       github.event.workflow_run.path == '.github/workflows/pr-preview-client.yml' &&
-       (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')) ||
-      (github.event.workflow_run.name == 'PR Preview: VSCode Plugin' &&
-       github.event.workflow_run.path == '.github/workflows/pr-preview-vscode.yml' &&
-       github.event.workflow_run.conclusion == 'success')
+      github.event.workflow_run.path == '.github/workflows/pr-preview-client.yml' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
     permissions:
       actions: read
       pull-requests: read
@@ -37,7 +33,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       rows: ${{ steps.artifacts.outputs.rows }}
-      vsix: ${{ steps.artifacts.outputs.vsix }}
     steps:
       - name: Collect download links
         id: artifacts
@@ -51,10 +46,6 @@ jobs:
             const links = new Map(artifacts.filter(a => !a.expired).map(a => [
               a.name, `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${run.id}/artifacts/${a.id}`
             ]));
-            if (run.name === 'PR Preview: VSCode Plugin') {
-              core.setOutput('vsix', links.get('vscode-plugin-vsix') || '');
-              return;
-            }
 
             // 只展示构建矩阵中约定的名称，不把 PR 提供的文件名插入 Markdown。
             const rows = [];
@@ -89,18 +80,4 @@ jobs:
         | 平台 | 架构 | 产物类型 | 下载 |
         |------|------|----------|------|
         ${{ needs.collect.outputs.rows }}
-        > ⏰ 产物保留 5 天
-
-  comment-vscode:
-    needs: [verify, collect]
-    if: needs.collect.outputs.vsix != ''
-    uses: ./.github/workflows/reusable-preview-comment.yml
-    secrets:
-      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-    with:
-      number: ${{ needs.verify.outputs.number }}
-      marker: VSCODE
-      body: |
-        ### 🔌 VSCode Plugin 构建产物
-        [下载 .vsix](${{ needs.collect.outputs.vsix }})
         > ⏰ 产物保留 5 天

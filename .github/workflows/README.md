@@ -10,10 +10,8 @@ flowchart TD
   PR -->|路径匹配| V["PR Preview: VSCode Plugin"]
   P -->|workflow_run| D["PR Preview: Playground Deploy"]
   D --> S[Surge 和预览评论]
-  C -->|workflow_run| A["PR Preview: Artifact Comment"]
-  V -->|workflow_run| A
-  A -->|Client| B[客户端下载评论]
-  A -->|VSCode Plugin| E[VSIX 下载评论]
+  C -->|workflow_run| A["PR Preview: Client Comment"]
+  V -->|workflow_run| B["PR Preview: VSCode Plugin Comment"]
   PR --> PK[pkg-pr-new 预览包]
   PR -->|路径匹配| N[npm dev 试发布]
   M[合并到 dev 且涉及核心包] --> Dev[npm dev 发布]
@@ -41,11 +39,15 @@ flowchart TD
 
 ### 部署和评论
 
-- [`pr-preview-playground-deploy.yml`](./pr-preview-playground-deploy.yml) 只处理 Playground。工具和站点产物分目录存放，只有发布步骤使用 Surge 令牌。部署成功后更新预览链接和提交短 SHA。
-- [`pr-preview-artifact-comment.yml`](./pr-preview-artifact-comment.yml) 只读取当前运行的产物元数据，按预期的安装包名称生成下载链接。Client 和 VSCode Plugin 分别触发，互不等待。
-- Client 使用 `fail-fast: false`。某个平台失败时，其他平台继续构建，CI 保留失败状态。若仍有可用安装包，评论会标明构建有失败项并列出本次可下载的文件。没有可用产物或运行被取消时，保留原评论。
-- Playground 和 VSCode Plugin 只处理成功的构建。VSCode 打包未生成 VSIX 时，上传步骤报错。
-- 两个入口都通过默认分支的 `workflow_run` 运行，不检出 PR 代码。同一产品、来源仓库和分支的任务串行处理。调整构建入口名称或路径时，同步检查监听列表与来源判断。
+| 发布入口 | 更新条件 |
+| --- | --- |
+| [`pr-preview-playground-deploy.yml`](./pr-preview-playground-deploy.yml) | Playground 构建成功后部署到 Surge。工具与站点产物分目录存放，只有发布步骤使用 Surge 令牌。部署成功后更新预览链接和提交短 SHA。 |
+| [`pr-preview-client-comment.yml`](./pr-preview-client-comment.yml) | Client 使用 `fail-fast: false`。部分平台失败时保留 CI 失败状态，评论注明有任务失败，并列出本次已上传且未过期的安装包。 |
+| [`pr-preview-vscode-comment.yml`](./pr-preview-vscode-comment.yml) | 仅在 VSCode Plugin 构建成功且本次存在未过期的 VSIX 时更新下载链接。 |
+
+三个入口分别监听默认分支上的 `workflow_run` 事件，不检出 PR 代码。同一产品、来源仓库和分支的任务串行处理。调整构建入口名称或路径时，同步检查对应的监听列表与来源判断。
+
+两个下载评论入口只读取本次运行的产物元数据。构建被取消或没有可用产物时保留原评论。
 
 ### PR 归属与权限
 

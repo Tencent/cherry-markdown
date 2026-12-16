@@ -1,3 +1,4 @@
+# 在 PR 打开、更新或重新打开时构建 Playground，上传站点供独立部署。
 name: 'PR Preview: Playground'
 
 on:

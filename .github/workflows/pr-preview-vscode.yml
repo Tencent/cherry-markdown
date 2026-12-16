@@ -1,3 +1,4 @@
+# 核心包、插件或相关构建配置变更时，打包并上传 VSCode 插件预览版。
 name: 'PR Preview: VSCode Plugin'
 
 on:
