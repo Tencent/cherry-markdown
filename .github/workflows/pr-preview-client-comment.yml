@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      short_sha: ${{ steps.artifacts.outputs.short_sha }}
       rows: ${{ steps.artifacts.outputs.rows }}
     steps:
       - name: Collect download links
@@ -40,6 +41,7 @@ jobs:
         with:
           script: |
             const run = context.payload.workflow_run;
+            core.setOutput('short_sha', run.head_sha.slice(0, 7));
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
               ...context.repo, run_id: run.id, per_page: 100
             });
@@ -74,7 +76,7 @@ jobs:
       number: ${{ needs.verify.outputs.number }}
       marker: CLIENT
       body: |
-        ### 💻 Client 构建产物
+        ### 💻 Client 构建产物（基于 [${{ needs.collect.outputs.short_sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha }}) 构建）
         ${{ github.event.workflow_run.conclusion == 'failure' && '⚠️ 本次构建有任务失败，下表仅列出已上传的安装包。' || '' }}
 
         | 平台 | 架构 | 产物类型 | 下载 |

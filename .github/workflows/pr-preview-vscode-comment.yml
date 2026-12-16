@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      short_sha: ${{ steps.artifacts.outputs.short_sha }}
       vsix: ${{ steps.artifacts.outputs.vsix }}
     steps:
       - name: Find VSIX download link
@@ -40,6 +41,7 @@ jobs:
         with:
           script: |
             const run = context.payload.workflow_run;
+            core.setOutput('short_sha', run.head_sha.slice(0, 7));
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
               ...context.repo, run_id: run.id, per_page: 100
             });
@@ -58,6 +60,6 @@ jobs:
       number: ${{ needs.verify.outputs.number }}
       marker: VSCODE
       body: |
-        ### 🔌 VSCode Plugin 构建产物
+        ### 🔌 VSCode Plugin 构建产物（基于 [${{ needs.collect.outputs.short_sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha }}) 构建）
         [下载 .vsix](${{ needs.collect.outputs.vsix }})
         > ⏰ 产物保留 5 天
