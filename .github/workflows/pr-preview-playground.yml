@@ -14,4 +14,45 @@ concurrency:
 
 jobs:
   playground:
-    uses: ./.github/workflows/reusable-playground-build.yml
+    name: playground / build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: echo ${{ github.event.number }} > pr-id.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-id
+          path: pr-id.txt
+          retention-days: 5
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          version-file: package.json
+          node-version-file: '.node-version'
+          cache: true
+
+      - name: Build playground dependencies
+        run: vp run -F cherry-markdown build
+
+      - name: Prepare playground
+        run: |
+          mkdir -p playground/packages/cherry-markdown/src
+          cp -r packages/cherry-markdown/dist playground/packages/cherry-markdown
+          cp packages/cherry-markdown/src/Cherry.config.js playground/packages/cherry-markdown/src/
+          cp -r examples/assets playground
+          cp examples/*.html playground
+          [ -d examples/config_helper ] && cp -r examples/config_helper playground
+          find playground -type f -name "*.html" -exec sed -i 's|\.\./packages|./packages|g' {} +
+
+      - name: Build Milkdown demo
+        run: |
+          vp run -F @cherry-markdown/milkdown build:demo:prepared
+          test -f packages/milkdown/preview/index.html
+          mv packages/milkdown/preview playground/milkdown
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playground
+          path: playground
+          retention-days: 5

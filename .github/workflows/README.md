@@ -31,11 +31,13 @@ flowchart TD
 
 ## 产品预览
 
-| 入口文件 | 构建工作流 | 触发范围 |
+| 入口文件 | 构建方式 | 触发范围 |
 | --- | --- | --- |
-| [`pr-preview-playground.yml`](./pr-preview-playground.yml) | [`reusable-playground-build.yml`](./reusable-playground-build.yml) | PR 打开、推送新提交或重新打开时。 |
+| [`pr-preview-playground.yml`](./pr-preview-playground.yml) | 直接构建 Cherry Markdown 和 Milkdown 示例，上传 `pr-id` 和 `playground` 两份产物。 | PR 打开、推送新提交或重新打开时。 |
 | [`pr-preview-client.yml`](./pr-preview-client.yml) | [`reusable-client-build.yml`](./reusable-client-build.yml) | 同上，且涉及核心包、Client、Client 入口或对应构建工作流。 |
 | [`pr-preview-vscode.yml`](./pr-preview-vscode.yml) | [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 与 Playground 的事件相同，且涉及核心包、插件、插件入口或对应构建工作流。 |
+
+Playground 构建只授予 `contents: read`，不传入部署或评论令牌。站点部署由下面的独立工作流负责。
 
 ### 部署和评论
 
@@ -68,8 +70,21 @@ flowchart TD
 | [`deploy-pages.yml`](./deploy-pages.yml) | 推送 main 时独立部署 GitHub Pages。 |
 | [`sync-cnb.yml`](./sync-cnb.yml) | 在上游仓库处理推送同步及分支删除。 |
 
+## 复用工作流
+
+| 文件 | 具体职责 |
+| --- | --- |
+| [`reusable-client-build.yml`](./reusable-client-build.yml) | 按平台和架构构建 Tauri 客户端。预览上传 Actions 产物，正式发布上传到 GitHub Release。 |
+| [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 构建、测试和打包 VSIX。预览上传插件包，正式发布到 Visual Studio Marketplace 和 Open VSX。 |
+| [`reusable-npm-dev-preview.yml`](./reusable-npm-dev-preview.yml) | 生成核心包的开发版本号，执行 npm 发布预演或发布开发版并评论安装说明。 |
+| [`reusable-npm-release.yml`](./reusable-npm-release.yml) | 按调用方传入的包名和版本构建正式包，按配置发布到 npm，并向 GitHub Release 上传打包产物。 |
+| [`reusable-preview-pr-id.yml`](./reusable-preview-pr-id.yml) | 为 Client 和 VSCode Plugin 的每次构建分别上传 PR 编号，供 fork PR 回查。 |
+| [`reusable-preview-verify-pr.yml`](./reusable-preview-verify-pr.yml) | 校验来源、PR 状态和提交，向部署或评论任务输出已核实的 PR 编号。 |
+| [`reusable-preview-comment.yml`](./reusable-preview-comment.yml) | 按产品标记和机器人 ID 查找评论，内容变化时复核提交并创建或更新评论。 |
+
 ## 维护约定
 
+- [`typos-config.toml`](./typos-config.toml) 配置拼写检查的例外词、忽略模式和排除路径。
 - `setup-vp` 默认运行 `vp install`。普通任务直接使用默认行为，避免再加安装步骤。
 - 需要先准备系统依赖（Client）或改写版本（VSCode Plugin、npm dev）时，设置 `run-install: false`，准备完成后显式安装。体积对比由比较工具分别安装当前分支和基线分支的依赖。
 - 路径过滤以入口的 `on.pull_request.paths` 为准。合入 dev 的预览发布还要求仓库为 `Tencent/cherry-markdown` 且 PR 已合并，直接关闭 PR 不会发布。
