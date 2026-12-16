@@ -1,6 +1,6 @@
 # Cherry Markdown 工作流导航
 
-三个产品独立构建。每个构建结束时，GitHub 都会单独触发一次发布工作流，只处理该次运行的产物。
+三个产品独立构建。Playground 完成后触发站点部署，Client 和 VSCode Plugin 各自完成后触发一次下载评论更新。
 
 ```mermaid
 flowchart TD
@@ -9,11 +9,11 @@ flowchart TD
   PR -->|路径匹配| C[Client]
   PR -->|路径匹配| V[VSCode Plugin]
   P -->|workflow_run| D[PR Preview Deploy]
-  C -->|workflow_run| D
-  V -->|workflow_run| D
-  D -->|Playground| S[Surge 和预览评论]
-  D -->|Client| A[客户端下载评论]
-  D -->|VSCode Plugin| B[VSIX 下载评论]
+  D --> S[Surge 和预览评论]
+  C -->|workflow_run| A[PR Preview Comment]
+  V -->|workflow_run| A
+  A -->|Client| B[客户端下载评论]
+  A -->|VSCode Plugin| E[VSIX 下载评论]
   PR --> PK[pkg-pr-new 预览包]
   PR -->|路径匹配| N[npm dev 试发布]
   M[合并到 dev 且涉及核心包] --> Dev[npm dev 发布]
@@ -39,10 +39,19 @@ flowchart TD
 | [`pr-preview-client.yml`](./pr-preview-client.yml) | [`reusable-client-build.yml`](./reusable-client-build.yml) | 同上，且涉及核心包、Client、Client 入口或对应构建工作流。 |
 | [`pr-preview-vscode.yml`](./pr-preview-vscode.yml) | [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 与 Playground 的事件相同，且涉及核心包、插件、插件入口或对应构建工作流。 |
 
-- Playground 构建自行上传 PR 编号，Client 和 VSCode Plugin 分别调用 [`reusable-preview-pr-id.yml`](./reusable-preview-pr-id.yml) 上传。每条运行有独立的产物和运行 ID。
-- [`pr-preview-deploy.yml`](./pr-preview-deploy.yml) 根据触发来源选择对应任务。修改构建工作流名称时，同步检查监听列表和任务条件。该发布工作流取自默认分支。
-- Playground 按 PR 串行部署，先核对 PR 是否仍打开且 SHA 匹配。预览目录与 Surge CLI 隔离，部署成功后更新含提交链接的评论。
-- 排查预览延迟时，依次检查构建完成时间、发布工作流关联的运行 ID、部署步骤结果和评论 SHA。客户端仍在构建不应阻塞 Playground。
+### 部署和评论
+
+- [`pr-preview-deploy.yml`](./pr-preview-deploy.yml) 只处理 Playground。工具和站点产物分目录存放，只有发布步骤使用 Surge 令牌。部署成功后更新预览链接和提交短 SHA。
+- [`pr-preview-comment.yml`](./pr-preview-comment.yml) 只读取当前运行的产物元数据，按预期的安装包名称生成下载链接。Client 和 VSCode Plugin 分别触发，互不等待。
+- 两个入口都通过默认分支的 `workflow_run` 运行，不检出 PR 代码。同一产品、来源仓库和分支的任务串行处理。调整构建入口名称或路径时，同步检查监听列表与来源判断。
+
+### PR 归属与权限
+
+1. [`reusable-preview-verify.yml`](./reusable-preview-verify.yml) 优先使用 GitHub 关联的 PR 编号。关联为空时（例如 fork PR），从本次运行的 `pr-id` 产物读取候选编号。Playground 自行上传该产物，另外两个入口调用 [`reusable-preview-pr-id.yml`](./reusable-preview-pr-id.yml) 上传。
+2. 只读任务查询 PR，核对打开状态、目标仓库、来源仓库、分支和提交 SHA。校验未通过时跳过发布和评论。
+3. [`reusable-preview-comment.yml`](./reusable-preview-comment.yml) 单独使用机器人令牌，写入前复核 PR 状态和 SHA。只更新机器人自己发布且标记匹配的评论。
+
+排查预览延迟时，依次检查上游运行 ID、归属校验结果、部署步骤和评论 SHA。更新默认分支的发布逻辑后，使用新构建验证完整链路。
 
 ## 包预览、发布与同步
 

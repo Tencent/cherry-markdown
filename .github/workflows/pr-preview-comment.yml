@@ -1,0 +1,102 @@
+name: 'PR Preview: Comment'
+
+on:
+  workflow_run:
+    workflows:
+      - 'PR Preview: Client'
+      - 'PR Preview: VSCode Plugin'
+    types: [completed]
+
+permissions: {}
+
+# 同一来源的同类预览串行处理，排队后再校验最新提交。
+concurrency:
+  group: preview-${{ github.event.workflow_run.workflow_id }}-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  queue: max
+
+jobs:
+  verify:
+    if: >-
+      (github.event.workflow_run.name == 'PR Preview: Client' &&
+       github.event.workflow_run.path == '.github/workflows/pr-preview-client.yml') ||
+      (github.event.workflow_run.name == 'PR Preview: VSCode Plugin' &&
+       github.event.workflow_run.path == '.github/workflows/pr-preview-vscode.yml')
+    permissions:
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/reusable-preview-verify.yml
+
+  collect:
+    needs: verify
+    if: needs.verify.outputs.number != ''
+    permissions:
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.artifacts.outputs.rows }}
+      vsix: ${{ steps.artifacts.outputs.vsix }}
+    steps:
+      - name: Collect download links
+        id: artifacts
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: run.id, per_page: 100
+            });
+            const links = new Map(artifacts.filter(a => !a.expired).map(a => [
+              a.name, `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${run.id}/artifacts/${a.id}`
+            ]));
+            if (run.name === 'PR Preview: VSCode Plugin') {
+              core.setOutput('vsix', links.get('vscode-plugin-vsix') || '');
+              return;
+            }
+
+            // 只展示构建矩阵中约定的名称，不把 PR 提供的文件名插入 Markdown。
+            const rows = [];
+            for (const [platform, label, types] of [
+              ['macos', 'macOS', { dmg: 'DMG 安装包', app: 'App 应用' }],
+              ['windows', 'Windows', { msi: 'MSI 安装包', exe: 'EXE 安装程序' }],
+              ['linux', 'Linux', { appimage: 'AppImage', deb: 'Deb 包' }]
+            ]) {
+              for (const arch of ['arm64', 'x64']) {
+                const cpu = platform === 'macos' && arch === 'arm64' ? 'Apple Silicon' : arch;
+                for (const [type, title] of Object.entries(types)) {
+                  const url = links.get(`client-${platform}-${arch}-${type}`);
+                  if (url) rows.push(`| ${label} | ${cpu} | ${title} | [下载](${url}) |`);
+                }
+              }
+            }
+            core.setOutput('rows', rows.join('\n'));
+
+  comment-client:
+    needs: [verify, collect]
+    if: needs.collect.outputs.rows != ''
+    uses: ./.github/workflows/reusable-preview-comment.yml
+    secrets:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+    with:
+      number: ${{ needs.verify.outputs.number }}
+      marker: CLIENT
+      body: |
+        ### 💻 Client 构建产物
+        | 平台 | 架构 | 产物类型 | 下载 |
+        |------|------|----------|------|
+        ${{ needs.collect.outputs.rows }}
+        > ⏰ 产物保留 5 天
+
+  comment-vscode:
+    needs: [verify, collect]
+    if: needs.collect.outputs.vsix != ''
+    uses: ./.github/workflows/reusable-preview-comment.yml
+    secrets:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+    with:
+      number: ${{ needs.verify.outputs.number }}
+      marker: VSCODE
+      body: |
+        ### 🔌 VSCode Plugin 构建产物
+        [下载 .vsix](${{ needs.collect.outputs.vsix }})
+        > ⏰ 产物保留 5 天

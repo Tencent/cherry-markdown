@@ -1,0 +1,50 @@
+name: 'Reusable: Update preview comment'
+
+on:
+  workflow_call:
+    inputs:
+      number:
+        required: true
+        type: string
+      marker:
+        required: true
+        type: string
+      body:
+        required: true
+        type: string
+    secrets:
+      BOT_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update only the bot's own comment
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          PR_NUMBER: ${{ inputs.number }}
+          MARKER: ${{ inputs.marker }}
+          BODY: ${{ inputs.body }}
+        with:
+          github-token: ${{ secrets.BOT_TOKEN }}
+          script: |
+            const issue_number = Number(process.env.PR_NUMBER);
+            const { issues, pulls, users } = github.rest;
+            const { data: bot } = await users.getAuthenticated();
+            const marker = '<!-- AUTO_PREVIEW_' + process.env.MARKER + ' -->';
+            const comments = await github.paginate(issues.listComments, {
+              ...context.repo, issue_number, per_page: 100
+            });
+            const previous = comments.find(c => c.user?.id === bot.id && c.body?.includes(marker));
+            const { data: pr } = await pulls.get({ ...context.repo, pull_number: issue_number });
+            if (pr.state !== 'open' || pr.head.sha !== context.payload.workflow_run.head_sha) return;
+            const body = process.env.BODY.trimEnd() + '\n' + marker;
+            if (!previous) {
+              await issues.createComment({ ...context.repo, issue_number, body });
+            } else if (previous.body !== body) {
+              await issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+            }
