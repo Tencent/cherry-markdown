@@ -33,18 +33,20 @@ jobs:
           github-token: ${{ secrets.BOT_TOKEN }}
           script: |
             const issue_number = Number(process.env.PR_NUMBER);
-            const { issues, pulls, users } = github.rest;
-            const { data: bot } = await users.getAuthenticated();
+            const { issues, pulls } = github.rest;
+            const BOT_USER_ID = 37247692; // cherry-markdown-bot
             const marker = '<!-- AUTO_PREVIEW_' + process.env.MARKER + ' -->';
             const comments = await github.paginate(issues.listComments, {
               ...context.repo, issue_number, per_page: 100
             });
-            const previous = comments.find(c => c.user?.id === bot.id && c.body?.includes(marker));
+            const previous = comments.find(c => c.user?.id === BOT_USER_ID && c.body?.includes(marker));
+            const body = process.env.BODY.trimEnd() + '\n' + marker;
+            if (previous?.body === body) return;
+
             const { data: pr } = await pulls.get({ ...context.repo, pull_number: issue_number });
             if (pr.state !== 'open' || pr.head.sha !== context.payload.workflow_run.head_sha) return;
-            const body = process.env.BODY.trimEnd() + '\n' + marker;
             if (!previous) {
               await issues.createComment({ ...context.repo, issue_number, body });
-            } else if (previous.body !== body) {
+            } else {
               await issues.updateComment({ ...context.repo, comment_id: previous.id, body });
             }
