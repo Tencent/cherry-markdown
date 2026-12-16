@@ -56,7 +56,7 @@ flowchart TD
 | [`pr-preview-client.yml`](./pr-preview-client.yml) | [`reusable-client-build.yml`](./reusable-client-build.yml) | 涉及 `packages/cherry-markdown/**`、`packages/client/**` 或本行两个工作流文件。 |
 | [`pr-preview-vscode.yml`](./pr-preview-vscode.yml) | [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 涉及 `packages/cherry-markdown/**`、`packages/vscodePlugin/**` 或本行两个工作流文件。 |
 
-例如只修改本 README 时，三个产品中仅触发 Playground。修改核心包时三个都触发。Client 最多并行构建 4 个目标，macOS 和 Windows 各有 arm64、x64 两个目标，Linux 有 x64 一个目标。每个目标上传两种格式，分别为 macOS 的 DMG 和 APP、Windows 的 MSI 和 EXE、Linux 的 AppImage 和 DEB。
+例如只修改本 README 时，三个产品中仅触发 Playground。修改核心包时三个都触发。Client 的 5 个构建目标由 GitHub Actions 按可用 Runner 调度。macOS 和 Windows 各有 arm64、x64 两个目标，Linux 有 x64 一个目标。每个目标上传两种格式，分别为 macOS 的 DMG 和 APP、Windows 的 MSI 和 EXE、Linux 的 AppImage 和 DEB。
 
 三个构建入口的权限均为 `contents: read`，不传入部署或评论令牌。站点部署由下面的独立工作流负责。
 
