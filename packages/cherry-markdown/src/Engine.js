@@ -27,6 +27,7 @@ import UrlCache from './UrlCache';
 import htmlParser from './utils/htmlparser';
 import * as htmlparser2 from 'htmlparser2';
 import LRUCache from './utils/LRUCache';
+import { scanSvgTags } from './utils/svgTag';
 import { initMathEngines } from './utils/math-loader';
 
 export default class Engine {
@@ -373,25 +374,21 @@ export default class Engine {
   }
 
   /**
-   * 是否正在流式输入 <svg> 标签的内容（存在尚未闭合的 <svg 起始标签）
+   * 是否正在流式输入 <svg> 标签的内容（存在尚未闭合的 <svg 起始标签），支持嵌套 svg
    * @param {string} md 内容
    * @returns {boolean}
    */
   $isUnclosedSvgTag(md) {
-    // 起始标签名后面必须是空白、/、> 或已经到结尾（流式输入时可能只输到 <svg）
-    const svgBeginReg = /<svg(?=[\s/>]|$)/gi;
-    // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
-    const svgEndReg = /<\/svg\s*>/gi;
-    let beginIndex = -1;
-    let endIndex = -1;
-    let match;
-    while ((match = svgBeginReg.exec(md)) !== null) {
-      beginIndex = match.index;
+    const stack = [];
+    for (const tag of scanSvgTags(md)) {
+      if (tag.type === 'begin') {
+        stack.push(tag);
+      } else if (tag.end !== -1 && stack.length > 0) {
+        // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
+        stack.pop();
+      }
     }
-    while ((match = svgEndReg.exec(md)) !== null) {
-      endIndex = match.index;
-    }
-    return beginIndex > endIndex;
+    return stack.length > 0;
   }
 
   /**

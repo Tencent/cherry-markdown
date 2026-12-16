@@ -15,6 +15,7 @@
  */
 import ParagraphBase from '@/core/ParagraphBase';
 import { escapeHTMLSpecialChar, isValidScheme } from '@/utils/sanitize';
+import { scanSvgTags, SVG_PARTIAL_END_TAG_REG } from '@/utils/svgTag';
 
 // 流式输入会累积全文，避免未锚定的前缀正则从每个位置重复扫描。
 // 标签中的 [ 保留为内容；未闭合 URL 可以跨行，遇到 ) 才失效。
@@ -64,45 +65,30 @@ function findUnclosedLink(str, media = false) {
 }
 
 /**
- * 外层 HtmlBlock 会把没输完的标签转义成 &#60;xxx，识别时需要同时兼容原始与转义两种形式。
- * 注意：只兼容 &#60;，用户主动转义的 \<svg 会被转成 &lt;svg，不参与识别。
- */
-const OPEN_BRACKET = '(?:<|&#0*60;)';
-const CLOSE_BRACKET = '(?:>|&#0*62;)';
-
-/**
- * 找到最后一个未闭合的 <svg 起始标签
+ * 找到最外层未闭合的 <svg 起始标签，支持嵌套 svg
  * @param {string} str markdown 内容
  * @returns {{ index: number, content: string } | null} index：起始标签的位置；content：起始标签之后的内容
  */
 function findUnclosedSvg(str) {
-  // 起始标签名后面必须是空白、/、> 或已经到结尾（流式输入时可能只输到 <svg）
-  const svgBeginReg = new RegExp(`${OPEN_BRACKET}svg(?=[\\s/>]|$)`, 'gi');
-  // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
-  const svgEndReg = new RegExp(`${OPEN_BRACKET}\\/svg\\s*${CLOSE_BRACKET}`, 'gi');
-  let beginIndex = -1;
-  let endIndex = -1;
-  let match;
-  while ((match = svgBeginReg.exec(str)) !== null) {
-    beginIndex = match.index;
+  const stack = [];
+  for (const tag of scanSvgTags(str)) {
+    if (tag.type === 'begin') {
+      stack.push(tag);
+    } else if (tag.end !== -1 && stack.length > 0) {
+      // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
+      stack.pop();
+    }
   }
-  while ((match = svgEndReg.exec(str)) !== null) {
-    endIndex = match.index;
-  }
-  if (beginIndex === -1 || beginIndex < endIndex) {
+  if (stack.length === 0) {
     return null;
   }
-  const tail = str.slice(beginIndex);
-  // 起始标签自身还没输入完时，svg 内还没有任何元素
-  const startTag = tail.match(new RegExp(`^${OPEN_BRACKET}svg(?=[\\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>`, 'i'));
+  // 栈底是最外层没闭合的起始标签
+  const outer = stack[0];
   return {
-    index: beginIndex,
-    content: startTag ? tail.slice(startTag[0].length) : '',
+    index: outer.index,
+    content: outer.end === -1 ? '' : str.slice(outer.end),
   };
 }
-
-// 流式输入到 </svg 时，结尾残留的不完整结束标签，兜底补全前需要先去掉
-const PARTIAL_SVG_END_TAG_REG = new RegExp(`${OPEN_BRACKET}\\/s(?:v(?:g\\s*)?)?$`, 'i');
 
 /**
  * AI 流式输出场景，自动闭合语法，避免语法被截断，涉及语法：
@@ -213,7 +199,6 @@ export default class AiFlowAutoClose extends ParagraphBase {
       return str;
     }
     const match = findUnclosedSvg(str);
-    console.log(match);
     if (!match) {
       return str;
     }
@@ -223,13 +208,13 @@ export default class AiFlowAutoClose extends ParagraphBase {
     let ret = '';
     if (typeof selfClosingRender === 'function') {
       // 渲染器拿到的是 svg 内部已输入的内容，去掉结尾残留的不完整结束标签
-      ret = selfClosingRender(content.replace(PARTIAL_SVG_END_TAG_REG, ''));
+      ret = selfClosingRender(content.replace(SVG_PARTIAL_END_TAG_REG, ''));
     }
     if (ret) {
       return `${str.slice(0, index)}${ret}`;
     }
     // 未配置 loading 渲染器时兜底补全结束标签，保证结构合法
-    return `${str.replace(PARTIAL_SVG_END_TAG_REG, '')}</svg>`;
+    return `${str.replace(SVG_PARTIAL_END_TAG_REG, '')}</svg>`;
   }
 
   // 自动补全最后一行的链接语法

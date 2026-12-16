@@ -15,6 +15,11 @@
  */
 import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
+import { scanSvgTags } from '@/utils/svgTag';
+
+// 行首前缀：svg 前面只有换行和缩进（全文开头也算行首）
+const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
+const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|$)/i;
 
 /**
  * svg语法
@@ -26,25 +31,79 @@ export default class Svg extends ParagraphBase {
     super({ needCache: true });
   }
 
-  beforeMakeHtml(str) {
-    return str.replace(this.RULE.reg, (match, lineStart, preLines, svg) => {
+  /**
+   * 把一个完整的最外层 svg 放进缓存
+   * @param {string} str markdown 源码
+   * @param {number} beginIndex svg 起始标签的位置
+   * @param {number} endIndex svg 结束标签之后的位置
+   * @param {number} cursor 上一个 svg 消费到的位置
+   * @returns {{ start: number, text: string }} start：本次替换片段的起始位置；text：替换后的内容
+   */
+  $cacheSvg(str, beginIndex, endIndex, cursor) {
+    const svg = str.slice(beginIndex, endIndex);
+    const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
+    if (prefix) {
+      // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
+      const start = Math.max(cursor, beginIndex - prefix[0].length);
+      const match = str.slice(start, endIndex);
       // 行数需要把 svg 内部的换行一起算上
-      const lineCount = this.getLineCount(svg, preLines ?? '');
+      const lineCount = this.getLineCount(svg, prefix[1]);
       // 计算签名，签名可能会重复，符合预期
       const sign = this.$engine.hash(`svg${match}`);
-      // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
-      if (lineStart === undefined) {
-        return this.pushCache(`${preLines ?? ''}${svg}`, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount);
-      }
-      // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       // lineCount 必须传给 pushCache，否则缓存块按 0 行统计，其后段落的行号会整体偏移
       const placeHolder = this.pushCache(
         `<div data-sign="${sign}" data-lines="${lineCount}">${svg}</div>`,
         sign,
         lineCount,
       );
-      return prependLineFeedForParagraph(match, placeHolder);
-    });
+      return { start, text: prependLineFeedForParagraph(match, placeHolder) };
+    }
+    // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
+    const lineCount = this.getLineCount(svg, '');
+    const sign = this.$engine.hash(`svg${svg}`);
+    return {
+      start: beginIndex,
+      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+    };
+  }
+
+  beforeMakeHtml(str) {
+    if (!HAS_SVG_TAG_REG.test(str)) {
+      return str;
+    }
+    const tags = scanSvgTags(str);
+    let result = '';
+    let cursor = 0;
+    let depth = 0;
+    // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
+    let outerBegin = null;
+    for (const tag of tags) {
+      if (tag.end === -1) {
+        // 遇到还没输完的标签，后面的内容无法配对，保持原样
+        break;
+      }
+      if (tag.type === 'begin') {
+        if (depth === 0) {
+          outerBegin = tag;
+        }
+        depth += 1;
+        continue;
+      }
+      if (depth === 0) {
+        // 多余的结束标签，直接忽略
+        continue;
+      }
+      depth -= 1;
+      if (depth > 0) {
+        continue;
+      }
+      // 最外层 svg 已经闭合，整体放进缓存（嵌套的 svg 一并被带上）
+      const { start, text } = this.$cacheSvg(str, outerBegin.index, tag.end, cursor);
+      result += `${str.slice(cursor, start)}${text}`;
+      cursor = tag.end;
+      outerBegin = null;
+    }
+    return cursor === 0 ? str : `${result}${str.slice(cursor)}`;
   }
 
   rule() {
@@ -54,13 +113,10 @@ export default class Svg extends ParagraphBase {
       content: '',
     };
     /**
-     * $1：行首标记（`^` 或 `\n`），行内 svg 匹配时为 undefined，用来区分段落/行内两种处理
-     * $2：前置空行；$3：svg 本体
-     * - 标签名不区分大小写，且兼容 <svg> / <svg\n / <svg\t 等写法
-     * - 属性值里允许出现 >（按引号配对跳过），结束标签兼容 </svg >
-     * - 本体惰性匹配到第一个 </svg>，不对嵌套 svg 做深度配对
+     * 实际渲染走 beforeMakeHtml 里的 scanSvgTags（支持嵌套 svg、属性值里的 >、</svg > 等），
+     * 这里只保留一个用于 test() 的简单规则
      */
-    ret.reg = /(?:(^|\n)(\n*)[ \t]*)?(<svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/svg\s*>)/gi;
+    ret.reg = HAS_SVG_TAG_REG;
     return ret;
   }
 }
