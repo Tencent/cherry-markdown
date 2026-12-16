@@ -28,7 +28,10 @@ permissions:
 jobs:
   # ── 获取 PR 编号 ──
   get-pr-id:
-    if: github.repository == 'Tencent/cherry-markdown'
+    if: >-
+      github.repository == 'Tencent/cherry-markdown' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -43,16 +46,35 @@ jobs:
 
       - name: Output PR ID
         id: pr
-        run: echo "id=$(<pr-id.txt)" >> $GITHUB_OUTPUT
+        run: |
+          id=$(<pr-id.txt)
+          [[ "$id" =~ ^[1-9][0-9]*$ ]] || exit 1
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   # ── Playground: 部署 + 评论 ──
   deploy-playground:
-    if: "github.event.workflow_run.name == 'PR Preview: Build'"
+    if: >-
+      github.event.workflow_run.name == 'PR Preview: Build' &&
+      github.event.workflow_run.conclusion == 'success'
     needs: get-pr-id
+    # 同一 PR 串行发布，避免迟到的旧任务挤掉排队中的新任务。
+    concurrency:
+      group: playground-preview-${{ needs.get-pr-id.outputs.pr_id }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Check current PR head
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.get-pr-id.outputs.pr_id }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'select(.state == "open") | .head.sha')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Download playground artifact
+        if: steps.head.outputs.sha == github.event.workflow_run.head_sha
         id: download
         uses: dawidd6/action-download-artifact@v8
         continue-on-error: true
@@ -86,7 +108,7 @@ jobs:
             ### 🌐 Playground 预览（基于 [${{ steps.deploy.outputs.short_sha }}](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.workflow_run.head_sha }}) 构建）
 
             * 🏠 [Cherry Markdown 完整版](${{steps.deploy.outputs.url}}/index.html)
-            * [AI Chat 流式输入](${{steps.deploy.outputs.url}}/ai_chat.html)（标准版）
+            * 💬 [AI Chat 流式输入（标准版）](${{steps.deploy.outputs.url}}/ai_chat.html)
             * ⚡ [AI Chat 流式输入（插件懒加载版）](${{steps.deploy.outputs.url}}/ai_chat_stream.html)
             * [API 演示](${{steps.deploy.outputs.url}}/api.html)
             * [表格编辑](${{steps.deploy.outputs.url}}/table.html)
