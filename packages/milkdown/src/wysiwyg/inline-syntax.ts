@@ -1,72 +1,36 @@
-import { cherryInlineRules } from '../generated/cherry-syntax.js';
+import { inlineRules as rules, type InlineRule } from 'cherry-markdown/shared.js';
 
-/** The same Cherry grammar feeds document import and live input rules. */
-interface InlineSyntax {
-  type: string;
-  pattern: RegExp;
-  text(match: RegExpMatchArray): string;
-  textGroup: number;
-  attrs?(match: RegExpMatchArray): Record<string, string>;
-  trailingGroup?: number;
+/** Import and live input share Cherry's capture map, including nested colors. */
+function inlineSyntax(type: string, rule: InlineRule, attribute?: string, content = rule.content) {
+  const { groups } = rule;
+  const group = groups.attribute;
+  return {
+    type,
+    groups,
+    pattern: new RegExp(rule.begin + content + rule.end),
+    attrs: attribute && group ? (match: RegExpMatchArray) => ({ [attribute]: match[group] ?? '' }) : undefined,
+  };
 }
 
-type Rule = { begin: string; content: string; end: string };
-const pattern = (rule: Rule) => new RegExp(rule.begin + rule.content + rule.end);
-const text = (group: number) => (match: RegExpMatchArray) => match[group] ?? '';
-const attribute = (name: string) => (match: RegExpMatchArray) => ({ [name]: match[2] ?? '' });
-const nested = (outer: Rule, inner: Rule) =>
-  pattern({
-    ...outer,
-    content: outer.content.replace('([\\w\\W]+?)', `(${inner.begin}${inner.content}${inner.end})`),
-  });
-const rules = cherryInlineRules;
-
-export const cherryInlineSyntax: readonly InlineSyntax[] = [
-  {
-    type: 'cherry_background_color',
-    pattern: pattern(rules.BackgroundColor),
-    text: text(3),
-    textGroup: 3,
-    attrs: attribute('color'),
-  },
-  { type: 'cherry_color', pattern: pattern(rules.Color), text: text(3), textGroup: 3, attrs: attribute('color') },
-  { type: 'cherry_font_size', pattern: pattern(rules.Size), text: text(3), textGroup: 3, attrs: attribute('size') },
-  { type: 'cherry_subscript', pattern: pattern(rules.Sub), text: text(2), textGroup: 2 },
-  { type: 'cherry_superscript', pattern: pattern(rules.Sup), text: text(2), textGroup: 2 },
-  {
-    type: 'cherry_ruby',
-    pattern: pattern(rules.Ruby),
-    text: text(2),
-    textGroup: 2,
-    attrs: (m) => ({ annotation: m[3] ?? '' }),
-    trailingGroup: 4,
-  },
-  { type: 'cherry_underline', pattern: pattern(rules.Underline), text: text(2), textGroup: 2, trailingGroup: 3 },
-  { type: 'cherry_highlight', pattern: pattern(rules.HighLight), text: text(2), textGroup: 2, trailingGroup: 3 },
+export const cherryInlineSyntax = [
+  inlineSyntax('cherry_background_color', rules.BackgroundColor, 'color'),
+  inlineSyntax('cherry_color', rules.Color, 'color'),
+  inlineSyntax('cherry_font_size', rules.Size, 'size'),
+  inlineSyntax('cherry_subscript', rules.Sub),
+  inlineSyntax('cherry_superscript', rules.Sup),
+  inlineSyntax('cherry_ruby', rules.Ruby, 'annotation'),
+  inlineSyntax('cherry_underline', rules.Underline),
+  inlineSyntax('cherry_highlight', rules.HighLight),
 ];
 
-// Cherry applies color hooks in sequence. Capture a nested color expression
-// intact before adapting its children, rather than ending at its inner marker.
-export const cherryInlineMatchers: readonly InlineSyntax[] = [
-  {
-    type: 'cherry_color',
-    pattern: nested(rules.Color, rules.BackgroundColor),
-    text: text(3),
-    textGroup: 3,
-    attrs: attribute('color'),
-  },
-  {
-    type: 'cherry_background_color',
-    pattern: nested(rules.BackgroundColor, rules.Color),
-    text: text(3),
-    textGroup: 3,
-    attrs: attribute('color'),
-  },
+export const cherryInlineMatchers = [
+  inlineSyntax('cherry_color', rules.Color, 'color', rules.Color.nestedContent),
+  inlineSyntax('cherry_background_color', rules.BackgroundColor, 'color', rules.BackgroundColor.nestedContent),
   ...cherryInlineSyntax,
 ];
 
 /** While typing, a shorter delimiter must not consume an unfinished longer one. */
-export function inlineInputPattern(syntax: InlineSyntax) {
+export function inlineInputPattern(syntax: ReturnType<typeof inlineSyntax>) {
   let source = syntax.pattern.source;
   if (syntax.type === 'cherry_superscript') {
     source = `${rules.Sup.begin}(?!\\^)${rules.Sup.content}${rules.Sup.end}(?!\\^)`;

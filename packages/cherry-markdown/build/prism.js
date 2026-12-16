@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const prismPlugin = require.resolve('babel-plugin-prismjs');
 const prismCore = require.resolve('prismjs/components/prism-core.js').replace(/\\/g, '/');
 
-// Build-time transforms shared by Cherry's Vite adapter and Milkdown's generator.
+// Cherry's Vite adapter builds editor highlighting and standalone tokenization from the same entry.
 // Callers choose the language entry; dependency ordering and aliases stay in Babel.
 export async function transformPrismLanguages(code, filename) {
   const result = await transformAsync(code, {

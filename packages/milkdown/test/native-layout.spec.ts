@@ -26,6 +26,13 @@ describe('native Cherry layout directives', () => {
     });
   });
 
+  it('preserves literal hashtags and the original spacing when the description is unchanged', () => {
+    const alt = 'dog#Blue#RIGHT #100px #B #right';
+    expect(imageAltText(alt)).toBe('dog#Blue#RIGHT');
+    expect(replaceImageAltText(alt, imageAltText(alt))).toBe(alt);
+    expect(updateImageLayout(alt, { type: 'left' })).toBe('dog#Blue#RIGHT#100px#B#left');
+  });
+
   it('updates only the Mermaid fence layout and preserves source', () => {
     const source = '```mermaid #100px #center\ngraph LR\nA-->B\n```';
     expect(readMermaidLayout(source)).toEqual({ width: '100px', height: '', alignment: 'center' });

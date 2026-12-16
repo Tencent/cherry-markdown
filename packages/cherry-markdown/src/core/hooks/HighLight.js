@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { createInlineRule } from '@/shared/inline-rules';
 import SyntaxBase from '../SyntaxBase.js';
 
 export default class HighLight extends SyntaxBase {
@@ -26,12 +27,6 @@ export default class HighLight extends SyntaxBase {
   }
 
   rule() {
-    const ret = {
-      begin: '(^| )==',
-      end: '==( |$|\\n)',
-      content: '([^\\n]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
+    return createInlineRule('HighLight');
   }
 }

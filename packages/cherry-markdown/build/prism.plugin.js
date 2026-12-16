@@ -1,14 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import { transformPrismCore, transformPrismLanguages } from './prism.js';
 
-const codeBlockEntry = fileURLToPath(new URL('../src/core/hooks/CodeBlock.js', import.meta.url)).replace(/\\/g, '/');
+const prismEntry = fileURLToPath(new URL('../src/shared/prism.js', import.meta.url)).replace(/\\/g, '/');
 
 function prismGlobalPlugin() {
   return { name: 'cherry-prism-global', transform: transformPrismCore };
 }
 
 // Share language injection across development, tests and all published bundles.
-// Only CodeBlock and the Prism core are transformed; UMD syntax compatibility stays
+// Only the shared Prism entry and the Prism core are transformed; UMD syntax compatibility stays
 // in legacyUmdPlugin and other source/dependency modules are left to Vite.
 /** @returns {import('vite').Plugin} */
 export function prismLanguagePlugin() {
@@ -22,7 +22,7 @@ export function prismLanguagePlugin() {
     },
     async transform(code, id) {
       const filename = id.split('?')[0].replace(/\\/g, '/');
-      if (filename !== codeBlockEntry) return transformPrismCore(code, id);
+      if (filename !== prismEntry) return transformPrismCore(code, id);
       return transformPrismLanguages(code, filename);
     },
   };

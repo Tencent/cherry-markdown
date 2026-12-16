@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Image from '../../../src/core/hooks/Image';
+import { imageLayoutState } from '../../../src/shared';
 import UrlCache from '../../../src/UrlCache';
 
 interface ImageConfig {
@@ -46,12 +47,19 @@ describe('core/hooks/Image', () => {
     expect(urlProcessor).toHaveBeenCalledWith('https://example.com/a%20b.png', 'image');
   });
 
+  it('keeps descriptive hashtags separate from layout directives', () => {
+    const { hook } = createImage();
+    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide';
+    expect(imageLayoutState(alt)).toEqual({ alignment: '', border: false, shadow: false, radius: false });
+    expect(render(hook, `![${alt}](image.png)`)).not.toMatch(/cherry-img-(deco|align)|width:100px/);
+  });
+
   it('renders size, decoration, alignment, and explicit attributes', () => {
     const { hook } = createImage();
-    const html = render(
-      hook,
-      '![preview #300px #200px #border #shadow #radius #center](image.png){loading=lazy width=50 data-name=a&b}',
-    );
+    const alt = 'preview #300px #200px #border #shadow #radius #center';
+    const html = render(hook, `![${alt}](image.png){loading=lazy width=50 data-name=a&b}`);
+
+    expect(imageLayoutState(alt)).toEqual({ alignment: 'center', border: true, shadow: true, radius: true });
 
     expect(html).toContain('style="width:300px;height:200px;');
     expect(html).toContain('border:1px solid #888888');

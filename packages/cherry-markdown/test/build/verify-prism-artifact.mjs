@@ -14,7 +14,19 @@ if (file.endsWith('.esm.js')) {
   for (const key of Object.getOwnPropertyNames(dom.window)) {
     if (!(key in global)) Object.defineProperty(global, key, Object.getOwnPropertyDescriptor(dom.window, key));
   }
-  Entry = (await import(pathToFileURL(file).href)).default;
+  const bundle = await import(pathToFileURL(file).href);
+  Entry = bundle.default;
+  if (file.endsWith('cherry-markdown.engine.core.esm.js')) {
+    const source = 'const n: number = 1;';
+    const tokens = bundle.tokenizeCode(source, 'ts');
+    assert.ok(tokens.some((token) => token.type === 'builtin'));
+    assert.deepEqual(tokens, bundle.tokenizeCode(source, 'typescript'));
+    for (const language of ['constructor', 'extend', 'unknown-language']) {
+      assert.deepEqual(bundle.tokenizeCode(source, language), bundle.tokenizeCode(source, 'javascript'));
+    }
+  } else {
+    assert.ok(!('tokenizeCode' in bundle));
+  }
 } else {
   dom.window.eval(readFileSync(file, 'utf8'));
   const exported = file.includes('.engine.') ? dom.window.CherryEngine : dom.window.Cherry;

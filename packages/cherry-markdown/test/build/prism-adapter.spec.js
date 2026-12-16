@@ -44,7 +44,7 @@ function createFixture(prefix = 'cherry-prism-') {
     root,
     cherry,
     languageFile: join(cherry, 'build/prism-languages.json'),
-    entryFile: join(cherry, 'src/core/hooks/CodeBlock.js'),
+    entryFile: join(cherry, 'src/shared/prism.js'),
   };
 }
 
@@ -59,7 +59,7 @@ describe('shared Prism Babel adapter', () => {
   });
 
   it('injects core before the original language dependency order and returns a source map', async () => {
-    const entry = join(projectRoot, 'src/core/hooks/CodeBlock.js');
+    const entry = join(projectRoot, 'src/shared/prism.js');
     const source = readFileSync(entry, 'utf8');
     const result = await prismLanguagePlugin().transform(source, `${entry}?test`);
     const imports = [...result.code.matchAll(/import (?:\w+ from )?["']prismjs\/components\/prism-([^"']+)["'];/g)].map(

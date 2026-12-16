@@ -29,8 +29,8 @@ const bundleNames = [
 ];
 
 const nodeBundleName = 'cherry-markdown.engine.core.node.js';
-const publishedBundleNames = [...bundleNames, nodeBundleName];
-const declarationNames = publishedBundleNames.map((file) => file.replace(/\.js$/, '.d.ts'));
+const publishedBundleNames = [...bundleNames, nodeBundleName, 'cherry-markdown.shared.esm.js'];
+const declarationNames = [...bundleNames, nodeBundleName].map((file) => file.replace(/\.js$/, '.d.ts'));
 const umdFiles = [
   ...bundleNames.filter((file) => !file.endsWith('.esm.js')),
   ...glob.sync('src/addons/**/*-plugin.js', { cwd: projectRoot }).map((file) => file.replace(/^src\//, '')),
@@ -65,6 +65,9 @@ describe('built Cherry Markdown artifact contract', () => {
     [...publishedBundleNames, ...declarationNames].forEach((file) => {
       expect(existsSync(resolve(distRoot, file)), file).toBe(true);
     });
+    expect(existsSync(resolve(projectRoot, 'shared.d.ts'))).toBe(true);
+    expect(readFileSync(resolve(projectRoot, 'shared.js'), 'utf8')).toContain('./dist/cherry-markdown.shared.esm.js');
+    expect(readDistFile('cherry-markdown.engine.core.esm.d.ts')).toContain('tokenizeCode');
   });
 
   it('re-exports the original generic CherryOptions type from the package root', () => {

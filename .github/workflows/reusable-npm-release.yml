@@ -54,7 +54,15 @@ jobs:
           cache: true
 
       - name: Install and build
-        run: vp install && vp run -F "${{ inputs.package_name }}" build
+        env:
+          PACKAGE_NAME: ${{ inputs.package_name }}
+        run: |
+          vp install
+          # A fresh workspace links Cherry source, even after its npm release.
+          if [ "$PACKAGE_NAME" = '@cherry-markdown/milkdown' ]; then
+            vp run -F @cherry-markdown/milkdown build:cherry-runtime
+          fi
+          vp run -F "$PACKAGE_NAME" build
 
       - name: Prepare package for publish
         if: inputs.package_name == 'cherry-markdown'

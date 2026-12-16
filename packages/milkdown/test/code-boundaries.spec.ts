@@ -1,5 +1,5 @@
 import { editorViewCtx, parserCtx } from '@milkdown/kit/core';
-import type { Node } from '@milkdown/kit/prose/model';
+import { DOMParser as ProseDOMParser, type Node } from '@milkdown/kit/prose/model';
 import { describe, expect, it } from 'vite-plus/test';
 import { createTestEditor } from './helpers/create-editor';
 
@@ -27,6 +27,20 @@ function codeValues(doc: Node) {
 }
 
 describe('Markdown literal boundaries', () => {
+  it('retains soft and hard line endings when editable DOM is parsed again', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const instance = await createTestEditor({ el, value: 'First\nSecond  \nThird' });
+    try {
+      const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+      const parsed = ProseDOMParser.fromSchema(view.state.schema).parse(view.dom);
+      expect(view.dom.querySelectorAll('br')).toHaveLength(2);
+      expect(parsed.firstChild?.eq(view.state.doc.firstChild!)).toBe(true);
+    } finally {
+      await instance.destroy();
+      el.remove();
+    }
+  });
+
   it('does not use reference definitions from code when native blocks split the document', async () => {
     const el = document.body.appendChild(document.createElement('div'));
     const instance = await createTestEditor({

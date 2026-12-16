@@ -131,9 +131,9 @@ export const cherryCompatibilityCases: readonly CherryCompatibilityCase[] = [
     id: 'formula-with-label',
     label: 'Cherry label-prefixed block formula',
     markdown: 'Formula:$$\ny=1\n$$',
-    mode: 'native-source',
-    selector: '.cherry-embed',
-    interaction: interaction('native-source', 'Formula:$$\ny=1\n$$', '.cherry-embed'),
+    mode: 'structured',
+    selector: '[data-cherry-labelled-math] math-field[aria-label="Block formula"]',
+    interaction: interaction('structured', 'Formula:$$\ny=1\n$$', 'math-field'),
   },
   {
     id: 'toc',

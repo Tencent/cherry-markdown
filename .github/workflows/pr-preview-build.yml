@@ -39,11 +39,15 @@ jobs:
         with:
           filters: |
             client:
-              - 'packages/cherry-markdown/**'
+              - 'packages/cherry-markdown/{src,build,types}/**'
+              - 'packages/cherry-markdown/{package.json,tsconfig*.json,vite.config.*}'
+              - '{package.json,yarn.lock,.node-version,tsconfig*.json,vite.config.*}'
               - 'packages/client/**'
               - '.github/workflows/reusable-client-build.yml'
             vscode-plugin:
-              - 'packages/cherry-markdown/**'
+              - 'packages/cherry-markdown/{src,build,types}/**'
+              - 'packages/cherry-markdown/{package.json,tsconfig*.json,vite.config.*}'
+              - '{package.json,yarn.lock,.node-version,tsconfig*.json,vite.config.*}'
               - 'packages/vscodePlugin/**'
 
   playground:

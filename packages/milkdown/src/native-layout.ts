@@ -1,5 +1,5 @@
-import { image as cherryImage } from './generated/cherry-helpers.js';
-import { cherryImagePatterns } from './generated/cherry-syntax.js';
+import { imagePatterns as cherryImagePatterns } from 'cherry-markdown/shared.js';
+export { imageLayoutState } from 'cherry-markdown/shared.js';
 
 export interface NativeLayoutChange {
   type?: string;
@@ -7,9 +7,9 @@ export interface NativeLayoutChange {
   height?: number | string;
 }
 
-const SIZE = cherryImagePatterns.size.source;
-const ALIGNMENT = cherryImagePatterns.alignment.source;
-const IMAGE_DECORATION = cherryImagePatterns.decoration.source;
+const SIZE = cherryImagePatterns.size;
+const ALIGNMENT = cherryImagePatterns.alignment;
+const IMAGE_DECORATION = cherryImagePatterns.decoration;
 const IMAGE_EXTENSION = `${SIZE}|${IMAGE_DECORATION}|${ALIGNMENT}`;
 
 export function readMermaidLayout(source: string) {
@@ -25,19 +25,9 @@ export function readMermaidLayout(source: string) {
 
 function sizeToken(value: unknown) {
   const raw = String(value).trim();
-  if (new RegExp(`^(?:${SIZE.slice(1)})$`, 'i').test(raw)) return `#${raw}`;
+  if (new RegExp(`^${SIZE}$`, 'i').test(`#${raw}`)) return `#${raw}`;
   const number = Math.round(Number.parseFloat(raw));
   return Number.isFinite(number) ? `#${number}px` : '';
-}
-
-export function imageLayoutState(source: string) {
-  const { extendClasses } = cherryImage.processExtendStyleInAlt(source);
-  return {
-    alignment: cherryImage.$getAlignment(source),
-    border: extendClasses.includes('cherry-img-deco-border'),
-    shadow: extendClasses.includes('cherry-img-deco-shadow'),
-    radius: extendClasses.includes('cherry-img-deco-radius'),
-  };
 }
 
 export function updateImageLayout(source: string, change: NativeLayoutChange) {
@@ -69,6 +59,7 @@ export function imageAltText(source: string) {
 }
 
 export function replaceImageAltText(source: string, text: string) {
+  if (text === imageAltText(source)) return source;
   const extensions = source.match(new RegExp(IMAGE_EXTENSION, 'g')) ?? [];
   return `${text.trimEnd()}${extensions.join('')}`;
 }

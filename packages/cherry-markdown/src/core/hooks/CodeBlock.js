@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 import ParagraphBase from '@/core/ParagraphBase';
-import Prism from 'prismjs';
+import { highlightCode, resolveCodeLanguage } from '@/shared/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
 import { getTableRule, getCodeBlockRule } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
-
-Prism.manual = true;
 
 const CUSTOM_WRAPPER = {
   figure: 'figure',
@@ -303,8 +301,8 @@ export default class CodeBlock extends ParagraphBase {
       cacheCode = this.customHighlighter(cacheCode, lang);
     } else {
       // 默认使用prism渲染代码块
-      if (!lang || !Prism.languages[lang]) lang = 'javascript'; // 如果没有写语言，默认用js样式渲染
-      cacheCode = Prism.highlight(cacheCode, Prism.languages[lang], lang);
+      lang = resolveCodeLanguage(lang); // 如果没有写语言，默认用js样式渲染
+      cacheCode = highlightCode(cacheCode, lang);
       cacheCode = this.renderLineNumber(cacheCode);
     }
     const needUnExpand = this.expandCode && $code.match(/\n/g)?.length > 10; // 是否需要收起代码块

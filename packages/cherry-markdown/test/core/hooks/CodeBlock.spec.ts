@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CodeBlock from '../../../src/core/hooks/CodeBlock';
+import { tokenizeCode } from '../../../src/shared/prism';
 import { hashHex } from '../../../src/utils/hash';
 
 interface CustomRenderOptions {
@@ -111,6 +112,7 @@ describe('core/hooks/CodeBlock', () => {
     expect(html).toContain('<pre class="language-javascript">');
     expect(html).toContain('<span class="code-line">');
     expect(html).toContain('token keyword">const</span>');
+    expect(tokenizeCode('const value = 1;', 'javascript')[0]).toMatchObject({ type: 'keyword', content: 'const' });
   });
 
   it('falls back to JavaScript highlighting while preserving the requested language', () => {
