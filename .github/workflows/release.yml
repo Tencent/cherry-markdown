@@ -45,9 +45,6 @@ jobs:
           node-version-file: '.node-version'
           cache: true
 
-      - name: Install dependencies
-        run: vp install
-
       - name: Check for changesets
         id: changesets
         uses: changesets/action@v1

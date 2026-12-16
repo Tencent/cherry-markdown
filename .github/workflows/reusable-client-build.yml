@@ -97,6 +97,7 @@ jobs:
           version-file: package.json
           node-version-file: '.node-version'
           cache: true
+          run-install: false
 
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1

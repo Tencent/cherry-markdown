@@ -39,8 +39,6 @@ jobs:
           version-file: package.json
           node-version: ${{ matrix.node-version }}
           cache: true
-      - name: Install dependencies
-        run: vp install
 
       - name: Verify toolchain alignment
         run: vp run check:toolchain

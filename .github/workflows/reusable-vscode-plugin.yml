@@ -41,6 +41,7 @@ jobs:
           version-file: package.json
           node-version-file: '.node-version'
           cache: true
+          run-install: false
 
       # ── 1. 改版本号（package 加时间戳）──
       - name: Stamp preview version

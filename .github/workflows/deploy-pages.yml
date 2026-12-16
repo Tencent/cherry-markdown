@@ -35,9 +35,6 @@ jobs:
           node-version-file: '.node-version'
           cache: true
 
-      - name: Install dependencies
-        run: vp install
-
       - name: Build project
         run: vp run build
 

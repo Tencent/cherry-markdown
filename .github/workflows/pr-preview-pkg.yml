@@ -30,8 +30,6 @@ jobs:
           version-file: package.json
           node-version-file: '.node-version'
           cache: true
-      - name: Install dependencies
-        run: vp install
       - name: Build preview packages
         run: |
           vp run -F cherry-markdown build

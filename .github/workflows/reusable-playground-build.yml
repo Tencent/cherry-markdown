@@ -29,8 +29,6 @@ jobs:
           node-version-file: '.node-version'
           cache: true
 
-      - run: vp install
-
       - name: Build playground dependencies
         run: vp run -F cherry-markdown build
 

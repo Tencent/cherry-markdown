@@ -53,8 +53,8 @@ jobs:
           node-version-file: '.node-version'
           cache: true
 
-      - name: Install and build
-        run: vp install && vp run -F "${{ inputs.package_name }}" build
+      - name: Build
+        run: vp run -F "${{ inputs.package_name }}" build
 
       - name: Prepare package for publish
         if: inputs.package_name == 'cherry-markdown'
