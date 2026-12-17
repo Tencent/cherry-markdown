@@ -18,15 +18,18 @@
  */
 
 // 在 HtmlBlock 转义前扫描源码，不匹配用户输入的转义实体。
-const SVG_TAG_REG = /<(\/?)svg(?=[\s/>]|$)|<!--|<!\[CDATA\[/gi;
+const SVG_TAG_REG = /<(\/?)(svg)(?=[\s/>]|$)|<!--|<!\[CDATA\[/gi;
+
+// 仅在渐进绘制的 SVG 内扫描普通图元，图外仍快速跳过 Markdown。
+const SVG_CONTENT_REG = /<(\/?)(svg|text|title|desc|style|script)(?=[\s/>]|$)|<!--|<!\[CDATA\[/iy;
 
 /**
- * 从标签名之后开始找标签自身的结束位置，跳过引号内的内容
+ * 从左尖括号之后开始找标签自身的结束位置，跳过引号内的内容
  * @param {string} str
- * @param {number} from 标签名之后的位置
+ * @param {number} from 左尖括号之后的位置
  * @returns {number} 标签自身的结束位置（不含），标签还没闭合时返回 -1
  */
-export function findTagEnd(str, from) {
+function findTagEnd(str, from) {
   let quote = '';
   for (let i = from; i < str.length; i++) {
     const char = str[i];
@@ -59,87 +62,76 @@ export function findTagEnd(str, from) {
 export function scanSvgTags(str, recover = false) {
   /** @type {SvgTag[]} */
   const tags = [];
-  SVG_TAG_REG.lastIndex = 0;
-  let match;
-  while ((match = SVG_TAG_REG.exec(str)) !== null) {
-    // 注释和 CDATA 中的标签是文字，未结束时整段留到下一帧。
-    if (match[1] === undefined) {
+  // 每层只记第一个正文候选位置。收到配对结束标签时直接丢弃，不切开完整图形。
+  /** @type {Array<{ boundary: number, offset: number }>} */
+  const pending = [];
+  let textDepth = 0;
+  let pos = 0;
+  while (pos < str.length) {
+    const current = pending[pending.length - 1];
+    let match;
+    let index;
+    if (current && current.boundary < 0) {
+      index = str.indexOf('<', pos);
+      if (!textDepth && index !== pos && /\S/.test(str.slice(pos, index < 0 ? str.length : index))) {
+        // 把分隔空白留给后续 Markdown，保留列表、表格和标题的行首。
+        current.boundary = pos;
+        current.offset = tags.length;
+        // 候选正文中可能有小于号，接下来只查找 SVG 边界。
+        pos = index < 0 ? str.length : index;
+        continue;
+      }
+      if (index < 0) break;
+      SVG_CONTENT_REG.lastIndex = index;
+      match = SVG_CONTENT_REG.exec(str);
+    } else {
+      SVG_TAG_REG.lastIndex = pos;
+      match = SVG_TAG_REG.exec(str);
+      if (!match) break;
+      index = match.index;
+    }
+
+    if (match && !match[2]) {
       const delimiter = match[0] === '<!--' ? '-->' : ']]>';
-      const close = str.indexOf(delimiter, SVG_TAG_REG.lastIndex);
-      if (close === -1) {
-        tags.push({ type: 'partial', index: match.index, end: -1 });
+      const close = str.indexOf(delimiter, index + match[0].length);
+      if (close < 0) {
+        tags.push({ type: 'partial', index, end: -1 });
         break;
       }
-      SVG_TAG_REG.lastIndex = close + delimiter.length;
-      continue;
-    }
-    const end = findTagEnd(str, SVG_TAG_REG.lastIndex);
-    tags.push({ type: match[1] ? 'end' : 'begin', index: match.index, end });
-    if (end === -1) break;
-    // 自闭合 SVG 相当于一对开始和结束标签，不增加后续嵌套深度。
-    if (!match[1] && str[end - 2] === '/') {
-      tags.push({ type: 'end', index: end, end });
-    }
-    SVG_TAG_REG.lastIndex = end;
-  }
-  if (!recover) return tags;
-
-  // 完整的图始终按原边界处理。只有未配对的开始标签才可能需要提前结束。
-  const pending = [];
-  for (const tag of tags) {
-    if (tag.end < 0) break;
-    if (tag.type === 'begin') pending.push(tag);
-    else pending.pop();
-  }
-  if (!pending.length) return tags;
-
-  /** @type {SvgTag[]} */
-  const result = [];
-  let i = 0;
-  let recoveredUntil = 0;
-  for (const root of pending) {
-    if (root.index < recoveredUntil) continue;
-    const boundary = findMarkdownBoundary(str, root.end);
-    if (boundary < 0) break;
-    recoveredUntil = boundary;
-    // 自闭合子图的虚拟结束标签恰好可能落在正文边界上。
-    while (i < tags.length && tags[i].end >= 0 && tags[i].end <= boundary) {
-      result.push(tags[i]);
-      i += 1;
-    }
-    result.push({ type: 'recover', index: boundary, end: boundary });
-  }
-  return result.length ? result.concat(tags.slice(i)) : tags;
-}
-
-/**
- * 仅检查未闭合的图。图元之间的普通文字不属于 SVG，留给后续 Markdown 钩子。
- * 保留分隔空白，避免把下一行的列表、表格或标题拼到当前行。
- * @param {string} str
- * @param {number} from
- */
-function findMarkdownBoundary(str, from) {
-  let textDepth = 0;
-  let pos = from;
-  while (pos < str.length) {
-    const next = str.indexOf('<', pos);
-    if (!textDepth && /\S/.test(str.slice(pos, next < 0 ? str.length : next))) return pos;
-    if (next < 0) break;
-    let delimiter = '';
-    if (str.startsWith('<!--', next)) delimiter = '-->';
-    else if (str.startsWith('<![CDATA[', next)) delimiter = ']]>';
-    if (delimiter) {
-      const close = str.indexOf(delimiter, next + 4);
-      if (close < 0) break;
       pos = close + delimiter.length;
       continue;
     }
-    pos = findTagEnd(str, next + 1);
-    if (pos < 0) break;
-    const tag = str.slice(next, pos);
-    if (/^<\/?(?:text|title|desc|style|script)(?=[\s/>])/i.test(tag) && !tag.endsWith('/>')) {
-      textDepth = Math.max(0, textDepth + (tag[1] === '/' ? -1 : 1));
+
+    const end = findTagEnd(str, index + 1);
+    if (!match || match[2].toLowerCase() !== 'svg') {
+      if (end < 0) {
+        tags.push({ type: 'partial', index, end });
+        break;
+      }
+      if (match && str[end - 2] !== '/') textDepth = Math.max(0, textDepth + (match[1] ? -1 : 1));
+    } else {
+      tags.push({ type: match[1] ? 'end' : 'begin', index, end });
+      if (end < 0) break;
+      if (match[1]) {
+        pending.pop();
+        if (!pending.length) textDepth = 0;
+      } else if (str[end - 2] === '/') {
+        tags.push({ type: 'end', index: end, end });
+      } else if (recover) {
+        pending.push({ boundary: -1, offset: -1 });
+      }
     }
+    pos = end;
   }
-  return -1;
+
+  // 只合并未闭合层留下的候选，不再回读源码。
+  /** @type {SvgTag[]} */
+  const result = [];
+  let from = 0;
+  for (const { boundary, offset } of pending) {
+    if (boundary < 0) continue;
+    for (; from < offset; from += 1) result.push(tags[from]);
+    result.push({ type: 'recover', index: boundary, end: boundary });
+  }
+  return from ? result.concat(tags.slice(from)) : tags;
 }

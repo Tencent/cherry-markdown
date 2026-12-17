@@ -129,6 +129,30 @@ describe('progressive SVG', () => {
     }
   });
 
+  it('keeps completed CDATA and shapes when the next element is split inside an attribute', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const prefix = `${start}<text><![CDATA[it's ok]]>`;
+    const suffix = '</text><path aria-label="a > b" d="M0 0"/>';
+    for (let i = 0; i <= suffix.length; i += 1) {
+      const frame = prefix + suffix.slice(0, i);
+      const doc = parse(engine.makeHtml(frame));
+      expect(doc.querySelector('text')?.textContent, frame).toBe("it's ok");
+      expect(doc.querySelector('rect'), frame).not.toBeNull();
+      expect(!!doc.querySelector('path'), frame).toBe(i === suffix.length);
+      expect(doc.textContent, frame).not.toContain('CURSOR');
+    }
+  });
+
+  it('discards tentative boundaries for closed drawings and recovers only interrupted ones', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const source = `${start}\n\n**inside**<circle/></svg>\n\n${start}\n\n**after** 2 < 3\n\n${start}</svg>`;
+    const doc = parse(engine.makeHtml(source));
+    expect(doc.querySelector('svg circle')).not.toBeNull();
+    expect(doc.querySelectorAll('svg rect')).toHaveLength(3);
+    expect(doc.querySelectorAll('strong')).toHaveLength(1);
+    expect(doc.querySelector('strong')?.textContent).toBe('after');
+  });
+
   it('also filters standalone drawings outside streaming mode', () => {
     const engine = new CherryEngine({});
     const doc = parse(engine.makeHtml('<svg><image href="https://example.org/a"/><path fill="url(#local)"/></svg>'));

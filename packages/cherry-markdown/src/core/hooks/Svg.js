@@ -16,7 +16,7 @@
 import { sanitizer } from '@/Sanitizer';
 import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
-import { findTagEnd, scanSvgTags } from '@/utils/svgTag';
+import { scanSvgTags } from '@/utils/svgTag';
 
 // 在清洗器解码实体后检查引用，避免影响 Markdown 图片和普通 HTML 链接。
 const SVG_URL_ATTR = /^(?:style|fill|stroke|filter|clip-path|mask|cursor|marker(?:-start|-mid|-end)?|color-profile)$/i;
@@ -149,9 +149,6 @@ export default class Svg extends ParagraphBase {
     const newline = str.endsWith('\n') ? '\n' : '';
     if (!outerBegin) return result + str.slice(cursor, partial) + newline;
 
-    // 扫描器只识别 SVG 边界。图元标签也可能在属性中间被分片。
-    const last = str.lastIndexOf('<');
-    if (partial < 0 && findTagEnd(str, last + 1) === -1) partial = last;
     const end = partial < 0 ? str.length - newline.length : partial;
     const preview = str.slice(0, end) + '</svg>'.repeat(depth);
     const { start, text } = this.$cacheSvg(preview, outerBegin.index, preview.length, cursor);
