@@ -91,7 +91,20 @@ exports[`engine > CommonMark-18 1`] = `
 `;
 
 exports[`engine > CommonMark-19 1`] = `
-"<p data-sign="8be1debca14021843" data-type="p" data-lines="3"><del>~<br>[]<br></del>~</p>
+"<div
+        data-sign="0bec9b859c29d2db"
+        data-type="codeBlock"
+        data-lines="3" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">\\<span class="token punctuation">[</span>\\<span class="token punctuation">]</span></span></code></pre>
+      </div>
 "
 `;
 
@@ -735,7 +748,21 @@ exports[`engine > CommonMark-119 1`] = `
 `;
 
 exports[`engine > CommonMark-120 1`] = `
-"<p data-sign="3354207be9e4868c4" data-type="p" data-lines="4"><del>~<br>&lt;<br> &gt;<br></del>~</p>
+"<div
+        data-sign="1fc31783e00a5683"
+        data-type="codeBlock"
+        data-lines="4" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line"><span class="token operator">&lt;</span></span>
+<span class="code-line"> <span class="token operator">></span></span></code></pre>
+      </div>
 "
 `;
 
@@ -764,10 +791,10 @@ exports[`engine > CommonMark-122 1`] = `
 `;
 
 exports[`engine > CommonMark-123 1`] = `
-"<p data-sign="3b2d83ca9d426faa2" data-type="p" data-lines="2">~~~<br>aaa</p><div
-        data-sign="b3523973ddf7b5e3"
+"<div
+        data-sign="46eb219807c8f586"
         data-type="codeBlock"
-        data-lines="3" 
+        data-lines="4" 
         data-edit-code="true" 
         data-copy-code="true"
         data-expand-code="false"
@@ -776,18 +803,47 @@ exports[`engine > CommonMark-123 1`] = `
         style="position:relative"
         class="cherry-code-expand"
       >
-      <pre class="language-javascript"><code class="language-javascript"><span class="code-line"><span class="token operator">~</span><span class="token operator">~</span><span class="token operator">~</span></span></code></pre>
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span>
+<span class="code-line"><span class="token template-string"><span class="token template-punctuation string">\`</span><span class="token template-punctuation string">\`</span></span>\`</span></code></pre>
       </div>
 "
 `;
 
 exports[`engine > CommonMark-124 1`] = `
-"<p data-sign="849c0e7f1704d72c1" data-type="p" data-lines="1"><code>\`\` aaa \`</code></p>
+"<div
+        data-sign="5c0ed5fe6630c10b"
+        data-type="codeBlock"
+        data-lines="4" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span>
+<span class="code-line"><span class="token template-string"><span class="token template-punctuation string">\`</span><span class="token template-punctuation string">\`</span></span>\`</span></code></pre>
+      </div>
 "
 `;
 
 exports[`engine > CommonMark-125 1`] = `
-"<p data-sign="4642a9b17d9f3e164" data-type="p" data-lines="4"><del>~~<br>aaa<br></del>~<br>~~~~</p>
+"<div
+        data-sign="b0009c3600b2e8de"
+        data-type="codeBlock"
+        data-lines="4" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span>
+<span class="code-line"><span class="token operator">~</span><span class="token operator">~</span><span class="token operator">~</span></span></code></pre>
+      </div>
 "
 `;
 
@@ -810,7 +866,22 @@ exports[`engine > CommonMark-126 1`] = `
 `;
 
 exports[`engine > CommonMark-127 1`] = `
-"<p data-sign="58c47df99f0efa2d1" data-type="p" data-lines="1">\`\`\`\`\`</p><p data-sign="bc110e463631a00f3" data-type="p" data-lines="3">\`\`\`<br>aaa</p>
+"<div
+        data-sign="56f095e29825fe59"
+        data-type="codeBlock"
+        data-lines="5" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line"></span>
+<span class="code-line"><span class="token template-string"><span class="token template-punctuation string">\`</span><span class="token template-punctuation string">\`</span></span>\`</span>
+<span class="code-line">aaa</span></code></pre>
+      </div>
 "
 `;
 
@@ -998,7 +1069,21 @@ exports[`engine > CommonMark-138 1`] = `
 `;
 
 exports[`engine > CommonMark-139 1`] = `
-"<p data-sign="582485e30f9f2f133" data-type="p" data-lines="3"><del>~</del>~<br>aaa<br><del>~ </del></p>
+"<div
+        data-sign="c34dbd273aa72ed7"
+        data-type="codeBlock"
+        data-lines="4" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span>
+<span class="code-line"><span class="token operator">~</span><span class="token operator">~</span><span class="token operator">~</span> <span class="token operator">~</span><span class="token operator">~</span></span></code></pre>
+      </div>
 "
 `;
 
@@ -1021,7 +1106,21 @@ exports[`engine > CommonMark-140 1`] = `
 `;
 
 exports[`engine > CommonMark-141 1`] = `
-"<h2 id="foo" data-sign="d79568b29b14b488" data-lines="2">foo</h2><p data-sign="41c1dc696bdbe1d53" data-type="p" data-lines="3"><del>~<br>bar<br></del>~</p>
+"<h2 id="foo" data-sign="d79568b29b14b488" data-lines="2">foo</h2>
+<div
+        data-sign="1ce41d9c95f4e57a"
+        data-type="codeBlock"
+        data-lines="3" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">bar</span></code></pre>
+      </div>
 
 <h1 id="baz" data-sign="f37b18b57944485f" data-lines="1">baz</h1>
 "
@@ -1048,7 +1147,22 @@ exports[`engine > CommonMark-142 1`] = `
 `;
 
 exports[`engine > CommonMark-143 1`] = `
-"<p data-sign="f5469e83cfcae1984" data-type="p" data-lines="4"><del>~~    ruby startline=3 <span data-sign="fcd0efd90249bcfa" class="Cherry-InlineMath cherry-mathjax-need-render" data-type="mathBlock" data-formula-source="%25%40%23" data-lines="2" data-content="%25%40%23"></span>def foo(x)<br>  return 3<br>end<br></del>~~~~~</p>
+"<div
+        data-sign="4304925dfba7de3d"
+        data-type="codeBlock"
+        data-lines="5" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang="ruby startline=3 $%@#$"
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">def <span class="token function">foo</span><span class="token punctuation">(</span>x<span class="token punctuation">)</span></span>
+<span class="code-line">  <span class="token keyword control-flow">return</span> <span class="token number">3</span></span>
+<span class="code-line">end</span></code></pre>
+      </div>
 "
 `;
 
@@ -1076,12 +1190,38 @@ exports[`engine > CommonMark-145 1`] = `
 `;
 
 exports[`engine > CommonMark-146 1`] = `
-"<p data-sign="fb06157c78c0ac3d3" data-type="p" data-lines="3"><del>~ aa \`\`\` </del>~<br>foo<br>~~~</p>
+"<div
+        data-sign="fc4da95cf70b62e3"
+        data-type="codeBlock"
+        data-lines="3" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang="aa \`\`\` ~~~"
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">foo</span></code></pre>
+      </div>
 "
 `;
 
 exports[`engine > CommonMark-147 1`] = `
-"<p data-sign="7ce0f05f8d4cab6f1" data-type="p" data-lines="1"><code>\` \`</code> aaa</p>
+"<div
+        data-sign="81870c431902844c"
+        data-type="codeBlock"
+        data-lines="3" 
+        data-edit-code="true" 
+        data-copy-code="true"
+        data-expand-code="false"
+        data-change-lang="true"
+        data-lang=""
+        style="position:relative"
+        class="cherry-code-expand"
+      >
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line"><span class="token template-string"><span class="token template-punctuation string">\`</span><span class="token template-punctuation string">\`</span></span>\` aaa</span></code></pre>
+      </div>
 "
 `;
 
