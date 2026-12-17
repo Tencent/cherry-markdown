@@ -19,6 +19,30 @@ describe('SVG in Markdown structures', () => {
     expect(doc.querySelectorAll('li')).toHaveLength(3);
     expect(doc.querySelectorAll('li:nth-child(2) svg')).toHaveLength(2);
   });
+  it.each([false, true])('keeps long and multiline drawings in link labels (stream: %s)', (stream) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: stream } } });
+    const root = document.createElement('div');
+    for (const drawing of ['<svg>\n<svg><path/></svg>\n</svg>', `<svg><path d="M0 0${' L1 1'.repeat(2100)}"/></svg>`]) {
+      root.innerHTML = engine.makeHtml(`[start\n${drawing}\nend](https://example.org)`);
+      expect(root.querySelector('a[href="https://example.org"] svg path')).not.toBeNull();
+      root.innerHTML = engine.makeHtml(`![start\n${drawing}\nend](pic.png)`);
+      expect(root.querySelector('svg')).toBeNull();
+      expect(root.querySelector('img')?.alt).toContain('<path');
+    }
+  });
+
+  it('keeps completed shapes while a multiline link is still arriving', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const root = document.createElement('div');
+    const prefix = '[start\n<svg>\n<circle/>\n<path d="M0 0';
+    for (const tail of ['', '"/>', '"/>\n</svg>', '"/>\n</svg>\nend](url)']) {
+      root.innerHTML = engine.makeHtml(prefix + tail);
+      expect(root.querySelectorAll('svg circle')).toHaveLength(1);
+      expect(!!root.querySelector('svg path')).toBe(!!tail);
+    }
+    expect(root.querySelector('a svg circle')).not.toBeNull();
+  });
+
   it('keeps an incomplete drawing inside a numbered item', () => {
     const doc = render(`1. icon\n   ${icon.replace('</svg>', '')}`, true);
     expect(doc.querySelector('ol li svg rect')).not.toBeNull();
