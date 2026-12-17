@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getCodeBlockRule } from '@/utils/regexp';
+import { getCodeBlockRule, getCodeBlockLanguage } from '@/utils/regexp';
+import { isMermaidLangLine } from '@/utils/mermaidEditorHelper';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -85,10 +86,11 @@ export default class CodeBlockHandler {
    * 定位代码块源代码在左侧Editor的位置
    */
   $findCodeInEditor(selectLang = false) {
-    this.$collectCodeBlockDom();
+    const count = this.$collectCodeBlockDom();
     this.$collectCodeBlockCode();
     const { codeBlockIndex } = this.codeBlockEditor.info;
-    if (!this.codeBlockEditor.codeBlockCodes[codeBlockIndex]) return false;
+    // 预览尚未同步时，同语言代码块的顺序不可靠。
+    if (count !== this.codeBlockEditor.codeBlockCodes.length || codeBlockIndex < 0) return false;
     if (selectLang) {
       this.$setLangSelection(codeBlockIndex);
     } else {
@@ -96,25 +98,35 @@ export default class CodeBlockHandler {
     }
     return true;
   }
-  /**
-   * 找到预览区被点击编辑按钮的代码块，并记录这个代码块在同语言代码块中的顺位，避免公式、图表或回退为代码的 Mermaid 导致错位
-   */
   $collectCodeBlockDom() {
-    const list = Array.from(this.previewerDom.querySelectorAll('[data-type="codeBlock"]')).filter(
-      (block) => block.dataset.lang === this.target.dataset.lang,
-    );
+    // Mermaid 渲染失败时，源码块嵌在图表容器内。按容器计数，才能包含前面渲染成功的图表。
+    const diagram = this.target.closest('[data-type="mermaid"]');
+    const list = diagram
+      ? Array.from(this.previewerDom.querySelectorAll('[data-type="mermaid"]'))
+      : Array.from(this.previewerDom.querySelectorAll('[data-type="codeBlock"]')).filter(
+          (block) => block.dataset.lang === this.target.dataset.lang,
+        );
     this.codeBlockEditor.info = {
       codeBlockNode: this.target,
-      codeBlockIndex: list.indexOf(this.target),
+      codeBlockIndex: list.indexOf(diagram || this.target),
     };
+    return list.length;
   }
   $collectCodeBlockCode() {
     const codeBlockCodes = [];
     const source = this.codeMirror.view.state.doc.toString();
+    const target = this.target.dataset.lang;
     for (const match of source.matchAll(this.codeBlockReg)) {
-      if (match[4].trim().toLowerCase() !== this.target.dataset.lang) continue;
+      const info = match[4];
+      const language = getCodeBlockLanguage(info);
+      if (target === 'mermaid' ? !isMermaidLangLine(info) : language.toLowerCase() !== target) continue;
       const code = match[0].replace(/^\n*/, '');
-      codeBlockCodes.push({ code, offset: match.index + match[0].length - code.length });
+      const offset = match.index + match[0].length - code.length;
+      // 用原始语言行的偏移定位选区，保留围栏、空格和扩展标记。
+      const start = info.indexOf(language);
+      if (start < 0) continue;
+      const from = offset + code.indexOf('\n') - info.length + start;
+      codeBlockCodes.push({ code, offset, from, to: from + language.length });
     }
     this.codeBlockEditor.codeBlockCodes = codeBlockCodes;
   }
@@ -137,22 +149,7 @@ export default class CodeBlockHandler {
     this.codeMirror.setSelection(from, to);
   }
   $setLangSelection(index) {
-    const codeBlockCode = this.codeBlockEditor.codeBlockCodes[index];
-    const whole = this.codeMirror.view.state.doc.toString();
-    const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
-    // 起始围栏可能有缩进或超过三个反引号。只在首行定位语言，避免未指定语言时选中正文。
-    const firstLine = codeBlockCode.code.split('\n', 1)[0];
-    const beginCh = firstLine.lastIndexOf('`') + 1;
-    const endLine = firstLine.length;
-    this.codeBlockEditor.info.selection = [
-      { line: beginLine, ch: beginCh },
-      { line: beginLine, ch: endLine },
-    ];
-    const { doc } = this.codeMirror.view.state;
-    const from =
-      doc.line(this.codeBlockEditor.info.selection[0].line + 1).from + this.codeBlockEditor.info.selection[0].ch;
-    const to =
-      doc.line(this.codeBlockEditor.info.selection[1].line + 1).from + this.codeBlockEditor.info.selection[1].ch;
+    const { from, to } = this.codeBlockEditor.codeBlockCodes[index];
     this.codeMirror.setSelection(from, to);
   }
   showBubble(isEnableBubbleAndEditorShow = true) {

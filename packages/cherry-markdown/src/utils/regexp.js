@@ -184,6 +184,12 @@ export function getTableRule(merge = false) {
   return TABLE_RULE_MERGED;
 }
 
+// 渲染和源码定位共用语言名解析，尺寸、对齐标记不属于语言名。
+export function getCodeBlockLanguage(info) {
+  const allMarkersRegex = /#([0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
+  return info.replace(allMarkersRegex, '').trim();
+}
+
 export function getCodeBlockRule() {
   // 使用字符串定义各部分，避免 TypeScript 对单独的正则表达式进行反向引用检查
   const beginSource = '(?:^|\\n)(\\n*((?:>[\\t ]*)*)(?:[^\\S\\n]*))(`{3,})([^`]*?)\\n';

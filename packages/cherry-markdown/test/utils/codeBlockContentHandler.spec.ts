@@ -300,19 +300,10 @@ describe('utils/codeBlockContentHandler', () => {
     it('selects the language portion of a fenced block', () => {
       const content = ['intro', '```ts', 'const a = 1;', '```'].join('\n');
       const handler = createHandler(content);
-      handler.codeBlockEditor.codeBlockCodes = [
-        {
-          code: '```ts\nconst a = 1;\n```',
-          offset: content.indexOf('```ts'),
-        },
-      ];
-
+      handler.target.dataset.lang = 'ts';
+      handler.$collectCodeBlockCode();
       handler.$setLangSelection(0);
 
-      expect(handler.codeBlockEditor.info.selection).toEqual([
-        { line: 1, ch: 3 },
-        { line: 1, ch: 5 },
-      ]);
       expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(9, 11);
     });
 
@@ -323,6 +314,40 @@ describe('utils/codeBlockContentHandler', () => {
       handler.$collectCodeBlockCode();
       handler.$setLangSelection(0);
       expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(opening.length, opening.length);
+    });
+
+    it('keeps size and alignment markers when switching repeated languages', () => {
+      const content = ['``` JS #300px #left', 'first', '```', '```js', 'second', '```'].join('\n');
+      const handler = createHandler(content);
+      setupCodeBlockTarget(handler);
+      const second = handler.target.cloneNode(true) as HTMLElement;
+      handler.previewerDom.append(second);
+
+      handler.$changeLang('python');
+      expect(handler.codeMirror.setSelection).toHaveBeenLastCalledWith(4, 6);
+      handler.target = second;
+      handler.$changeLang('python');
+      const start = content.indexOf('js');
+      expect(handler.codeMirror.setSelection).toHaveBeenLastCalledWith(start, start + 2);
+
+      // 预览与源码尚未同步，不能把第二个代码块的操作应用到第一个。
+      handler.previewerDom.firstElementChild?.remove();
+      handler.$changeLang('go');
+      expect(handler.codeMirror.replaceSelection).toHaveBeenCalledTimes(2);
+    });
+
+    it('counts rendered diagrams before a flow shorthand that falls back to code', () => {
+      const content = ['```mermaid #left', 'graph TD', '```', '```flow LR #center', 'C-->D', '```'].join('\n');
+      const handler = createHandler(content);
+      handler.previewerDom.innerHTML = '<figure data-type="mermaid"></figure><figure data-type="mermaid"></figure>';
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = 'mermaid';
+      handler.previewerDom.querySelectorAll('figure')[1].append(handler.target);
+      handler.$changeLang('python');
+      expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(
+        content.indexOf('flow'),
+        content.indexOf(' #center'),
+      );
     });
 
     it('selects only the opening fence label when renderers and repeated languages are mixed', () => {

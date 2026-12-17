@@ -16,7 +16,7 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
-import { getTableRule, getCodeBlockRule } from '@/utils/regexp';
+import { getTableRule, getCodeBlockRule, getCodeBlockLanguage } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 const CUSTOM_WRAPPER = {
@@ -225,11 +225,10 @@ export default class CodeBlock extends ParagraphBase {
   parseMermaidSize(lang) {
     const sizeRegex = /#([0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto)/gi;
     const alignRegex = /#(center|right|left|float-right|float-left)/i;
-    const allMarkersRegex = /#([0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
 
     const sizes = lang.match(sizeRegex);
     const alignMatch = lang.match(alignRegex);
-    const pureLang = lang.replace(allMarkersRegex, '').trim();
+    const pureLang = getCodeBlockLanguage(lang);
 
     let sizeAttrs = '';
     if (sizes?.length > 0) {
