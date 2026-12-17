@@ -127,10 +127,12 @@ export function createSyntaxHook(name, type, options) {
       return super.rule(...args);
     }
   }
-  // 动态基类的继承关系会在生成声明时丢失。只提取基类静态成员，保留工厂自己的构造签名。
-  return /** @type {Pick<typeof SyntaxBase, keyof typeof SyntaxBase> & (new (editorConfig?: {}) => CustomSyntax & SyntaxBase)} */ (
-    CustomSyntax
-  );
+
+  /**
+   * 动态继承在生成声明时会丢失基类成员，保留工厂自己的构造签名。
+   * @typedef {Pick<typeof SyntaxBase, keyof typeof SyntaxBase> & (new (editorConfig?: {}) => CustomSyntax & SyntaxBase)} CustomSyntaxConstructor
+   */
+  return /** @type {CustomSyntaxConstructor} */ (CustomSyntax);
 }
 
 export function createMenuHook(name, options) {
