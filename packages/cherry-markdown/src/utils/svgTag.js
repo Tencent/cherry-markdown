@@ -18,10 +18,15 @@
  */
 
 // 在 HtmlBlock 转义前扫描源码，不匹配用户输入的转义实体。
-const SVG_TAG_REG = /<(\/?)(svg)(?=[\s/>]|$)|<!--|<!\[CDATA\[/gi;
+const SVG_TAG_REG = /<(\/?)(svg|style|script)(?=[\s/>]|$)|<!--|<!\[CDATA\[/gi;
 
 // 仅在渐进绘制的 SVG 内扫描普通图元，图外仍快速跳过 Markdown。
 const SVG_CONTENT_REG = /<(\/?)(svg|text|title|desc|style|script)(?=[\s/>]|$)|<!--|<!\[CDATA\[/iy;
+
+const RAW_END = {
+  style: /<\/style\s*>|</gi,
+  script: /<\/script\s*>|</gi,
+};
 
 /**
  * 从左尖括号之后开始找标签自身的结束位置，跳过引号内的内容
@@ -56,10 +61,11 @@ function findTagEnd(str, from) {
  * 扫描字符串中的 svg 起始/结束标签，支持嵌套
  * @param {string} str
  * @param {boolean} [recover] 是否恢复未闭合图形之后的正文
+ * @param {(index: number) => void} [onRawTag] 样式和脚本正文内的左尖括号位置
  * @returns {SvgTag[]}
  *   index：标签的起始位置；end：标签自身的结束位置（不含），-1 表示标签还没闭合
  */
-export function scanSvgTags(str, recover = false) {
+export function scanSvgTags(str, recover = false, onRawTag) {
   /** @type {SvgTag[]} */
   const tags = [];
   // 每层只记第一个正文候选位置。收到配对结束标签时直接丢弃，不切开完整图形。
@@ -71,7 +77,7 @@ export function scanSvgTags(str, recover = false) {
     const current = pending[pending.length - 1];
     let match;
     let index;
-    if (current && current.boundary < 0) {
+    if (recover && current && current.boundary < 0) {
       index = str.indexOf('<', pos);
       if (!textDepth && index !== pos && /\S/.test(str.slice(pos, index < 0 ? str.length : index))) {
         // 把分隔空白留给后续 Markdown，保留列表、表格和标题的行首。
@@ -102,13 +108,34 @@ export function scanSvgTags(str, recover = false) {
       continue;
     }
 
+    const name = match?.[2].toLowerCase();
+    const raw = name === 'style' || name === 'script';
+    if (raw && !current) {
+      pos = index + match[0].length;
+      continue;
+    }
     const end = findTagEnd(str, index + 1);
-    if (!match || match[2].toLowerCase() !== 'svg') {
+    if (name !== 'svg') {
       if (end < 0) {
         tags.push({ type: 'partial', index, end });
         break;
       }
-      if (match && str[end - 2] !== '/') textDepth = Math.max(0, textDepth + (match[1] ? -1 : 1));
+      if (raw && !match[1] && str[end - 2] !== '/') {
+        // 图内禁用的原始文本不能参与 SVG 配对。闭合前只显示此前完成的图元。
+        const delimiter = RAW_END[name];
+        delimiter.lastIndex = end;
+        let close;
+        while ((close = delimiter.exec(str)) && close[0] === '<') {
+          onRawTag?.(close.index);
+        }
+        if (!close) {
+          tags.push({ type: 'partial', index, end: -1 });
+          break;
+        }
+        pos = delimiter.lastIndex;
+        continue;
+      }
+      if (match && !raw && str[end - 2] !== '/') textDepth = Math.max(0, textDepth + (match[1] ? -1 : 1));
     } else {
       tags.push({ type: match[1] ? 'end' : 'begin', index, end });
       if (end < 0) break;
@@ -117,13 +144,14 @@ export function scanSvgTags(str, recover = false) {
         if (!pending.length) textDepth = 0;
       } else if (str[end - 2] === '/') {
         tags.push({ type: 'end', index: end, end });
-      } else if (recover) {
+      } else {
         pending.push({ boundary: -1, offset: -1 });
       }
     }
     pos = end;
   }
 
+  if (!recover) return tags;
   // 只合并未闭合层留下的候选，不再回读源码。
   /** @type {SvgTag[]} */
   const result = [];

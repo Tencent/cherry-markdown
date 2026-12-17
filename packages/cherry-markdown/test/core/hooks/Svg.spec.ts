@@ -9,6 +9,27 @@ describe('progressive SVG', () => {
     return template.content;
   };
 
+  it.each(['style', 'script'])('ignores SVG boundaries inside %s at every split', (tag) => {
+    const content = tag === 'style' ? '.a::after { content: "</svg>"; }' : 'const s = "</svg>";';
+    const hidden = `<${tag} data-x=">">${content}<svg><image href="https://example.org/a"/></${tag}>`;
+    const source = `${start}${hidden}<circle/></svg>\n\n**after**`;
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    for (let end = start.length; end <= source.length; end += 1) {
+      const frame = source.slice(0, end);
+      const doc = parse(engine.makeHtml(frame));
+      expect(doc.querySelector('svg rect'), frame).not.toBeNull();
+      expect(doc.querySelector('style,script,image,svg svg'), frame).toBeNull();
+      expect(!!doc.querySelector('svg circle'), frame).toBe(frame.includes('<circle/>'));
+      if (end <= start.length + hidden.length) expect(doc.textContent, frame).not.toContain('CURSOR');
+    }
+    for (const instance of [engine, new CherryEngine({})]) {
+      const doc = parse(instance.makeHtml(source));
+      expect(doc.querySelector('svg circle')).not.toBeNull();
+      expect(doc.querySelector('strong')?.textContent).toBe('after');
+      expect(doc.textContent).not.toMatch(/content:|const s|example.org/);
+    }
+  });
+
   it('keeps completed shapes at every split of a nested drawing', () => {
     const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
     const circle = '<circle aria-label="a > b" r="5"/>';

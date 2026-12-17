@@ -60,6 +60,8 @@ export default class Svg extends ParagraphBase {
   $cacheSvg(str, beginIndex, endIndex, cursor) {
     const source = str.slice(beginIndex, endIndex);
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
+    // 只有正文恢复时才会单独缓存裸起始标签。
+    if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
     const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
     if (prefix) {
@@ -99,7 +101,15 @@ export default class Svg extends ParagraphBase {
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
     let partial = -1;
-    for (const tag of scanSvgTags(str, autoClose)) {
+    // DOM 解析也会识别原始文本里的 </svg>。保留偏移和行数，标签本身仍交给清洗器。
+    let clean = '';
+    let from = 0;
+    const tags = scanSvgTags(str, autoClose, (index) => {
+      clean += `${str.slice(from, index)} `;
+      from = index + 1;
+    });
+    if (from) str = clean + str.slice(from);
+    for (const tag of tags) {
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。
         if (depth || tag.type === 'begin') partial = tag.index;
@@ -117,15 +127,6 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       if (tag.type === 'recover') {
-        const begin = outerBegin.index;
-        if (tag.end === outerBegin.end && /^<svg\s*>$/i.test(str.slice(begin, tag.end))) {
-          // 正文中提及裸标签时按字面展示，后面的独立 SVG 仍可正常扫描。
-          result += `${str.slice(cursor, begin)}&lt;${str.slice(begin + 1, tag.end - 1)}&gt;`;
-          cursor = tag.end;
-          depth = 0;
-          outerBegin = null;
-          continue;
-        }
         // 正文边界结束所有未闭合层。清洗器会补齐片段，沿用完整图形的缓存和排版逻辑。
         depth = 0;
       } else {
