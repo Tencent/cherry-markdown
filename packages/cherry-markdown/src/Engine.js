@@ -380,8 +380,10 @@ export default class Engine {
    */
   $isUnclosedSvgTag(md) {
     const stack = [];
-    for (const tag of scanSvgTags(md)) {
-      if (tag.type === 'begin') {
+    for (const tag of scanSvgTags(md, true)) {
+      if (tag.type === 'recover') {
+        stack.length = 0;
+      } else if (tag.type === 'begin') {
         stack.push(tag);
       } else if (tag.end !== -1 && stack.length > 0) {
         // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合

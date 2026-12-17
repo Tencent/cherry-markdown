@@ -75,6 +75,11 @@ function serializeNode(node, config) {
   const attribs = sanitizeAttributes(node.attribs || {}, config);
   hooks.afterSanitizeAttributes.forEach((hook) => {
     hook({
+      namespaceURI: config.USE_PROFILES?.svg ? 'http://www.w3.org/2000/svg' : undefined,
+      attributes: Object.entries(attribs).map(([name, value]) => ({ name, value })),
+      removeAttribute: (name) => {
+        delete attribs[name];
+      },
       hasAttribute: (name) => Object.prototype.hasOwnProperty.call(attribs, name),
       getAttribute: (name) => attribs[name],
       setAttribute: (name, value) => {

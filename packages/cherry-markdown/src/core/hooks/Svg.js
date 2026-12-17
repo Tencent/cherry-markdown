@@ -18,6 +18,23 @@ import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 import { findTagEnd, scanSvgTags } from '@/utils/svgTag';
 
+// 在清洗器解码实体后检查引用，避免影响 Markdown 图片和普通 HTML 链接。
+const SVG_URL_ATTR = /^(?:style|fill|stroke|filter|clip-path|mask|cursor|marker(?:-start|-mid|-end)?|color-profile)$/i;
+const LOCAL_URL = /url\(\s*(['"]?)#[^\s()'"\\]+\1\s*\)/gi;
+
+sanitizer.addHook('afterSanitizeAttributes', (node) => {
+  if (node.namespaceURI !== 'http://www.w3.org/2000/svg') return;
+  for (const { name, value } of Array.from(node.attributes)) {
+    if (/^(?:href|xlink:href|src|xml:base)$/i.test(name)) {
+      if (!value.trim().startsWith('#') || name === 'xml:base') node.removeAttribute(name);
+    } else if (SVG_URL_ATTR.test(name)) {
+      // CSS 转义和注释可能隐藏资源函数。仅允许本地 url(#id)，包括带引号的形式。
+      const rest = value.replace(LOCAL_URL, '');
+      if (/\\|\/\*|(?:url|image|image-set|src|var)\s*\(/i.test(rest)) node.removeAttribute(name);
+    }
+  }
+});
+
 // 行首前缀：svg 前面只有换行和缩进（全文开头也算行首）
 const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
 const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|$)/i;
@@ -82,7 +99,22 @@ export default class Svg extends ParagraphBase {
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
     let partial = -1;
-    for (const tag of scanSvgTags(str)) {
+    for (const tag of scanSvgTags(str, autoClose)) {
+      if (tag.type === 'recover') {
+        const begin = outerBegin.index;
+        if (tag.end === outerBegin.end && /^<svg\s*>$/i.test(str.slice(begin, tag.end))) {
+          // 正文中提及裸标签时按字面展示，后面的独立 SVG 仍可正常扫描。
+          result += `${str.slice(cursor, begin)}&lt;${str.slice(begin + 1, tag.end - 1)}&gt;`;
+        } else {
+          const preview = str.slice(0, tag.end) + '</svg>'.repeat(depth);
+          const { start, text } = this.$cacheSvg(preview, begin, preview.length, cursor);
+          result += str.slice(cursor, start) + text;
+        }
+        cursor = tag.end;
+        depth = 0;
+        outerBegin = null;
+        continue;
+      }
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。
         if (depth || tag.type === 'begin') partial = tag.index;

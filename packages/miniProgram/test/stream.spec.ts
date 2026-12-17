@@ -6,6 +6,14 @@ import { htmlToMiniProgramBlocks } from '../src/shared/transform';
 import { markdownToHtml } from '../src/renderer';
 
 describe('@cherry-markdown/miniprogram stream', () => {
+  it('filters SVG resources but preserves local paint references in the shared renderer', () => {
+    const html = markdownToHtml(
+      '<svg><image href="https://example.org/a"/><rect fill="url(#g)" style="stroke:url(/paint)"/></svg>',
+    );
+    expect(html).toContain('fill="url(#g)"');
+    expect(html).not.toMatch(/example\.org|paint/);
+  });
+
   it.each([
     ['bash', 'tar -czvf filename.tar.gz directory_name', 'token function'],
     ['python', 'def example():\n    return True', 'token keyword'],

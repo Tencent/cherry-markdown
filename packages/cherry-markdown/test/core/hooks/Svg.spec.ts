@@ -80,4 +80,78 @@ describe('progressive SVG', () => {
       expect(doc.textContent).not.toContain('</svg>');
     }
   });
+
+  it('recovers paragraphs, table rows and list items after an interrupted drawing', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    for (const [source, selector] of [
+      [`before ${start}\n\n**after**`, 'strong'],
+      [`${start}\n\n## after`, 'h2'],
+      [`| a | b |\n| --- | --- |\n| icon | ${start}\n| after | text |`, 'tbody tr:nth-child(2) td'],
+      [`- icon ${start}\n- after`, 'li:nth-child(2)'],
+      ['- icon <svg width="10"\n    height="10"><rect/>\n- after', 'li:nth-child(2)'],
+    ]) {
+      const doc = parse(engine.makeHtml(source));
+      expect(doc.querySelector('svg rect'), source).not.toBeNull();
+      expect(doc.querySelector(selector)?.textContent, source).toContain('after');
+      expect(doc.querySelector('svg')?.textContent).not.toContain('after');
+      expect(doc.textContent).toContain('CURSOR');
+    }
+  });
+
+  it('resumes streaming after a recovered drawing and respects the next unclosed root', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const prefix = `${start}<svg/>\n\n**after**\n\n${start}`;
+    const pending = parse(engine.makeHtml(prefix));
+    expect(pending.querySelectorAll('svg rect')).toHaveLength(2);
+    expect(pending.querySelector('strong')?.textContent).toBe('after');
+    expect(pending.textContent).not.toMatch(/CURSOR|<\/svg>/);
+    const complete = parse(engine.makeHtml(`${prefix}</svg>`));
+    expect(complete.querySelectorAll('svg rect')).toHaveLength(2);
+    expect(complete.textContent).toContain('CURSOR');
+  });
+
+  it('keeps bare tag mentions and independently renders subsequent examples', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const doc = parse(engine.makeHtml(`说明 <svg> 标签：${start}</svg>\n\n说明 <svg> 标签\n\n${start}</svg>`));
+    expect(doc.textContent).toContain('说明 <svg> 标签');
+    expect(doc.querySelectorAll('svg')).toHaveLength(2);
+    expect(doc.querySelectorAll('svg rect')).toHaveLength(2);
+  });
+
+  it('preserves multiline SVG content while streaming and when closed', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const source = `${start}<!-- a\n\n- b --><svg><text>one\n\n- two</text></svg><path d="M0 0\n L2 2"/>`;
+    for (const tail of ['', '</svg>']) {
+      const doc = parse(engine.makeHtml(source + tail));
+      expect(doc.querySelector('svg text')?.textContent).toContain('- two');
+      expect(doc.querySelector('svg path')).not.toBeNull();
+      expect(doc.querySelector('li')).toBeNull();
+    }
+  });
+
+  it('also filters standalone drawings outside streaming mode', () => {
+    const engine = new CherryEngine({});
+    const doc = parse(engine.makeHtml('<svg><image href="https://example.org/a"/><path fill="url(#local)"/></svg>'));
+    expect(doc.querySelector('image[href]')).toBeNull();
+    expect(doc.querySelector('path')?.getAttribute('fill')).toBe('url(#local)');
+  });
+
+  it('blocks external SVG resources on every frame without touching local references or Markdown images', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const source =
+      '<svg><defs><linearGradient id="g"/></defs><rect fill="url(#g)" style="stroke: red"/>' +
+      '<linearGradient href="#g"/><image href="https://example.org/a"/><image xlink:href="//example.org/b"/>' +
+      '<image href="relative.png"/><circle fill="url(https://example.org/c)" style="filter:url(/d)"/>' +
+      '<path stroke="u&#114;l(/e)"/>';
+    for (const tail of ['', '</svg>']) {
+      const doc = parse(engine.makeHtml(source + tail));
+      expect(doc.querySelector('svg')?.outerHTML).not.toMatch(/example|relative|url\(\//);
+      expect(doc.querySelector('rect')?.getAttribute('fill')).toBe('url(#g)');
+      expect(doc.querySelector('rect')?.getAttribute('style')).toContain('red');
+      expect(doc.querySelector('svg [href]')?.getAttribute('href')).toBe('#g');
+    }
+    expect(
+      parse(engine.makeHtml('![test](https://example.org/a)')).querySelector('img')?.getAttribute('src'),
+    ).toContain('example.org');
+  });
 });

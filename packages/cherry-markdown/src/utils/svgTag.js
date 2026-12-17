@@ -47,15 +47,16 @@ export function findTagEnd(str, from) {
   return -1;
 }
 
-/** @typedef {{ type: 'begin' | 'end' | 'partial', index: number, end: number }} SvgTag */
+/** @typedef {{ type: 'begin' | 'end' | 'partial' | 'recover', index: number, end: number }} SvgTag */
 
 /**
  * 扫描字符串中的 svg 起始/结束标签，支持嵌套
  * @param {string} str
+ * @param {boolean} [recover] 是否恢复未闭合图形之后的正文
  * @returns {SvgTag[]}
  *   index：标签的起始位置；end：标签自身的结束位置（不含），-1 表示标签还没闭合
  */
-export function scanSvgTags(str) {
+export function scanSvgTags(str, recover = false) {
   /** @type {SvgTag[]} */
   const tags = [];
   SVG_TAG_REG.lastIndex = 0;
@@ -81,5 +82,64 @@ export function scanSvgTags(str) {
     }
     SVG_TAG_REG.lastIndex = end;
   }
-  return tags;
+  if (!recover) return tags;
+
+  // 完整的图始终按原边界处理。只有未配对的开始标签才可能需要提前结束。
+  const pending = [];
+  for (const tag of tags) {
+    if (tag.end < 0) break;
+    if (tag.type === 'begin') pending.push(tag);
+    else pending.pop();
+  }
+  if (!pending.length) return tags;
+
+  /** @type {SvgTag[]} */
+  const result = [];
+  let i = 0;
+  let recoveredUntil = 0;
+  for (const root of pending) {
+    if (root.index < recoveredUntil) continue;
+    const boundary = findMarkdownBoundary(str, root.end);
+    if (boundary < 0) break;
+    recoveredUntil = boundary;
+    // 自闭合子图的虚拟结束标签恰好可能落在正文边界上。
+    while (i < tags.length && tags[i].end >= 0 && tags[i].end <= boundary) {
+      result.push(tags[i]);
+      i += 1;
+    }
+    result.push({ type: 'recover', index: boundary, end: boundary });
+  }
+  return result.length ? result.concat(tags.slice(i)) : tags;
+}
+
+/**
+ * 仅检查未闭合的图。图元之间的普通文字不属于 SVG，留给后续 Markdown 钩子。
+ * 保留分隔空白，避免把下一行的列表、表格或标题拼到当前行。
+ * @param {string} str
+ * @param {number} from
+ */
+function findMarkdownBoundary(str, from) {
+  let textDepth = 0;
+  let pos = from;
+  while (pos < str.length) {
+    const next = str.indexOf('<', pos);
+    if (!textDepth && /\S/.test(str.slice(pos, next < 0 ? str.length : next))) return pos;
+    if (next < 0) break;
+    let delimiter = '';
+    if (str.startsWith('<!--', next)) delimiter = '-->';
+    else if (str.startsWith('<![CDATA[', next)) delimiter = ']]>';
+    if (delimiter) {
+      const close = str.indexOf(delimiter, next + 4);
+      if (close < 0) break;
+      pos = close + delimiter.length;
+      continue;
+    }
+    pos = findTagEnd(str, next + 1);
+    if (pos < 0) break;
+    const tag = str.slice(next, pos);
+    if (/^<\/?(?:text|title|desc|style|script)(?=[\s/>])/i.test(tag) && !tag.endsWith('/>')) {
+      textDepth = Math.max(0, textDepth + (tag[1] === '/' ? -1 : 1));
+    }
+  }
+  return -1;
 }
