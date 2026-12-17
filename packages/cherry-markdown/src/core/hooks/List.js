@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { LIST_MARKER } from '@/utils/regexp';
 import ParagraphBase from '@/core/ParagraphBase';
 
 const INDENT_SPACE_NUM = 4; // commonmark default use 1~4 spaces for indent
@@ -179,7 +180,18 @@ export default class List extends ParagraphBase {
       const itemAttr = {
         class: 'cherry-list-item',
       };
-      const str = `<p>${child.strs.join('<br>')}</p>`;
+      // 块级缓存还原后可能是 div 或 pre，不能包在 p 内。
+      const first = child.strs[0];
+      let str;
+      if (first.startsWith('~~C') && this.isContainsCache(first, true)) {
+        const tail = child.strs
+          .slice(1)
+          .join('<br>')
+          .replace(/^(?:<br>)+/, '');
+        str = tail ? `${first}<p>${tail}</p>` : first;
+      } else {
+        str = `<p>${child.strs.join('<br>')}</p>`;
+      }
       child.lines += this.getLineCount(child.strs.join('\n'));
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
@@ -255,7 +267,7 @@ export default class List extends ParagraphBase {
 
   rule() {
     const ret = {
-      begin: '(?:^|\n)(\n*)(([ ]{0,3}([*+-]|\\d+[.]|en-[a-z]\\.|[a-z]\\.|[I一二三四五六七八九十]+\\.)[ \\t]+)',
+      begin: `(?:^|\n)(\n*)(([ ]{0,3}(${LIST_MARKER.source})[ \\t]+)`,
       content: '([^\\r]+?)',
       end: '(~0|\\n{2,}(?=\\S)(?![ \\t]*(?:[*+-]|\\d+[.]|en-[a-z]\\.|[a-z]\\.|[I一二三四五六七八九十]+\\.)[ \\t]+)))',
     };

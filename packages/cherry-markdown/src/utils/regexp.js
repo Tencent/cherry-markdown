@@ -184,6 +184,10 @@ export function getTableRule(merge = false) {
   return TABLE_RULE_MERGED;
 }
 
+// 列表和围栏共用标记，非捕获组保留代码块的分组编号。
+export const LIST_MARKER = /(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)/;
+export const FENCE_INDENT = `[^\\S\\n]*(?:${LIST_MARKER.source}[ \\t]+)?`;
+
 export function getCodeBlockRule() {
   // 使用字符串定义各部分，避免 TypeScript 对单独的正则表达式进行反向引用检查
   /**
@@ -199,12 +203,12 @@ export function getCodeBlockRule() {
    *          结束围栏之后只能有空格/tab。
    *
    * 捕获组：
-   *   1 leadingContent  区块前的换行 + 引用符号 + 空格
+   *   1 leadingContent  区块前的换行 + 引用符号 + 缩进及可选列表标记
    *   2 blockQuote      引用符号（"> > > " 这种东西）
    *   反引号分支：3 围栏、4 语言行、5 代码内容
    *   波浪线分支：6 围栏、7 围栏单元（`~T` 或 `~`）、8 语言行、9 代码内容
    */
-  const leadingSource = '(?:^|\\n)(\\n*((?:>[\\t ]*)*)(?:[^\\S\\n]*))';
+  const leadingSource = `(?:^|\\n)(\\n*((?:>[\\t ]*)*)${FENCE_INDENT})`;
   const backtickBranch = '(`{3,})([^`\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\3`*[ \\t]*(?=$|\\n+)';
   const tildeBranch = '((~T|~)(?:\\7){2,})([^\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\6(?:\\7)*[ \\t]*(?=$|\\n+)';
   const contentSource = `(?:${backtickBranch}|${tildeBranch})`;
@@ -241,7 +245,10 @@ export function getListFromStr(selection, type) {
       pre = '- [x]';
       break;
   }
-  $selection = $selection.replace(/^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/gm, '$1');
+  $selection = $selection.replace(
+    /^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/gm,
+    '$1',
+  );
   // 对有序列表进行序号自增处理
   if (pre === '1.') {
     const listNum = {};

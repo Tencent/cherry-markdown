@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getCodeBlockRule } from '@/utils/regexp';
+import { FENCE_INDENT, getCodeBlockRule } from '@/utils/regexp';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -23,7 +23,7 @@ import Logger from '@/Logger';
 
 // 匹配代码块首行的围栏与语言行，兼容反引号围栏与波浪线围栏
 // 1: 围栏，2: 语言行
-const FENCE_HEAD_REG = /^(?:>[\t ]*)*[^\S\n]*(`{3,}|~{3,})[ \t]*([^\n]*)/;
+const FENCE_HEAD_REG = new RegExp(`^(?:>[\\t ]*)*${FENCE_INDENT}(\`{3,}|~{3,})[ \\t]*([^\\n]*)`);
 
 export default class CodeBlockHandler {
   /**
@@ -150,11 +150,10 @@ export default class CodeBlockHandler {
     const whole = this.codeMirror.view.state.doc.toString();
     const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
     // 兼容反引号围栏与波浪线围栏，围栏长度不固定
-    const firstLineMatch = codeBlockCode.code.match(/(?:`{3,}|~{3,})[ \t]*[^\n]+/);
-    const fenceMatch = codeBlockCode.code.match(/(?:`{3,}|~{3,})/);
-    const firstLine = firstLineMatch ? firstLineMatch[0] : (fenceMatch ? fenceMatch[0] : '```');
-    const beginCh = firstLineMatch ? firstLineMatch[0].match(/^(?:`{3,}|~{3,})/)[0].length : 3;
-    const endLine = firstLine.length;
+    const head = codeBlockCode.code.match(FENCE_HEAD_REG);
+    if (!head) return;
+    const endLine = head[0].length;
+    const beginCh = head[0].indexOf(head[1]) + head[1].length;
     this.codeBlockEditor.info.selection = [
       { line: beginLine, ch: beginCh },
       { line: beginLine, ch: endLine },

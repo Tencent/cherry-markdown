@@ -16,7 +16,7 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import Prism from 'prismjs';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
-import { getTableRule, getCodeBlockRule } from '@/utils/regexp';
+import { FENCE_INDENT, getTableRule, getCodeBlockRule } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 Prism.manual = true;
@@ -389,7 +389,7 @@ export default class CodeBlock extends ParagraphBase {
    * 匹配单行中的围栏：前置引用符号、空白、围栏字符、该行剩余内容
    * 注意：渲染链路里用户输入的裸 `~` 已被转义为 `~T`，所以波浪线围栏需要同时兼容 `~T` 与裸 `~`
    */
-  static FENCE_LINE_REG = /^((?:>[\t ]*)*)([^\S\n]*)(`{3,}|~T(?:~T){2,}|~{3,})(.*)$/;
+  static FENCE_LINE_REG = new RegExp(`^((?:>[\\t ]*)*)(${FENCE_INDENT})(\`{3,}|~T(?:~T){2,}|~{3,})(.*)$`);
 
   $dealUnclosingCode(str) {
     // 统计代码块围栏配对时，忽略 HTML 注释（<!-- ... -->）内部的围栏字符。
@@ -418,7 +418,7 @@ export default class CodeBlock extends ParagraphBase {
         continue;
       }
       // 代码块内部：只有同类型、长度不小于开始围栏、且该行剩余内容只有空白的围栏才算闭合
-      if (unit !== openFence.unit || count < openFence.count || rest.trim() !== '') {
+      if (indent.trim() || unit !== openFence.unit || count < openFence.count || rest.trim() !== '') {
         continue;
       }
       openFence = null;
@@ -428,7 +428,7 @@ export default class CodeBlock extends ParagraphBase {
     }
     // 如果有未闭合的代码块，则进行自动闭合
     const { unit, count, blockQuote, indent, index: openIndex, lang } = openFence;
-    const closingFence = `${blockQuote}${indent}${unit.repeat(count)}`;
+    const closingFence = `${blockQuote}${indent.replace(/\S/g, ' ')}${unit.repeat(count)}`;
     // 判断自动闭合的代码块内容是否为空（去掉末尾的空行）
     const contentLines = str.split('\n').slice(openIndex + 1);
     while (contentLines.length > 0 && contentLines[contentLines.length - 1].trim() === '') {
@@ -475,13 +475,12 @@ export default class CodeBlock extends ParagraphBase {
         const begin = isTildeFence ? tildeFence : backtickFence;
         const lang = isTildeFence ? tildeLang : backtickLang;
         const code = isTildeFence ? tildeCode : backtickCode;
+        // 列表前缀留给 List，代码行只移除对应的缩进。
+        const leading = leadingContent.replace(/^\n*/, '');
+        const indent = leading.slice(leadingContentBlockQuote.length);
+        const prefix = indent.trim() ? leading : leadingContentBlockQuote;
         function addBlockQuoteSignToResult(result) {
-          if (leadingContentBlockQuote) {
-            const regex = new RegExp(`^\n*`, '');
-            const leadingNewline = result.match(regex)[0];
-            return leadingNewline + leadingContentBlockQuote + result.replace(regex, (_) => '');
-          }
-          return result;
+          return prefix ? result.replace(/^\n*/, (newlines) => newlines + prefix) : result;
         }
         let $code = code;
         const { sign, lines } = this.computeLines(match, leadingContent, code);
@@ -497,7 +496,7 @@ export default class CodeBlock extends ParagraphBase {
         $code = $code.replace(/~T/g, '~');
 
         /** 处理缩进 - start: 当首行围栏前存在多个空格缩进时，代码内容要相应去除相同数量的空格 */
-        const indentSpaces = leadingContent?.match(/[ ]/g)?.length ?? 0;
+        const indentSpaces = indent.trim() ? indent.length : (leadingContent?.match(/[ ]/g)?.length ?? 0);
         if (indentSpaces > 0) {
           const regex = new RegExp(`(^|\\n)[ ]{1,${indentSpaces}}`, 'g');
           $code = $code.replace(regex, '$1');

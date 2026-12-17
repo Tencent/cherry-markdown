@@ -2137,13 +2137,10 @@ exports[`engine > CommonMark-317 1`] = `
 `;
 
 exports[`engine > CommonMark-318 1`] = `
-"<ul data-lines="3" data-sign="9b012cc55cc5a5f1" class="cherry-list__default"><li class="cherry-list-item"><p>a</p></li><li class="cherry-list-item"><p>\`\`\`<br>b</p></li></ul>
-
-<p data-sign="br2" data-type="br" data-lines="2">&nbsp;</p>
-<div
-        data-sign="68e8fccef1368d2c"
+"<ul data-lines="8" data-sign="5ae904b818783ed1" class="cherry-list__default"><li class="cherry-list-item"><p>a</p></li><li class="cherry-list-item"><div
+        data-sign="d98166cfd63bbedb"
         data-type="codeBlock"
-        data-lines="3" 
+        data-lines="5" 
         data-edit-code="true" 
         data-copy-code="true"
         data-expand-code="false"
@@ -2152,9 +2149,10 @@ exports[`engine > CommonMark-318 1`] = `
         style="position:relative"
         class="cherry-code-expand"
       >
-      <pre class="language-javascript"><code class="language-javascript"><span class="code-line"><span class="token operator">-</span> c</span></code></pre>
-      </div>
-"
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">b</span>
+<span class="code-line"></span>
+<span class="code-line"></span></code></pre>
+      </div></li><li class="cherry-list-item"><p>c</p></li></ul>"
 `;
 
 exports[`engine > CommonMark-319 1`] = `
@@ -2191,10 +2189,10 @@ exports[`engine > CommonMark-322 1`] = `"<ul data-lines="1" data-sign="3cf87a606
 exports[`engine > CommonMark-323 1`] = `"<ul data-lines="2" data-sign="8be01fbb491f3bfd" class="cherry-list__default"><li class="cherry-list-item"><p>a</p><ul class="cherry-list__default"><li class="cherry-list-item"><p>b</p></li></ul></li></ul>"`;
 
 exports[`engine > CommonMark-324 1`] = `
-"<ol data-lines="6" data-sign="108b64c3c7b6c1f8" start="1" class="cherry-list__default"><li class="cherry-list-item"><p>\`\`\`<br>foo<br><div
-        data-sign="46c7003a1f66095b"
+"<ol data-lines="6" data-sign="daf55f2da5cdb81b" start="1" class="cherry-list__default"><li class="cherry-list-item"><div
+        data-sign="1af49523a52220e2"
         data-type="codeBlock"
-        data-lines="4" 
+        data-lines="3" 
         data-edit-code="true" 
         data-copy-code="true"
         data-expand-code="false"
@@ -2203,9 +2201,8 @@ exports[`engine > CommonMark-324 1`] = `
         style="position:relative"
         class="cherry-code-expand"
       >
-      <pre class="language-javascript"><code class="language-javascript"><span class="code-line"></span>
-<span class="code-line">bar</span></code></pre>
-      </div></p></li></ol>"
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">foo</span></code></pre>
+      </div><p>bar</p></li></ol>"
 `;
 
 exports[`engine > CommonMark-325 1`] = `"<ul data-lines="4" data-sign="b5d3bbeaba67b9c5" class="cherry-list__square"><li class="cherry-list-item"><p>foo</p><ul class="cherry-list__square"><li class="cherry-list-item"><p>bar<br><br>baz</p></li></ul></li></ul>"`;
