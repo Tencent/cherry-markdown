@@ -1,7 +1,17 @@
 import Cherry, { SyntaxHookBase, type CherryOptions } from '../..';
 
-class Manual extends SyntaxHookBase {}
+class Manual extends SyntaxHookBase {
+  prefix(): string {
+    return this.RULE.begin;
+  }
+}
+
 const Sentence = Cherry.createSyntaxHook('mention', 'sentence', {
+  rule({ config } = {}) {
+    // @ts-expect-error The base constructor is still computing RULE.
+    void this.RULE;
+    return { reg: new RegExp(config ? config.pattern : '@') };
+  },
   makeHtml(markdown) {
     // @ts-expect-error Only paragraph hooks have a cache.
     this.pushCache(markdown);
@@ -17,7 +27,8 @@ const Paragraph = Cherry.createSyntaxHook('block', Cherry.constants.HOOKS_TYPE_L
 
 export const options: CherryOptions = {
   engine: {
-    syntax: { mention: { pattern: '@' } },
+    // @ts-expect-error Misspelled built-in syntax keys must still be rejected.
+    syntax: { lnik: { target: '_blank' } },
     customSyntax: { mention: Sentence, block: { syntaxClass: Paragraph }, manual: Manual },
   },
 };

@@ -30,7 +30,7 @@ export type HookTypesList<K extends keyof HookTypesListMap = keyof HookTypesList
 export interface EditorConfig {
   pageHooks: Record<string, any>;
   /** hook 专用的配置 */
-  config: Record<string, any> | boolean;
+  config: Record<string, any> | false;
   /** 引擎的全局配置 */
   globalConfig: CherryEngineOptions['global'];
   /** 外部依赖 */
@@ -45,12 +45,15 @@ export interface BasicHookRegexpRule {
   end: string;
 }
 
-// 自定义规则可以仅提供 reg。
-export type HookRegexpRule = Partial<BasicHookRegexpRule>;
+// TODO:
+export type HookRegexpRule = {
+  begin: string;
+  end: string;
+  content: string;
+  reg?: RegExp;
+};
 
-export type SyntaxHookConstructor = typeof SyntaxBase;
-
-type HookBase<T extends HookType> = T extends 'paragraph' ? typeof ParagraphBase : SyntaxHookConstructor;
+type HookBase<T extends HookType> = T extends 'paragraph' ? typeof ParagraphBase : typeof SyntaxBase;
 
 export type CustomSyntaxInstance<T extends HookType> = InstanceType<HookBase<T>> & {
   config: EditorConfig['config'] | undefined;
@@ -73,7 +76,8 @@ export type CustomSyntaxOptions<T extends HookType> = {
   ): string;
   makeHtml?(markdown: string, render: RenderSentence, options: CherryOptions): string;
   afterMakeHtml?(html: string, render: RenderSentence | { before: string }, options: CherryOptions): string;
-  rule?(editorConfig: Partial<EditorConfig>): HookRegexpRule;
+  // 基类构造时会调用 rule，此时实例配置和段落缓存尚未初始化。
+  rule?(this: Pick<SyntaxBase, 'getName' | 'getType'>, editorConfig?: Partial<EditorConfig>): Partial<HookRegexpRule>;
   test?(markdown: string): boolean;
 } & ThisType<CustomSyntaxInstance<T>> &
-  (T extends 'paragraph' ? { needCache?: boolean } : {});
+  (T extends 'paragraph' ? { needCache?: boolean; defaultCache?: object } : {});

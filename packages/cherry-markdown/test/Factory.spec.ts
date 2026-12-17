@@ -46,6 +46,7 @@ describe('Factory/createSyntaxHook', () => {
     });
     const HOOK_CLASS = createSyntaxHook('customParagraph', HOOKS_TYPE_LIST.PAR, {
       needCache: true,
+      defaultCache: { initial: 'value' },
       makeHtml,
     });
     expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
@@ -58,20 +59,18 @@ describe('Factory/createSyntaxHook', () => {
     expect(makeHtml.mock.contexts[0]).toBe(hook);
   });
 
-  it.each(['sentence', 'paragraph'] as const)('initializes the %s rule once with the registered config', (type) => {
-    const config = { pattern: '@' };
-    const rule = vi.fn(function (editorConfig) {
-      expect(editorConfig.config).toBe(config);
-      expect(this.config).toBe(config);
-      if (type === 'paragraph') expect(this.needCache).toBe(true);
-      return { reg: new RegExp(editorConfig.config.pattern) };
+  it.each(['sentence', 'paragraph'] as const)('preserves %s rule defaults during registration', (type) => {
+    const rule = vi.fn(function ({ config = { prefix: '@' } } = {}) {
+      expect(this.config).toBeUndefined();
+      expect(this.needCache).toBeUndefined();
+      return { reg: new RegExp(config.prefix.toLowerCase()) };
     });
-    const Hook = createSyntaxHook('mention', type, { rule, ...(type === 'paragraph' && { needCache: true }) });
-    const engine = { syntax: { mention: config }, customSyntax: { mention: Hook } };
-    const center = new HookCenter([], { engine }, {});
+    const Hook = createSyntaxHook('mention', type, { rule });
+    const center = new HookCenter([], { engine: { syntax: {}, customSyntax: { mention: Hook } } }, {});
     const [hook] = center.getHookList()[type];
 
     expect(rule).toHaveBeenCalledTimes(1);
+    expect(rule).toHaveBeenCalledWith(type === 'sentence' ? undefined : {});
     expect(hook.test('@alice')).toBe(true);
     expect(hook.test('alice')).toBe(false);
   });
