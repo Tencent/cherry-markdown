@@ -59,6 +59,16 @@ describe('Factory/createSyntaxHook', () => {
     expect(makeHtml.mock.contexts[0]).toBe(hook);
   });
 
+  it.each(['sentence', 'paragraph'] as const)('forwards %s render arguments to makeHtml', (type) => {
+    const Hook = createSyntaxHook('custom', type, {
+      makeHtml(markdown, render) {
+        return render(markdown).html;
+      },
+    });
+    const hook = new Hook();
+    expect(hook.makeHtml('text', (md) => ({ sign: '', html: md.toUpperCase() }))).toBe('TEXT');
+  });
+
   it.each(['sentence', 'paragraph'] as const)('preserves %s rule defaults during registration', (type) => {
     const rule = vi.fn(function ({ config = { prefix: '@' } } = {}) {
       expect(this.config).toBeUndefined();

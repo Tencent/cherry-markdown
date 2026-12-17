@@ -37,6 +37,15 @@ class Child extends Sentence {}
 new Child({ config: {} }).getName();
 
 const hook = new Paragraph({ config: { prefix: '@', enabled: true } });
+const sentence = new Sentence();
+const render = (markdown: string) => ({ sign: '', html: markdown });
+sentence.beforeMakeHtml('text', undefined, options);
+sentence.makeHtml('text', (markdown) => ({ sign: '', html: markdown.toUpperCase() }));
+sentence.afterMakeHtml('text', render, options);
+hook.beforeMakeHtml('text', render, options);
+hook.makeHtml('text', render, options, 'extra');
+hook.afterMakeHtml('text', { before: 'blockquote' }, options);
+
 export const prefix: string = hook.config.prefix;
 export const enabled: boolean = hook.config.enabled;
 // @ts-expect-error Preserve the supplied config keys.

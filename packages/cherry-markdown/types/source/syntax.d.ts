@@ -57,9 +57,16 @@ type HookBase<T extends HookType> = T extends 'paragraph' ? typeof ParagraphBase
 
 type HookConfig = EditorConfig['config'] | undefined;
 
+type RenderSentence = (markdown: string) => { sign: string; html: string };
+type RenderArgs<R = RenderSentence> = [render?: R, options?: CherryOptions, ...extra: unknown[]];
+
 export type CustomSyntaxInstance<T extends HookType, C extends HookConfig = HookConfig> = InstanceType<HookBase<T>> & {
   config: C;
-  rule(editorConfig?: Partial<EditorConfig>): HookRegexpRule;
+  beforeMakeHtml(markdown: string, ...args: RenderArgs): string;
+  makeHtml(markdown: string, ...args: RenderArgs): string;
+  afterMakeHtml(html: string, ...args: RenderArgs<RenderSentence | { before: string }>): string;
+  rule(editorConfig?: Partial<EditorConfig>, ...extra: unknown[]): HookRegexpRule;
+  test(markdown: string, ...extra: unknown[]): boolean;
 };
 
 export type CustomSyntaxConstructor<T extends HookType> = Omit<HookBase<T>, 'prototype' | 'HOOK_TYPE'> & {
@@ -68,8 +75,6 @@ export type CustomSyntaxConstructor<T extends HookType> = Omit<HookBase<T>, 'pro
   new <C extends HookConfig>(editorConfig: Partial<EditorConfig> & { config: C }): CustomSyntaxInstance<T, C>;
   new (editorConfig?: Partial<EditorConfig>): CustomSyntaxInstance<T>;
 };
-
-type RenderSentence = (markdown: string) => { sign: string; html: string };
 
 export type CustomSyntaxOptions<T extends HookType> = {
   beforeMakeHtml?(
