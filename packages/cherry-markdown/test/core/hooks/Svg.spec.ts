@@ -98,6 +98,18 @@ describe('progressive SVG', () => {
     }
   });
 
+  it.each(['-', '1.'])('recovers the next %s item after a nested SVG on a continuation line', (marker) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const prefix = `${marker} first\n   ${start}<svg><circle r="2"/>`;
+    const pending = parse(engine.makeHtml(prefix));
+    expect(pending.textContent).not.toContain('CURSOR');
+    const doc = parse(engine.makeHtml(`${prefix}\n${marker} **next**`));
+    expect(doc.querySelector('svg > svg > circle')).not.toBeNull();
+    expect(doc.querySelector('li strong')?.textContent).toBe('next');
+    expect(doc.querySelector('svg')?.textContent).not.toContain('next');
+    expect(doc.textContent).toContain('CURSOR');
+  });
+
   it('resumes streaming after a recovered drawing and respects the next unclosed root', () => {
     const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
     const prefix = `${start}<svg/>\n\n**after**\n\n${start}`;

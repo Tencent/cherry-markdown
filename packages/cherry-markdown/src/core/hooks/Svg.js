@@ -100,21 +100,6 @@ export default class Svg extends ParagraphBase {
     let outerBegin = null;
     let partial = -1;
     for (const tag of scanSvgTags(str, autoClose)) {
-      if (tag.type === 'recover') {
-        const begin = outerBegin.index;
-        if (tag.end === outerBegin.end && /^<svg\s*>$/i.test(str.slice(begin, tag.end))) {
-          // 正文中提及裸标签时按字面展示，后面的独立 SVG 仍可正常扫描。
-          result += `${str.slice(cursor, begin)}&lt;${str.slice(begin + 1, tag.end - 1)}&gt;`;
-        } else {
-          const preview = str.slice(0, tag.end) + '</svg>'.repeat(depth);
-          const { start, text } = this.$cacheSvg(preview, begin, preview.length, cursor);
-          result += str.slice(cursor, start) + text;
-        }
-        cursor = tag.end;
-        depth = 0;
-        outerBegin = null;
-        continue;
-      }
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。
         if (depth || tag.type === 'begin') partial = tag.index;
@@ -131,7 +116,21 @@ export default class Svg extends ParagraphBase {
         // 多余的结束标签，直接忽略
         continue;
       }
-      depth -= 1;
+      if (tag.type === 'recover') {
+        const begin = outerBegin.index;
+        if (tag.end === outerBegin.end && /^<svg\s*>$/i.test(str.slice(begin, tag.end))) {
+          // 正文中提及裸标签时按字面展示，后面的独立 SVG 仍可正常扫描。
+          result += `${str.slice(cursor, begin)}&lt;${str.slice(begin + 1, tag.end - 1)}&gt;`;
+          cursor = tag.end;
+          depth = 0;
+          outerBegin = null;
+          continue;
+        }
+        // 正文边界结束所有未闭合层。清洗器会补齐片段，沿用完整图形的缓存和排版逻辑。
+        depth = 0;
+      } else {
+        depth -= 1;
+      }
       if (depth > 0) {
         continue;
       }

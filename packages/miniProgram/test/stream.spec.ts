@@ -14,6 +14,17 @@ describe('@cherry-markdown/miniprogram stream', () => {
     expect(html).not.toMatch(/example\.org|paint/);
   });
 
+  it('closes nested SVG before the next list item', () => {
+    vi.stubGlobal('BUILD_ENV', 'production');
+    try {
+      const html = markdownToHtml('- first\n  <svg><svg><circle/>\n- **next**');
+      expect(html).toContain('</circle></svg></svg>');
+      expect(html).toMatch(/<\/svg>[\s\S]*<li[^>]*>[\s\S]*<strong>next<\/strong>/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each([
     ['bash', 'tar -czvf filename.tar.gz directory_name', 'token function'],
     ['python', 'def example():\n    return True', 'token keyword'],
