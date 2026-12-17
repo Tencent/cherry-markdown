@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import SyntaxBase, { HOOKS_TYPE_LIST } from './core/SyntaxBase';
+import SyntaxBase, { DEFER_RULE, HOOKS_TYPE_LIST } from './core/SyntaxBase';
 import ParagraphBase from './core/ParagraphBase';
 import MenuBase from './toolbars/MenuBase';
 
@@ -74,65 +74,44 @@ function filterOptions(options, whiteList, propTypes) {
   return filteredOptions;
 }
 
-export function createSyntaxHook(name, type, options) {
+/**
+ * @template {import('~types/syntax').HookType} T
+ * @param {string} name
+ * @param {T} type
+ * @param {import('~types/syntax').CustomSyntaxOptions<T>} [options]
+ * @returns {import('~types/syntax').CustomSyntaxConstructor<T>}
+ */
+export function createSyntaxHook(name, type, options = {}) {
   const BaseClass = type === HOOKS_TYPE_LIST.PAR ? ParagraphBase : SyntaxBase;
   const optionsWhiteList = ['beforeMakeHtml', 'makeHtml', 'afterMakeHtml', 'rule', 'test'];
   const filteredOptions = filterOptions(options, optionsWhiteList, 'function');
-  const paragraphConfig = { needCache: options.needCache, defaultCache: options.defaultCache };
+  const needCache = 'needCache' in options && !!options.needCache;
+
   class CustomSyntax extends BaseClass {
     static HOOK_NAME = name;
 
     constructor(editorConfig = {}) {
-      if (type === HOOKS_TYPE_LIST.PAR) {
-        super({ needCache: !!paragraphConfig.needCache, defaultCache: paragraphConfig.defaultCache });
-      } else {
-        super();
-      }
-
+      super({ needCache });
       this.config = editorConfig.config;
+      this.RULE = this.rule(editorConfig);
     }
 
-    beforeMakeHtml(...args) {
-      if (filteredOptions.beforeMakeHtml) {
-        return filteredOptions.beforeMakeHtml.apply(this, args);
-      }
-      return super.beforeMakeHtml(...args);
-    }
-
-    makeHtml(...args) {
-      if (filteredOptions.makeHtml) {
-        return filteredOptions.makeHtml.apply(this, args);
-      }
-      return super.makeHtml(...args);
-    }
-
-    afterMakeHtml(...args) {
-      if (filteredOptions.afterMakeHtml) {
-        return filteredOptions.afterMakeHtml.apply(this, args);
-      }
-      return super.afterMakeHtml(...args);
-    }
-
-    test(...args) {
-      if (filteredOptions.test) {
-        return filteredOptions.test.apply(this, args);
-      }
-      return super.test(...args);
-    }
-
-    rule(...args) {
-      if (filteredOptions.rule) {
-        return filteredOptions.rule.apply(this, args);
-      }
-      return super.rule(...args);
+    rule(editorConfig = {}) {
+      return filteredOptions.rule ? filteredOptions.rule.call(this, editorConfig) : super.rule(editorConfig);
     }
   }
 
-  /**
-   * 动态继承在生成声明时会丢失基类成员，保留工厂自己的构造签名。
-   * @typedef {Pick<typeof SyntaxBase, keyof typeof SyntaxBase> & (new (editorConfig?: {}) => CustomSyntax & SyntaxBase)} CustomSyntaxConstructor
-   */
-  return /** @type {CustomSyntaxConstructor} */ (CustomSyntax);
+  Object.defineProperty(CustomSyntax, DEFER_RULE, { value: true });
+  // 只覆盖用户提供的生命周期方法，其余沿用基类实现。
+  for (const key of Object.keys(filteredOptions)) {
+    if (key === 'rule') continue;
+    Object.defineProperty(CustomSyntax.prototype, key, {
+      value: filteredOptions[key],
+      writable: true,
+      configurable: true,
+    });
+  }
+  return /** @type {import('~types/syntax').CustomSyntaxConstructor<T>} */ (CustomSyntax);
 }
 
 export function createMenuHook(name, options) {

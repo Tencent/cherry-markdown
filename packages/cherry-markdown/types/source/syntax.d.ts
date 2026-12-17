@@ -13,22 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { CherryEngineOptions, CherryOptions } from './cherry';
+import type SyntaxBase from '../../src/core/SyntaxBase.js';
+import type ParagraphBase from '../../src/core/ParagraphBase.js';
+import type { CherryEngineOptions, CherryOptions } from './cherry';
 
 export type HookType = 'sentence' | 'paragraph';
 
-interface HookTypesListMap extends Record<string, HookType> {
+interface HookTypesListMap {
   SEN: 'sentence';
   PAR: 'paragraph';
   DEFAULT: 'sentence';
 }
 
-export type HookTypesList<K extends keyof HookTypesListMap = keyof HookTypesListMap> = Record<K, HookTypesListMap[K]>;
+export type HookTypesList<K extends keyof HookTypesListMap = keyof HookTypesListMap> = Pick<HookTypesListMap, K>;
 
 export interface EditorConfig {
   pageHooks: Record<string, any>;
   /** hook 专用的配置 */
-  config: Record<string, any> | false;
+  config: Record<string, any> | boolean;
   /** 引擎的全局配置 */
   globalConfig: CherryEngineOptions['global'];
   /** 外部依赖 */
@@ -43,10 +45,35 @@ export interface BasicHookRegexpRule {
   end: string;
 }
 
-// TODO:
-export type HookRegexpRule = {
-  begin: string;
-  end: string;
-  content: string;
-  reg?: RegExp;
+// 自定义规则可以仅提供 reg。
+export type HookRegexpRule = Partial<BasicHookRegexpRule>;
+
+export type SyntaxHookConstructor = typeof SyntaxBase;
+
+type HookBase<T extends HookType> = T extends 'paragraph' ? typeof ParagraphBase : SyntaxHookConstructor;
+
+export type CustomSyntaxInstance<T extends HookType> = InstanceType<HookBase<T>> & {
+  config: EditorConfig['config'] | undefined;
+  rule(editorConfig?: Partial<EditorConfig>): HookRegexpRule;
 };
+
+export type CustomSyntaxConstructor<T extends HookType> = Omit<HookBase<T>, 'prototype' | 'HOOK_TYPE'> & {
+  readonly prototype: CustomSyntaxInstance<T>;
+  readonly HOOK_TYPE: T;
+  new (editorConfig?: Partial<EditorConfig>): CustomSyntaxInstance<T>;
+};
+
+type RenderSentence = (markdown: string) => { sign: string; html: string };
+
+export type CustomSyntaxOptions<T extends HookType> = {
+  beforeMakeHtml?(
+    markdown: string,
+    render: T extends 'paragraph' ? RenderSentence : undefined,
+    options: CherryOptions,
+  ): string;
+  makeHtml?(markdown: string, render: RenderSentence, options: CherryOptions): string;
+  afterMakeHtml?(html: string, render: RenderSentence | { before: string }, options: CherryOptions): string;
+  rule?(editorConfig: Partial<EditorConfig>): HookRegexpRule;
+  test?(markdown: string): boolean;
+} & ThisType<CustomSyntaxInstance<T>> &
+  (T extends 'paragraph' ? { needCache?: boolean } : {});

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
 import type { CustomSyntaxRegConfig } from '~types/cherry';
 import { createMenuHook, createSyntaxHook } from '../src/Factory';
+import HookCenter from '../src/core/HookCenter';
 import ParagraphBase from '../src/core/ParagraphBase';
 import SyntaxBase, { HOOKS_TYPE_LIST } from '../src/core/SyntaxBase';
 import { createMenuContext } from './helpers/menu';
@@ -22,6 +23,7 @@ describe('Factory/createSyntaxHook', () => {
       afterMakeHtml,
       test,
       rule,
+      // @ts-expect-error Unknown options from JavaScript are ignored.
       ignored: () => 'ignored',
     });
     expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
@@ -44,22 +46,41 @@ describe('Factory/createSyntaxHook', () => {
     });
     const HOOK_CLASS = createSyntaxHook('customParagraph', HOOKS_TYPE_LIST.PAR, {
       needCache: true,
-      defaultCache: { initial: 'value' },
       makeHtml,
     });
     expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
     const hook = new HOOK_CLASS({ config: { mode: 'paragraph' } });
 
     expect(hook).toBeInstanceOf(ParagraphBase);
-    expect(Reflect.get(hook, 'needCache')).toBe(true);
+    expect(hook.needCache).toBe(true);
     expect(hook.config).toEqual({ mode: 'paragraph' });
     expect(hook.makeHtml('body')).toBe('true:body');
     expect(makeHtml.mock.contexts[0]).toBe(hook);
   });
 
+  it.each(['sentence', 'paragraph'] as const)('initializes the %s rule once with the registered config', (type) => {
+    const config = { pattern: '@' };
+    const rule = vi.fn(function (editorConfig) {
+      expect(editorConfig.config).toBe(config);
+      expect(this.config).toBe(config);
+      if (type === 'paragraph') expect(this.needCache).toBe(true);
+      return { reg: new RegExp(editorConfig.config.pattern) };
+    });
+    const Hook = createSyntaxHook('mention', type, { rule, ...(type === 'paragraph' && { needCache: true }) });
+    const engine = { syntax: { mention: config }, customSyntax: { mention: Hook } };
+    const center = new HookCenter([], { engine }, {});
+    const [hook] = center.getHookList()[type];
+
+    expect(rule).toHaveBeenCalledTimes(1);
+    expect(hook.test('@alice')).toBe(true);
+    expect(hook.test('alice')).toBe(false);
+  });
+
   it('falls back to base implementations when options are absent or invalid', () => {
     const HOOK_CLASS = createSyntaxHook('fallback', HOOKS_TYPE_LIST.SEN, {
+      // @ts-expect-error Verify fallback for invalid JavaScript input.
       makeHtml: 'not a function',
+      // @ts-expect-error Verify fallback for invalid JavaScript input.
       test: 123,
     });
     const hook = new HOOK_CLASS();

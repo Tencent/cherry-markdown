@@ -33,6 +33,9 @@ export const HOOKS_TYPE_LIST = {
   DEFAULT: 'sentence',
 };
 
+// 工厂创建的 Hook 在实例配置和段落缓存就绪后自行初始化规则。
+export const DEFER_RULE = 'Cherry$$DEFER_RULE';
+
 export default class SyntaxBase {
   /**
    * @static
@@ -63,7 +66,7 @@ export default class SyntaxBase {
     // editorConfig.pageHooks: 已实例化的页面级hook
     // editorConfig.syntaxOptions: 当前Hook的用户配置
     // editorConfig.externals: 第三方库
-    this.RULE = this.rule(editorConfig);
+    if (!new.target[DEFER_RULE]) this.RULE = this.rule(editorConfig);
   }
 
   getType() {

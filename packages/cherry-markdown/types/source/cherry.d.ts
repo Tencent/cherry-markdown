@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import SyntaxBase from '../../src/core/SyntaxBase.js';
+import type { SyntaxHookConstructor } from './syntax';
 import { FormulaMenu } from '@/toolbars/BubbleFormula';
 
 export interface CherryExternalsOptions {
@@ -215,7 +215,7 @@ export interface CherryOptionsBase<T extends CherryCustomOptions = CherryCustomO
  */
 export interface CustomSyntaxRegConfig {
   /** 语法class */
-  syntaxClass: typeof SyntaxBase;
+  syntaxClass: SyntaxHookConstructor;
   /** 在某个hook前执行，填入hookName */
   before?: string;
   /** 在某个hook后执行，填入hookName */
@@ -281,6 +281,7 @@ export interface CherryEngineOptions {
   };
   /** 内置语法配置 */
   syntax?: {
+    [name: string]: boolean | object | undefined;
     // 语法开关
     // 'hookName': false,
     // 语法配置
