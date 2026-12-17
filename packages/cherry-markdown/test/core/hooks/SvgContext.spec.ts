@@ -23,6 +23,18 @@ describe('SVG in Markdown structures', () => {
     const doc = render(`1. icon\n   ${icon.replace('</svg>', '')}`, true);
     expect(doc.querySelector('ol li svg rect')).not.toBeNull();
   });
+  it.each(['-', '1.'])('keeps a continuation SVG in its item as the next %s marker arrives', (marker) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const root = document.createElement('div');
+    const prefix = `${marker} first <svg><circle/></svg>\n   ${icon.replace('</svg>', '')}`;
+    for (const tail of ['', '\n', `\n${marker}`, `\n${marker} next`, `</svg>\n${marker} next`]) {
+      root.innerHTML = engine.makeHtml(prefix + tail);
+      expect(root.querySelectorAll('ul, ol'), tail).toHaveLength(1);
+      expect(root.querySelectorAll('li:first-child svg'), tail).toHaveLength(2);
+      expect(root.querySelector('li:first-child svg rect'), tail).not.toBeNull();
+    }
+  });
+
   it('keeps separate diagrams at block level', () => {
     const doc = render(`- item\n\n${icon}`);
     expect(doc.querySelector(':scope > div > svg')).not.toBeNull();
