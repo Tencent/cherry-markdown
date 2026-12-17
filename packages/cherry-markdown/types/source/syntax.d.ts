@@ -55,14 +55,17 @@ export type HookRegexpRule = {
 
 type HookBase<T extends HookType> = T extends 'paragraph' ? typeof ParagraphBase : typeof SyntaxBase;
 
-export type CustomSyntaxInstance<T extends HookType> = InstanceType<HookBase<T>> & {
-  config: EditorConfig['config'] | undefined;
+type HookConfig = EditorConfig['config'] | undefined;
+
+export type CustomSyntaxInstance<T extends HookType, C extends HookConfig = HookConfig> = InstanceType<HookBase<T>> & {
+  config: C;
   rule(editorConfig?: Partial<EditorConfig>): HookRegexpRule;
 };
 
 export type CustomSyntaxConstructor<T extends HookType> = Omit<HookBase<T>, 'prototype' | 'HOOK_TYPE'> & {
   readonly prototype: CustomSyntaxInstance<T>;
   readonly HOOK_TYPE: T;
+  new <C extends HookConfig>(editorConfig: Partial<EditorConfig> & { config: C }): CustomSyntaxInstance<T, C>;
   new (editorConfig?: Partial<EditorConfig>): CustomSyntaxInstance<T>;
 };
 

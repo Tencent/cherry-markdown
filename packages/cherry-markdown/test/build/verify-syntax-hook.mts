@@ -33,8 +33,21 @@ export const options: CherryOptions = {
   },
 };
 
-new Sentence().getName();
-export const config = new Paragraph({ config: {} }).config;
+class Child extends Sentence {}
+new Child({ config: {} }).getName();
+
+const hook = new Paragraph({ config: { prefix: '@', enabled: true } });
+export const prefix: string = hook.config.prefix;
+export const enabled: boolean = hook.config.enabled;
+// @ts-expect-error Preserve the supplied config keys.
+void hook.config.unknown;
+export const disabled: false = new Sentence({ config: false }).config;
+
+declare const optional: { config?: { prefix: string } };
+// @ts-expect-error The caller may omit config.
+void new Sentence(optional).config.prefix;
+// @ts-expect-error No config was supplied.
+void new Sentence().config.prefix;
 
 export const type: 'paragraph' = Paragraph.HOOK_TYPE;
 export const cacheKey: string = Paragraph.allocateCacheKey();
