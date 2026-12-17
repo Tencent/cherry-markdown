@@ -27,6 +27,7 @@ import UrlCache from './UrlCache';
 import htmlParser from './utils/htmlparser';
 import * as htmlparser2 from 'htmlparser2';
 import LRUCache from './utils/LRUCache';
+import { scanSvgTags } from './utils/svgTag';
 import { initMathEngines } from './utils/math-loader';
 
 export default class Engine {
@@ -373,6 +374,24 @@ export default class Engine {
   }
 
   /**
+   * 是否正在流式输入 <svg> 标签的内容（存在尚未闭合的 <svg 起始标签），支持嵌套 svg
+   * @param {string} md 内容
+   * @returns {boolean}
+   */
+  $isUnclosedSvgTag(md) {
+    const stack = [];
+    for (const tag of scanSvgTags(md)) {
+      if (tag.type === 'begin') {
+        stack.push(tag);
+      } else if (tag.end !== -1 && stack.length > 0) {
+        // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
+        stack.pop();
+      }
+    }
+    return stack.length > 0;
+  }
+
+  /**
    * 流式输出场景时，在最后增加一个光标占位
    * @param {string} md 内容
    * @returns {string}
@@ -382,6 +401,10 @@ export default class Engine {
       return md;
     }
     if (this.$cherry.options.engine.global.flowSessionContext && this.$cherry.options.engine.global.flowSessionCursor) {
+      // 流式输入 <svg> 标签时，不追加光标占位
+      if (this.$cherry.options.engine.syntax.svg && this.$isUnclosedSvgTag(md)) {
+        return md;
+      }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面
       if (/[*_~^]+\n*$/.test(md)) {
         return md.replace(/([*_~^]+\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
