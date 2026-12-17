@@ -2,39 +2,66 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryStream from '../src/CherryStream';
 
 describe('CherryStream final snapshots', () => {
-  afterEach(() => vi.restoreAllMocks());
+  let stream: CherryStream;
+
+  afterEach(() => {
+    stream.destroy();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it('keeps explicit per-syntax completion enabled on final frames', () => {
-    const stream = new CherryStream({
+    stream = new CherryStream({
       forceAppend: true,
       engine: { global: { flowSessionContext: true }, syntax: { fontEmphasis: { selfClosing: true } } },
     });
-    try {
-      const update = vi.spyOn(stream.previewer, 'update').mockImplementation(() => {});
-      stream.setValue('**hello', { final: true });
-      expect(update.mock.lastCall?.[0]).toContain('<strong>hello</strong>');
-      expect(stream.options.engine.global.flowSessionContext).toBe(true);
-    } finally {
-      stream.destroy();
-    }
+    stream.setValue('**hello', { final: true });
+    expect(stream.getHtml(false)).toContain('<strong>hello</strong>');
+    expect(stream.options.engine.global.flowSessionContext).toBe(true);
   });
 
-  it('resets stream-only completion on final frames and resumes on new input', () => {
-    const stream = new CherryStream({ forceAppend: true, engine: { global: { flowSessionContext: true } } });
-    const update = vi.spyOn(stream.previewer, 'update').mockImplementation(() => {});
-    try {
-      for (const [text, tag] of [
-        ['**text', '<strong>'],
-        ['[text](page', '<a '],
-      ]) {
-        stream.setMarkdown(text);
-        expect(update.mock.lastCall?.[0]).toContain(tag);
-        stream.setMarkdown(text, { final: true });
-        expect(update.mock.lastCall?.[0]).not.toContain(tag);
-        expect(update.mock.lastCall?.[0]).toContain(text);
-      }
-    } finally {
-      stream.destroy();
-    }
+  it('distinguishes cursor timeout, final and resume for identical text', () => {
+    vi.useFakeTimers();
+    stream = new CherryStream({
+      forceAppend: true,
+      engine: { global: { flowSessionContext: true, flowSessionCursor: 'default' } },
+    });
+    const update = vi.spyOn(stream.previewer, 'update');
+    const text = '**hello';
+    stream.setMarkdown(text);
+    vi.advanceTimersByTime(3000);
+    expect(stream.getHtml(false)).toContain('<strong>hello</strong>');
+    expect(stream.getHtml(false)).not.toContain('cherry-flow-session-cursor');
+
+    stream.setMarkdown(text, { final: true });
+    expect(stream.getHtml(false)).toContain(text);
+    stream.setValue(text);
+    expect(stream.getHtml(false)).toContain('cherry-flow-session-cursor');
+    expect(stream.getHtml(false)).toContain('<strong>hello</strong>');
+
+    update.mockClear();
+    stream.setMarkdown(text, { final: true });
+    stream.setMarkdown(text, { final: true });
+    vi.advanceTimersByTime(3000);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(stream.getHtml(false)).not.toContain('cherry-flow-session-cursor');
+  });
+
+  it.each(['makeHtml', 'update'] as const)('allows retry after %s fails', (method) => {
+    stream = new CherryStream({ forceAppend: true, engine: { global: { flowSessionContext: true } } });
+    const text = '[text](page';
+    const previous = method === 'makeHtml' ? text : '[previous](page';
+    stream.setMarkdown(previous);
+    expect(stream.getHtml(false)).toContain('<a ');
+    const fail = () => {
+      throw new Error('render failed');
+    };
+    if (method === 'makeHtml') vi.spyOn(stream.engine, 'makeHtml').mockImplementationOnce(fail);
+    else vi.spyOn(stream.previewer, 'update').mockImplementationOnce(fail);
+
+    expect(() => stream.setMarkdown(text, { final: true })).toThrow();
+    expect(stream.getMarkdown()).toBe(previous);
+    stream.setMarkdown(text, { final: true });
+    expect(stream.getHtml(false)).toContain(text);
   });
 });

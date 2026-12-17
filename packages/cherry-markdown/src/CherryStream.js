@@ -449,19 +449,27 @@ export default class CherryStream extends CherryStatic {
    * @param {{final?: boolean}} [options] 最后一帧（含中断）停止流式补全和光标，保留各语法单独配置的 selfClosing
    */
   setValue(content, options = {}) {
+    const markdownText = content || '';
+    const finished = options?.final === true;
+    const previousText = this.lastMarkdownText;
+    const previousFinished = this.engine.flowSessionFinished;
+    if (markdownText === previousText && finished === previousFinished) return;
+
+    let html;
     try {
-      const markdownText = content || '';
-      const finished = options?.final === true;
-      if (markdownText !== this.lastMarkdownText || finished !== this.engine.flowSessionFinished) {
-        this.engine.flowSessionFinished = finished;
-        this.lastMarkdownText = markdownText;
-        const html = this.engine.makeHtml(markdownText);
-        this.previewer.update(html);
-        this.$event.emit('afterChange', {
-          markdownText,
-          html,
-        });
-      }
+      this.engine.flowSessionFinished = finished;
+      this.lastMarkdownText = markdownText;
+      html = this.engine.makeHtml(markdownText);
+      this.previewer.update(html);
+    } catch (e) {
+      // 失败的帧不能参与去重，否则相同内容和结束状态无法重试。
+      this.lastMarkdownText = previousText;
+      this.engine.flowSessionFinished = previousFinished;
+      throw new NestedError(e);
+    }
+
+    try {
+      this.$event.emit('afterChange', { markdownText, html });
     } catch (e) {
       throw new NestedError(e);
     }
