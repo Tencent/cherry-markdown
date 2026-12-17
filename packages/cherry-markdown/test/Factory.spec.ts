@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
+import type { CustomSyntaxRegConfig } from '~types/cherry';
 import { createMenuHook, createSyntaxHook } from '../src/Factory';
 import ParagraphBase from '../src/core/ParagraphBase';
 import SyntaxBase, { HOOKS_TYPE_LIST } from '../src/core/SyntaxBase';
@@ -23,6 +24,7 @@ describe('Factory/createSyntaxHook', () => {
       rule,
       ignored: () => 'ignored',
     });
+    expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
     const hook = new HOOK_CLASS({ config: { enabled: true } });
 
     expect(hook).toBeInstanceOf(SyntaxBase);
@@ -45,6 +47,7 @@ describe('Factory/createSyntaxHook', () => {
       defaultCache: { initial: 'value' },
       makeHtml,
     });
+    expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
     const hook = new HOOK_CLASS({ config: { mode: 'paragraph' } });
 
     expect(hook).toBeInstanceOf(ParagraphBase);

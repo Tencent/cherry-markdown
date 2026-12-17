@@ -79,7 +79,7 @@ export function createSyntaxHook(name, type, options) {
   const optionsWhiteList = ['beforeMakeHtml', 'makeHtml', 'afterMakeHtml', 'rule', 'test'];
   const filteredOptions = filterOptions(options, optionsWhiteList, 'function');
   const paragraphConfig = { needCache: options.needCache, defaultCache: options.defaultCache };
-  return class CustomSyntax extends BaseClass {
+  class CustomSyntax extends BaseClass {
     static HOOK_NAME = name;
 
     constructor(editorConfig = {}) {
@@ -126,7 +126,11 @@ export function createSyntaxHook(name, type, options) {
       }
       return super.rule(...args);
     }
-  };
+  }
+  // 动态基类的继承关系会在生成声明时丢失。只提取基类静态成员，保留工厂自己的构造签名。
+  return /** @type {Pick<typeof SyntaxBase, keyof typeof SyntaxBase> & (new (editorConfig?: {}) => CustomSyntax & SyntaxBase)} */ (
+    CustomSyntax
+  );
 }
 
 export function createMenuHook(name, options) {
