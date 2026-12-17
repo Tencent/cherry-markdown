@@ -74,12 +74,19 @@ function filterOptions(options, whiteList, propTypes) {
   return filteredOptions;
 }
 
+/**
+ * @overload
+ * @param {any} name
+ * @param {any} type
+ * @param {any} options
+ * @returns {import('~types/syntax').CustomSyntaxConstructor}
+ */
 export function createSyntaxHook(name, type, options) {
   const BaseClass = type === HOOKS_TYPE_LIST.PAR ? ParagraphBase : SyntaxBase;
   const optionsWhiteList = ['beforeMakeHtml', 'makeHtml', 'afterMakeHtml', 'rule', 'test'];
   const filteredOptions = filterOptions(options, optionsWhiteList, 'function');
   const paragraphConfig = { needCache: options.needCache, defaultCache: options.defaultCache };
-  class CustomSyntax extends BaseClass {
+  return class CustomSyntax extends BaseClass {
     static HOOK_NAME = name;
 
     constructor(editorConfig = {}) {
@@ -126,14 +133,7 @@ export function createSyntaxHook(name, type, options) {
       }
       return super.rule(...args);
     }
-  }
-
-  /**
-   * 动态继承在生成声明时会丢失基类成员。补全静态成员，保留工厂自己的构造签名。
-   * @typedef {Pick<typeof SyntaxBase, keyof typeof SyntaxBase> & { HOOK_NAME: typeof CustomSyntax.HOOK_NAME }} HookStatics
-   * @typedef {HookStatics & (new (editorConfig?: {}) => CustomSyntax & SyntaxBase)} CustomSyntaxConstructor
-   */
-  return /** @type {CustomSyntaxConstructor} */ (CustomSyntax);
+  };
 }
 
 export function createMenuHook(name, options) {
