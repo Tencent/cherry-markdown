@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
+import type { CustomSyntaxRegConfig } from '~types/cherry';
 import { createMenuHook, createSyntaxHook } from '../src/Factory';
+import HookCenter from '../src/core/HookCenter';
 import ParagraphBase from '../src/core/ParagraphBase';
 import SyntaxBase, { HOOKS_TYPE_LIST } from '../src/core/SyntaxBase';
 import { createMenuContext } from './helpers/menu';
@@ -21,8 +23,10 @@ describe('Factory/createSyntaxHook', () => {
       afterMakeHtml,
       test,
       rule,
+      // @ts-expect-error Unknown options from JavaScript are ignored.
       ignored: () => 'ignored',
     });
+    expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
     const hook = new HOOK_CLASS({ config: { enabled: true } });
 
     expect(hook).toBeInstanceOf(SyntaxBase);
@@ -45,18 +49,47 @@ describe('Factory/createSyntaxHook', () => {
       defaultCache: { initial: 'value' },
       makeHtml,
     });
+    expectTypeOf(HOOK_CLASS).toExtend<CustomSyntaxRegConfig['syntaxClass']>();
     const hook = new HOOK_CLASS({ config: { mode: 'paragraph' } });
 
     expect(hook).toBeInstanceOf(ParagraphBase);
-    expect(Reflect.get(hook, 'needCache')).toBe(true);
+    expect(hook.needCache).toBe(true);
     expect(hook.config).toEqual({ mode: 'paragraph' });
     expect(hook.makeHtml('body')).toBe('true:body');
     expect(makeHtml.mock.contexts[0]).toBe(hook);
   });
 
+  it.each(['sentence', 'paragraph'] as const)('forwards %s render arguments to makeHtml', (type) => {
+    const Hook = createSyntaxHook('custom', type, {
+      makeHtml(markdown, render) {
+        return render(markdown).html;
+      },
+    });
+    const hook = new Hook();
+    expect(hook.makeHtml('text', (md) => ({ sign: '', html: md.toUpperCase() }))).toBe('TEXT');
+  });
+
+  it.each(['sentence', 'paragraph'] as const)('preserves %s rule defaults during registration', (type) => {
+    const rule = vi.fn(function ({ config = { prefix: '@' } } = {}) {
+      expect(this.config).toBeUndefined();
+      expect(this.needCache).toBeUndefined();
+      return { reg: new RegExp(config.prefix.toLowerCase()) };
+    });
+    const Hook = createSyntaxHook('mention', type, { rule });
+    const center = new HookCenter([], { engine: { syntax: {}, customSyntax: { mention: Hook } } }, {});
+    const [hook] = center.getHookList()[type];
+
+    expect(rule).toHaveBeenCalledTimes(1);
+    expect(rule).toHaveBeenCalledWith(type === 'sentence' ? undefined : {});
+    expect(hook.test('@alice')).toBe(true);
+    expect(hook.test('alice')).toBe(false);
+  });
+
   it('falls back to base implementations when options are absent or invalid', () => {
     const HOOK_CLASS = createSyntaxHook('fallback', HOOKS_TYPE_LIST.SEN, {
+      // @ts-expect-error Verify fallback for invalid JavaScript input.
       makeHtml: 'not a function',
+      // @ts-expect-error Verify fallback for invalid JavaScript input.
       test: 123,
     });
     const hook = new HOOK_CLASS();

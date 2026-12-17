@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import glob from 'glob';
 import { JSDOM } from 'jsdom';
+import ts from 'typescript';
 import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { describe, expect, it } from 'vite-plus/test';
 
@@ -69,6 +70,21 @@ describe('built Cherry Markdown artifact contract', () => {
 
   it('re-exports the original generic CherryOptions type from the package root', () => {
     expect(readDistFile('types/index.d.ts')).toContain('export type { CherryOptions } from "../../types/cherry.js";');
+  });
+
+  it('accepts createSyntaxHook classes in customSyntax through the published types', () => {
+    const program = ts.createProgram([resolve(projectRoot, 'test/build/verify-syntax-hook.mts')], {
+      strict: true,
+      skipLibCheck: true,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2020,
+      types: [],
+    });
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`);
+    expect(errors).toEqual([]);
   });
 
   it('publishes every addon in both formats with its declaration', () => {

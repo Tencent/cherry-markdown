@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
+import type { HookType } from '~types/syntax';
 import SyntaxBase, { HOOKS_TYPE_LIST } from '../../src/core/SyntaxBase';
 import { assignHookClassProps } from '../helpers/hookClass';
 
 // ============ 辅助函数 ============
 
 /** 定义测试用的 SyntaxBase 子类 */
-const defineTestSyntaxClass = (hookName = 'testHook', hookType = HOOKS_TYPE_LIST.SEN) => {
+const defineTestSyntaxClass = (hookName = 'testHook', hookType: HookType = HOOKS_TYPE_LIST.SEN) => {
   class TestSyntax extends SyntaxBase {
     rule() {
       return {
@@ -26,7 +27,7 @@ const defineTestSyntaxClass = (hookName = 'testHook', hookType = HOOKS_TYPE_LIST
 const createTestSyntaxInstance = (
   editorConfig: object = createEditorConfig(),
   hookName = 'testHook',
-  hookType = HOOKS_TYPE_LIST.SEN,
+  hookType: HookType = HOOKS_TYPE_LIST.SEN,
 ) => {
   return new (defineTestSyntaxClass(hookName, hookType))(editorConfig);
 };
