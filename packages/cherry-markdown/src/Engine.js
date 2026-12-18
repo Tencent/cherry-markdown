@@ -313,6 +313,8 @@ export default class Engine {
 
   // 缓存大文本数据，用以提升渲染性能
   $cacheBigData(md) {
+    // 短文本没有图片数据时，无需为大文本缓存提前匹配、暂存和恢复代码块。
+    if (md.length <= 6000 && !md.includes('data:image/') && !md.includes(' data-xml=')) return md;
     // 暂存所有代码块
     const codeBlocks = [];
     let $md = md.replace(getCodeBlockRule().reg, (whole, m1, m2) => {

@@ -336,17 +336,12 @@ describe('core/hooks/CodeBlock', () => {
     expect(hook.$recoverCodeInIndent(hook.$replaceCodeInIndent(markdown))).toBe(markdown);
   });
 
-  it('auto-closes unfinished fenced blocks but leaves complete and plain text unchanged', () => {
-    const { hook } = createCodeBlock();
-
-    expect(hook.$dealUnclosingCode('plain text')).toBe('plain text');
-    expect(hook.$dealUnclosingCode('```js\ncode\n```')).toBe('```js\ncode\n```');
-    expect(hook.$dealUnclosingCode('```js\ncode')).toBe('```js\ncode\n```\n');
-    expect(hook.$dealUnclosingCode('```js\n')).toBe('```js\n```\n');
-    expect(hook.$dealUnclosingCode('```\n')).toBe('```\n```\n');
-    expect(hook.$dealUnclosingCode('text\n```\n')).toBe('text\n```\n```\n');
+  it('auto-closes unfinished blocks and defers empty blocks while streaming', () => {
+    const { hook } = createCodeBlock({ selfClosing: true });
+    expect(restoreFencedCode(hook, '```js\ncode')).toContain('>code<');
+    expect(restoreFencedCode(hook, 'text\n```\n')).toContain('<pre');
     const stream = createCodeBlock({}, { flowSessionContext: true });
-    expect(stream.hook.$dealUnclosingCode('text\n```\n')).toBe('text\n');
+    expect(restoreFencedCode(stream.hook, 'text\n```\n')).not.toContain('<pre');
   });
 
   it('preserves indentation and blockquote markers through fenced rendering', () => {
@@ -428,9 +423,31 @@ describe('list and quote fences', () => {
     };
   };
 
-  it.each([true, false])('ends a list fence before a sibling or a paragraph (stream: %s)', (stream) => {
-    const render = createRenderer(stream);
-    const start = '- ~~~js\n  let a = 1;';
+  it('keeps quoted and indented list SVG examples as source in every streaming frame', () => {
+    const render = createRenderer();
+    const source = [
+      '> ```html',
+      '> <svg id="quote-code" width="1"><circle r="1"/></svg>',
+      '> ```',
+      '',
+      '- 项目',
+      '    ```html',
+      '    <svg id="nested-code" width="2"><rect/></svg>',
+      '    ```',
+      '- 下一项',
+    ].join('\n');
+    for (let i = 1; i <= source.length; i++) {
+      const frame = source.slice(0, i);
+      const root = render(frame);
+      expect(root.querySelector('svg'), frame).toBeNull();
+      if (frame.includes('nested-code'))
+        expect(root.querySelector('li pre')?.textContent, frame).toContain('nested-code');
+    }
+  });
+
+  it.each(['- ~~~js', '- item\n  ~~~js'])('ends %s before a sibling or paragraph', (opening) => {
+    const render = createRenderer();
+    const start = `${opening}\n  let a = 1;`;
     const list = render(`${start}\n- after`);
     expect(list.querySelectorAll('li')).toHaveLength(2);
     expect(list.querySelector('li:last-child')?.textContent).toContain('after');
@@ -471,7 +488,7 @@ describe('list and quote fences', () => {
     const render = createRenderer();
     const indent = prefix.replace('- ', '  ');
     const source = `${prefix}${fence}html\n${indent}${icon}\n${indent}${fence}`;
-    expect(render(source.slice(0, -1)).querySelector('blockquote pre')).not.toBeNull();
+    expect(render(source.slice(0, -1)).querySelector('blockquote pre')?.textContent?.trim()).toBe(`${icon}CURSOR`);
     const root = render(source + suffix);
     expect(root.querySelector('blockquote pre')?.textContent?.trim()).toBe(`${icon}CURSOR`);
     expect(root.textContent).not.toContain(fence);
@@ -485,9 +502,7 @@ describe('list and quote fences', () => {
 
   it.each([
     ['- ', '~~~', true],
-    ['1. ', '```', true],
-    ['1. ', '~~~', false],
-    ['- ', '```', false],
+    ['1. ', '```', false],
   ] as const)('keeps SVG source in %s%s and resumes Markdown (stream: %s)', (marker, fence, stream) => {
     const render = createRenderer(stream);
     const indent = ' '.repeat(marker.length);

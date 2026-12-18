@@ -85,7 +85,6 @@ const createHandler = (content = '') => {
       },
     },
   };
-  handler.$initReg();
 
   return handler;
 };
@@ -129,7 +128,7 @@ const setupCodeBlockTarget = (handler: ReturnType<typeof createHandler>, code = 
 };
 
 describe('utils/codeBlockContentHandler', () => {
-  it('initializes from constructor arguments and caches the code block regexp', () => {
+  it('initializes from constructor arguments', () => {
     const target = document.createElement('div');
     const container = document.createElement('div');
     const previewerDom = document.createElement('div');
@@ -153,8 +152,6 @@ describe('utils/codeBlockContentHandler', () => {
     };
 
     const handler = new CodeBlockHandler('hover', target, container, previewerDom, codeMirror, parent);
-    const cachedReg = handler.codeBlockReg;
-    handler.$initReg();
 
     expect(handler.trigger).toBe('hover');
     expect(handler.target).toBe(target);
@@ -163,7 +160,6 @@ describe('utils/codeBlockContentHandler', () => {
     expect(handler.codeMirror).toBe(codeMirror);
     expect(handler.$cherry).toBe(cherry);
     expect(handler.codeBlockEditor).toEqual({ info: {}, editorDom: {} });
-    expect(handler.codeBlockReg).toBe(cachedReg);
   });
 
   describe('emit', () => {
@@ -213,6 +209,8 @@ describe('utils/codeBlockContentHandler', () => {
 
   describe('预览区编辑代码块', () => {
     it.each([
+      ['缩进过深的围栏', '- ~~~js', '  a\n      ~~~\n  b\n', '  ~~~'],
+      ['退出列表项', '- item\n    ~~~js', '    a\n', '- next\n\n~~~txt\nb\n~~~'],
       ['文首', '```js', 'const a = 1;\nconst b = 2;\n', '```'],
       ['段落后', 'intro\n~~~js', 'longline\n\n', '~~~~~  \nAFTERTEXT'],
       ['有序列表', '1. ~~~~js', '   const x = 1;\n', '   ~~~~\n后文'],
@@ -239,7 +237,7 @@ describe('utils/codeBlockContentHandler', () => {
     });
 
     it.each(['  ```', '  ~~~~', '- ~~~~'])('在空围栏 %s 后插入语言，保留缩进和首行正文', (opening) => {
-      const content = [opening, 'const x = 1;', opening.replace('-', ' ')].join('\n');
+      const content = [opening, '  const x = 1;', opening.replace('-', ' ')].join('\n');
       const handler = createHandler(content);
       setupCodeBlockTarget(handler);
       handler.target.dataset.lang = '';

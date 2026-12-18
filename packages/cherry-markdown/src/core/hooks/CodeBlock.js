@@ -16,15 +16,9 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
-import {
-  FENCE_INDENT,
-  FENCE_QUOTE,
-  getTableRule,
-  getCodeBlockRule,
-  getCodeBlockParts,
-  getCodeBlockLanguage,
-} from '@/utils/regexp';
-import { getIndent, prependLineFeedForParagraph } from '@/utils/lineFeed';
+import { codeFences } from '@/utils/codeFence';
+import { getTableRule, getCodeBlockRule, getCodeBlockLanguage } from '@/utils/regexp';
+import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 const CUSTOM_WRAPPER = {
   figure: 'figure',
@@ -350,6 +344,8 @@ export default class CodeBlock extends ParagraphBase {
       return str;
     }
     return this.$recoverCodeInIndent(str).replace(INDENTED_CODE_REG, (match, code) => {
+      // 列表续行内已暂存的围栏不能再次作为缩进代码块处理。
+      if (this.isContainsCache(code)) return match;
       const lineCount = (match.match(/\n/g) || []).length;
       const sign = this.$engine.hash(match);
       const html = `<pre data-sign="${sign}" data-lines="${lineCount}"><code class="indent-code">${escapeHTMLSpecialChar(
@@ -385,97 +381,47 @@ export default class CodeBlock extends ParagraphBase {
     });
   }
 
-  /**
-   * 匹配单行中的围栏：前置引用符号、空白、围栏字符、该行剩余内容
-   * 注意：渲染链路里用户输入的裸 `~` 已被转义为 `~T`，所以波浪线围栏需要同时兼容 `~T` 与裸 `~`
-   */
-  static FENCE_LINE_REG = new RegExp(`^(${FENCE_QUOTE})(${FENCE_INDENT})(\`{3,}|~T(?:~T){2,}|~{3,})(.*)$`);
-
-  // 相对容器的缩进。负值表示已退出容器，列表内的空行不结束列表项。
-  static fenceIndent(line, quote, width) {
-    if (!line.startsWith(quote)) return -1;
-    const { end, column } = getIndent(line, quote.length);
-    if (end === line.length) return 0;
-    return column - (width || (quote && line[quote.length] === ' ' ? 1 : 0));
-  }
-
-  $dealUnclosingCode(str) {
-    // 统计代码块围栏配对时，忽略 HTML 注释（<!-- ... -->）内部的围栏字符。
-    // 否则注释里的代码围栏（如 <!-- ```plantuml ... ``` -->）会被误判为「奇数个 ```」，
-    // 触发自动闭合后把注释后面的正文（如紧随其后的标题）吞进代码块。见 issue #885。
-    const strForCount = str.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[`~]/g, ' '));
-    const lines = str.split('\n');
-    const masked = strForCount === str ? lines : strForCount.split('\n');
-    let openFence = null;
-    let changed = false;
-    for (let index = 0; index < lines.length; index++) {
-      const line = masked[index];
-      const offset = openFence ? CodeBlock.fenceIndent(line, openFence.quote, openFence.width) : 0;
-      if (offset < 0) {
-        // 本行仍可能是另一个容器的开始围栏，交给下面的同一套规则解析。
-        lines[index - 1] += `\n${openFence.closingFence}`;
-        if (line) lines[index - 1] += line.startsWith(openFence.quote) ? `\n${openFence.quote}` : '\n';
-        changed = true;
-        openFence = null;
-      }
-      const matched = CodeBlock.FENCE_LINE_REG.exec(line);
-      if (!matched) continue;
-      const [, quote, prefix, fence, lang] = matched;
-      if (openFence) {
-        if (quote !== openFence.quote || prefix.trim() || !fence.startsWith(openFence.fence) || lang.trim()) continue;
-        if (offset > 3) {
-          // 缩进超过三列的围栏属于源码。沿用引擎的 ~ 转义，防止块正则再次把它当作结束符。
-          lines[index] = lines[index].replace(fence, `~F${fence}`);
-          changed = true;
+  /** @returns {string} */
+  $replaceFences(source, render) {
+    const streaming = this.$cherry.options.engine.global.flowSessionContext;
+    let result = '';
+    let last = 0;
+    for (const block of codeFences(source)) {
+      const { from, to, bodyFrom, bodyTo, leading, quote, info, fence, closed } = block;
+      if (!closed && !this.selfClosing && !streaming) continue;
+      let start = from;
+      while (start > last && source[start - 1] === '\n') start -= 1;
+      const before = source.slice(start, from);
+      let code = source.slice(bodyFrom, bodyTo);
+      let match = source.slice(start, to);
+      let after = '';
+      if (!closed) {
+        // 流式输入时暂不展示刚开始的空代码块和不完整的 mermaid 图。
+        if (to === source.length) {
+          code = code.replace(/\n+$/, '');
+          if (from && ((streaming && !code.trim()) || (/^\s*mermaid\s*$/.test(info) && !code.includes('\n')))) {
+            return result + source.slice(last, from);
+          }
+          if (streaming)
+            code = code.replace(/(CHERRYFLOWSESSIONCURSOR)\n[> \t]*(?:`{1,2}|(?:~T){1,2}|~{1,2})[ \t]*$/, '$1');
+          if (code) code += '\n';
+          after = '\n';
         } else {
-          openFence = null;
+          // 退出列表后保留段落边界，仍处于引用时保留引用前缀。
+          const prefix = source.startsWith(quote, to) ? quote : '';
+          after = source[to] === '\n' ? '\n' : `\n${prefix}\n`;
         }
-        continue;
+        match = source.slice(start, bodyFrom) + code + leading.replace(/[^>\s]/g, ' ') + fence;
       }
-      if (fence.startsWith('`') && lang.includes('`')) continue;
-      const indent = prefix.replace(/\S/g, ' ');
-      const width = prefix.trim() ? getIndent(indent).column : 0;
-      if (!width && CodeBlock.fenceIndent(line, quote, width) > 3) continue;
-      openFence = { quote, width, fence, lang, index, closingFence: quote + indent + fence };
+      result += source.slice(last, start) + render(match, before.slice(1) + leading, block, code) + after;
+      last = to;
     }
-    if (changed) str = lines.join('\n');
-    if (!openFence) return str;
-    return this.$closeTrailingFence(str, lines, openFence);
-  }
-
-  $closeTrailingFence(str, lines, openFence) {
-    const { closingFence, index: openIndex, lang } = openFence;
-    let last = lines.length - 1;
-    while (last > openIndex && !lines[last].trim()) last -= 1;
-    const isEmptyCode = last === openIndex && this.$cherry.options.engine.global.flowSessionContext;
-    // 如果自动闭合的是mermaid图，则再判断第二行以后的内容是否为空，如果为空，则删除代码块
-    const isEmptyMermaid = /^\s*mermaid\s*$/.test(lang) && last === openIndex + 1;
-    // 流式输入时暂不展示文末刚开始的空代码块。
-    if (openIndex > 0 && (isEmptyCode || isEmptyMermaid)) {
-      return `${lines.slice(0, openIndex).join('\n')}\n`;
-    }
-    const $str = str.replace(/\n+$/, '').replace(/\n(?:`{1,2}|(?:~T){1,2}|~{1,2})$/, '');
-    return `${$str}\n${closingFence}\n`;
+    return result + source.slice(last);
   }
 
   beforeMakeHtml(str, sentenceMakeFunc, markdownParams) {
-    let $str = str;
-
-    // 处理段落代码块自动闭合
-    if (this.selfClosing || this.$cherry.options.engine.global.flowSessionContext) {
-      $str = this.$dealUnclosingCode($str);
-    }
-
-    // 预处理缩进代码块
-    $str = this.$replaceCodeInIndent($str);
-
-    $str = $str.replace(this.RULE.reg, (...groups) => {
-      const [match, leadingContent, quote] = groups;
-      const { info: lang, code } = getCodeBlockParts(groups);
-      // 列表标记留给 List，内容行只去掉对应宽度的缩进。
-      const leading = leadingContent.replace(/^\n*/, '');
+    let $str = this.$replaceFences(str, (match, leadingContent, { leading, quote, prefix, info: lang }, code) => {
       const indent = leading.slice(quote.length);
-      const prefix = indent.trim() ? leading : quote;
       const addBlockQuoteSignToResult = (result) =>
         prefix ? result.replace(/^\n*/, (lines) => lines + prefix) : result;
       let $code = code;
@@ -486,9 +432,8 @@ export default class CodeBlock extends ParagraphBase {
         const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
         return addBlockQuoteSignToResult(result);
       }
-      $code = this.$recoverCodeInIndent($code);
       $code = $code.replace(/~D/g, '$');
-      $code = $code.replace(/~[TF]/g, (token) => (token === '~T' ? '~' : ''));
+      $code = $code.replace(/~T/g, '~');
 
       if (quote || indent) {
         $code = $code.replace(new RegExp(`^${quote} {0,${indent.length}}`, 'gm'), '');
@@ -553,8 +498,9 @@ export default class CodeBlock extends ParagraphBase {
       const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
       return addBlockQuoteSignToResult(result);
     });
+    $str = this.$replaceCodeInIndent($str);
     // 表格里处理行内代码，让一个td里的行内代码语法生效，让跨td的行内代码语法失效
-    $str = $str.replace(getTableRule(true), (whole, ...args) => {
+    $str = $str.replace(/** @type {RegExp} */ (getTableRule(true)), (whole, ...args) => {
       return whole
         .replace(/\\\|/g, '~CHERRYNormalLine')
         .split('|')

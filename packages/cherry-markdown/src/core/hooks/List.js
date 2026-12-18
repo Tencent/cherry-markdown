@@ -168,17 +168,18 @@ export default class List extends ParagraphBase {
         class: 'cherry-list-item',
       };
       // 块级缓存还原后可能是 div 或 pre，不能包在 p 内。
-      const first = child.strs[0];
-      let str;
-      if (this.isContainsCache(first, true)) {
-        const tail = child.strs
-          .slice(1)
-          .join('<br>')
-          .replace(/^(?:<br>)+/, '');
-        str = tail ? `${first}<p>${tail}</p>` : first;
-      } else {
-        str = `<p>${child.strs.join('<br>')}</p>`;
+      let str = '';
+      let paragraph = [];
+      for (const line of child.strs) {
+        if (line.includes('~~C') && this.isContainsCache(line, true)) {
+          if (paragraph.length) str += `<p>${paragraph.join('<br>')}</p>`;
+          str += line;
+          paragraph = [];
+        } else if (line || paragraph.length || !str) {
+          paragraph.push(line);
+        }
       }
+      if (paragraph.length) str += `<p>${paragraph.join('<br>')}</p>`;
       child.lines += this.getLineCount(child.strs.join('\n'));
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
