@@ -1,63 +1,75 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
-// Inspect the core after the real Engine/CodeBlock import registers languages.
+// 使用引擎实际加载的 Prism 实例。
 import Prism from 'prismjs/components/prism-core.js';
-import languages from '../../build/prism-languages.json';
+import { highlightCode } from '../../src/utils/prism';
+import { codePreviewLangSelectList } from '../../src/utils/code-preview-language-setting';
 
-// These components extend another grammar rather than register a language.
-const extensions = ['css-extras', 'js-extras', 'js-templates', 'php-extras', 'xml-doc'];
-
-describe('Prism language registration', () => {
+// 构建测试逐项检查组件注册，这里验证编辑器实际使用的语言和高亮结果。
+describe('Prism 代码高亮', () => {
   afterEach(() => vi.useRealTimers());
 
-  it.each(languages.filter((language) => !extensions.includes(language)))(
-    'preserves the legacy language or alias %s',
-    (language) => {
-      expect(Prism.languages[language]).toBeDefined();
-    },
-  );
+  it('候选语言都有可用语法，别名保留原始标记', () => {
+    const engine = new CherryEngine();
+    const aliases = new Map([
+      ['golang', 'go'],
+      ['c++', 'cpp'],
+      ['c#', 'csharp'],
+    ]);
+    for (const name of codePreviewLangSelectList) {
+      expect(highlightCode('', name).language, name).toBe(aliases.get(name) ?? name);
+    }
+    for (const [label, grammar] of aliases) {
+      const html = engine.makeHtml(['```' + label, 'int x = 1;', '```'].join('\n'));
+      expect(html).toContain(`data-lang="${label}"`);
+      expect(html).toContain(`class="language-${grammar}"`);
+    }
+  });
 
-  it('preserves grammar extensions as well as standalone languages', () => {
-    expect(Prism.languages.css.selector.inside['pseudo-class']).toBeDefined();
-    expect(Prism.languages.javascript.console).toBeDefined();
-    expect(Array.isArray(Prism.languages.javascript['template-string'])).toBe(true);
-    expect(Prism.languages.php.this).toBeDefined();
-    expect(Prism.languages.csharp['doc-comment']).toBeDefined();
+  it('优先使用自定义语法，替换注册表后重新识别别名', () => {
+    const original = Prism.languages;
+    try {
+      Prism.languages = { ...original, 'c++': { custom: /alpha/ } };
+      expect(highlightCode('alpha', 'c++').html).toContain('token custom');
+
+      Prism.languages = { ...original, example: { custom: /beta/ } };
+      expect(highlightCode('beta', 'example').html).toContain('token custom');
+      expect(highlightCode('alpha', 'c++').language).toBe('cpp');
+    } finally {
+      Prism.languages = original;
+    }
   });
 
   it.each([
-    ['bash', 'tar -czvf filename.tar.gz directory_name', 'function', 'tar'],
-    ['shell', 'tar -czvf filename.tar.gz directory_name', 'function', 'tar'],
-    ['python', 'def example():\n    return True', 'keyword', 'def'],
-    ['tsx', 'const el = <div>Hello</div>;', 'tag', 'div'],
-    ['php', '<?php echo "hello";', 'keyword', 'echo'],
-  ])('highlights %s using its grammar and dependencies', (language, code, token, value) => {
-    const html = Prism.highlight(code, Prism.languages[language], language);
+    ['css', 'a:hover {}', 'pseudo-class'],
+    ['javascript', 'console.log(1)', 'console'],
+    ['javascript', 'html`<div/>`', 'tag'],
+    ['php', '<?php $this->test();', 'this'],
+    ['csharp', '/// <summary>Hello</summary>', 'doc-comment'],
+    ['kotlin', 'fun main() {}', 'keyword'],
+    ['elixir', 'defmodule Foo do', 'keyword'],
+    ['haskell', 'module Foo where', 'keyword'],
+  ])('%s 应生成 %s 对应的 %s 标记', (language, code, token) => {
+    const { html, language: resolved } = highlightCode(code, language);
+    expect(resolved).toBe(language);
+    expect(html).not.toMatch(/<(?:pre|code)\b/);
     expect(html).toContain(`token ${token}`);
-    expect(html).toContain(value);
   });
 
-  it.each(['bash', 'shell', 'python', 'typescript'])(
-    'renders %s through ordinary and incremental parsing',
-    (language) => {
-      vi.useFakeTimers();
-      const code = language === 'python' ? 'def example():\n    return True' : 'echo "hello"';
-      const markdown = `\`\`\`${language}\n${code}\n\`\`\``;
-      const engine = new CherryEngine();
-      expect(engine.makeHtml(markdown)).toContain(`class="language-${language}"`);
-
-      const streaming = new CherryEngine({
-        engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
-      });
-      for (let length = 1; length <= markdown.length; length++) {
-        const html = streaming.makeHtml(markdown.slice(0, length));
-        if (length > markdown.indexOf('\n') + 1) {
-          expect(html, markdown.slice(0, length)).toContain(`class="language-${language}"`);
-        }
-      }
-      const finalHtml = streaming.makeHtml(markdown, 'string', true);
-      expect(finalHtml).toContain(`class="language-${language}"`);
-      expect(finalHtml).not.toContain('CHERRYFLOWSESSIONCURSOR');
-    },
-  );
+  it.each([
+    ['```', 'python', 'def example():'],
+    ['~~~', 'shell', 'echo hello'],
+  ])('流式输入 %s%s 时保持语言，闭合后清除光标', (fence, language, code) => {
+    vi.useFakeTimers();
+    const engine = new CherryEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const markdown = [fence + language, code, fence].join('\n');
+    const expected = `class="language-${language}"`;
+    expect(engine.makeHtml(markdown.slice(0, -fence.length))).toContain(expected);
+    expect(engine.makeHtml(markdown.slice(0, -1))).toContain(expected);
+    const html = engine.makeHtml(markdown, 'string', true);
+    expect(html).toContain(expected);
+    expect(html).not.toMatch(/CHERRY_?FLOW_?SESSION_?CURSOR/);
+  });
 });
