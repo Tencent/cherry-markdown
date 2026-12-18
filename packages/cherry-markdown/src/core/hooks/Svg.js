@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 import { sanitizer } from '@/Sanitizer';
+import { escapeHTMLSpecialChar } from '@/utils/sanitize';
+import { protectLongLines } from '@/utils/regexp';
 import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 import { scanSvgTags } from '@/utils/svgTag';
@@ -61,21 +63,71 @@ export default class Svg extends ParagraphBase {
   }
 
   /**
+   * 沿用列表、链接和图片的匹配规则，只记录需要改变默认块级判断的 SVG 起点。
+   * @param {string} str
+   * @param {{ start: number, end: number }[]} ranges
+   */
+  $getContexts(str, ranges) {
+    const contexts = new Map();
+    const { paragraph, sentence } = this.$engine.hooks;
+    if (/\n[ \t]+<svg/i.test(str)) {
+      const list = paragraph.find((hook) => hook.getName() === 'list');
+      if (list?.RULE?.reg) {
+        for (const block of `${str}~0`.matchAll(list.RULE.reg)) {
+          for (const indent of block[0].matchAll(/\n[ \t]+(?=<svg[\s/>])/gi)) {
+            contexts.set(block.index + indent.index + indent[0].length, 'inline');
+          }
+        }
+      }
+    }
+    if (!ranges.length || !str.includes('[')) return contexts;
+    // 将已扫描的最外层图形视为单个行内元素。图内的换行、长行和方括号不参与链接匹配。
+    let masked = '';
+    let cursor = 0;
+    for (const { start, end } of ranges) {
+      masked += `${str.slice(cursor, start)}~svg${start}~`;
+      cursor = end;
+    }
+    const { safeStr } = protectLongLines(masked + str.slice(cursor));
+    const link = sentence.find((hook) => hook.getName() === 'link');
+    const image = sentence.find((hook) => hook.getName() === 'image');
+    const mark = (rule, isImage) => {
+      for (const match of safeStr.matchAll(rule)) {
+        const labelEnd = match[1].length + 1 + match[2].length;
+        for (const svg of match[0].matchAll(/~svg(\d+)~/g)) {
+          contexts.set(Number(svg[1]), isImage || svg.index >= labelEnd ? 'literal' : 'inline');
+        }
+      }
+    };
+    if (link?.RULE?.reg) mark(link.RULE.reg, false);
+    if (image?.RULE?.reg && str.includes('![')) mark(image.RULE.reg, true);
+    return contexts;
+  }
+
+  /**
    * 把一个完整的最外层 svg 放进缓存
    * @param {string} str markdown 源码
    * @param {number} beginIndex svg 起始标签的位置
    * @param {number} endIndex svg 结束标签之后的位置
    * @param {number} cursor 上一个 svg 消费到的位置
+   * @param {string} [context] 外层 Markdown 语法
    * @returns {{ start: number, text: string }} start：本次替换片段的起始位置；text：替换后的内容
    */
-  $cacheSvg(str, beginIndex, endIndex, cursor) {
+  $cacheSvg(str, beginIndex, endIndex, cursor, context) {
     const source = str.slice(beginIndex, endIndex);
+    if (context === 'literal') {
+      const sign = `${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX}literal_${this.$engine.hash(source)}`;
+      return {
+        start: beginIndex,
+        text: this.pushCache(escapeHTMLSpecialChar(source), sign, this.getLineCount(source, '')),
+      };
+    }
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
     // 只有正文恢复时才会单独缓存裸起始标签。
     if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
     const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
-    if (prefix) {
+    if (prefix && context !== 'inline') {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
@@ -96,7 +148,7 @@ export default class Svg extends ParagraphBase {
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+      text: this.pushCache(svg, `${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX}svg_${sign}`, lineCount),
     };
   }
 
@@ -106,8 +158,7 @@ export default class Svg extends ParagraphBase {
     }
     const { global, syntax } = this.$engine.$cherry.options.engine;
     const autoClose = syntax.svg && (global.flowSessionContext || syntax.svg.selfClosing);
-    let result = '';
-    let cursor = 0;
+    const ranges = [];
     let depth = 0;
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
@@ -145,11 +196,17 @@ export default class Svg extends ParagraphBase {
       if (depth > 0) {
         continue;
       }
-      // 最外层 svg 已经闭合，整体放进缓存（嵌套的 svg 一并被带上）
-      const { start, text } = this.$cacheSvg(str, outerBegin.index, tag.end, cursor);
-      result += `${str.slice(cursor, start)}${text}`;
-      cursor = tag.end;
+      // 只记录最外层范围，链接匹配和缓存共用同一轮扫描结果。
+      ranges.push({ start: outerBegin.index, end: tag.end });
       outerBegin = null;
+    }
+    const contexts = this.$getContexts(str, ranges);
+    let result = '';
+    let cursor = 0;
+    for (const range of ranges) {
+      const { start, text } = this.$cacheSvg(str, range.start, range.end, cursor, contexts.get(range.start));
+      result += str.slice(cursor, start) + text;
+      cursor = range.end;
     }
     if (!autoClose || (!outerBegin && partial < 0)) {
       return result + str.slice(cursor);
@@ -161,7 +218,13 @@ export default class Svg extends ParagraphBase {
 
     const end = partial < 0 ? str.length - newline.length : partial;
     const preview = str.slice(0, end) + '</svg>'.repeat(depth);
-    const { start, text } = this.$cacheSvg(preview, outerBegin.index, preview.length, cursor);
+    const { start, text } = this.$cacheSvg(
+      preview,
+      outerBegin.index,
+      preview.length,
+      cursor,
+      contexts.get(outerBegin.index),
+    );
     return result + str.slice(cursor, start) + text + newline;
   }
 
