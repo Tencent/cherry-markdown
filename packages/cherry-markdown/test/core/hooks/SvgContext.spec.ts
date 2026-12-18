@@ -54,13 +54,8 @@ describe('SVG in Markdown structures', () => {
     for (const tail of ['', '\n', `\n${marker}`, `\n${marker} next`, `</svg>\n${marker} next`]) {
       root.innerHTML = engine.makeHtml(prefix + tail);
       expect(root.querySelectorAll('ul, ol'), tail).toHaveLength(1);
-      const interrupted = tail.startsWith(`\n${marker}`);
-      expect(root.querySelectorAll('li:first-child svg'), tail).toHaveLength(interrupted ? 1 : 2);
-      if (interrupted) {
-        expect(root.querySelector('li:first-child code')?.textContent).toBe(icon.replace('</svg>', ''));
-      } else {
-        expect(root.querySelector('li:first-child svg rect'), tail).not.toBeNull();
-      }
+      expect(root.querySelector('li:first-child svg circle'), tail).not.toBeNull();
+      expect(!!root.querySelector('li:first-child svg rect'), tail).toBe(!tail.startsWith(`\n${marker}`));
     }
   });
 

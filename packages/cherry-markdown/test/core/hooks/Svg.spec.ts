@@ -51,7 +51,7 @@ describe('progressive SVG', () => {
     const tail = `${body}\n\n**after**`;
     const expected = parse(engine.makeHtml(tail));
     const doc = parse(engine.makeHtml(`${start}\n\n${tail}`));
-    expect(doc.querySelector('pre code')?.textContent).toBe(start);
+    expect(doc.querySelector('svg rect')).toBeNull();
     expect(doc.querySelector('a')?.getAttribute('href')).toBe(expected.querySelector('a')?.getAttribute('href'));
     expect(doc.querySelector('strong')?.textContent).toBe('after');
     expect(doc.textContent?.slice(start.length).trim()).toBe(expected.textContent?.trim());
@@ -102,7 +102,7 @@ describe('progressive SVG', () => {
       const doc = parse(engine.makeHtml(prefix + tail));
       expect(doc.querySelectorAll('svg')).toHaveLength(1);
       expect(doc.querySelector('strong')?.textContent).toBe('before');
-      expect(doc.textContent).not.toContain('<svg');
+      expect(doc.textContent).toContain(tail);
     }
     const doc = parse(engine.makeHtml(`${prefix}${start}<circle aria-label="a > b`));
     expect(doc.querySelectorAll('svg > rect')).toHaveLength(2);
@@ -160,10 +160,9 @@ describe('progressive SVG', () => {
       ['- icon <svg width="10"\n    height="10"><rect/>\n- after', 'li:nth-child(2)'],
     ]) {
       const doc = parse(engine.makeHtml(source));
-      expect(doc.querySelector('svg'), source).toBeNull();
-      expect(doc.querySelector('code')?.textContent, source).toContain('<rect');
+      expect(doc.querySelector('svg, code'), source).toBeNull();
+      expect(doc.textContent).toContain('<rect');
       expect(doc.querySelector(selector)?.textContent, source).toContain('after');
-      expect(doc.querySelector('code')?.textContent).not.toContain('after');
       expect(doc.textContent).toContain('CURSOR');
     }
   });
@@ -174,9 +173,9 @@ describe('progressive SVG', () => {
     const pending = parse(engine.makeHtml(prefix));
     expect(pending.textContent).not.toContain('CURSOR');
     const doc = parse(engine.makeHtml(`${prefix}\n${marker} **next**`));
-    expect(doc.querySelector('li code')?.textContent).toBe(`${start}<svg><circle r="2"/>`);
+    expect(doc.querySelector('svg > svg > circle')).toBeNull();
     expect(doc.querySelector('li strong')?.textContent).toBe('next');
-    expect(doc.querySelector('svg')).toBeNull();
+    expect(doc.textContent).toContain('<circle r="2"/>');
     expect(doc.textContent).toContain('CURSOR');
   });
 
@@ -185,30 +184,40 @@ describe('progressive SVG', () => {
     const prefix = `${start}<svg/>\n\n**after**\n\n${start}`;
     const pending = parse(engine.makeHtml(prefix));
     expect(pending.querySelectorAll('svg rect')).toHaveLength(1);
-    expect(pending.querySelector('pre code')?.textContent).toBe(`${start}<svg/>`);
     expect(pending.querySelector('strong')?.textContent).toBe('after');
     expect(pending.textContent).not.toMatch(/CURSOR|<\/svg>/);
     const complete = parse(engine.makeHtml(`${prefix}</svg>`));
     expect(complete.querySelectorAll('svg rect')).toHaveLength(1);
-    expect(complete.querySelector('pre code')?.textContent).toBe(`${start}<svg/>`);
     expect(complete.textContent).toContain('CURSOR');
   });
 
-  it.each(['', 'CURSOR'])('only finalizes interrupted SVG on explicit completion (cursor: %s)', (flowSessionCursor) => {
+  it.each(['', 'CURSOR'])('only completes the drawing at the stream tail (cursor: %s)', (flowSessionCursor) => {
     const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor } } });
-    const source = `${start}\n<path d="M0`;
-    const idle = parse(engine.makeHtml(source, 'string', true));
-    expect(idle.querySelector('svg rect')).not.toBeNull();
-    const final = parse(engine.makeHtml(source, 'string', true, true));
-    expect(final.querySelector('svg')).toBeNull();
-    expect(final.querySelector('pre code')?.textContent).toBe(source);
-    expect(parse(engine.makeHtml(source)).querySelector('pre code')?.textContent).toBe(source);
-    const fragment = '<svg width="10"';
-    const inline = parse(engine.makeHtml(`表格 | ${fragment}`, 'string', true, true));
-    expect(inline.querySelector('p code')?.textContent).toBe(fragment);
-    expect(inline.textContent).toContain(`表格 | ${fragment}`);
-    expect(parse(engine.makeHtml(start)).querySelector('svg rect')).not.toBeNull();
-    expect(parse(engine.makeHtml(`${start}</svg>`, 'string', true, true)).querySelector('svg rect')).not.toBeNull();
+    const drawing = '<svg width="100" height="100">\n<path d="M0 0 L10 10" stroke="blue"/>';
+    for (const source of [drawing, `前文 ${drawing}\n\n后续正常段落`]) {
+      for (const html of [engine.makeHtml(source), engine.makeHtml(source, 'string', true)]) {
+        const doc = parse(html);
+        expect(doc.querySelector('code')).toBeNull();
+        if (source === drawing) {
+          expect(doc.querySelector('svg path')?.getAttribute('stroke')).toBe('blue');
+        } else {
+          expect(doc.querySelector('svg')).toBeNull();
+          expect(doc.textContent).toContain(drawing);
+          expect(doc.querySelector('p:last-child')?.textContent).toContain('后续正常段落');
+        }
+      }
+    }
+  });
+
+  it.each(['', 'CURSOR'])('preserves an unfinished opening tag as text on stop (cursor: %s)', (flowSessionCursor) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor } } });
+    const fragment = '表格 | <svg width="10"';
+    for (const html of [engine.makeHtml(fragment), engine.makeHtml(fragment, 'string', true)]) {
+      const doc = parse(html);
+      expect(doc.textContent?.trim()).toBe(fragment);
+      expect(doc.querySelector('svg,code')).toBeNull();
+    }
+    expect(parse(engine.makeHtml(`${fragment}><rect/>`)).querySelector('svg rect')).not.toBeNull();
   });
 
   it('keeps the paragraph and next drawing after a partial root', () => {
@@ -216,7 +225,7 @@ describe('progressive SVG', () => {
     const engine = createStream();
     for (const tail of ['', `\n\n${start}</svg>`]) {
       const doc = parse(engine.makeHtml(`${source}\n\n## after${tail}`));
-      expect(doc.querySelector('p code')?.textContent).toBe('<svg width="10"');
+      expect(doc.querySelector('p')?.textContent).toContain(source);
       expect(doc.querySelector('h2')?.textContent).toContain('after');
       expect(!!doc.querySelector('svg rect')).toBe(!!tail);
     }
@@ -225,15 +234,21 @@ describe('progressive SVG', () => {
   it('does not treat a blank line inside a pending attribute as Markdown', () => {
     const engine = createStream();
     const source = '<svg aria-label="one\n\ntwo';
-    expect(parse(engine.makeHtml(source)).querySelector('code')).toBeNull();
+    expect(parse(engine.makeHtml(source)).querySelector('svg')).toBeNull();
     expect(parse(engine.makeHtml(`${source}"\n\nwidth="10"><rect/>`)).querySelector('svg rect')).not.toBeNull();
   });
 
-  it('escapes interrupted source without losing masked or unsafe tags', () => {
+  it.each([false, true])('only applies selfClosing at the end in normal mode (selfClosing: %s)', (selfClosing) => {
+    const engine = new CherryEngine({ engine: { syntax: { svg: { selfClosing } } } });
+    const pending = parse(engine.makeHtml(start));
+    expect(!!pending.querySelector('svg rect')).toBe(selfClosing);
+    if (!selfClosing) expect(pending.textContent?.trim()).toBe(start);
     const source = `${start}<script>const x = "</svg>"</script><image href="https://example.org/"/>`;
-    const doc = parse(createStream().makeHtml(`${source}\n\n## after`));
-    expect(doc.querySelector('svg,script,image')).toBeNull();
-    expect(doc.querySelector('pre code')?.textContent).toBe(source);
+    const doc = parse(engine.makeHtml(`${source}\n\n## after\n\n${start}</svg>`));
+    expect(doc.querySelectorAll('svg')).toHaveLength(1);
+    expect(doc.querySelector('svg rect')).not.toBeNull();
+    expect(doc.querySelector('script,image,code')).toBeNull();
+    expect(doc.textContent).toContain(source);
     expect(doc.querySelector('h2')?.textContent).toContain('after');
   });
 
@@ -276,7 +291,6 @@ describe('progressive SVG', () => {
     const doc = parse(engine.makeHtml(source));
     expect(doc.querySelector('svg circle')).not.toBeNull();
     expect(doc.querySelectorAll('svg rect')).toHaveLength(2);
-    expect(doc.querySelector('pre code')?.textContent).toBe(start);
     expect(doc.querySelectorAll('strong')).toHaveLength(1);
     expect(doc.querySelector('strong')?.textContent).toBe('after');
   });

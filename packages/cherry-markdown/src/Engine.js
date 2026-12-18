@@ -475,7 +475,7 @@ export default class Engine {
       }
       if (!forceNoCursor && typeof this.$cherry.clearFlowSessionCursor === 'function') {
         this.clearCursorTimer = setTimeout(() => {
-          this.$cherry.clearFlowSessionCursor(false);
+          this.$cherry.clearFlowSessionCursor();
         }, 2560);
       }
       return md.replace(/CHERRYFLOWSESSIONCURSOR/g, this.$cherry.options.engine.global.flowSessionCursor);
@@ -487,17 +487,12 @@ export default class Engine {
    * @param {string} md md字符串
    * @param {'string'|'object'} returnType 返回格式，string：返回html字符串，object：返回结构化数据
    * @param {boolean} forceNoCursor 是否强制不添加光标占位
-   * @param {boolean} final 是否显式结束流式渲染（光标超时隐藏不代表结束）
    * @returns {string|object} 获取html
    */
-  makeHtml(md, returnType = 'string', forceNoCursor = false, final = false) {
+  makeHtml(md, returnType = 'string', forceNoCursor = false) {
     this.$prepareMakeHtml(md);
     this.cachedBigData = {};
-    // 同一份内容刷新时保留结束状态。下一次追加内容后恢复渐进渲染。
-    if (final && this.globalConfig.flowSessionContext) this.finalizedMarkdown = md;
-    else if (this.finalizedMarkdown !== md) this.finalizedMarkdown = undefined;
-    const ended = this.finalizedMarkdown !== undefined;
-    let $md = this.$setFlowSessionCursorCache(md, forceNoCursor || ended);
+    let $md = this.$setFlowSessionCursorCache(md, forceNoCursor);
     // 必须在 $cacheBigData 之前执行 $encodeReservedKeywords：
     // 1. 用户文档中的裸 `~` 会被转义为 `~T`，使攻击者无法伪造带裸 `~` 的占位符；
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
@@ -508,7 +503,7 @@ export default class Engine {
     $md = this.$afterMakeHtml($md);
     this.$fireHookAction($md, 'paragraph', '$cleanCache');
     $md = this.$deCacheBigData($md);
-    $md = this.$clearFlowSessionCursorCache($md, forceNoCursor || ended);
+    $md = this.$clearFlowSessionCursorCache($md, forceNoCursor);
     this.$completeMakeHtml($md);
     if (returnType === 'object') {
       return htmlparser2.parseDocument($md.replace(/\n/g, ''));

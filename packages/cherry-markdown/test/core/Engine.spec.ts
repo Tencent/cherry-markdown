@@ -198,7 +198,6 @@ describe('core/Engine', () => {
     engine.$clearFlowSessionCursorCache('again');
     vi.advanceTimersByTime(2560);
     expect(clearFlowSessionCursor).toHaveBeenCalledOnce();
-    expect(clearFlowSessionCursor).toHaveBeenCalledWith(false);
 
     engine.$cherry.options.engine.global.flowSessionCursor = '';
     expect(engine.$clearFlowSessionCursorCache('unchanged')).toBe('unchanged');
