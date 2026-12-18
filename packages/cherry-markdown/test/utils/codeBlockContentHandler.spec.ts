@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { undo } from '@codemirror/commands';
+import type { EditorView } from '@codemirror/view';
+import { EditorState } from '@codemirror/state';
 import { copyToClip } from '@/utils/copy';
 import CodeBlockHandler from '../../src/utils/codeBlockContentHandler';
 
@@ -6,27 +9,10 @@ vi.mock('@/utils/copy', () => ({
   copyToClip: vi.fn(),
 }));
 
-const createDoc = (content: string) => ({
-  toString: () => content,
-  line: (lineNumber: number) => {
-    const lines = content.split('\n');
-    let from = 0;
-    for (let i = 0; i < lineNumber - 1; i += 1) {
-      from += lines[i].length + 1;
-    }
-    return {
-      from,
-      to: from + lines[lineNumber - 1].length,
-      text: lines[lineNumber - 1],
-    };
-  },
-});
-
 const createHandler = (content = '') => {
   const handler = Object.create(CodeBlockHandler.prototype) as CodeBlockHandler & {
     codeBlockEditor: {
       info: Record<string, object | number | string | undefined>;
-      codeBlockCodes?: Array<{ code: string; offset: number }>;
       editorDom: {
         inputDom?: {
           destroy: () => void;
@@ -37,7 +23,7 @@ const createHandler = (content = '') => {
       };
     };
     codeMirror: {
-      view: { state: { doc: ReturnType<typeof createDoc> } };
+      view: { state: EditorState };
       state?: {
         doc: { sliceString: (from: number, to: number) => string };
         selection: { main: { from: number; to: number } };
@@ -70,14 +56,15 @@ const createHandler = (content = '') => {
     info: {},
     editorDom: {},
   };
+  const view = { state: EditorState.create({ doc: content }) };
   handler.codeMirror = {
-    view: {
-      state: {
-        doc: createDoc(content),
-      },
-    },
-    setSelection: vi.fn(),
-    replaceSelection: vi.fn(),
+    view,
+    setSelection: vi.fn((anchor: number, head: number) => {
+      view.state = view.state.update({ selection: { anchor, head } }).state;
+    }),
+    replaceSelection: vi.fn((text: string) => {
+      view.state = view.state.update(view.state.replaceSelection(text)).state;
+    }),
   };
   handler.container = document.createElement('div');
   handler.previewerDom = document.createElement('div');
@@ -147,7 +134,7 @@ describe('utils/codeBlockContentHandler', () => {
     const container = document.createElement('div');
     const previewerDom = document.createElement('div');
     const codeMirror = {
-      view: { state: { doc: createDoc('```js\ncode\n```') } },
+      view: { state: EditorState.create({ doc: '```js\ncode\n```' }) },
       setSelection: vi.fn(),
       replaceSelection: vi.fn(),
     };
@@ -224,111 +211,89 @@ describe('utils/codeBlockContentHandler', () => {
     });
   });
 
-  describe('$collectCodeBlockDom', () => {
-    it('records the clicked code block index from the preview DOM', () => {
-      const handler = createHandler();
-      const first = document.createElement('div');
-      const second = document.createElement('div');
-      first.dataset.type = 'codeBlock';
-      second.dataset.type = 'codeBlock';
-      handler.previewerDom.append(first, second);
-      handler.target = second;
-
-      handler.$collectCodeBlockDom();
-
-      expect(handler.codeBlockEditor.info).toMatchObject({
-        codeBlockNode: second,
-        codeBlockIndex: 1,
-      });
+  describe('预览区编辑代码块', () => {
+    it.each([
+      ['文首', '```js', 'const a = 1;\nconst b = 2;\n', '```'],
+      ['段落后', 'intro\n~~~js', 'longline\n\n', '~~~~~  \nAFTERTEXT'],
+      ['缩进', '  ```js', '  const x = 123;\n', '  ```\n后文'],
+    ])('%s的代码块从下往上选中正文及末尾换行，排除首尾围栏', (_, opening, body, closing) => {
+      const handler = createHandler(opening + '\n' + body + closing);
+      setupCodeBlockTarget(handler);
+      handler.$findCodeInEditor();
+      const { selection, doc } = handler.codeMirror.view.state;
+      expect(selection.main.anchor).toBeGreaterThan(selection.main.head);
+      expect(doc.sliceString(selection.main.from, selection.main.to)).toBe(body);
     });
-  });
 
-  describe('$collectCodeBlockCode', () => {
-    it('collects fenced code blocks and skips mermaid source blocks', () => {
+    it.each([
+      ['~~~#center c', 'c', '~~~#center python'],
+      ['``` #300px #right r #auto', 'r', '``` #300px #right python #auto'],
+    ])('切换 %s 的语言时跳过扩展标记中的同名字符', (opening, lang, expected) => {
+      const rest = '\nabc\n' + opening.slice(0, 3);
+      const handler = createHandler(opening + rest);
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = lang;
+      handler.$changeLang('python');
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(expected + rest);
+    });
+
+    it.each(['  ```', '  ~~~~'])('在空围栏 %s 后插入语言，保留缩进和首行正文', (opening) => {
+      const content = [opening, 'const x = 1;', opening].join('\n');
+      const handler = createHandler(content);
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = '';
+      handler.$changeLang('ts');
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(content.replace(opening, opening + 'ts'));
+    });
+
+    it.each([
+      [1, 'JS', 'python'],
+      [2, 'js', 'c++'],
+    ] as const)('混排时只修改第 %i 个同语言代码块，保留扩展标记', (index, label, next) => {
       const content = [
-        'before',
-        '```js',
-        'console.log(1)',
+        '~~~ JS #300px #left',
+        'first',
+        '~~~~~  ',
+        '```latex',
+        'x',
         '```',
-        '',
         '```mermaid',
-        'graph TD;',
+        'graph TD',
         '```',
-        '',
-        '```',
-        'plain',
-        '```',
+        '````js',
+        'second',
+        '````',
       ].join('\n');
       const handler = createHandler(content);
-
-      handler.$collectCodeBlockCode();
-
-      expect(handler.codeBlockEditor.codeBlockCodes).toHaveLength(2);
-      expect(handler.codeBlockEditor.codeBlockCodes?.[0]).toMatchObject({
-        code: '```js\nconsole.log(1)\n```',
-        offset: content.indexOf('```js'),
-      });
-      expect(handler.codeBlockEditor.codeBlockCodes?.[1].code).toBe('```\nplain\n```');
-    });
-  });
-
-  describe('selection helpers', () => {
-    it('selects the editable body of a fenced block from bottom to top', () => {
-      const content = ['intro', '```js', 'const a = 1;', 'const b = 2;', '```'].join('\n');
-      const handler = createHandler(content);
-      handler.codeBlockEditor.codeBlockCodes = [
-        {
-          code: '```js\nconst a = 1;\nconst b = 2;\n```',
-          offset: content.indexOf('```js'),
-        },
-      ];
-
-      handler.$setBlockSelection(0);
-
-      expect(handler.codeBlockEditor.info.selection).toEqual([
-        { line: 3, ch: 13 },
-        { line: 2, ch: 0 },
-      ]);
-      expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(38, 12);
+      setupCodeBlockTarget(handler);
+      const diagram = handler.target.cloneNode() as HTMLElement;
+      diagram.dataset.lang = 'mermaid';
+      const second = handler.target.cloneNode() as HTMLElement;
+      handler.previewerDom.append(diagram, second);
+      if (index === 2) handler.target = second;
+      handler.$changeLang(next);
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(content.replace(label, next));
+      expect(handler.codeMirror.replaceSelection).toHaveBeenCalledWith(next, 'around');
     });
 
-    it('selects the language portion of a fenced block', () => {
-      const content = ['intro', '```ts', 'const a = 1;', '```'].join('\n');
+    it('切换回退为源码的 flow 时保留前面已渲染的 Mermaid 图表', () => {
+      const content = ['```mermaid #left', 'graph TD', '```', '```flow LR #center', 'C-->D', '```'].join('\n');
       const handler = createHandler(content);
-      handler.codeBlockEditor.codeBlockCodes = [
-        {
-          code: '```ts\nconst a = 1;\n```',
-          offset: content.indexOf('```ts'),
-        },
-      ];
-
-      handler.$setLangSelection(0);
-
-      expect(handler.codeBlockEditor.info.selection).toEqual([
-        { line: 1, ch: 3 },
-        { line: 1, ch: 5 },
-      ]);
-      expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(9, 11);
+      handler.previewerDom.innerHTML = '<figure data-type="mermaid"></figure><figure data-type="mermaid"></figure>';
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = 'mermaid';
+      handler.previewerDom.querySelectorAll('figure')[1].append(handler.target);
+      handler.$changeLang('python');
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(content.replace('flow LR', 'python'));
     });
 
-    it('finds the clicked preview block and switches between body and language selection', () => {
-      const content = ['```js', 'console.log(1)', '```'].join('\n');
-      const handler = createHandler(content);
-      const first = document.createElement('div');
-      const second = document.createElement('div');
-      first.dataset.type = 'codeBlock';
-      second.dataset.type = 'codeBlock';
-      handler.previewerDom.append(first, second);
-      handler.target = first;
-      const blockSelectionSpy = vi.spyOn(handler, '$setBlockSelection');
-      const langSelectionSpy = vi.spyOn(handler, '$setLangSelection');
-
-      handler.$findCodeInEditor();
-      handler.$findCodeInEditor(true);
-
-      expect(handler.codeBlockEditor.info.codeBlockIndex).toBe(0);
-      expect(blockSelectionSpy).toHaveBeenCalledWith(0);
-      expect(langSelectionSpy).toHaveBeenCalledWith(0);
+    it('预览数量不符或目标已移除时不写入源码', () => {
+      const handler = createHandler('```js\nfirst\n```\n```js\nsecond\n```');
+      setupCodeBlockTarget(handler);
+      handler.$changeLang('go');
+      handler.previewerDom.replaceChildren(handler.target.cloneNode(), handler.target.cloneNode());
+      handler.$changeLang('go');
+      expect(handler.codeMirror.replaceSelection).not.toHaveBeenCalled();
     });
   });
 
@@ -371,7 +336,7 @@ describe('utils/codeBlockContentHandler', () => {
 
     it('sets editing state before drawing the content editor', () => {
       const handler = createHandler();
-      handler.$findCodeInEditor = vi.fn();
+      handler.$findCodeInEditor = vi.fn().mockReturnValue(true);
       handler.$drawEditor = vi.fn();
 
       handler.$showContentEditor();
@@ -379,16 +344,6 @@ describe('utils/codeBlockContentHandler', () => {
       expect(handler.editing).toBe(true);
       expect(handler.$findCodeInEditor).toHaveBeenCalledTimes(1);
       expect(handler.$drawEditor).toHaveBeenCalledTimes(1);
-    });
-
-    it('changes language by selecting the fence info string', () => {
-      const handler = createHandler();
-      handler.$findCodeInEditor = vi.fn();
-
-      handler.$changeLang('typescript');
-
-      expect(handler.$findCodeInEditor).toHaveBeenCalledWith(true);
-      expect(handler.codeMirror.replaceSelection).toHaveBeenCalledWith('typescript', 'around');
     });
 
     it('hides only buttons that are currently displayed', () => {
@@ -422,7 +377,7 @@ describe('utils/codeBlockContentHandler', () => {
       handler.$remove();
 
       expect(destroy).toHaveBeenCalledTimes(1);
-      expect(handler.codeBlockEditor).toEqual({ info: {}, codeBlockCodes: [], editorDom: {} });
+      expect(handler.codeBlockEditor).toEqual({ info: {}, editorDom: {} });
     });
 
     it('logs destroy failures and still clears handler state', () => {
@@ -435,7 +390,7 @@ describe('utils/codeBlockContentHandler', () => {
       };
 
       handler.$remove();
-      expect(handler.codeBlockEditor).toEqual({ info: {}, codeBlockCodes: [], editorDom: {} });
+      expect(handler.codeBlockEditor).toEqual({ info: {}, editorDom: {} });
     });
 
     it('does not remove while clicking inside the active editor', () => {
@@ -608,32 +563,25 @@ describe('utils/codeBlockContentHandler', () => {
       expect(collapseButton.classList.contains('hidden')).toBe(false);
     });
 
-    it('draws a nested editor and dispatches content edits back to the source editor', () => {
-      const handler = createHandler();
-      const source = 'before selected after';
-      const dispatch = vi.fn();
-      handler.codeMirror.state = {
-        doc: {
-          sliceString: (from: number, to: number) => source.slice(from, to),
-        },
-        selection: { main: { from: 7, to: 15 } },
-      };
-      handler.codeMirror.dispatch = dispatch;
-      handler.codeBlockEditor.info.codeBlockNode = handler.target;
-      handler.target.getBoundingClientRect = vi.fn(() => createRect({ top: 20, left: 30, width: 140, height: 40 }));
-      const parent = handler.previewerDom.parentNode as HTMLElement;
-      parent.getBoundingClientRect = vi.fn(() => createRect({ top: 10, left: 10, height: 300 }));
-
-      handler.$drawEditor();
-      handler.codeBlockEditor.editorDom.inputDom?.dispatch?.({ changes: { from: 0, to: 8, insert: 'changed' } });
-
-      expect(handler.codeBlockEditor.editorDom.inputDiv?.className).toBe(
-        'cherry-previewer-codeBlock-content-handler__input',
-      );
-      expect(handler.container.contains(handler.codeBlockEditor.editorDom.inputDiv as Node)).toBe(true);
-      expect(dispatch).toHaveBeenCalledWith({
-        changes: { from: 7, to: 15, insert: 'changed' },
+    it('预览框内全选替换和撤销时保留结束围栏及后文', () => {
+      const source = '~~~js\nselected\n\n~~~\n后文';
+      const handler = createHandler(source);
+      setupCodeBlockTarget(handler);
+      handler.$findCodeInEditor();
+      const { view } = handler.codeMirror;
+      handler.codeMirror.state = view.state;
+      handler.codeMirror.dispatch = vi.fn((spec) => {
+        view.state = view.state.update(spec).state;
       });
+      handler.codeBlockEditor.info.codeBlockNode = handler.target;
+      handler.$drawEditor();
+      const input = handler.codeBlockEditor.editorDom.inputDom as EditorView;
+      expect(handler.container.contains(input.dom)).toBe(true);
+      input.dispatch({ changes: { from: 0, to: input.state.doc.length, insert: 'changed' } });
+      expect(view.state.doc.toString()).toBe('~~~js\nchanged\n~~~\n后文');
+      expect(undo(input)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      handler.$remove();
     });
 
     it('suppresses editor controls for mermaid source toolbar panels', () => {
