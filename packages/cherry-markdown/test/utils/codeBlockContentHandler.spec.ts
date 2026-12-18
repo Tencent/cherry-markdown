@@ -307,8 +307,7 @@ describe('utils/codeBlockContentHandler', () => {
       expect(handler.codeMirror.setSelection).toHaveBeenCalledWith(9, 11);
     });
 
-    it('inserts a language after an indented empty fence without selecting the first code line', () => {
-      const opening = '  ```';
+    it.each(['  ```', '  ~~~~'])('inserts a language after an empty %s fence without selecting code', (opening) => {
       const handler = createHandler([opening, 'const x = 1;', opening].join('\n'));
       handler.target.dataset.lang = '';
       handler.$collectCodeBlockCode();
@@ -317,7 +316,7 @@ describe('utils/codeBlockContentHandler', () => {
     });
 
     it('keeps size and alignment markers when switching repeated languages', () => {
-      const content = ['``` JS #300px #left', 'first', '```', '```js', 'second', '```'].join('\n');
+      const content = ['~~~ JS #300px #left', 'first', '~~~~~  ', '```js', 'second', '```'].join('\n');
       const handler = createHandler(content);
       setupCodeBlockTarget(handler);
       const second = handler.target.cloneNode(true) as HTMLElement;

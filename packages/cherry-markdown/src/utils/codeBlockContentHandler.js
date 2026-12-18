@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getCodeBlockRule, getCodeBlockLanguage } from '@/utils/regexp';
+import { getCodeBlockRule, getCodeBlockParts, getCodeBlockLanguage } from '@/utils/regexp';
 import { isMermaidLangLine } from '@/utils/mermaidEditorHelper';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
@@ -117,7 +117,7 @@ export default class CodeBlockHandler {
     const source = this.codeMirror.view.state.doc.toString();
     const target = this.target.dataset.lang;
     for (const match of source.matchAll(this.codeBlockReg)) {
-      const info = match[4];
+      const { info } = getCodeBlockParts(match);
       const language = getCodeBlockLanguage(info);
       if (target === 'mermaid' ? !isMermaidLangLine(info) : language.toLowerCase() !== target) continue;
       const code = match[0].replace(/^\n*/, '');
@@ -135,7 +135,10 @@ export default class CodeBlockHandler {
     const whole = this.codeMirror.view.state.doc.toString();
     const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
     const endLine = beginLine + codeBlockCode.code.match(/\n/g).length;
-    const endCh = codeBlockCode.code.slice(0, -3).match(/[^\n]+\n*$/)[0].length;
+    // 结束围栏的长度不固定（可能比开始围栏长，也可能带尾随空格）
+    const closingFence = codeBlockCode.code.match(/(?:`{3,}|~{3,})[ \t]*$/);
+    const closingLength = closingFence ? closingFence[0].length : 3;
+    const endCh = codeBlockCode.code.slice(0, -closingLength).match(/[^\n]+\n*$/)[0].length;
     // 从下往上选中内容，这样当代码块内容很多时，选中整个代码块不会触发滚动条滚动
     this.codeBlockEditor.info.selection = [
       { line: endLine - 1, ch: endCh },

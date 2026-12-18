@@ -47,9 +47,12 @@ describe('utils/autoindent', () => {
   it('rejects selections and cursors positioned before the list marker', () => {
     const selection = createAdapter('I. item', [{ anchor: 3, head: 7 }]);
     const beforeMarker = createAdapter('  I. item', [{ anchor: 1 }]);
+    const insideMarker = createAdapter('  二十一. item', [{ anchor: 3 }]);
 
     expect(handleNewlineIndentList(selection.adapter as never)).toBe(false);
     expect(handleNewlineIndentList(beforeMarker.adapter as never)).toBe(false);
+    expect(handleNewlineIndentList(insideMarker.adapter as never)).toBe(false);
+    expect(insideMarker.dispatch).not.toHaveBeenCalled();
   });
 
   it('inserts a normalized marker while preserving indentation and spacing', () => {
