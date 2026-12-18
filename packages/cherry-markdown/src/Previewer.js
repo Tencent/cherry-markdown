@@ -683,30 +683,6 @@ export default class Previewer {
     }
     return false;
   }
-  /**
-   * DOMParser 会在段落外重建未闭合的行内格式标签。将其中的签名块恢复到顶层，
-   * 使增量更新和强制刷新后的下一次 diff 都能直接定位这些子节点。
-   * @param {HTMLElement} container
-   */
-  $unwrapFormattingBlocks(container) {
-    let node = container.firstElementChild;
-    while (node) {
-      const next = node.nextElementSibling;
-      if (
-        !node.hasAttribute('data-sign') &&
-        /^(?:B|BIG|CODE|EM|FONT|I|NOBR|S|SMALL|STRIKE|STRONG|TT|U)$/.test(node.tagName) &&
-        node.querySelector('[data-sign]')
-      ) {
-        const first = node.firstElementChild;
-        while (node.firstChild) container.insertBefore(node.firstChild, node);
-        node.remove();
-        node = first;
-      } else {
-        node = next;
-      }
-    }
-  }
-
   $getSignData(list) {
     // const list = dom.querySelectorAll('[data-sign]');
     const ret = { list: [], signs: {} };
@@ -837,7 +813,6 @@ export default class Previewer {
   refresh(html) {
     const domContainer = this.getDomContainer();
     domContainer.innerHTML = html;
-    this.$unwrapFormattingBlocks(domContainer);
   }
 
   update(html) {
@@ -867,7 +842,6 @@ export default class Previewer {
         tmpDiv = document.createElement('div');
         tmpDiv.innerHTML = newHtml;
       }
-      this.$unwrapFormattingBlocks(tmpDiv);
       const newHtmlList = this.$getSignData(tmpDiv.children);
       const oldHtmlList = this.$getSignData(domContainer.children);
 
