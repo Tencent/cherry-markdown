@@ -1,0 +1,13 @@
+@use 'sass:meta';
+
+$resolve: null !default;
+
+@function color($role, $fallback: null) {
+  @if $resolve {
+    @return meta.call($resolve, $role, $fallback);
+  }
+  @if $fallback != null {
+    @return var(--#{$role}, #{$fallback});
+  }
+  @return var(--#{$role});
+}

@@ -1,15 +1,19 @@
+@use '../../theme/colors' as theme;
+
 /*
  * 热情主题
  */
 
 .cherry.theme__red {
-  --primary-color: var(--oc-pink-7);
-  --secondary-color: var(--oc-pink-0);
+  --cherry-brand-color: var(--oc-pink-7);
+  --cherry-brand-color-light: var(--oc-pink-0);
+  --cherry-bg-color-selected: #{theme.color('cherry-brand-color-light')};
+  --cherry-editor-line-highlight-bg: var(--oc-red-1);
 
-  --base-font-color: var(--oc-pink-9);
-  --base-editor-bg: var(--oc-pink-0);
-  --base-previewer-bg: var(--oc-pink-0);
-  --base-border-color: var(--oc-pink-8);
+  --cherry-text-color-primary: var(--oc-pink-9);
+  --cherry-editor-bg: var(--oc-pink-0);
+  --cherry-previewer-bg: var(--oc-pink-0);
+  --cherry-border-color: var(--oc-pink-8);
 
   /* ========== 工具栏相关变量 ========== */
   --toolbar-bg: var(--oc-pink-1);
@@ -24,34 +28,33 @@
   --dropdown-item-hover-color: var(--toolbar-btn-hover-color);
 
   /* ========== 编辑器相关变量 ========== */
-  --editor-header-color: var(--primary-color);
+  --editor-header-color: #{theme.color('cherry-brand-color')};
   --editor-string-color: var(--oc-pink-5);
   --editor-comment-color: var(--oc-pink-5);
   --editor-quote-color: var(--oc-pink-9);
   --editor-link-color: var(--oc-pink-5);
   --editor-url-color: var(--oc-pink-1);
   --editor-v2-color: var(--oc-pink-9);
-  --editor-v3-color: var(--primary-color);
+  --editor-v3-color: #{theme.color('cherry-brand-color')};
   --editor-keyword-color: var(--oc-pink-5);
   --editor-selection-bg: var(--oc-pink-2);
   --editor-active-line-bg: #fcc2d733;
 
   /* ========== Markdown 相关变量 ========== */
-  --md-heading-color: var(--primary-color);
+  --md-heading-color: #{theme.color('cherry-brand-color')};
   --md-paragraph-color: var(--oc-pink-9);
-  --md-link-color: var(--oc-pink-5);
-  --md-link-hover-color: var(--primary-color);
+  --cherry-text-color-link: var(--oc-pink-5);
+  --cherry-text-color-link-hover: #{theme.color('cherry-brand-color')};
   --md-inline-code-color: var(--oc-pink-5);
   --md-inline-code-bg: var(--oc-pink-1);
   --md-blockquote-bg: var(--oc-pink-1);
   --md-hr-border: var(--oc-pink-8);
-  --md-table-border: var(--oc-pink-8);
   /* ========== table 相关变量 ========== */
   --md-table-border: var(--oc-pink-8);
-  --md-table-drag-border-bg: var(--primary-color);
+  --md-table-drag-border-bg: #{theme.color('cherry-brand-color')};
   --md-table-sort-active-bg: var(--oc-pink-2);
 
-  --md-paragraph-highlight-line-bg: var(--oc-red-1);
+  --md-paragraph-highlight-line-bg: var(--cherry-editor-line-highlight-bg);
 
   /* ========== Panel 相关变量 ========== */
   --panel-border-radius: 6px;
@@ -107,22 +110,22 @@
   --panel-success-body-bg: var(--oc-teal-0);
   --panel-success-body-color: var(--oc-teal-8);
   --md-toc-bg: var(--oc-white);
-  --md-toc-border-color: var(--base-border-color);
+  --md-toc-border-color: #{theme.color('cherry-border-color')};
   --md-toc-indicator-color: var(--oc-pink-1);
   --md-toc-link-hover-bg: var(--oc-pink-0);
   --md-toc-link-active-bg: var(--oc-pink-1);
 
   /* ========== 手风琴组件变量覆盖 ========== */
-    --accordion-bg: var(--oc-pink-0);
-    --accordion-border: var(--oc-pink-2);
-    --accordion-summary-bg: linear-gradient(135deg, var(--oc-pink-6), var(--oc-pink-7));
-    --accordion-summary-hover-bg: linear-gradient(135deg, var(--oc-pink-5), var(--oc-pink-6));
-    --accordion-accent-color: linear-gradient(to bottom, var(--oc-pink-4), var(--oc-pink-6));
-    --accordion-body-bg: var(--oc-pink-0);
-    --accordion-body-border: var(--oc-pink-1);
-    --accordion-body-color: var(--oc-pink-9);
-    --accordion-multiple-border: var(--oc-pink-2);
-    --accordion-multiple-item-border: var(--oc-pink-1);
+  --accordion-bg: var(--oc-pink-0);
+  --accordion-border: var(--oc-pink-2);
+  --accordion-summary-bg: linear-gradient(135deg, var(--oc-pink-6), var(--oc-pink-7));
+  --accordion-summary-hover-bg: linear-gradient(135deg, var(--oc-pink-5), var(--oc-pink-6));
+  --accordion-accent-color: linear-gradient(to bottom, var(--oc-pink-4), var(--oc-pink-6));
+  --accordion-body-bg: var(--oc-pink-0);
+  --accordion-body-border: var(--oc-pink-1);
+  --accordion-body-color: var(--oc-pink-9);
+  --accordion-multiple-border: var(--oc-pink-2);
+  --accordion-multiple-item-border: var(--oc-pink-1);
 }
 
 /** 预览区域样式 */

@@ -1,0 +1,19 @@
+@use 'sass:meta';
+@use './colors';
+@use '../theme/colors' as theme with ($resolve: meta.get-function('color', $module: 'colors'));
+@use '../sass/themes';
+
+@mixin defaults {
+  .cherry {
+    @include colors.aliases;
+    --cherry-text-color-link-hover: var(--color-link-hover, currentColor);
+  }
+}
+
+@mixin built-in {
+  @each $name in themes.$names {
+    .cherry.theme__#{$name} {
+      @include colors.aliases($theme: true);
+    }
+  }
+}
