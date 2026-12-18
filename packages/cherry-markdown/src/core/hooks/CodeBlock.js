@@ -292,10 +292,8 @@ export default class CodeBlock extends ParagraphBase {
   renderCodeBlock($code, $lang, sign, lines) {
     let cacheCode = $code;
     let lang = $lang;
-    // 兼容流式输出时占位光标影响代码块语言识别的场景
-    if (/\s*CHERRY_FLOW_SESSION_CURSOR/.test(lang)) {
-      lang = lang.replace(/\s*CHERRY_FLOW_SESSION_CURSOR/, '');
-    }
+    // 兼容流式输出时占位光标影响代码块语言识别的场景（两种占位符写法都要处理）
+    lang = lang.replace(/\s*CHERRY_?FLOW_?SESSION_?CURSOR/g, '');
     lang = lang.toLowerCase();
     const oldLang = lang;
     if (this.customHighlighter) {
@@ -364,13 +362,14 @@ export default class CodeBlock extends ParagraphBase {
 
   /**
    * 预处理缩进代码块，将缩进代码块里的高亮代码块和行内代码进行占位处理
+   * 占位符不能出现连续 3 个 `~`，否则会被识别成波浪线围栏
    */
   $replaceCodeInIndent(str) {
     if (!this.indentedCodeBlock) {
       return str;
     }
     return str.replace(INDENTED_CODE_REG, (match) => {
-      return match.replace(/`/g, '~~~IndentCode');
+      return match.replace(/`/g, 'Indent~Code');
     });
   }
 
@@ -382,47 +381,68 @@ export default class CodeBlock extends ParagraphBase {
       return str;
     }
     return str.replace(INDENTED_CODE_REG, (match) => {
-      return match.replace(/~~~IndentCode/g, '`');
+      return match.replace(/Indent~Code/g, '`');
     });
   }
 
+  /**
+   * 匹配单行中的围栏：前置引用符号、空白、围栏字符、该行剩余内容
+   * 注意：渲染链路里用户输入的裸 `~` 已被转义为 `~T`，所以波浪线围栏需要同时兼容 `~T` 与裸 `~`
+   */
+  static FENCE_LINE_REG = /^((?:>[\t ]*)*)([^\S\n]*)(`{3,}|~T(?:~T){2,}|~{3,})(.*)$/;
+
   $dealUnclosingCode(str) {
-    // 统计代码块围栏（```）配对时，忽略 HTML 注释（<!-- ... -->）内部的反引号。
+    // 统计代码块围栏配对时，忽略 HTML 注释（<!-- ... -->）内部的围栏字符。
     // 否则注释里的代码围栏（如 <!-- ```plantuml ... ``` -->）会被误判为「奇数个 ```」，
     // 触发自动闭合后把注释后面的正文（如紧随其后的标题）吞进代码块。见 issue #885。
-    const strForCount = str.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/`/g, ' '));
-    const codes = strForCount.match(
-      /(?:^|\n)(\n*((?:>[\t ]*)*)(?:[^\S\n]*))(`{3,})([^`]*?)(?=CHERRY_FLOW_SESSION_CURSOR|$|\n)/g,
-    );
-    if (!codes || codes.length <= 0) {
+    const strForCount = str.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[`~]/g, ' '));
+    const lines = strForCount.split('\n');
+    let openFence = null;
+    for (let index = 0; index < lines.length; index++) {
+      const matched = lines[index].match(CodeBlock.FENCE_LINE_REG);
+      if (!matched) {
+        continue;
+      }
+      const [, blockQuote, indent, fence, rest] = matched;
+      let unit = '`';
+      if (fence[0] !== '`') {
+        unit = fence.startsWith('~T') ? '~T' : '~';
+      }
+      const count = fence.length / unit.length;
+      if (!openFence) {
+        // 反引号围栏的语言行不能包含反引号（CommonMark），否则整行不算围栏
+        if (unit === '`' && rest.includes('`')) {
+          continue;
+        }
+        openFence = { unit, count, blockQuote, indent, index, lang: rest };
+        continue;
+      }
+      // 代码块内部：只有同类型、长度不小于开始围栏、且该行剩余内容只有空白的围栏才算闭合
+      if (unit !== openFence.unit || count < openFence.count || rest.trim() !== '') {
+        continue;
+      }
+      openFence = null;
+    }
+    if (!openFence) {
       return str;
     }
-    // 剔除异常的数据
-    let codeBegin = false;
-    const $codes = codes.filter((value) => {
-      if (codeBegin === false) {
-        codeBegin = true;
-        return true;
-      }
-      if (/```[^`\s]+/.test(value)) {
-        return false;
-      }
-      codeBegin = false;
-      return true;
-    });
-    // 如果有奇数个代码块关键字，则进行自动闭合
-    if ($codes.length % 2 === 1) {
-      const lastCode = $codes[$codes.length - 1].replace(/(`)[^`]+$/, '$1').replace(/\n+/, '');
-      const $str = str.replace(/\n+$/, '').replace(/\n`{1,2}$/, '');
-      return (
-        `${$str}\n${lastCode}\n`
-          // 如果自动闭合后代码块为空，则删除代码块
-          .replace(/\n`{3,}[^`\n]*\n\s*`{3,}\n$/g, '\n')
-          // 如果自动闭合的是mermaid图，则再判断第二行以后的内容是否为空，如果为空，则删除代码块
-          .replace(/\n`{3,}\s*mermaid\s*\n[^\n]+\n\s*`{3,}\n$/g, '\n')
-      );
+    // 如果有未闭合的代码块，则进行自动闭合
+    const { unit, count, blockQuote, indent, index: openIndex, lang } = openFence;
+    const closingFence = `${blockQuote}${indent}${unit.repeat(count)}`;
+    // 判断自动闭合的代码块内容是否为空（去掉末尾的空行）
+    const contentLines = str.split('\n').slice(openIndex + 1);
+    while (contentLines.length > 0 && contentLines[contentLines.length - 1].trim() === '') {
+      contentLines.pop();
     }
-    return str;
+    const isEmptyCode = contentLines.length === 0;
+    // 如果自动闭合的是mermaid图，则再判断第二行以后的内容是否为空，如果为空，则删除代码块
+    const isEmptyMermaid = /^\s*mermaid\s*$/.test(lang) && contentLines.length === 1;
+    // 与原逻辑保持一致：代码块位于文档开头时不做删除
+    if (openIndex > 0 && (isEmptyCode || isEmptyMermaid)) {
+      return `${str.split('\n').slice(0, openIndex).join('\n')}\n`;
+    }
+    const $str = str.replace(/\n+$/, '').replace(/\n(?:`{1,2}|(?:~T){1,2}|~{1,2})$/, '');
+    return `${$str}\n${closingFence}\n`;
   }
 
   beforeMakeHtml(str, sentenceMakeFunc, markdownParams) {
@@ -436,95 +456,120 @@ export default class CodeBlock extends ParagraphBase {
     // 预处理缩进代码块
     $str = this.$replaceCodeInIndent($str);
 
-    $str = $str.replace(this.RULE.reg, (match, leadingContent, leadingContentBlockQuote, begin, lang, code) => {
-      function addBlockQuoteSignToResult(result) {
-        if (leadingContentBlockQuote) {
-          const regex = new RegExp(`^\n*`, '');
-          const leadingNewline = result.match(regex)[0];
-          return leadingNewline + leadingContentBlockQuote + result.replace(regex, (_) => '');
+    $str = $str.replace(
+      this.RULE.reg,
+      (
+        match,
+        leadingContent,
+        leadingContentBlockQuote,
+        backtickFence,
+        backtickLang,
+        backtickCode,
+        tildeFence,
+        tildeUnit,
+        tildeLang,
+        tildeCode,
+      ) => {
+        // 波浪线分支比反引号分支多一个「围栏单元」捕获组，未命中的分支对应捕获组为 undefined
+        const isTildeFence = typeof tildeFence === 'string';
+        const begin = isTildeFence ? tildeFence : backtickFence;
+        const lang = isTildeFence ? tildeLang : backtickLang;
+        const code = isTildeFence ? tildeCode : backtickCode;
+        function addBlockQuoteSignToResult(result) {
+          if (leadingContentBlockQuote) {
+            const regex = new RegExp(`^\n*`, '');
+            const leadingNewline = result.match(regex)[0];
+            return leadingNewline + leadingContentBlockQuote + result.replace(regex, (_) => '');
+          }
+          return result;
         }
-        return result;
-      }
-      let $code = code;
-      const { sign, lines } = this.computeLines(match, leadingContent, code);
-      // 从缓存中获取html
-      let cacheCode = this.cacheData[sign];
-      if (cacheCode && cacheCode !== '') {
-        // 别忘了把 ">"（引用块）加回来
+        let $code = code;
+        const { sign, lines } = this.computeLines(match, leadingContent, code);
+        // 从缓存中获取html
+        let cacheCode = this.cacheData[sign];
+        if (cacheCode && cacheCode !== '') {
+          // 别忘了把 ">"（引用块）加回来
+          const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
+          return addBlockQuoteSignToResult(result);
+        }
+        $code = this.$recoverCodeInIndent($code);
+        $code = $code.replace(/~D/g, '$');
+        $code = $code.replace(/~T/g, '~');
+
+        /** 处理缩进 - start: 当首行围栏前存在多个空格缩进时，代码内容要相应去除相同数量的空格 */
+        const indentSpaces = leadingContent?.match(/[ ]/g)?.length ?? 0;
+        if (indentSpaces > 0) {
+          const regex = new RegExp(`(^|\\n)[ ]{1,${indentSpaces}}`, 'g');
+          $code = $code.replace(regex, '$1');
+        }
+        /** 处理缩进 - end */
+
+        // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
+        if (leadingContentBlockQuote) {
+          const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
+          $code = $code.replace(regex, '$1');
+        }
+
+        // 还原语言行里被转义的保留关键字（~D => $、~T => ~），并清理流式光标占位符（兼容两种写法）
+        let $lang = lang
+          .replace(/~D/g, '$')
+          .replace(/~T/g, '~')
+          .replace(/\s*CHERRY_?FLOW_?SESSION_?CURSOR/g, '')
+          .trim()
+          .toLowerCase();
+        // 从语言行中解析尺寸和对齐信息（如 mermaid #300px #200px #center）
+        const mermaidSizeInfo = this.parseMermaidSize($lang);
+        $lang = mermaidSizeInfo.lang;
+        const { sizeAttrs: mermaidSizeAttrs, alignClass: mermaidAlignClass } = mermaidSizeInfo;
+        // 如果是公式关键字，则直接返回
+        if (/^(math|katex|latex)$/i.test($lang) && !this.isInternalCustomLangCovered($lang)) {
+          const prefix = match.match(/^\s*/g);
+          // ~D为经编辑器中间转义后的$，code结尾包含结束围栏前的所有换行符，所以不需要补换行
+          return `${prefix}~D~D\n${$code}~D~D`; // 提供公式语法供公式钩子解析
+        }
+        [$code, $lang] = this.appendMermaid($code, $lang);
+        // 自定义语言渲染，可覆盖内置的自定义语言逻辑
+        const $oldLang = $lang;
+        $lang = this.formatLang($lang);
+        if (this.isInternalCustomLangCovered($lang)) {
+          // echarts渲染的场景不再缓存，因为缓存后无法触发echarts渲染
+          if (!/^\s*echarts\s*$/.test($lang)) {
+            cacheCode = this.cacheAndGetData(
+              sign,
+              () =>
+                this.parseCustomLanguage($lang, $code, {
+                  lines,
+                  sign,
+                  match,
+                  addBlockQuoteSignToResult,
+                  lang: $oldLang,
+                  mermaidSizeAttrs,
+                  mermaidAlignClass,
+                }),
+              2000,
+              -300,
+            );
+          } else {
+            cacheCode = this.parseCustomLanguage($lang, $code, {
+              lines,
+              sign,
+              match,
+              addBlockQuoteSignToResult,
+              lang: $oldLang,
+              mermaidSizeAttrs,
+              mermaidAlignClass,
+            });
+          }
+          if (cacheCode && cacheCode !== '') {
+            return this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
+          }
+          // 渲染出错则按正常code进行渲染
+        }
+        cacheCode = this.cacheAndGetData(sign, () => this.$codeReplace($code, $lang, sign, lines), 2000, -300);
         const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
         return addBlockQuoteSignToResult(result);
-      }
-      $code = this.$recoverCodeInIndent($code);
-      $code = $code.replace(/~D/g, '$');
-      $code = $code.replace(/~T/g, '~');
-
-      /** 处理缩进 - start: 当首行反引号前存在多个空格缩进时，代码内容要相应去除相同数量的空格 */
-      const indentSpaces = leadingContent?.match(/[ ]/g)?.length ?? 0;
-      if (indentSpaces > 0) {
-        const regex = new RegExp(`(^|\\n)[ ]{1,${indentSpaces}}`, 'g');
-        $code = $code.replace(regex, '$1');
-      }
-      /** 处理缩进 - end */
-
-      // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
-      if (leadingContentBlockQuote) {
-        const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
-        $code = $code.replace(regex, '$1');
-      }
-
-      let $lang = lang.trim().toLowerCase();
-      // 从语言行中解析尺寸和对齐信息（如 mermaid #300px #200px #center）
-      const mermaidSizeInfo = this.parseMermaidSize($lang);
-      $lang = mermaidSizeInfo.lang;
-      const { sizeAttrs: mermaidSizeAttrs, alignClass: mermaidAlignClass } = mermaidSizeInfo;
-      // 如果是公式关键字，则直接返回
-      if (/^(math|katex|latex)$/i.test($lang) && !this.isInternalCustomLangCovered($lang)) {
-        const prefix = match.match(/^\s*/g);
-        // ~D为经编辑器中间转义后的$，code结尾包含结束```前的所有换行符，所以不需要补换行
-        return `${prefix}~D~D\n${$code}~D~D`; // 提供公式语法供公式钩子解析
-      }
-      [$code, $lang] = this.appendMermaid($code, $lang);
-      // 自定义语言渲染，可覆盖内置的自定义语言逻辑
-      const $oldLang = $lang;
-      $lang = this.formatLang($lang);
-      if (this.isInternalCustomLangCovered($lang)) {
-        // echarts渲染的场景不再缓存，因为缓存后无法触发echarts渲染
-        if (!/^\s*echarts\s*$/.test($lang)) {
-          cacheCode = this.cacheAndGetData(
-            sign,
-            () =>
-              this.parseCustomLanguage($lang, $code, {
-                lines,
-                sign,
-                match,
-                addBlockQuoteSignToResult,
-                lang: $oldLang,
-                mermaidSizeAttrs,
-                mermaidAlignClass,
-              }),
-            2000,
-            -300,
-          );
-        } else {
-          cacheCode = this.parseCustomLanguage($lang, $code, {
-            lines,
-            sign,
-            match,
-            addBlockQuoteSignToResult,
-            lang: $oldLang,
-            mermaidSizeAttrs,
-            mermaidAlignClass,
-          });
-        }
-        if (cacheCode && cacheCode !== '') {
-          return this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
-        }
-        // 渲染出错则按正常code进行渲染
-      }
-      cacheCode = this.cacheAndGetData(sign, () => this.$codeReplace($code, $lang, sign, lines), 2000, -300);
-      const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
-      return addBlockQuoteSignToResult(result);
-    });
+      },
+    );
     // 表格里处理行内代码，让一个td里的行内代码语法生效，让跨td的行内代码语法失效
     $str = $str.replace(getTableRule(true), (whole, ...args) => {
       return whole

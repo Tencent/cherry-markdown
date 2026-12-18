@@ -186,25 +186,34 @@ export function getTableRule(merge = false) {
 
 export function getCodeBlockRule() {
   // 使用字符串定义各部分，避免 TypeScript 对单独的正则表达式进行反向引用检查
-  const beginSource = '(?:^|\\n)(\\n*((?:>[\\t ]*)*)(?:[^\\S\\n]*))(`{3,})([^`]*?)\\n';
-  const contentSource = '([\\w\\W]*?)';
-  const endSource = '[^\\S\\n]*\\3[ \\t]*(?=$|\\n+)'; // \3 反向引用第3个捕获组（反引号数量）
+  /**
+   * 围栏字符支持 CommonMark 规范的两种形式，两个分支各自带完整的「开始围栏 + 语言行 + 内容 + 结束围栏」：
+   *   1. 反引号 ```：语言行（info string）不能包含反引号
+   *   2. 波浪线 ~~~：语言行可以包含反引号和波浪线
+   *      注意：Engine.$encodeReservedKeywords 会把用户输入的裸 `~` 转义成 `~T`，
+   *      所以渲染链路（Engine -> CodeBlock hook）里的波浪线围栏是以 `~T~T~T` 的形式出现的；
+   *      而 Editor / codeBlockContentHandler / tableContentHandler 等直接处理原始 markdown 的
+   *      场景拿到的是裸 `~~~`，两种形态都需要兼容。
+   *
+   * 结束围栏：必须与开始围栏同类型，且长度不小于开始围栏（CommonMark 允许更长的结束围栏）；
+   *          结束围栏之后只能有空格/tab。
+   *
+   * 捕获组：
+   *   1 leadingContent  区块前的换行 + 引用符号 + 空格
+   *   2 blockQuote      引用符号（"> > > " 这种东西）
+   *   反引号分支：3 围栏、4 语言行、5 代码内容
+   *   波浪线分支：6 围栏、7 围栏单元（`~T` 或 `~`）、8 语言行、9 代码内容
+   */
+  const leadingSource = '(?:^|\\n)(\\n*((?:>[\\t ]*)*)(?:[^\\S\\n]*))';
+  const backtickBranch = '(`{3,})([^`\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\3`*[ \\t]*(?=$|\\n+)';
+  const tildeBranch = '((~T|~)(?:\\7){2,})([^\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\6(?:\\7)*[ \\t]*(?=$|\\n+)';
+  const contentSource = `(?:${backtickBranch}|${tildeBranch})`;
+  const beginSource = leadingSource;
+  const endSource = '';
 
-  const codeBlock = {
-    /**
-     * (?:^|\n)是区块的通用开头
-     * (\n*)捕获区块前的所有换行
-     * ((?:>\s*)*) 捕获代码块前面的引用（"> > > " 这种东西）
-     * (?:[^\S\n]*)捕获```前置的空格字符
-     * 只要有连续3个及以上`并且前后`的数量相等，则认为是代码快语法
-     */
-    begin: new RegExp(beginSource),
-    content: new RegExp(contentSource),
-    end: new RegExp(endSource),
-    reg: new RegExp(beginSource + contentSource + endSource, 'g'),
-  };
+  const reg = new RegExp(beginSource + contentSource + endSource, 'g');
   return {
-    ...codeBlock,
+    reg,
     begin: beginSource,
     content: contentSource,
     end: endSource,
