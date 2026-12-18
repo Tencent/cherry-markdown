@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 import ParagraphBase from '@/core/ParagraphBase';
-import Prism from 'prismjs';
+import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
-import { getTableRule, getCodeBlockRule } from '@/utils/regexp';
+import { getTableRule, getCodeBlockRule, getCodeBlockParts, getCodeBlockLanguage } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
-
-Prism.manual = true;
 
 const CUSTOM_WRAPPER = {
   figure: 'figure',
@@ -227,11 +225,10 @@ export default class CodeBlock extends ParagraphBase {
   parseMermaidSize(lang) {
     const sizeRegex = /#([0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto)/gi;
     const alignRegex = /#(center|right|left|float-right|float-left)/i;
-    const allMarkersRegex = /#([0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
 
     const sizes = lang.match(sizeRegex);
     const alignMatch = lang.match(alignRegex);
-    const pureLang = lang.replace(allMarkersRegex, '').trim();
+    const pureLang = getCodeBlockLanguage(lang);
 
     let sizeAttrs = '';
     if (sizes?.length > 0) {
@@ -290,20 +287,16 @@ export default class CodeBlock extends ParagraphBase {
    * @param {number} lines
    */
   renderCodeBlock($code, $lang, sign, lines) {
-    let cacheCode = $code;
-    let lang = $lang;
-    // 兼容流式输出时占位光标影响代码块语言识别的场景（两种占位符写法都要处理）
-    lang = lang.replace(/\s*CHERRY_?FLOW_?SESSION_?CURSOR/g, '');
-    lang = lang.toLowerCase();
-    const oldLang = lang;
+    // 识别语言前移除流式光标，兼容带下划线和不带下划线的占位符。
+    const oldLang = $lang.replace(/\s*CHERRY_?FLOW_?SESSION_?CURSOR/g, '').toLowerCase();
+    let lang = oldLang;
+    let cacheCode;
     if (this.customHighlighter) {
-      // 平台自定义代码块样式
-      cacheCode = this.customHighlighter(cacheCode, lang);
+      cacheCode = this.customHighlighter($code, oldLang);
     } else {
-      // 默认使用prism渲染代码块
-      if (!lang || !Prism.languages[lang]) lang = 'javascript'; // 如果没有写语言，默认用js样式渲染
-      cacheCode = Prism.highlight(cacheCode, Prism.languages[lang], lang);
-      cacheCode = this.renderLineNumber(cacheCode);
+      const highlighted = highlightCode($code, oldLang);
+      lang = highlighted.language;
+      cacheCode = this.renderLineNumber(highlighted.html);
     }
     const needUnExpand = this.expandCode && $code.match(/\n/g)?.length > 10; // 是否需要收起代码块
     const safeLang = escapeHTMLAttribute(lang);
@@ -335,7 +328,7 @@ export default class CodeBlock extends ParagraphBase {
   }
 
   customWrapperRender(lang, code, html) {
-    const customWrapperRender = this.$cherry.options.engine.syntax.codeBlock.wrapperRender ?? false;
+    const customWrapperRender = this.$cherry.options.engine.syntax.codeBlock.wrapperRender;
     if (typeof customWrapperRender === 'function') {
       return customWrapperRender(lang, code, html);
     }
@@ -456,120 +449,103 @@ export default class CodeBlock extends ParagraphBase {
     // 预处理缩进代码块
     $str = this.$replaceCodeInIndent($str);
 
-    $str = $str.replace(
-      this.RULE.reg,
-      (
-        match,
-        leadingContent,
-        leadingContentBlockQuote,
-        backtickFence,
-        backtickLang,
-        backtickCode,
-        tildeFence,
-        tildeUnit,
-        tildeLang,
-        tildeCode,
-      ) => {
-        // 波浪线分支比反引号分支多一个「围栏单元」捕获组，未命中的分支对应捕获组为 undefined
-        const isTildeFence = typeof tildeFence === 'string';
-        const begin = isTildeFence ? tildeFence : backtickFence;
-        const lang = isTildeFence ? tildeLang : backtickLang;
-        const code = isTildeFence ? tildeCode : backtickCode;
-        function addBlockQuoteSignToResult(result) {
-          if (leadingContentBlockQuote) {
-            const regex = new RegExp(`^\n*`, '');
-            const leadingNewline = result.match(regex)[0];
-            return leadingNewline + leadingContentBlockQuote + result.replace(regex, (_) => '');
-          }
-          return result;
-        }
-        let $code = code;
-        const { sign, lines } = this.computeLines(match, leadingContent, code);
-        // 从缓存中获取html
-        let cacheCode = this.cacheData[sign];
-        if (cacheCode && cacheCode !== '') {
-          // 别忘了把 ">"（引用块）加回来
-          const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
-          return addBlockQuoteSignToResult(result);
-        }
-        $code = this.$recoverCodeInIndent($code);
-        $code = $code.replace(/~D/g, '$');
-        $code = $code.replace(/~T/g, '~');
-
-        /** 处理缩进 - start: 当首行围栏前存在多个空格缩进时，代码内容要相应去除相同数量的空格 */
-        const indentSpaces = leadingContent?.match(/[ ]/g)?.length ?? 0;
-        if (indentSpaces > 0) {
-          const regex = new RegExp(`(^|\\n)[ ]{1,${indentSpaces}}`, 'g');
-          $code = $code.replace(regex, '$1');
-        }
-        /** 处理缩进 - end */
-
-        // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
+    $str = $str.replace(this.RULE.reg, (...groups) => {
+      const [match, leadingContent, leadingContentBlockQuote] = groups;
+      const { info: lang, code } = getCodeBlockParts(groups);
+      function addBlockQuoteSignToResult(result) {
         if (leadingContentBlockQuote) {
-          const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
-          $code = $code.replace(regex, '$1');
+          const regex = new RegExp(`^\n*`, '');
+          const leadingNewline = result.match(regex)[0];
+          return leadingNewline + leadingContentBlockQuote + result.replace(regex, (_) => '');
         }
-
-        // 还原语言行里被转义的保留关键字（~D => $、~T => ~），并清理流式光标占位符（兼容两种写法）
-        let $lang = lang
-          .replace(/~D/g, '$')
-          .replace(/~T/g, '~')
-          .replace(/\s*CHERRY_?FLOW_?SESSION_?CURSOR/g, '')
-          .trim()
-          .toLowerCase();
-        // 从语言行中解析尺寸和对齐信息（如 mermaid #300px #200px #center）
-        const mermaidSizeInfo = this.parseMermaidSize($lang);
-        $lang = mermaidSizeInfo.lang;
-        const { sizeAttrs: mermaidSizeAttrs, alignClass: mermaidAlignClass } = mermaidSizeInfo;
-        // 如果是公式关键字，则直接返回
-        if (/^(math|katex|latex)$/i.test($lang) && !this.isInternalCustomLangCovered($lang)) {
-          const prefix = match.match(/^\s*/g);
-          // ~D为经编辑器中间转义后的$，code结尾包含结束围栏前的所有换行符，所以不需要补换行
-          return `${prefix}~D~D\n${$code}~D~D`; // 提供公式语法供公式钩子解析
-        }
-        [$code, $lang] = this.appendMermaid($code, $lang);
-        // 自定义语言渲染，可覆盖内置的自定义语言逻辑
-        const $oldLang = $lang;
-        $lang = this.formatLang($lang);
-        if (this.isInternalCustomLangCovered($lang)) {
-          // echarts渲染的场景不再缓存，因为缓存后无法触发echarts渲染
-          if (!/^\s*echarts\s*$/.test($lang)) {
-            cacheCode = this.cacheAndGetData(
-              sign,
-              () =>
-                this.parseCustomLanguage($lang, $code, {
-                  lines,
-                  sign,
-                  match,
-                  addBlockQuoteSignToResult,
-                  lang: $oldLang,
-                  mermaidSizeAttrs,
-                  mermaidAlignClass,
-                }),
-              2000,
-              -300,
-            );
-          } else {
-            cacheCode = this.parseCustomLanguage($lang, $code, {
-              lines,
-              sign,
-              match,
-              addBlockQuoteSignToResult,
-              lang: $oldLang,
-              mermaidSizeAttrs,
-              mermaidAlignClass,
-            });
-          }
-          if (cacheCode && cacheCode !== '') {
-            return this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
-          }
-          // 渲染出错则按正常code进行渲染
-        }
-        cacheCode = this.cacheAndGetData(sign, () => this.$codeReplace($code, $lang, sign, lines), 2000, -300);
+        return result;
+      }
+      let $code = code;
+      const { sign, lines } = this.computeLines(match, leadingContent, code);
+      // 从缓存中获取html
+      let cacheCode = this.cacheData[sign];
+      if (cacheCode && cacheCode !== '') {
+        // 别忘了把 ">"（引用块）加回来
         const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
         return addBlockQuoteSignToResult(result);
-      },
-    );
+      }
+      $code = this.$recoverCodeInIndent($code);
+      $code = $code.replace(/~D/g, '$');
+      $code = $code.replace(/~T/g, '~');
+
+      /** 处理缩进 - start: 当首行围栏前存在多个空格缩进时，代码内容要相应去除相同数量的空格 */
+      const indentSpaces = leadingContent?.match(/[ ]/g)?.length ?? 0;
+      if (indentSpaces > 0) {
+        const regex = new RegExp(`(^|\\n)[ ]{1,${indentSpaces}}`, 'g');
+        $code = $code.replace(regex, '$1');
+      }
+      /** 处理缩进 - end */
+
+      // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
+      if (leadingContentBlockQuote) {
+        const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
+        $code = $code.replace(regex, '$1');
+      }
+
+      // 还原语言行里被转义的保留关键字（~D => $、~T => ~），并清理流式光标占位符（兼容两种写法）
+      let $lang = lang
+        .replace(/~D/g, '$')
+        .replace(/~T/g, '~')
+        .replace(/\s*CHERRY_?FLOW_?SESSION_?CURSOR/g, '')
+        .trim()
+        .toLowerCase();
+      // 从语言行中解析尺寸和对齐信息（如 mermaid #300px #200px #center）
+      const mermaidSizeInfo = this.parseMermaidSize($lang);
+      $lang = mermaidSizeInfo.lang;
+      const { sizeAttrs: mermaidSizeAttrs, alignClass: mermaidAlignClass } = mermaidSizeInfo;
+      // 如果是公式关键字，则直接返回
+      if (/^(math|katex|latex)$/i.test($lang) && !this.isInternalCustomLangCovered($lang)) {
+        const prefix = match.match(/^\s*/g);
+        // ~D为经编辑器中间转义后的$，code结尾包含结束围栏前的所有换行符，所以不需要补换行
+        return `${prefix}~D~D\n${$code}~D~D`; // 提供公式语法供公式钩子解析
+      }
+      [$code, $lang] = this.appendMermaid($code, $lang);
+      // 自定义语言渲染，可覆盖内置的自定义语言逻辑
+      const $oldLang = $lang;
+      $lang = this.formatLang($lang);
+      if (this.isInternalCustomLangCovered($lang)) {
+        // echarts渲染的场景不再缓存，因为缓存后无法触发echarts渲染
+        if (!/^\s*echarts\s*$/.test($lang)) {
+          cacheCode = this.cacheAndGetData(
+            sign,
+            () =>
+              this.parseCustomLanguage($lang, $code, {
+                lines,
+                sign,
+                match,
+                addBlockQuoteSignToResult,
+                lang: $oldLang,
+                mermaidSizeAttrs,
+                mermaidAlignClass,
+              }),
+            2000,
+            -300,
+          );
+        } else {
+          cacheCode = this.parseCustomLanguage($lang, $code, {
+            lines,
+            sign,
+            match,
+            addBlockQuoteSignToResult,
+            lang: $oldLang,
+            mermaidSizeAttrs,
+            mermaidAlignClass,
+          });
+        }
+        if (cacheCode && cacheCode !== '') {
+          return this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
+        }
+        // 渲染出错则按正常code进行渲染
+      }
+      cacheCode = this.cacheAndGetData(sign, () => this.$codeReplace($code, $lang, sign, lines), 2000, -300);
+      const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
+      return addBlockQuoteSignToResult(result);
+    });
     // 表格里处理行内代码，让一个td里的行内代码语法生效，让跨td的行内代码语法失效
     $str = $str.replace(getTableRule(true), (whole, ...args) => {
       return whole
