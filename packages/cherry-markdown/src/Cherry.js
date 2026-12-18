@@ -325,7 +325,7 @@ export default class Cherry extends CherryStatic {
   off(eventName, callback) {
     if (this.$event.Events[eventName]) {
       const handler = /^(afterInit|afterChange)$/.test(eventName)
-        ? this.formattedEventHandlers.get(callback) ?? callback
+        ? (this.formattedEventHandlers.get(callback) ?? callback)
         : callback;
       return this.$event.off(eventName, handler);
     }
@@ -502,7 +502,12 @@ export default class Cherry extends CherryStatic {
     const headerRegex = /<h([1-6])([^>]*?) id="([^"]+?)"[^>]*?>(.+?)<\/h[0-6]>/g;
     str.replace(headerRegex, (match, level, attrs, id, text) => {
       const isInBlockquote = attrs.includes('data-in-blockquote="true"');
-      headerList.push({ level: +level, id, text: text.replace(/^<a class="anchor" href="#[^"]*"><\/a>/, ''), isInBlockquote });
+      headerList.push({
+        level: +level,
+        id,
+        text: text.replace(/^<a class="anchor" href="#[^"]*"><\/a>/, ''),
+        isInBlockquote,
+      });
       return match;
     });
     return headerList;
@@ -1391,11 +1396,13 @@ export default class Cherry extends CherryStatic {
   }
 
   /**
-   * 清空流程会话中添加的虚拟光标
+   * 清除光标。显式结束时，即使未配置光标也要展示未完成的 SVG 源码。
+   * @param {boolean} [final=true] 自动隐藏光标时传 false，允许继续渐进绘制。
    */
-  clearFlowSessionCursor() {
-    if (this.options.engine.global.flowSessionCursor) {
-      const html = this.engine.makeHtml(this.getValue(), 'string', true);
+  clearFlowSessionCursor(final = true) {
+    const { global, syntax } = this.options.engine;
+    if (global.flowSessionCursor || (final && global.flowSessionContext && syntax.svg)) {
+      const html = this.engine.makeHtml(this.getValue(), 'string', true, final);
       this.previewer.update(html);
     }
   }

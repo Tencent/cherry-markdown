@@ -516,11 +516,13 @@ export default class CherryStream extends CherryStatic {
   }
 
   /**
-   * 清空流程会话中添加的虚拟光标
+   * 清除光标。显式结束时，即使未配置光标也要展示未完成的 SVG 源码。
+   * @param {boolean} [final=true] 自动隐藏光标时传 false，允许继续渐进绘制。
    */
-  clearFlowSessionCursor() {
-    if (this.options.engine.global.flowSessionCursor) {
-      const html = this.engine.makeHtml(this.getValue(), 'string', true);
+  clearFlowSessionCursor(final = true) {
+    const { global, syntax } = this.options.engine;
+    if (global.flowSessionCursor || (final && global.flowSessionContext && syntax.svg)) {
+      const html = this.engine.makeHtml(this.getValue(), 'string', true, final);
       this.previewer.update(html);
     }
   }

@@ -36,9 +36,10 @@ const RAW_END = {
  * 从已匹配的前缀之后开始找标签自身的结束位置，跳过引号内的内容
  * @param {string} str
  * @param {number} from 已匹配前缀之后的位置
+ * @param {{ boundary: number }} [root] 记录根标签属性值之外的正文候选位置
  * @returns {number} 标签自身的结束位置（不含），标签还没闭合时返回 -1
  */
-function findTagEnd(str, from) {
+function findTagEnd(str, from, root) {
   let quote = '';
   for (let i = from; i < str.length; i++) {
     const char = str[i];
@@ -52,6 +53,14 @@ function findTagEnd(str, from) {
       quote = char;
       continue;
     }
+    // 仅在引号外记录段落边界。跨行属性或随后正常闭合的根标签不受影响。
+    if (root && char === '\n' && root.boundary < 0) {
+      const paragraph = /\n[ \t]*\n(?=\S)(?![\w:.-]+[ \t]*=)/y;
+      paragraph.lastIndex = i;
+      if (paragraph.test(str)) root.boundary = i;
+    }
+    // 未加引号的 < 不属于属性。不能借用下一块的 > 闭合当前根标签。
+    if (root && char === '<') return -1;
     if (char === '>') {
       return i + 1;
     }
@@ -111,8 +120,12 @@ function readSvgPart(str, pos, current, state) {
   const rawEnd = RAW_END[name];
   if (rawEnd && !current) return { index, end: from };
 
-  const end = findTagEnd(str, from);
   const closing = !!match[1];
+  const root = state.recover && !current && name === 'svg' && !closing ? { boundary: -1 } : undefined;
+  const end = findTagEnd(str, from, root);
+  if (root && end < 0 && root.boundary >= 0) {
+    return { index, end: root.boundary, name, interrupted: true };
+  }
   const selfClosing = end > 0 && str[end - 2] === '/';
   if (rawEnd) {
     if (end < 0 || closing || selfClosing) return { index, end };
@@ -154,7 +167,9 @@ export function scanSvgTags(str, recover = false, frame) {
     if (name === 'svg') {
       tags.push({ type: closing ? 'end' : 'begin', index, end });
       if (end < 0) break;
-      if (closing) {
+      if (part.interrupted) {
+        tags.push({ type: 'recover', index: end, end });
+      } else if (closing) {
         pending.pop();
         if (!pending.length) state.textDepth = 0;
       } else if (selfClosing) {

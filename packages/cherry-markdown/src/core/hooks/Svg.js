@@ -105,15 +105,16 @@ export default class Svg extends ParagraphBase {
   }
 
   /**
-   * 把一个完整的最外层 svg 放进缓存
+   * 将完整图形、渐进帧或中断的源码放进缓存
    * @param {string} str markdown 源码
    * @param {number} beginIndex svg 起始标签的位置
    * @param {number} endIndex svg 结束标签之后的位置
    * @param {number} cursor 上一个 svg 消费到的位置
    * @param {string} [context] 外层 Markdown 语法
+   * @param {boolean} [fallback] 已离开未闭合图形，按源码展示
    * @returns {{ start: number, text: string }} start：本次替换片段的起始位置；text：替换后的内容
    */
-  $cacheSvg(str, beginIndex, endIndex, cursor, context) {
+  $cacheSvg(str, beginIndex, endIndex, cursor, context, fallback = false) {
     const source = str.slice(beginIndex, endIndex);
     if (context === 'literal') {
       const sign = `${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX}literal_${this.$engine.hash(source)}`;
@@ -125,7 +126,9 @@ export default class Svg extends ParagraphBase {
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
     // 只有正文恢复时才会单独缓存裸起始标签。
     if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
-    const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
+    const svg = fallback
+      ? `<code class="language-svg">${escapeHTMLSpecialChar(source)}</code>`
+      : sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
     if (prefix && context !== 'inline') {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
@@ -134,10 +137,11 @@ export default class Svg extends ParagraphBase {
       // 行数需要把 svg 内部的换行一起算上
       const lineCount = this.getLineCount(source, prefix[1]);
       // 计算签名，签名可能会重复，符合预期
-      const sign = this.$engine.hash(`svg${match}`);
+      const sign = this.$engine.hash(`${fallback ? 'svg-source' : 'svg'}${match}`);
+      const content = fallback ? `<pre>${svg}</pre>` : svg;
       // lineCount 必须传给 pushCache，否则缓存块按 0 行统计，其后段落的行号会整体偏移
       const placeHolder = this.pushCache(
-        `<div data-sign="${sign}" data-lines="${lineCount}">${svg}</div>`,
+        `<div data-sign="${sign}" data-lines="${lineCount}">${content}</div>`,
         sign,
         lineCount,
       );
@@ -169,6 +173,7 @@ export default class Svg extends ParagraphBase {
       autoClose && cached && (cached.source === str || (str.endsWith('\n') && cached.source === str.slice(0, -1)));
     const frame = reuse ? cached : {};
     const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
+    const original = str;
     if (frame.raw) str = maskRawTags(str, frame.raw);
     for (const tag of tags) {
       if (tag.end === -1) {
@@ -188,7 +193,7 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       if (tag.type === 'recover') {
-        // 正文边界结束所有未闭合层。清洗器会补齐片段，沿用完整图形的缓存和排版逻辑。
+        // 正文边界结束所有未闭合层，保留中断位置之前的原始源码。
         depth = 0;
       } else {
         depth -= 1;
@@ -197,14 +202,32 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       // 只记录最外层范围，链接匹配和缓存共用同一轮扫描结果。
-      ranges.push({ start: outerBegin.index, end: tag.end });
+      ranges.push({
+        start: outerBegin.index,
+        end: tag.end,
+        fallback: global.flowSessionContext && tag.type === 'recover',
+      });
       outerBegin = null;
+    }
+    // 最后一帧保留未写完的属性和图元。自动隐藏光标时仍走渐进绘制。
+    const newline = str.endsWith('\n') ? '\n' : '';
+    if (autoClose && this.$engine.finalizedMarkdown !== undefined && (outerBegin || partial >= 0)) {
+      ranges.push({ start: outerBegin?.index ?? partial, end: str.length - newline.length, fallback: true });
+      outerBegin = null;
+      partial = -1;
     }
     const contexts = this.$getContexts(str, ranges);
     let result = '';
     let cursor = 0;
     for (const range of ranges) {
-      const { start, text } = this.$cacheSvg(str, range.start, range.end, cursor, contexts.get(range.start));
+      const { start, text } = this.$cacheSvg(
+        range.fallback ? original : str,
+        range.start,
+        range.end,
+        cursor,
+        contexts.get(range.start),
+        range.fallback,
+      );
       result += str.slice(cursor, start) + text;
       cursor = range.end;
     }
@@ -213,7 +236,6 @@ export default class Svg extends ParagraphBase {
     }
 
     // 引擎追加的换行留在图外，避免改变 <text> 的内容。
-    const newline = str.endsWith('\n') ? '\n' : '';
     if (!outerBegin) return result + str.slice(cursor, partial) + newline;
 
     const end = partial < 0 ? str.length - newline.length : partial;
