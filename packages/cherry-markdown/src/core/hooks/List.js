@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getIndent } from '@/utils/lineFeed';
-import { LIST_MARKER } from '@/utils/regexp';
 import ParagraphBase from '@/core/ParagraphBase';
 
 const INDENT_SPACE_NUM = 4; // commonmark default use 1~4 spaces for indent
+const TAB_SPACE_NUM = 4; // 1 tab === 4 space
 
 function attrsToAttributeString(object) {
   if (typeof object !== 'object' && Object.keys(object).length < 1) {
@@ -37,6 +36,18 @@ export function makeChecklist(text) {
       : '<span class="ch-icon ch-icon-check"></span>';
     return `${pre}${checkHtml}`;
   });
+}
+
+// 缩进处理
+function handleIndent(str, node) {
+  const indentRegex = /^(\t|[ ])/;
+  // mac下按tab键会同时插入空格+\t，这种情况下直接去掉空格
+  let $str = str.replace(/^[ ]+(\t+)/, '$1');
+  while (indentRegex.test($str)) {
+    node.space += $str[0] === '\t' ? TAB_SPACE_NUM : 1;
+    $str = $str.replace(indentRegex, '');
+  }
+  return $str;
 }
 
 // 序号样式处理
@@ -62,18 +73,20 @@ function getListStyle(m2) {
   return 'default';
 }
 
-// buildTree 已按行拆分，只需匹配行首列表标记。
-const LIST_PREFIX = new RegExp(`^${LIST_MARKER.source}[ \\t]+`);
+// 标识符处理
 function handleMark(str, node) {
-  const prefix = LIST_PREFIX.exec(str)?.[0];
-  if (!prefix) {
+  const listRegex =
+    /^((([*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)([^\r]*?)($|\n{2,}(?=\S)(?![ \t]*(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)))/;
+  if (!listRegex.test(str)) {
     node.type = 'blank';
     return str;
   }
-  node.type = /[*+-]/.test(prefix) ? 'ul' : 'ol';
-  node.listStyle = getListStyle(prefix);
-  node.start = Number(prefix.replace('.', '')) || 1;
-  return str.slice(prefix.length);
+  return str.replace(listRegex, (wholeMatch, m1, m2, m3, m4) => {
+    node.type = m2.search(/[*+-]/g) > -1 ? 'ul' : 'ol';
+    node.listStyle = getListStyle(m2);
+    node.start = Number(m2.replace('.', '')) ? Number(m2.replace('.', '')) : 1;
+    return m4;
+  });
 }
 
 class Node {
@@ -121,10 +134,9 @@ export default class List extends ParagraphBase {
     const endLineFlagLength = html.match(/\n*$/g)[0].length;
     for (let i = 0; i < items.length - endLineFlagLength; i++) {
       const node = new Node();
-      const { end, column } = getIndent(items[i]);
-      node.space = column;
-      const content = handleMark(items[i].slice(end), node);
-      node.strs.push(sentenceMakeFunc(content).html);
+      items[i] = handleIndent(items[i], node);
+      items[i] = handleMark(items[i], node);
+      node.strs.push(sentenceMakeFunc(items[i]).html);
       node.index = i;
       if (i === 0) {
         // 根节点
@@ -135,15 +147,6 @@ export default class List extends ParagraphBase {
       let last = i - 1;
       while (!this.tree[last]) last -= 1;
       if (node.type === 'blank') {
-        // 从子列表退回的块应排在子列表之后，不能追加到最后一个子项中。
-        if (node.space && this.tree[last].parent && content.includes('~~C') && this.isContainsCache(content, true)) {
-          while (this.tree[last].parent && this.tree[last].space >= node.space) last = this.tree[last].parent;
-          if (this.tree[last].children.length) {
-            node.type = 'block';
-            this.addNode(node, i, last);
-            continue;
-          }
-        }
         this.addNode(node, i, this.tree[last].parent, last);
       } else {
         while (!this.tree[last] || this.tree[last].space > node.space) last -= 1;
@@ -176,24 +179,11 @@ export default class List extends ParagraphBase {
       const itemAttr = {
         class: 'cherry-list-item',
       };
-      // 块级缓存还原后可能是 div 或 pre，不能包在 p 内。
-      let str = '';
-      let paragraph = [];
-      for (const line of child.strs) {
-        if (line.includes('~~C') && this.isContainsCache(line, true)) {
-          if (paragraph.length) str += `<p>${paragraph.join('<br>')}</p>`;
-          str += line;
-          paragraph = [];
-        } else if (line || paragraph.length || !str) {
-          paragraph.push(line);
-        }
-      }
-      if (paragraph.length) str += `<p>${paragraph.join('<br>')}</p>`;
+      const str = `<p>${child.strs.join('<br>')}</p>`;
       child.lines += this.getLineCount(child.strs.join('\n'));
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
       lines += child.lines;
-      if (type === 'block') return html + str + children;
       // checklist 样式适配
       const checklistRegex = /<span class="ch-icon ch-icon-(square|check)"><\/span>/;
       if (checklistRegex.test(str)) {
@@ -201,7 +191,6 @@ export default class List extends ParagraphBase {
       }
       return `${html}<li${attrsToAttributeString(itemAttr)}>${str}${children}</li>`;
     }, '');
-    if (type === 'block') return content;
     if (node.parent === undefined) {
       // 根节点增加属性
       attr['data-lines'] = node.index === 0 ? lines + this.emptyLines : lines;
@@ -266,9 +255,9 @@ export default class List extends ParagraphBase {
 
   rule() {
     const ret = {
-      begin: `(?:^|\n)(\n*)(([ ]{0,3}(${LIST_MARKER.source})[ \\t]+)`,
+      begin: '(?:^|\n)(\n*)(([ ]{0,3}([*+-]|\\d+[.]|en-[a-z]\\.|[a-z]\\.|[I一二三四五六七八九十]+\\.)[ \\t]+)',
       content: '([^\\r]+?)',
-      end: `(~0|\\n{2,}(?=\\S)(?![ \\t]*${LIST_MARKER.source}[ \\t]+)))`,
+      end: '(~0|\\n{2,}(?=\\S)(?![ \\t]*(?:[*+-]|\\d+[.]|en-[a-z]\\.|[a-z]\\.|[I一二三四五六七八九十]+\\.)[ \\t]+)))',
     };
     ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'gm');
     return ret;

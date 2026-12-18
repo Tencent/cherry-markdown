@@ -30,12 +30,19 @@ describe('progressive SVG', () => {
     const engine = createStream();
     const render = (source: string) => parse(engine.makeHtml(source));
     const prefix = `${fence}html\n<svg><text>ABC\n${fence}\n\n`;
-    expect(render(`${prefix}after`).textContent).toContain('afterCURSOR');
-    const drawing = `${prefix}<svg><svg><rect/>`;
+    const body = `${prefix}after`;
+    for (let i = prefix.length + 1; i <= body.length; i += 1) {
+      const doc = render(body.slice(0, i));
+      expect(doc.querySelector('pre')?.textContent).toContain('<svg><text>ABC');
+      expect(doc.querySelector('svg')).toBeNull();
+      expect(doc.textContent).toContain(`${body.slice(prefix.length, i)}CURSOR`);
+    }
+    const drawing = `${body}\n\n${start}`;
     const pending = render(drawing);
-    expect(pending.querySelector('svg svg rect')).not.toBeNull();
+    expect(pending.querySelector('svg rect')).not.toBeNull();
     expect(pending.textContent).not.toContain('CURSOR');
-    expect(render(`${drawing}</svg></svg>\n\ndone`).textContent).toContain('doneCURSOR');
+    expect(render(`${drawing}</svg>\n\ndone`).textContent).toContain('doneCURSOR');
+    expect(engine.makeHtml(body, 'string', true)).not.toContain('CURSOR');
   });
 
   it('uses the updated offsets after encoding and newline normalization', () => {

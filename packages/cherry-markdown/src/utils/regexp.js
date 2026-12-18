@@ -184,11 +184,6 @@ export function getTableRule(merge = false) {
   return TABLE_RULE_MERGED;
 }
 
-// 列表和围栏共用标记，非捕获组保留代码块的分组编号。
-export const LIST_MARKER = /(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)/;
-export const FENCE_QUOTE = /(?:(?:>[\t ]*)*>)?/.source;
-export const FENCE_INDENT = `[^\\S\\n]*(?:${LIST_MARKER.source}[ \\t]+)?`;
-
 // 两种围栏使用不同的捕获组，渲染和源码定位共用同一套取值规则。
 export function getCodeBlockParts(match) {
   return { fence: match[3] ?? match[6], info: match[4] ?? match[8], code: match[5] ?? match[9] };
@@ -221,16 +216,14 @@ export function getCodeBlockRule() {
    *          结束围栏之后只能有空格/tab。
    *
    * 捕获组：
-   *   1 leadingContent  区块前的换行 + 引用符号 + 缩进及可选列表标记
+   *   1 leadingContent  区块前的换行 + 引用符号 + 空格
    *   2 blockQuote      引用符号（"> > > " 这种东西）
    *   反引号分支：3 围栏、4 语言行、5 代码内容
    *   波浪线分支：6 围栏、7 围栏单元（`~T` 或 `~`）、8 语言行、9 代码内容
    */
-  const leadingSource = `(?:^|\\n)(\\n*(${FENCE_QUOTE})${FENCE_INDENT})`;
-  // 按完整行收集源码。结束围栏必须另起一行，并带上匹配的引用前缀。
-  const body = '\\n((?:[^\\n]*\\n)*?)\\2[ \\t]*';
-  const backtickBranch = `(\`{3,})([^\`\\n]*)${body}\\3\`*[ \\t]*(?=$|\\n)`;
-  const tildeBranch = `((~T|~)(?:\\7){2,})([^\\n]*)${body}\\6(?:\\7)*[ \\t]*(?=$|\\n)`;
+  const leadingSource = '(?:^|\\n)(\\n*((?:>[\\t ]*)*)(?:[^\\S\\n]*))';
+  const backtickBranch = '(`{3,})([^`\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\3`*[ \\t]*(?=$|\\n+)';
+  const tildeBranch = '((~T|~)(?:\\7){2,})([^\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\6(?:\\7)*[ \\t]*(?=$|\\n+)';
   const contentSource = `(?:${backtickBranch}|${tildeBranch})`;
   const beginSource = leadingSource;
   const endSource = '';
@@ -265,10 +258,7 @@ export function getListFromStr(selection, type) {
       pre = '- [x]';
       break;
   }
-  $selection = $selection.replace(
-    /^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/gm,
-    '$1',
-  );
+  $selection = $selection.replace(/^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/gm, '$1');
   // 对有序列表进行序号自增处理
   if (pre === '1.') {
     const listNum = {};

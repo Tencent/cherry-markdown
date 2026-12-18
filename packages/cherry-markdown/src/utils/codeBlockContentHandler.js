@@ -13,8 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { codeFences } from '@/utils/codeFence';
-import { getCodeBlockLanguage, getCodeBlockLanguageOffset } from '@/utils/regexp';
+import { getCodeBlockRule, getCodeBlockParts, getCodeBlockLanguage, getCodeBlockLanguageOffset } from '@/utils/regexp';
 import { isMermaidLangLine } from '@/utils/mermaidEditorHelper';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
@@ -41,6 +40,11 @@ export default class CodeBlockHandler {
     this.codeMirror = codeMirror;
     this.$cherry = parent.previewer.$cherry;
     this.parent = parent;
+    this.$initReg();
+  }
+
+  $initReg() {
+    this.codeBlockReg = this.codeBlockReg ? this.codeBlockReg : getCodeBlockRule().reg;
   }
 
   emit(type, event = {}, callback = () => {}) {
@@ -111,10 +115,14 @@ export default class CodeBlockHandler {
     const blocks = [];
     const source = this.codeMirror.view.state.doc.toString();
     const target = this.target.dataset.lang;
-    for (const { infoFrom, info, bodyFrom, bodyTo } of codeFences(source)) {
+    for (const match of source.matchAll(this.codeBlockReg)) {
+      const { fence, info, code } = getCodeBlockParts(match);
       const language = getCodeBlockLanguage(info);
       if (target === 'mermaid' ? !isMermaidLangLine(info) : language.toLowerCase() !== target) continue;
-      blocks.push({ infoFrom, info, language, bodyFrom, bodyTo });
+      // 围栏前仅有换行、引用符和缩进，正文捕获组已排除结束围栏及其缩进。
+      const infoFrom = match.index + match[0].indexOf(fence) + fence.length;
+      const bodyFrom = infoFrom + info.length + 1;
+      blocks.push({ infoFrom, info, language, bodyFrom, bodyTo: bodyFrom + code.length });
     }
     return blocks;
   }
@@ -287,7 +295,7 @@ export default class CodeBlockHandler {
         if (update.docChanged) {
           // 全选替换时也要让结束围栏独占一行。
           const text = update.state.doc.toString();
-          const insert = text && !text.endsWith('\n') ? `${text}\n` : text;
+          const insert = text && !text.endsWith('\n') ? text + '\n' : text;
           editor.dispatch({ changes: { from, to: end, insert } });
           end = from + insert.length;
         }

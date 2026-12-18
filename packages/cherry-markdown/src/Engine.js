@@ -19,15 +19,7 @@ import NestedError, { $expectTarget, $expectInherit, $expectInstance } from './u
 import { hashHex } from './utils/hash';
 import SyntaxBase from './core/SyntaxBase';
 import ParagraphBase from './core/ParagraphBase';
-import {
-  FENCE_QUOTE,
-  PUNCTUATION,
-  longTextReg,
-  imgBase64Reg,
-  imgDrawioXmlReg,
-  base64Reg,
-  getCodeBlockRule,
-} from './utils/regexp';
+import { PUNCTUATION, longTextReg, imgBase64Reg, imgDrawioXmlReg, base64Reg, getCodeBlockRule } from './utils/regexp';
 import { escapeHTMLSpecialChar, escapeHTMLAttribute } from './utils/sanitize';
 import Logger from './Logger';
 import AsyncRenderHandler from './utils/async-render-handler';
@@ -37,9 +29,6 @@ import * as htmlparser2 from 'htmlparser2';
 import LRUCache from './utils/LRUCache';
 import { scanSvgTags } from './utils/svgTag';
 import { initMathEngines } from './utils/math-loader';
-
-// 流式输入时，末行可能只有一两个围栏字符。
-const CURSOR_FENCE_LINE = new RegExp(`^${FENCE_QUOTE}[ \\t]*(?:~+|\`+)[ \\t]*$`);
 
 export default class Engine {
   /**
@@ -313,8 +302,6 @@ export default class Engine {
 
   // 缓存大文本数据，用以提升渲染性能
   $cacheBigData(md) {
-    // 短文本没有图片数据时，无需为大文本缓存提前匹配、暂存和恢复代码块。
-    if (md.length <= 6000 && !md.includes('data:image/') && !md.includes(' data-xml=')) return md;
     // 暂存所有代码块
     const codeBlocks = [];
     let $md = md.replace(getCodeBlockRule().reg, (whole, m1, m2) => {
@@ -407,27 +394,29 @@ export default class Engine {
   /**
    * 流式输出场景时，在最后增加一个光标占位
    * @param {string} md 内容
+   * @returns {string}
    */
   $setFlowSessionCursorCache(md, forceNoCursor = false) {
     if (forceNoCursor) {
       return md;
     }
     if (this.$cherry.options.engine.global.flowSessionContext && this.$cherry.options.engine.global.flowSessionCursor) {
-      // 仅检查末行。光标放在换行之前，避免拆开引用前缀和围栏。
-      let end = md.length;
-      while (end && md[end - 1] === '\n') end -= 1;
-      const lineBreak = md.lastIndexOf('\n', end - 1);
-      if (lineBreak >= 0 && CURSOR_FENCE_LINE.test(md.slice(lineBreak + 1, end))) {
-        return `${md.slice(0, lineBreak)}CHERRYFLOWSESSIONCURSOR${md.slice(lineBreak)}`;
+      // 针对波浪线代码块围栏做特殊处理：必须先于加粗/斜体/删除线的判断，
+      // 否则结尾的 ~~~ 会被当成强调语法，光标占位符会插到围栏所在行内，导致围栏无法被识别
+      if (/\n[^\S\n]*~{1,}[^\S\n]*\n*$/.test(md)) {
+        return md.replace(/(\n[^\S\n]*~{1,}[^\S\n]*\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面
-      const emphasis = /[*_^~]+\n*$/.exec(md);
-      if (emphasis) {
-        return `${md.slice(0, emphasis.index)}CHERRYFLOWSESSIONCURSOR${emphasis[0]}`;
+      if (/[*_~^]+\n*$/.test(md)) {
+        return md.replace(/([*_~^]+\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
       // 针对信息面板和手风琴做特殊处理
       if (/:::\s*\n*$/.test(md) || /\+\+[+-]*\s*\n*$/.test(md)) {
         return md;
+      }
+      // 针对代码块做特殊处理
+      if (/\n\s*`{1,}\s*\n*$/.test(md)) {
+        return md.replace(/(\n\s*`{1,}\s*\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
       // 针对无序列表做特殊处理
       if (/\n\s*[-*]$/.test(md)) {

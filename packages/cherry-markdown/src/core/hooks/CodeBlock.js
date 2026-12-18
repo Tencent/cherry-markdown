@@ -16,8 +16,7 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
-import { codeFences } from '@/utils/codeFence';
-import { getTableRule, getCodeBlockRule, getCodeBlockLanguage } from '@/utils/regexp';
+import { getTableRule, getCodeBlockRule, getCodeBlockParts, getCodeBlockLanguage } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 const CUSTOM_WRAPPER = {
@@ -344,8 +343,6 @@ export default class CodeBlock extends ParagraphBase {
       return str;
     }
     return this.$recoverCodeInIndent(str).replace(INDENTED_CODE_REG, (match, code) => {
-      // 列表续行内已暂存的围栏不能再次作为缩进代码块处理。
-      if (this.isContainsCache(code)) return match;
       const lineCount = (match.match(/\n/g) || []).length;
       const sign = this.$engine.hash(match);
       const html = `<pre data-sign="${sign}" data-lines="${lineCount}"><code class="indent-code">${escapeHTMLSpecialChar(
@@ -381,62 +378,113 @@ export default class CodeBlock extends ParagraphBase {
     });
   }
 
-  /** @returns {string} */
-  $replaceFences(source, render) {
-    const streaming = this.$cherry.options.engine.global.flowSessionContext;
-    let result = '';
-    let last = 0;
-    for (const block of codeFences(source)) {
-      const { from, to, bodyFrom, bodyTo, leading, quote, info, fence, closed } = block;
-      if (!closed && !this.selfClosing && !streaming) continue;
-      let start = from;
-      while (start > last && source[start - 1] === '\n') start -= 1;
-      const before = source.slice(start, from);
-      let code = source.slice(bodyFrom, bodyTo);
-      let match = source.slice(start, to);
-      let after = '';
-      if (!closed) {
-        // 流式输入时暂不展示刚开始的空代码块和不完整的 mermaid 图。
-        if (to === source.length) {
-          code = code.replace(/\n+$/, '');
-          if (from && ((streaming && !code.trim()) || (/^\s*mermaid\s*$/.test(info) && !code.includes('\n')))) {
-            return result + source.slice(last, from);
-          }
-          if (streaming)
-            code = code.replace(/(CHERRYFLOWSESSIONCURSOR)\n[> \t]*(?:`{1,2}|(?:~T){1,2}|~{1,2})[ \t]*$/, '$1');
-          if (code) code += '\n';
-          after = '\n';
-        } else {
-          // 退出列表后保留段落边界，仍处于引用时保留引用前缀。
-          const prefix = source.startsWith(quote, to) ? quote : '';
-          after = source[to] === '\n' ? '\n' : `\n${prefix}\n`;
-        }
-        match = source.slice(start, bodyFrom) + code + leading.replace(/[^>\s]/g, ' ') + fence;
+  /**
+   * 匹配单行中的围栏：前置引用符号、空白、围栏字符、该行剩余内容
+   * 注意：渲染链路里用户输入的裸 `~` 已被转义为 `~T`，所以波浪线围栏需要同时兼容 `~T` 与裸 `~`
+   */
+  static FENCE_LINE_REG = /^((?:>[\t ]*)*)([^\S\n]*)(`{3,}|~T(?:~T){2,}|~{3,})(.*)$/;
+
+  $dealUnclosingCode(str) {
+    // 统计代码块围栏配对时，忽略 HTML 注释（<!-- ... -->）内部的围栏字符。
+    // 否则注释里的代码围栏（如 <!-- ```plantuml ... ``` -->）会被误判为「奇数个 ```」，
+    // 触发自动闭合后把注释后面的正文（如紧随其后的标题）吞进代码块。见 issue #885。
+    const strForCount = str.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[`~]/g, ' '));
+    const lines = strForCount.split('\n');
+    let openFence = null;
+    for (let index = 0; index < lines.length; index++) {
+      const matched = lines[index].match(CodeBlock.FENCE_LINE_REG);
+      if (!matched) {
+        continue;
       }
-      result += source.slice(last, start) + render(match, before.slice(1) + leading, block, code) + after;
-      last = to;
+      const [, blockQuote, indent, fence, rest] = matched;
+      let unit = '`';
+      if (fence[0] !== '`') {
+        unit = fence.startsWith('~T') ? '~T' : '~';
+      }
+      const count = fence.length / unit.length;
+      if (!openFence) {
+        // 反引号围栏的语言行不能包含反引号（CommonMark），否则整行不算围栏
+        if (unit === '`' && rest.includes('`')) {
+          continue;
+        }
+        openFence = { unit, count, blockQuote, indent, index, lang: rest };
+        continue;
+      }
+      // 代码块内部：只有同类型、长度不小于开始围栏、且该行剩余内容只有空白的围栏才算闭合
+      if (unit !== openFence.unit || count < openFence.count || rest.trim() !== '') {
+        continue;
+      }
+      openFence = null;
     }
-    return result + source.slice(last);
+    if (!openFence) {
+      return str;
+    }
+    // 如果有未闭合的代码块，则进行自动闭合
+    const { unit, count, blockQuote, indent, index: openIndex, lang } = openFence;
+    const closingFence = `${blockQuote}${indent}${unit.repeat(count)}`;
+    // 判断自动闭合的代码块内容是否为空（去掉末尾的空行）
+    const contentLines = str.split('\n').slice(openIndex + 1);
+    while (contentLines.length > 0 && contentLines[contentLines.length - 1].trim() === '') {
+      contentLines.pop();
+    }
+    const isEmptyCode = contentLines.length === 0;
+    // 如果自动闭合的是mermaid图，则再判断第二行以后的内容是否为空，如果为空，则删除代码块
+    const isEmptyMermaid = /^\s*mermaid\s*$/.test(lang) && contentLines.length === 1;
+    // 与原逻辑保持一致：代码块位于文档开头时不做删除
+    if (openIndex > 0 && (isEmptyCode || isEmptyMermaid)) {
+      return `${str.split('\n').slice(0, openIndex).join('\n')}\n`;
+    }
+    const $str = str.replace(/\n+$/, '').replace(/\n(?:`{1,2}|(?:~T){1,2}|~{1,2})$/, '');
+    return `${$str}\n${closingFence}\n`;
   }
 
   beforeMakeHtml(str, sentenceMakeFunc, markdownParams) {
-    let $str = this.$replaceFences(str, (match, leadingContent, { leading, quote, prefix, info: lang }, code) => {
-      const indent = leading.slice(quote.length);
-      const addBlockQuoteSignToResult = (result) =>
-        prefix ? result.replace(/^\n*/, (lines) => lines + prefix) : result;
+    let $str = str;
+
+    // 处理段落代码块自动闭合
+    if (this.selfClosing || this.$cherry.options.engine.global.flowSessionContext) {
+      $str = this.$dealUnclosingCode($str);
+    }
+
+    // 预处理缩进代码块
+    $str = this.$replaceCodeInIndent($str);
+
+    $str = $str.replace(this.RULE.reg, (...groups) => {
+      const [match, leadingContent, leadingContentBlockQuote] = groups;
+      const { info: lang, code } = getCodeBlockParts(groups);
+      function addBlockQuoteSignToResult(result) {
+        if (leadingContentBlockQuote) {
+          const regex = new RegExp(`^\n*`, '');
+          const leadingNewline = result.match(regex)[0];
+          return leadingNewline + leadingContentBlockQuote + result.replace(regex, (_) => '');
+        }
+        return result;
+      }
       let $code = code;
       const { sign, lines } = this.computeLines(match, leadingContent, code);
       // 从缓存中获取html
       let cacheCode = this.cacheData[sign];
       if (cacheCode && cacheCode !== '') {
+        // 别忘了把 ">"（引用块）加回来
         const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
         return addBlockQuoteSignToResult(result);
       }
+      $code = this.$recoverCodeInIndent($code);
       $code = $code.replace(/~D/g, '$');
       $code = $code.replace(/~T/g, '~');
 
-      if (quote || indent) {
-        $code = $code.replace(new RegExp(`^${quote} {0,${indent.length}}`, 'gm'), '');
+      /** 处理缩进 - start: 当首行围栏前存在多个空格缩进时，代码内容要相应去除相同数量的空格 */
+      const indentSpaces = leadingContent?.match(/[ ]/g)?.length ?? 0;
+      if (indentSpaces > 0) {
+        const regex = new RegExp(`(^|\\n)[ ]{1,${indentSpaces}}`, 'g');
+        $code = $code.replace(regex, '$1');
+      }
+      /** 处理缩进 - end */
+
+      // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
+      if (leadingContentBlockQuote) {
+        const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
+        $code = $code.replace(regex, '$1');
       }
 
       // 还原语言行里被转义的保留关键字（~D => $、~T => ~），并清理流式光标占位符（兼容两种写法）
@@ -498,9 +546,8 @@ export default class CodeBlock extends ParagraphBase {
       const result = this.getCacheWithSpace(this.pushCache(cacheCode, sign, lines), match);
       return addBlockQuoteSignToResult(result);
     });
-    $str = this.$replaceCodeInIndent($str);
     // 表格里处理行内代码，让一个td里的行内代码语法生效，让跨td的行内代码语法失效
-    $str = $str.replace(/** @type {RegExp} */ (getTableRule(true)), (whole, ...args) => {
+    $str = $str.replace(getTableRule(true), (whole, ...args) => {
       return whole
         .replace(/\\\|/g, '~CHERRYNormalLine')
         .split('|')
