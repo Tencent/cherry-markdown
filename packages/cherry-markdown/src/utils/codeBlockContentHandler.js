@@ -21,6 +21,10 @@ import { getCodePreviewLangSelectElement } from '@/utils/code-preview-language-s
 import { copyToClip } from '@/utils/copy';
 import Logger from '@/Logger';
 
+// 匹配代码块首行的围栏与语言行，兼容反引号围栏与波浪线围栏
+// 1: 围栏，2: 语言行
+const FENCE_HEAD_REG = /^(?:>[\t ]*)*[^\S\n]*(`{3,}|~{3,})[ \t]*([^\n]*)/;
+
 export default class CodeBlockHandler {
   /**
    * 用来存放所有的数据
@@ -108,7 +112,10 @@ export default class CodeBlockHandler {
     this.codeMirror.view.state.doc.toString().replace(this.codeBlockReg, function (whole, ...args) {
       const match = whole.replace(/^\n*/, '');
       const offsetBegin = args[args.length - 2] + whole.match(/^\n*/)[0].length;
-      if (!match.startsWith('```mermaid')) {
+      // 兼容反引号围栏与波浪线围栏
+      const head = match.match(FENCE_HEAD_REG);
+      const lang = head ? head[2] : '';
+      if (!/^mermaid/.test(lang)) {
         codeBlockCodes.push({
           code: match,
           offset: offsetBegin,
@@ -122,7 +129,10 @@ export default class CodeBlockHandler {
     const whole = this.codeMirror.view.state.doc.toString();
     const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
     const endLine = beginLine + codeBlockCode.code.match(/\n/g).length;
-    const endCh = codeBlockCode.code.slice(0, -3).match(/[^\n]+\n*$/)[0].length;
+    // 结束围栏的长度不固定（可能比开始围栏长，也可能带尾随空格）
+    const closingFence = codeBlockCode.code.match(/(?:`{3,}|~{3,})[ \t]*$/);
+    const closingLength = closingFence ? closingFence[0].length : 3;
+    const endCh = codeBlockCode.code.slice(0, -closingLength).match(/[^\n]+\n*$/)[0].length;
     // 从下往上选中内容，这样当代码块内容很多时，选中整个代码块不会触发滚动条滚动
     this.codeBlockEditor.info.selection = [
       { line: endLine - 1, ch: endCh },
@@ -139,8 +149,11 @@ export default class CodeBlockHandler {
     const codeBlockCode = this.codeBlockEditor.codeBlockCodes[index];
     const whole = this.codeMirror.view.state.doc.toString();
     const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
-    const firstLine = codeBlockCode.code.match(/```\s*[^\n]+/)[0] ?? '```';
-    const beginCh = 3;
+    // 兼容反引号围栏与波浪线围栏，围栏长度不固定
+    const firstLineMatch = codeBlockCode.code.match(/(?:`{3,}|~{3,})[ \t]*[^\n]+/);
+    const fenceMatch = codeBlockCode.code.match(/(?:`{3,}|~{3,})/);
+    const firstLine = firstLineMatch ? firstLineMatch[0] : (fenceMatch ? fenceMatch[0] : '```');
+    const beginCh = firstLineMatch ? firstLineMatch[0].match(/^(?:`{3,}|~{3,})/)[0].length : 3;
     const endLine = firstLine.length;
     this.codeBlockEditor.info.selection = [
       { line: beginLine, ch: beginCh },
