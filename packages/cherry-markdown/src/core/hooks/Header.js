@@ -116,11 +116,7 @@ export default class Header extends ParagraphBase {
     const headerTextRaw = this.$parseTitleText(html);
     if (!anchorID) {
       const replaceFootNote = /~fn#([0-9]+)#/g;
-      // 图标内容变化不应改变标题锚点，显示用的 html 仍保留原占位符。
-      const anchorText = headerTextRaw.includes('I!svg_')
-        ? headerTextRaw.replace(/~~C\d+I!svg_\w+\$/g, '').trim()
-        : headerTextRaw;
-      anchorID = this.generateIDNoDup(anchorText.replace(replaceFootNote, ''));
+      anchorID = this.generateIDNoDup(headerTextRaw.replace(replaceFootNote, ''));
     }
     const safeAnchorID = `safe_${anchorID}`; // transform header id to avoid being sanitized
     const sign = this.$engine.hash(`${level}-${processedText.sign}-${anchorID}-${dataLines}`);
