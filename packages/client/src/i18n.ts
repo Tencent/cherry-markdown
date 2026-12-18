@@ -78,10 +78,10 @@ const EN_MESSAGES: Record<string, string> = {
   '未保存的新建文件，保存后会写入磁盘': 'Unsaved new file; it will be written to disk after saving',
   '临时文档 - 保存后写入磁盘': 'Temporary document - saved to disk after saving',
   '加载中...': 'Loading...',
-  '当前目录没有可编辑文件': 'No editable files in the current folder',
-  '请选择一个工作目录': 'Please select a workspace folder',
+  当前目录没有可编辑文件: 'No editable files in the current folder',
+  请选择一个工作目录: 'Please select a workspace folder',
   未选择目录: 'No folder selected',
-  '当前文件不在已打开目录中': 'The current file is not in an open folder',
+  当前文件不在已打开目录中: 'The current file is not in an open folder',
   暂无最近访问文件: 'No recent files',
   今天: 'Today',
   昨天: 'Yesterday',
@@ -164,7 +164,7 @@ const EN_MESSAGES: Record<string, string> = {
   '{count}小时前': '{count} h ago',
   '{count}天前': '{count} d ago',
   '未命名.md': 'Untitled.md',
-  '新文档': 'New Document',
+  新文档: 'New Document',
   '开始编写你的内容...': 'Start writing your content...',
   '# 新文档\n\n开始编写你的内容...': '# New Document\n\nStart writing your content...',
 
@@ -329,7 +329,7 @@ const EN_MESSAGES: Record<string, string> = {
 };
 
 export function t(zh: string, params?: Record<string, string | number>): string {
-  const template = currentLocale.value === 'en_US' ? EN_MESSAGES[zh] ?? zh : zh;
+  const template = currentLocale.value === 'en_US' ? (EN_MESSAGES[zh] ?? zh) : zh;
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (_match, key: string) =>
     Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : `{${key}}`,

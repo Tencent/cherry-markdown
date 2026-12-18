@@ -138,7 +138,11 @@ export default defineComponent({
                         [
                           h('div', { class: 'file-row' }, [
                             h('span', { class: 'file-name' }, file.name),
-                            h('span', { class: 'file-time' }, file.isDraft ? t('未保存') : formatTime(file.lastAccessed)),
+                            h(
+                              'span',
+                              { class: 'file-time' },
+                              file.isDraft ? t('未保存') : formatTime(file.lastAccessed),
+                            ),
                           ]),
                           h(
                             'div',

@@ -244,9 +244,7 @@ export function createImageBedOnPaste(): (
     if (typeof asyncCallback !== 'function') return undefined;
 
     const isBatch = images.length > 1;
-    const placeholder = isBatch
-      ? t('<<正在上传 {count} 张图片…>>', { count: images.length })
-      : t('<<正在上传图片…>>');
+    const placeholder = isBatch ? t('<<正在上传 {count} 张图片…>>', { count: images.length }) : t('<<正在上传图片…>>');
 
     // 并行上传所有图片，全部完成后一次性替换占位
     Promise.all(

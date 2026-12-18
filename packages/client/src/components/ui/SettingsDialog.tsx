@@ -1,5 +1,11 @@
 import { defineComponent, h, Teleport, Transition, ref, computed, watch } from 'vue';
-import { useImageBedStore, usePreferencesStore, type ImageBedProvider, type ImageBedState, type UILocale } from '../../store';
+import {
+  useImageBedStore,
+  usePreferencesStore,
+  type ImageBedProvider,
+  type ImageBedState,
+  type UILocale,
+} from '../../store';
 import { FIXED_WIDTH_DEFAULT, FIXED_WIDTH_MAX, FIXED_WIDTH_MIN } from '../../store/modal/preferences';
 import { LOCALE_OPTIONS, t } from '../../i18n';
 import { testImageBedConnection } from '../composables/useImageBedUploader';
@@ -172,11 +178,14 @@ export default defineComponent({
                               h(
                                 'span',
                                 { class: 'settings-field-hint' },
-                                t('建议范围 {min} – {max}，默认 {default}。仅在“固定宽度”模式下生效，100% 宽度不受影响。', {
-                                  min: FIXED_WIDTH_MIN,
-                                  max: FIXED_WIDTH_MAX,
-                                  default: FIXED_WIDTH_DEFAULT,
-                                }),
+                                t(
+                                  '建议范围 {min} – {max}，默认 {default}。仅在“固定宽度”模式下生效，100% 宽度不受影响。',
+                                  {
+                                    min: FIXED_WIDTH_MIN,
+                                    max: FIXED_WIDTH_MAX,
+                                    default: FIXED_WIDTH_DEFAULT,
+                                  },
+                                ),
                               ),
                             ]),
                           ]),

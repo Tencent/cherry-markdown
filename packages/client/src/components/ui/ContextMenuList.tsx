@@ -28,7 +28,11 @@ export default defineComponent({
           ? h('div', { class: 'menu-item', onClick: () => emit('remove', filePath.value) }, t('从列表中移除'))
           : null,
         h('div', { class: 'menu-item', onClick: () => emit('copyPath', filePath.value) }, t('复制文件路径')),
-        h('div', { class: 'menu-item', onClick: () => emit('openInExplorer', filePath.value) }, t('在资源管理器中打开')),
+        h(
+          'div',
+          { class: 'menu-item', onClick: () => emit('openInExplorer', filePath.value) },
+          t('在资源管理器中打开'),
+        ),
       ]);
   },
 });

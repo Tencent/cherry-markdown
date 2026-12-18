@@ -552,12 +552,17 @@ export default defineComponent({
     return () =>
       h('footer', { class: 'status-bar' }, [
         h('div', { class: 'status-left' }, [
-          h('span', { class: ['save-dot', { dirty: props.unsaved }], title: props.unsaved ? t('未保存') : t('已保存') }),
+          h('span', {
+            class: ['save-dot', { dirty: props.unsaved }],
+            title: props.unsaved ? t('未保存') : t('已保存'),
+          }),
           h(
             'span',
             {
               class: ['file-name', { clickable: Boolean(filePath.value) }],
-              title: filePath.value ? t('在资源管理器中打开所在文件夹\n{path}', { path: filePath.value }) : fileName.value,
+              title: filePath.value
+                ? t('在资源管理器中打开所在文件夹\n{path}', { path: filePath.value })
+                : fileName.value,
               onClick: openFileInFolder,
             },
             fileName.value,
@@ -565,7 +570,10 @@ export default defineComponent({
           lastChangeTime.value
             ? h(
                 'span',
-                { class: 'file-change-time', title: t('上次变更：{time}', { time: formatFullTime(lastChangeTime.value) }) },
+                {
+                  class: 'file-change-time',
+                  title: t('上次变更：{time}', { time: formatFullTime(lastChangeTime.value) }),
+                },
                 formatChangeTime(lastChangeTime.value),
               )
             : null,
@@ -595,7 +603,11 @@ export default defineComponent({
                 },
                 [
                   widthMode.value === 'fixed' ? h(FixedWidthIcon) : h(AutoWidthIcon),
-                  h('span', { class: 'status-action-label' }, widthMode.value === 'fixed' ? t('固定宽度') : t('100% 宽度')),
+                  h(
+                    'span',
+                    { class: 'status-action-label' },
+                    widthMode.value === 'fixed' ? t('固定宽度') : t('100% 宽度'),
+                  ),
                 ],
               )
             : null,

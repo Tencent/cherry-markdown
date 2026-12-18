@@ -66,7 +66,9 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   // 界面语言切换时，同步 Cherry 内部语言（工具栏、主题菜单、提示文案等）
   watch(currentLocale, () => {
     if (editor) {
-      applyCherryLocale(editor as unknown as { options?: CherryEditorInstance['options']; setLocale?: (l: string) => boolean });
+      applyCherryLocale(
+        editor as unknown as { options?: CherryEditorInstance['options']; setLocale?: (l: string) => boolean },
+      );
     }
   });
 
