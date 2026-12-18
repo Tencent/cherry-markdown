@@ -27,26 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  detect-changes:
-    if: github.repository == 'Tencent/cherry-markdown' && github.event.pull_request.merged == true
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      cherry-markdown: ${{ steps.filter.outputs.cherry-markdown }}
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Detect changed paths
-        uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            cherry-markdown:
-              - 'packages/cherry-markdown/**'
-
   npm-dev-preview:
-    needs: detect-changes
-    if: needs.detect-changes.outputs.cherry-markdown == 'true'
+    if: github.repository == 'Tencent/cherry-markdown' && github.event.pull_request.merged == true
     uses: ./.github/workflows/reusable-npm-dev-preview.yml
     with:
       pr_number: ${{ github.event.pull_request.number }}

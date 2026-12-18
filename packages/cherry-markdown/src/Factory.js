@@ -74,6 +74,13 @@ function filterOptions(options, whiteList, propTypes) {
   return filteredOptions;
 }
 
+/**
+ * @overload
+ * @param {any} name
+ * @param {any} type
+ * @param {any} options
+ * @returns {import('~types/syntax').CustomSyntaxConstructor}
+ */
 export function createSyntaxHook(name, type, options) {
   const BaseClass = type === HOOKS_TYPE_LIST.PAR ? ParagraphBase : SyntaxBase;
   const optionsWhiteList = ['beforeMakeHtml', 'makeHtml', 'afterMakeHtml', 'rule', 'test'];

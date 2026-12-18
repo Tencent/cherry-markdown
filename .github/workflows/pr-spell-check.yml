@@ -17,4 +17,4 @@ concurrency:
 
 jobs:
   run:
-    uses: TDesignOteam/workflows/.github/workflows/spell-check.yml@main
+    uses: TDesignOteam/workflows/.github/workflows/spell-check.yml@b716e34395641bbc829620751a1e5719f5586de7 # main
