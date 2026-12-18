@@ -74,20 +74,18 @@ function getListStyle(m2) {
   return 'default';
 }
 
-// 标识符处理
+// buildTree 已按行拆分，只需匹配行首列表标记。
+const LIST_PREFIX = new RegExp(`^${LIST_MARKER.source}[ \\t]+`);
 function handleMark(str, node) {
-  const listRegex =
-    /^((([*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)([^\r]*?)($|\n{2,}(?=\S)(?![ \t]*(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)))/;
-  if (!listRegex.test(str)) {
+  const prefix = LIST_PREFIX.exec(str)?.[0];
+  if (!prefix) {
     node.type = 'blank';
     return str;
   }
-  return str.replace(listRegex, (wholeMatch, m1, m2, m3, m4) => {
-    node.type = m2.search(/[*+-]/g) > -1 ? 'ul' : 'ol';
-    node.listStyle = getListStyle(m2);
-    node.start = Number(m2.replace('.', '')) ? Number(m2.replace('.', '')) : 1;
-    return m4;
-  });
+  node.type = /[*+-]/.test(prefix) ? 'ul' : 'ol';
+  node.listStyle = getListStyle(prefix);
+  node.start = Number(prefix.replace('.', '')) || 1;
+  return str.slice(prefix.length);
 }
 
 class Node {
@@ -269,7 +267,7 @@ export default class List extends ParagraphBase {
     const ret = {
       begin: `(?:^|\n)(\n*)(([ ]{0,3}(${LIST_MARKER.source})[ \\t]+)`,
       content: '([^\\r]+?)',
-      end: '(~0|\\n{2,}(?=\\S)(?![ \\t]*(?:[*+-]|\\d+[.]|en-[a-z]\\.|[a-z]\\.|[I一二三四五六七八九十]+\\.)[ \\t]+)))',
+      end: `(~0|\\n{2,}(?=\\S)(?![ \\t]*${LIST_MARKER.source}[ \\t]+)))`,
     };
     ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'gm');
     return ret;

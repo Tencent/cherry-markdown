@@ -189,6 +189,23 @@ export const LIST_MARKER = /(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五
 export const FENCE_QUOTE = /(?:>[\t ]*)*/.source;
 export const FENCE_INDENT = `[^\\S\\n]*(?:${LIST_MARKER.source}[ \\t]+)?`;
 
+// 两种围栏使用不同的捕获组，渲染和源码定位共用同一套取值规则。
+export function getCodeBlockParts(match) {
+  return { fence: match[3] ?? match[6], info: match[4] ?? match[8], code: match[5] ?? match[9] };
+}
+
+const codeBlockMarkers = /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
+
+// 渲染和源码定位共用语言名解析，尺寸、对齐标记不属于语言名。
+export function getCodeBlockLanguage(info) {
+  return info.replace(codeBlockMarkers, '').trim();
+}
+
+export function getCodeBlockLanguageOffset(info, language) {
+  // 用等长空格占位，避免短语言名（如 c）命中前面的 #center。
+  return info.replace(codeBlockMarkers, (marker) => ' '.repeat(marker.length)).indexOf(language);
+}
+
 export function getCodeBlockRule() {
   // 使用字符串定义各部分，避免 TypeScript 对单独的正则表达式进行反向引用检查
   /**

@@ -7,6 +7,8 @@
  * - 解析语言行上的尺寸/对齐扩展参数
  */
 
+import { getCodeBlockLanguage } from './regexp';
+
 /** @type {RegExp} 与 PreviewerBubble 历史逻辑保持一致 */
 export const MERMAID_CODE_BLOCK_REG =
   /(?:^|\n)(\n*(?:>[\t ]*)*(?:[^\S\n]*))(`{3,})([^`]*?)\n([\w\W]*?)\n\s*\2[ \t]*(?=$|\n)/g;
@@ -22,12 +24,7 @@ const MERMAID_ALIGN_REG = /#(center|right|left|float-right|float-left)/i;
  * @returns {boolean}
  */
 export function isMermaidLangLine(langLine) {
-  const langPure = langLine
-    .trim()
-    .toLowerCase()
-    .replace(/#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)/gi, '')
-    .replace(/#(center|right|left|float-right|float-left)/gi, '')
-    .trim();
+  const langPure = getCodeBlockLanguage(langLine).toLowerCase();
   return langPure === 'mermaid' || /^flow([ ](td|lr))?$/i.test(langPure) || langPure === 'seq';
 }
 

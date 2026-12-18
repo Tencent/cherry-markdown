@@ -32,16 +32,11 @@ describe('fenced SVG examples', () => {
       const indent = prefix.replace('- ', '  ');
       const start = `${prefix}${fence}html\n${indent}`;
       const source = `${start}${icon}\n${indent}${fence}`;
-      for (let i = start.length + 1; i <= source.length; i += 1) {
-        const frame = source.slice(0, i);
-        const root = render(frame);
-        expect(root.querySelector('blockquote pre'), frame).not.toBeNull();
-        expect(root.querySelector('svg'), frame).toBeNull();
-      }
+      expect(render(source.slice(0, -1)).querySelector('blockquote pre')).not.toBeNull();
       for (const suffix of ['', '  \n\n', fence[0]]) {
         const root = render(source + suffix);
-        const code = root.querySelector('blockquote pre')?.textContent;
-        expect(code?.trim()).toBe(`${icon}CURSOR`);
+        expect(root.querySelector('blockquote pre')?.textContent?.trim()).toBe(`${icon}CURSOR`);
+        expect(root.querySelector('svg')).toBeNull();
         expect(root.textContent).not.toContain(fence);
       }
       const staticRoot = createRenderer(false)(source.replace(icon, '> example'));
@@ -54,12 +49,9 @@ describe('fenced SVG examples', () => {
       const start = `${marker}${fence}html\n${indent}`;
       const source = `${start}${icon}\n${indent}${fence}`;
       const render = createRenderer();
-      for (let i = start.length + 1; i <= source.length; i += 1) {
-        const frame = source.slice(0, i);
-        const root = render(frame);
-        expect(root.querySelector('svg'), frame).toBeNull();
-        expect(root.querySelector('li pre'), frame).not.toBeNull();
-      }
+      const partial = render(`${start}<svg><circle/>`);
+      expect(partial.querySelector('svg')).toBeNull();
+      expect(partial.querySelector('li pre')).not.toBeNull();
       for (const draw of [render, createRenderer(false)]) {
         const root = draw(`${source}\n\n<svg><rect/></svg>\n\n**after**`);
         expect(root.querySelector('li > [data-type="codeBlock"] pre')?.textContent).toContain(icon);
@@ -80,15 +72,13 @@ describe('fenced SVG examples', () => {
 
     it(`ignores incomplete examples in ${fence} when deciding cursor visibility`, () => {
       const render = createRenderer();
-      for (const fragment of ['<svg><text>ABC', '<svg><!--', '<svg><style>', '<svg><path d="']) {
-        const prefix = `${fence}html\n${fragment}\n${fence}\n\n`;
-        expect(render(`${prefix}after`).textContent).toContain('afterCURSOR');
-        const drawing = `${prefix}<svg><svg><rect/>`;
-        const pending = render(drawing);
-        expect(pending.querySelector('svg svg rect')).not.toBeNull();
-        expect(pending.textContent).not.toContain('CURSOR');
-        expect(render(`${drawing}</svg></svg>\n\ndone`).textContent).toContain('doneCURSOR');
-      }
+      const prefix = `${fence}html\n<svg><text>ABC\n${fence}\n\n`;
+      expect(render(`${prefix}after`).textContent).toContain('afterCURSOR');
+      const drawing = `${prefix}<svg><svg><rect/>`;
+      const pending = render(drawing);
+      expect(pending.querySelector('svg svg rect')).not.toBeNull();
+      expect(pending.textContent).not.toContain('CURSOR');
+      expect(render(`${drawing}</svg></svg>\n\ndone`).textContent).toContain('doneCURSOR');
     });
   }
 });

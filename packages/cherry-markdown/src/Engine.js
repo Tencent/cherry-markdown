@@ -166,9 +166,12 @@ export default class Engine {
     if ($str[$str.length - 1] !== '\n') {
       $str += '\n';
     }
-    $str = this.$fireHookAction($str, 'sentence', 'beforeMakeHtml');
-    $str = this.$fireHookAction($str, 'paragraph', 'beforeMakeHtml', this.$dealSentenceByCache.bind(this));
-    return $str;
+    try {
+      $str = this.$fireHookAction($str, 'sentence', 'beforeMakeHtml');
+      return this.$fireHookAction($str, 'paragraph', 'beforeMakeHtml', this.$dealSentenceByCache.bind(this));
+    } finally {
+      this.svgFrame = undefined;
+    }
   }
 
   dealAfterMakeHtml(str) {
@@ -349,17 +352,36 @@ export default class Engine {
       return `${m1}${cacheKey}}`;
     });
 
+    // 长属性可能与后续图元、结束标签连在一起，不能等到清洗之后才恢复。
+    // 只有命中超长文本时才扫描 SVG，按原文偏移推进，保留普通长文本的转义路径。
+    let svgTags;
+    let tagIndex = 0;
+    let depth = 0;
+    let lineStart = 0;
+    const cacheLongText = (whole, offset) => {
+      if (this.$cherry.options.engine.syntax.svg) {
+        svgTags ??= scanSvgTags($md);
+        while (tagIndex < svgTags.length && svgTags[tagIndex].index <= lineStart + offset) {
+          const tag = svgTags[tagIndex];
+          if (tag.type === 'begin') depth += 1;
+          else if (tag.type === 'end' && tag.end >= 0) depth = Math.max(0, depth - 1);
+          tagIndex += 1;
+        }
+        if (depth) return whole;
+      }
+      const cacheKey = `~bigDataBegin${this.hash(whole)}bigDataEnd~`;
+      // 长文本可能被还原到文本节点或属性值上下文，完整转义 < > & " ' 以同时覆盖两种场景，
+      // 避免 DOMPurify 之后写回的内容被浏览器解析为新标签或闭合属性
+      this.cachedBigData[cacheKey] = escapeHTMLSpecialChar(whole);
+      return cacheKey;
+    };
     const tmpArr = $md.split(/\n/);
     for (let i = 0; i < tmpArr.length; i++) {
-      if (tmpArr[i].length > 6000) {
-        tmpArr[i] = tmpArr[i].replace(longTextReg, (whole) => {
-          const cacheKey = `~bigDataBegin${this.hash(whole)}bigDataEnd~`;
-          // 长文本可能被还原到文本节点或属性值上下文，完整转义 < > & " ' 以同时覆盖两种场景，
-          // 避免 DOMPurify 之后写回的内容被浏览器解析为新标签或闭合属性
-          this.cachedBigData[cacheKey] = escapeHTMLSpecialChar(whole);
-          return cacheKey;
-        });
+      const lineLength = tmpArr[i].length;
+      if (lineLength > 6000) {
+        tmpArr[i] = tmpArr[i].replace(longTextReg, cacheLongText);
       }
+      lineStart += lineLength + 1;
     }
     $md = tmpArr.join('\n');
     // 恢复所有代码块
@@ -392,16 +414,10 @@ export default class Engine {
    * @returns {boolean}
    */
   $isUnclosedSvgTag(md) {
-    const stack = [];
-    for (const tag of scanSvgTags(md)) {
-      if (tag.type === 'begin') {
-        stack.push(tag);
-      } else if (tag.end !== -1 && stack.length > 0) {
-        // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
-        stack.pop();
-      }
-    }
-    return stack.length > 0;
+    const frame = { unclosed: false };
+    const tags = scanSvgTags(md, true, frame);
+    if (tags.length) this.svgFrame = { ...frame, tags, source: md };
+    return frame.unclosed;
   }
 
   /**
@@ -429,8 +445,9 @@ export default class Engine {
         return `${md.slice(0, lineBreak)}CHERRYFLOWSESSIONCURSOR${md.slice(lineBreak)}`;
       }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面
-      if (/(?:[*_^]|~T)+\n*$/.test(md)) {
-        return md.replace(/((?:[*_^]|~T)+\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
+      const emphasis = /(?:[*_^]|~T)+\n*$/.exec(md);
+      if (emphasis) {
+        return `${md.slice(0, emphasis.index)}CHERRYFLOWSESSIONCURSOR${emphasis[0]}`;
       }
       // 针对信息面板和手风琴做特殊处理
       if (/:::\s*\n*$/.test(md) || /\+\+[+-]*\s*\n*$/.test(md)) {
@@ -452,7 +469,10 @@ export default class Engine {
       if (/\n+$/.test(md)) {
         return md.replace(/(\n+)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
-      return `${md}CHERRYFLOWSESSIONCURSOR`;
+      const result = `${md}CHERRYFLOWSESSIONCURSOR`;
+      // 只有末尾追加光标不改变标签偏移，行内插入仍交给 SVG Hook 重新扫描。
+      if (this.svgFrame?.source === md) this.svgFrame.source = result;
+      return result;
     }
     return md;
   }
