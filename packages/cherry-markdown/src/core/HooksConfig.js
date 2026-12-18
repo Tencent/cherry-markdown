@@ -33,6 +33,7 @@ import Transfer from './hooks/Transfer';
 import Table from './hooks/Table';
 import Br from './hooks/Br';
 import Hr from './hooks/Hr';
+import Svg from './hooks/Svg';
 import Image from './hooks/Image';
 import List from './hooks/List';
 import Blockquote from './hooks/Blockquote';
@@ -79,6 +80,7 @@ const hooksConfig = [
   MathBlock,
   Transfer,
   AiFlowAutoClose,
+  Svg,
   HtmlBlock,
   Footnote,
   CommentReference,

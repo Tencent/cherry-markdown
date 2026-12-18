@@ -2165,12 +2165,12 @@ exports[`engine > CommonMark-319 1`] = `
 `;
 
 exports[`engine > CommonMark-320 1`] = `
-"<ul data-lines="4" data-sign="b2d32b910591dcb8" class="cherry-list__square"><li class="cherry-list-item"><p>a<br></p><blockquote data-sign="e74295fc669fba0c_2" data-lines="2"><p data-sign="409e2e7d09381a871" data-type="p" data-lines="1"> b</p>
+"<ul data-lines="4" data-sign="3c34d63fd6ed253a" class="cherry-list__square"><li class="cherry-list-item"><p>a<br></p><blockquote data-sign="e74295fc669fba0c_2" data-lines="2"><p data-sign="409e2e7d09381a871" data-type="p" data-lines="1"> b</p>
 </blockquote><p></p></li><li class="cherry-list-item"><p>c</p></li></ul>"
 `;
 
 exports[`engine > CommonMark-321 1`] = `
-"<ul data-lines="6" data-sign="e52b72bf49cfbd6f" class="cherry-list__default"><li class="cherry-list-item"><p>a<br></p><blockquote data-sign="7e078bc7cb6002cf_4" data-lines="4"><p data-sign="409e2e7d09381a871" data-type="p" data-lines="1"> b</p><div
+"<ul data-lines="6" data-sign="7adbbf7475d85dcf" class="cherry-list__default"><li class="cherry-list-item"><p>a<br></p><blockquote data-sign="7e078bc7cb6002cf_4" data-lines="4"><p data-sign="409e2e7d09381a871" data-type="p" data-lines="1"> b</p><div
         data-sign="6e53b2f3bdbec7b9"
         data-type="codeBlock"
         data-lines="3" 
