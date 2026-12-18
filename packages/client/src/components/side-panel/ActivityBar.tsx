@@ -1,6 +1,7 @@
 import { defineComponent, h, type PropType } from 'vue';
 import { ArrowIcon, SettingsIcon } from '../icons';
 import type { ActivityPanelDefinition } from './types';
+import { t } from '../../i18n';
 
 // Left-side activity bar: top panel switcher + bottom collapse/settings/version.
 export default defineComponent({
@@ -30,7 +31,7 @@ export default defineComponent({
   },
   setup(props, { emit }) {
     return () =>
-      h('nav', { class: 'activity-bar', 'aria-label': '侧边栏功能' }, [
+      h('nav', { class: 'activity-bar', 'aria-label': t('侧边栏功能') }, [
         h(
           'div',
           { class: 'activity-buttons' },
@@ -53,8 +54,8 @@ export default defineComponent({
             'button',
             {
               class: 'activity-btn compact',
-              title: props.isCollapsed ? '展开侧边栏' : '折叠侧边栏',
-              'aria-label': props.isCollapsed ? '展开侧边栏' : '折叠侧边栏',
+              title: props.isCollapsed ? t('展开侧边栏') : t('折叠侧边栏'),
+              'aria-label': props.isCollapsed ? t('展开侧边栏') : t('折叠侧边栏'),
               onClick: () => emit('toggleCollapse'),
             },
             [h(ArrowIcon, { size: 14, direction: props.isCollapsed ? 'right' : 'left' })],
@@ -63,13 +64,13 @@ export default defineComponent({
             'button',
             {
               class: 'activity-btn compact',
-              title: '设置',
-              'aria-label': '设置',
+              title: t('设置'),
+              'aria-label': t('设置'),
               onClick: () => emit('openSettings'),
             },
             [h(SettingsIcon, { size: 16 })],
           ),
-          h('span', { class: 'version-text', title: '当前版本' }, `v${props.version}`),
+          h('span', { class: 'version-text', title: t('当前版本') }, `v${props.version}`),
         ]),
       ]);
   },

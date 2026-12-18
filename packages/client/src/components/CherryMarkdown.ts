@@ -19,6 +19,7 @@ import { getCurrentLightbox } from './composables/useImageLightbox';
 import { createImageBedFileUpload, createImageBedOnPaste } from './composables/useImageBedUploader';
 import { runCherryExport, type ExportType } from './composables/useCherryExport';
 import { usePreferencesStore, type EditorMode } from '../store';
+import { t, getUILocale, currentLocale } from '../i18n';
 
 /**
  * ECharts类型兼容性处理
@@ -58,7 +59,7 @@ type CustomConfig = {
 // but runtime supports them through customMenu registration.
 const toolbarRight = [] as unknown as ToolbarRightConfig;
 
-const customMenuChangeModule = Cherry.createMenuHook('编辑', {
+const customMenuChangeModule = Cherry.createMenuHook('edit', {
   iconName: 'pen' as const,
   onClick(this: ToolbarMenuHookContext) {
     const { editor } = this.$cherry.getStatus();
@@ -90,7 +91,7 @@ const customMenuChangeModule = Cherry.createMenuHook('编辑', {
   },
 });
 
-const customSave = Cherry.createMenuHook('保存', {
+const customSave = Cherry.createMenuHook('save', {
   icon: {
     // type: 'svg',
     // iconStyle: 'width:16px;height:16px;',
@@ -137,7 +138,7 @@ interface ExportMenuInstance {
   bindSubClick(shortcut: string, selection?: string): unknown;
 }
 
-const customExport = Cherry.createMenuHook('导出', {
+const customExport = Cherry.createMenuHook('export', {
   iconName: 'download' as const,
   // 先占位（name 走主包 i18n），具体 onclick 在 afterInit 里用菜单实例重新绑定
   subMenuConfig: [
@@ -310,7 +311,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
     codemirror: {
       // 是否自动focus 默认为true
       autofocus: false,
-      placeholder: '输入文本或「/」开始编辑',
+      placeholder: t('输入文本或「/」开始编辑'),
     },
     writingStyle: 'normal', // 书写风格，normal 普通 | typewriter 打字机 | focus 专注，默认normal
     keepDocumentScrollAfterInit: false, // 在初始化后是否保持网页的滚动，true：保持滚动；false：网页自动滚动到cherry初始化的位置
@@ -492,14 +493,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
   nameSpace: 'cherry',
   themeSettings: {
     // 主题列表，用于切换主题
-    themeList: [
-      { className: 'default', label: '明亮' }, // 曾用名：light 明亮
-      { className: 'dark', label: '暗黑' },
-      { className: 'green', label: '清新' },
-      { className: 'red', label: '热情' },
-      { className: 'violet', label: '淡雅' },
-      { className: 'blue', label: '清幽' },
-    ],
+    themeList: [],
     mainTheme: 'violet',
     codeBlockTheme: 'twilight',
     inlineCodeTheme: 'red', // red or black
@@ -522,6 +516,29 @@ const cherryConfig: CherryOptions<CustomConfig> = {
  * @description cherryInstance
  * 搜索能力已内嵌至 cherry-markdown 主包，默认 toolbar 含 search，无需额外注册
  */
+export const buildThemeList = () => [
+  { className: 'default', label: t('明亮') }, // 曾用名：light 明亮
+  { className: 'dark', label: t('暗黑') },
+  { className: 'green', label: t('清新') },
+  { className: 'red', label: t('热情') },
+  { className: 'violet', label: t('淡雅') },
+  { className: 'blue', label: t('清幽') },
+];
+
+/** 把当前界面语言同步到 Cherry 配置（新建实例前调用） */
+export const syncCherryConfigForLocale = (): void => {
+  cherryConfig.locale = getUILocale();
+  const editorOptions = cherryConfig.editor;
+  const codemirror = editorOptions?.codemirror as { placeholder?: string } | undefined;
+  if (codemirror) {
+    codemirror.placeholder = t('输入文本或「/」开始编辑');
+  }
+  const themeSettings = cherryConfig.themeSettings;
+  if (themeSettings) {
+    themeSettings.themeList = buildThemeList();
+  }
+};
+
 export const cherryInstance = (() => {
   return () => {
     // 使用持久化的编辑器模式作为初始 defaultModel（若 store 不可用则回退默认值）
@@ -533,6 +550,28 @@ export const cherryInstance = (() => {
     } catch {
       // pinia 未就绪时使用默认配置
     }
+    syncCherryConfigForLocale();
     return new Cherry(cherryConfig);
   };
 })();
+
+/** 语言切换时同步 Cherry 内部 locale（工具栏、主题、提示等） */
+export const applyCherryLocale = (editorInstance: {
+  options?: CherryEditorInstance['options'];
+  setLocale?: (locale: string) => boolean;
+}): void => {
+  syncCherryConfigForLocale();
+  const options = editorInstance.options;
+  if (options) {
+    options.locale = getUILocale();
+    const codemirror = options.editor?.codemirror;
+    if (codemirror) {
+      codemirror.placeholder = t('输入文本或「/」开始编辑');
+    }
+    const themeSettings = options.themeSettings;
+    if (themeSettings) {
+      themeSettings.themeList = buildThemeList();
+    }
+  }
+  editorInstance.setLocale?.(currentLocale.value);
+};

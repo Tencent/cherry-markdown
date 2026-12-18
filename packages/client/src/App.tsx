@@ -13,6 +13,7 @@ import UnsavedChangesDialog from './components/ui/UnsavedChangesDialog';
 import VersionHistoryDialog from './components/ui/VersionHistoryDialog';
 import { useFileStore } from './store';
 import { notifyInfo } from './utils/notifications';
+import { t } from './i18n';
 import { toast } from './components/composables/useToast';
 import './styles/app.css';
 
@@ -113,20 +114,20 @@ export default defineComponent({
         }
 
         restoreToastId = toast.action(
-          `发现更新的本地版本\n · 本地 ${localLabel}\n · 磁盘 ${diskLabel}`,
+          t('发现更新的本地版本\n · 本地 {local}\n · 磁盘 {disk}', { local: localLabel, disk: diskLabel }),
           {
-            label: '应用本地版本',
+            label: t('应用本地版本'),
             onClick: () => {
               restoreToastId = -1;
               // 若切换到其他文件后再点，则不做覆盖，避免误伤
               if (fileStore.currentFilePath !== targetPath) {
-                toast.warning('当前文件已切换，忽略本次恢复');
+                toast.warning(t('当前文件已切换，忽略本次恢复'));
                 return;
               }
               editor.setMarkdown(versionContent);
               unsavedGuard.setUnsavedChanges(true);
               updateEditorTitle(true);
-              notifyInfo('已应用本地版本');
+              notifyInfo(t('已应用本地版本'));
             },
           },
           { type: 'warning', duration: 10000 },
@@ -141,7 +142,7 @@ export default defineComponent({
       unsavedGuard.setUnsavedChanges(true);
       updateEditorTitle(true);
       historyDialogVisible.value = false;
-      notifyInfo('已应用选中的历史版本');
+      notifyInfo(t('已应用选中的历史版本'));
     };
 
     // 切换文件时，立即关闭上一份文件残留的“发现更新的本地版本”提示。

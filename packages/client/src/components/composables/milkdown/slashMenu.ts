@@ -12,6 +12,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { insertTableCommand } from '@milkdown/kit/preset/gfm';
 import { slashFactory, SlashProvider } from '@milkdown/kit/plugin/slash';
+import { t } from '../../../i18n';
 
 /**
  * 斜杠菜单（Slash Menu）
@@ -49,7 +50,9 @@ function callCommand(ctx: Ctx, key: unknown, payload?: unknown): void {
 const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'h1',
-    title: '一级标题',
+    get title() {
+      return t('一级标题');
+    },
     desc: 'Heading 1 · #',
     icon: 'H1',
     keywords: ['h1', 'heading1', 'title', '标题', 'yijibiaoti'],
@@ -57,7 +60,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'h2',
-    title: '二级标题',
+    get title() {
+      return t('二级标题');
+    },
     desc: 'Heading 2 · ##',
     icon: 'H2',
     keywords: ['h2', 'heading2', 'ejibiaoti'],
@@ -65,7 +70,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'h3',
-    title: '三级标题',
+    get title() {
+      return t('三级标题');
+    },
     desc: 'Heading 3 · ###',
     icon: 'H3',
     keywords: ['h3', 'heading3', 'sanjibiaoti'],
@@ -73,7 +80,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'ul',
-    title: '无序列表',
+    get title() {
+      return t('无序列表');
+    },
     desc: 'Bulleted list',
     icon: '•',
     keywords: ['ul', 'list', 'bullet', 'liebiao', 'wuxuliebiao'],
@@ -81,7 +90,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'ol',
-    title: '有序列表',
+    get title() {
+      return t('有序列表');
+    },
     desc: 'Numbered list',
     icon: '1.',
     keywords: ['ol', 'ordered', 'number', 'youxuliebiao'],
@@ -89,7 +100,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'quote',
-    title: '引用',
+    get title() {
+      return t('引用');
+    },
     desc: 'Blockquote',
     icon: '❞',
     keywords: ['quote', 'blockquote', 'yinyong'],
@@ -97,7 +110,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'code',
-    title: '代码块',
+    get title() {
+      return t('代码块');
+    },
     desc: 'Code block',
     icon: '</>',
     keywords: ['code', 'codeblock', 'daimakuai'],
@@ -105,7 +120,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'hr',
-    title: '分割线',
+    get title() {
+      return t('分割线');
+    },
     desc: 'Horizontal rule',
     icon: '—',
     keywords: ['hr', 'divider', 'fengexian'],
@@ -113,7 +130,9 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: 'table',
-    title: '表格',
+    get title() {
+      return t('表格');
+    },
     desc: 'Insert table (3x3)',
     icon: '⊞',
     keywords: ['table', 'biaoge'],
@@ -175,7 +194,7 @@ export function configureSlashMenu(ctx: Ctx): {
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'milkdown-slash-menu-empty';
-      empty.textContent = '未匹配到命令';
+      empty.textContent = t('未匹配到命令');
       dom.appendChild(empty);
       return;
     }
