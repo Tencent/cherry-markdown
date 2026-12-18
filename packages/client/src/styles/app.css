@@ -49,6 +49,15 @@
   outline: none;
   min-height: 100%;
   box-sizing: border-box;
+  font-size: var(--client-content-font-size, 16px);
+}
+
+/* 正文字号设置：Cherry 编辑区、预览区与 Milkdown 共用同一个 CSS 变量 */
+#markdown-editor .cm-editor {
+  --font-size-md: var(--client-content-font-size, 16px);
+}
+#markdown-editor .cherry-previewer {
+  font-size: var(--client-content-font-size, 16px);
 }
 
 /* 引擎切换：仅显示当前激活引擎对应的容器 */

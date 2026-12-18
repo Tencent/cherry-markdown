@@ -11,7 +11,7 @@ import { useLocalVersioning } from './components/composables/useLocalVersioning'
 import ToastContainer from './components/ui/ToastContainer';
 import UnsavedChangesDialog from './components/ui/UnsavedChangesDialog';
 import VersionHistoryDialog from './components/ui/VersionHistoryDialog';
-import { useFileStore } from './store';
+import { useFileStore, usePreferencesStore } from './store';
 import { notifyInfo } from './utils/notifications';
 import { toast } from './components/composables/useToast';
 import './styles/app.css';
@@ -20,8 +20,18 @@ export default defineComponent({
   name: 'App',
   setup() {
     const fileStore = useFileStore();
+    const preferences = usePreferencesStore();
     const unsavedGuard = useUnsavedGuard();
     const localVersioning = useLocalVersioning();
+
+    const applyContentFontSize = (px: number): void => {
+      document.body.style.setProperty('--client-content-font-size', `${px}px`);
+    };
+    applyContentFontSize(preferences.contentFontSize);
+    watch(
+      () => preferences.contentFontSize,
+      (px) => applyContentFontSize(px),
+    );
 
     let updateEditorTitle: (unsaved?: boolean) => void = () => undefined;
     let updateWindowTitle: (path: string | null, unsaved?: boolean) => Promise<void> = async () => undefined;
