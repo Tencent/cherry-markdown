@@ -135,6 +135,15 @@ export default class List extends ParagraphBase {
       let last = i - 1;
       while (!this.tree[last]) last -= 1;
       if (node.type === 'blank') {
+        // 从子列表退回的块应排在子列表之后，不能追加到最后一个子项中。
+        if (node.space && this.tree[last].parent && content.includes('~~C') && this.isContainsCache(content, true)) {
+          while (this.tree[last].parent && this.tree[last].space >= node.space) last = this.tree[last].parent;
+          if (this.tree[last].children.length) {
+            node.type = 'block';
+            this.addNode(node, i, last);
+            continue;
+          }
+        }
         this.addNode(node, i, this.tree[last].parent, last);
       } else {
         while (!this.tree[last] || this.tree[last].space > node.space) last -= 1;
@@ -184,6 +193,7 @@ export default class List extends ParagraphBase {
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
       lines += child.lines;
+      if (type === 'block') return html + str + children;
       // checklist 样式适配
       const checklistRegex = /<span class="ch-icon ch-icon-(square|check)"><\/span>/;
       if (checklistRegex.test(str)) {
@@ -191,6 +201,7 @@ export default class List extends ParagraphBase {
       }
       return `${html}<li${attrsToAttributeString(itemAttr)}>${str}${children}</li>`;
     }, '');
+    if (type === 'block') return content;
     if (node.parent === undefined) {
       // 根节点增加属性
       attr['data-lines'] = node.index === 0 ? lines + this.emptyLines : lines;

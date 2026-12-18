@@ -22,13 +22,14 @@ const FENCE = /^(`{3,}|(?:~T){3,}|~{3,})(.*)$/;
 // 渲染与编辑器使用相同的原文范围，bodyTo 不包含结束围栏或容器外的第一行。
 export function* codeFences(source) {
   if (!/`{3}|~{3}|(?:~T){3}/.test(source)) return;
-  // 注释中的围栏不参与配对（#885），替换时保持原文偏移。
-  const masked = source.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[`~]/g, ' '));
   let open;
-  let listWidth = 0;
-  for (const { 0: line, index } of masked.matchAll(/^.*$/gm)) {
+  let commentEnd = 0;
+  // 只保留当前路径上的列表内容列，退回父项时无需回扫或重建列表树。
+  const widths = [0];
+  for (const { 0: line, index } of source.matchAll(/^.*$/gm)) {
     if (open) {
       const { quote, fence } = open;
+      const listWidth = widths[widths.length - 1];
       const start = quote.length + (quote && line[quote.length] === ' ' ? 1 : 0);
       const { end, column } = getIndent(line, start);
       if (line.startsWith(quote) && (end === line.length || column >= listWidth)) {
@@ -45,26 +46,39 @@ export function* codeFences(source) {
       open = null;
     }
 
+    // 只跳过围栏外的完整注释（#885）。找不到 --> 时，后文也无需再搜索。
+    if (index + line.length < commentEnd) continue;
+    const insideComment = index < commentEnd;
     const [leading, quote, spaces, marker] = PREFIX.exec(line);
     const mayOpen = line[leading.length] === '`' || line[leading.length] === '~';
-    if (!marker && !listWidth && !mayOpen) continue;
-    const indent = quote ? spaces.replace(/^ /, '') : spaces;
-    const width = getIndent(marker ? indent + marker.replace(/\S/g, ' ') : indent).column;
-    if (marker) listWidth = width;
-    else if (line.length > leading.length && width < listWidth) listWidth = 0;
-    if (!mayOpen || width - listWidth > 3) continue;
+    if (insideComment || !mayOpen) {
+      if (commentEnd !== -1) {
+        const start = line.lastIndexOf('<!--');
+        if (start >= 0 && index + start >= commentEnd) commentEnd = source.indexOf('-->', index + start + 4);
+      }
+      if (insideComment || (!marker && (widths.length === 1 || line.length === leading.length))) continue;
+    }
+    const { column } = getIndent(spaces, quote && spaces[0] === ' ' ? 1 : 0);
+    const dedent = column < widths[widths.length - 1];
+    while (column < widths[widths.length - 1]) widths.pop();
+    const parent = widths[widths.length - 1];
+    if (column - parent > 3) continue;
+    if (marker) widths.push(getIndent(marker.replace(/\S/g, ' '), 0, column).column);
+    if (!mayOpen) continue;
     const matched = FENCE.exec(line.slice(leading.length));
     if (!matched) continue;
     const [, fence, info] = matched;
     if (fence.startsWith('`') && info.includes('`')) continue;
-    // 列表标记或空行后的续行缩进需保留给 List。
+    // 退回父项时只保留容器缩进，围栏自身的额外缩进不参与列表分层。
+    const continuation = parent && (dedent || source[index - 2] === '\n');
+    const prefix = continuation ? quote + ' '.repeat(parent) : quote;
     const bodyFrom = Math.min(index + line.length + 1, source.length);
     open = {
       from: index,
       bodyFrom,
       quote,
       leading,
-      prefix: marker || (listWidth && source[index - 2] === '\n') ? leading : quote,
+      prefix: marker ? leading : prefix,
       fence,
       info,
       infoFrom: index + leading.length + fence.length,

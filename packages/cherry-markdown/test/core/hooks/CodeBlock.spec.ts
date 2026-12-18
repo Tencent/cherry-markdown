@@ -445,6 +445,29 @@ describe('list and quote fences', () => {
     }
   });
 
+  it('keeps a literal comment opener inside the fence as a later HTML comment streams in', () => {
+    const render = createRenderer();
+    const source = '~~~html\n<!--\n~~~\n\n**after**\n\n<svg><rect/></svg>\n\n';
+    const comment = '<!-- done -->';
+    for (let i = 0; i <= comment.length; i++) {
+      const root = render(source + comment.slice(0, i));
+      expect(root.querySelector('pre')?.textContent?.trim()).toBe('<!--');
+      expect(root.querySelector('strong')?.textContent).toBe('after');
+      expect(root.querySelector('svg rect')).not.toBeNull();
+    }
+  });
+
+  it('returns an unfinished fence to the parent item before the next sibling streams in', () => {
+    const render = createRenderer();
+    const source = '- outer\n  - inner\n\n  ~~~js\n  x\n';
+    const sibling = '- next';
+    for (let i = 1; i <= sibling.length; i++) {
+      const root = render(source + sibling.slice(0, i));
+      expect(root.querySelector('li > ul + div pre')?.textContent?.trim()).toBe(i === 1 ? 'xCURSOR' : 'x');
+      if (i > 2) expect(root.querySelector('li + li')?.textContent).toBe(`${sibling.slice(2, i)}CURSOR`);
+    }
+  });
+
   it.each(['- ~~~js', '- item\n  ~~~js'])('ends %s before a sibling or paragraph', (opening) => {
     const render = createRenderer();
     const start = `${opening}\n  let a = 1;`;

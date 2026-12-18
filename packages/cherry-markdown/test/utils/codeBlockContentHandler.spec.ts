@@ -209,6 +209,8 @@ describe('utils/codeBlockContentHandler', () => {
 
   describe('预览区编辑代码块', () => {
     it.each([
+      ['注释起始符', '~~~js', '<!--\n', '~~~\n\n**after**\n\n<!-- done -->'],
+      ['退回父列表', '- outer\n  - inner\n\n  ```js', '  x\n', '- next'],
       ['缩进过深的围栏', '- ~~~js', '  a\n      ~~~\n  b\n', '  ~~~'],
       ['退出列表项', '- item\n    ~~~js', '    a\n', '- next\n\n~~~txt\nb\n~~~'],
       ['文首', '```js', 'const a = 1;\nconst b = 2;\n', '```'],
