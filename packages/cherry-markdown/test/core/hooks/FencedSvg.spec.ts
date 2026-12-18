@@ -27,6 +27,28 @@ describe('fenced SVG examples', () => {
   });
 
   for (const fence of ['~~~', '```']) {
+    it.each(['> ', '> > ', '> - '])(`keeps a quoted ${fence} intact as the stream closes in %s`, (prefix) => {
+      const render = createRenderer();
+      const indent = prefix.replace('- ', '  ');
+      const start = `${prefix}${fence}html\n${indent}`;
+      const source = `${start}${icon}\n${indent}${fence}`;
+      for (let i = start.length + 1; i <= source.length; i += 1) {
+        const frame = source.slice(0, i);
+        const root = render(frame);
+        expect(root.querySelector('blockquote pre'), frame).not.toBeNull();
+        expect(root.querySelector('svg'), frame).toBeNull();
+      }
+      for (const suffix of ['', '  \n\n', fence[0]]) {
+        const root = render(source + suffix);
+        const code = root.querySelector('blockquote pre')?.textContent;
+        expect(code?.trim()).toBe(`${icon}CURSOR`);
+        expect(root.textContent).not.toContain(fence);
+      }
+      const staticRoot = createRenderer(false)(source.replace(icon, '> example'));
+      expect(staticRoot.querySelector('blockquote pre')?.textContent?.trim()).toBe('> example');
+      expect(render(`${source}\n\nafter`).textContent).toContain('afterCURSOR');
+    });
+
     it.each(['- ', '1. '])(`keeps ${fence} in a %s list and resumes Markdown`, (marker) => {
       const indent = ' '.repeat(marker.length);
       const start = `${marker}${fence}html\n${indent}`;

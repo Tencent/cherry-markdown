@@ -900,8 +900,7 @@ exports[`engine > CommonMark-128 1`] = `
       >
       <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span>
 <span class="code-line"></span>
-<span class="code-line">bbb</span>
-<span class="code-line"><span class="token operator">></span></span></code></pre>
+<span class="code-line">bbb</span></code></pre>
       </div></blockquote>
 "
 `;

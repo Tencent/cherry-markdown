@@ -16,7 +16,7 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import Prism from 'prismjs';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
-import { FENCE_INDENT, getTableRule, getCodeBlockRule } from '@/utils/regexp';
+import { FENCE_INDENT, FENCE_QUOTE, getTableRule, getCodeBlockRule } from '@/utils/regexp';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 Prism.manual = true;
@@ -389,7 +389,7 @@ export default class CodeBlock extends ParagraphBase {
    * 匹配单行中的围栏：前置引用符号、空白、围栏字符、该行剩余内容
    * 注意：渲染链路里用户输入的裸 `~` 已被转义为 `~T`，所以波浪线围栏需要同时兼容 `~T` 与裸 `~`
    */
-  static FENCE_LINE_REG = new RegExp(`^((?:>[\\t ]*)*)(${FENCE_INDENT})(\`{3,}|~T(?:~T){2,}|~{3,})(.*)$`);
+  static FENCE_LINE_REG = new RegExp(`^(${FENCE_QUOTE})(${FENCE_INDENT})(\`{3,}|~T(?:~T){2,}|~{3,})(.*)$`);
 
   $dealUnclosingCode(str) {
     // 统计代码块围栏配对时，忽略 HTML 注释（<!-- ... -->）内部的围栏字符。
@@ -505,7 +505,11 @@ export default class CodeBlock extends ParagraphBase {
 
         // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
         if (leadingContentBlockQuote) {
-          const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
+          // 结束围栏前的空白已由围栏规则消费，最后一行可能只留下引用符号。
+          const regex = new RegExp(
+            `(^|\\n)(?:${leadingContentBlockQuote}|${leadingContentBlockQuote.trimEnd()}$)`,
+            'g',
+          );
           $code = $code.replace(regex, '$1');
         }
 

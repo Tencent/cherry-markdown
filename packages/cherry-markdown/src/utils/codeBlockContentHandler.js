@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { FENCE_INDENT, getCodeBlockRule } from '@/utils/regexp';
+import { FENCE_INDENT, FENCE_QUOTE, getCodeBlockRule } from '@/utils/regexp';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
@@ -23,7 +23,7 @@ import Logger from '@/Logger';
 
 // 匹配代码块首行的围栏与语言行，兼容反引号围栏与波浪线围栏
 // 1: 围栏，2: 语言行
-const FENCE_HEAD_REG = new RegExp(`^(?:>[\\t ]*)*${FENCE_INDENT}(\`{3,}|~{3,})[ \\t]*([^\\n]*)`);
+const FENCE_HEAD_REG = new RegExp(`^${FENCE_QUOTE}${FENCE_INDENT}(\`{3,}|~{3,})[ \\t]*([^\\n]*)`);
 
 export default class CodeBlockHandler {
   /**

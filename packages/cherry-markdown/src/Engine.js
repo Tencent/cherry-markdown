@@ -19,7 +19,15 @@ import NestedError, { $expectTarget, $expectInherit, $expectInstance } from './u
 import { hashHex } from './utils/hash';
 import SyntaxBase from './core/SyntaxBase';
 import ParagraphBase from './core/ParagraphBase';
-import { PUNCTUATION, longTextReg, imgBase64Reg, imgDrawioXmlReg, base64Reg, getCodeBlockRule } from './utils/regexp';
+import {
+  FENCE_QUOTE,
+  PUNCTUATION,
+  longTextReg,
+  imgBase64Reg,
+  imgDrawioXmlReg,
+  base64Reg,
+  getCodeBlockRule,
+} from './utils/regexp';
 import { escapeHTMLSpecialChar, escapeHTMLAttribute } from './utils/sanitize';
 import Logger from './Logger';
 import AsyncRenderHandler from './utils/async-render-handler';
@@ -29,6 +37,9 @@ import * as htmlparser2 from 'htmlparser2';
 import LRUCache from './utils/LRUCache';
 import { scanSvgTags } from './utils/svgTag';
 import { initMathEngines } from './utils/math-loader';
+
+// 引擎已把 ~ 编码为 ~T。保留流式输入中尚未满三个字符的围栏。
+const CURSOR_FENCE_LINE = new RegExp(`^(?:${FENCE_QUOTE}|[^\\S\\n]*)(?:((?:~T)+)|\`+)[^\\S\\n]*$`);
 
 export default class Engine {
   /**
@@ -405,14 +416,17 @@ export default class Engine {
       return md;
     }
     if (this.$cherry.options.engine.global.flowSessionContext && this.$cherry.options.engine.global.flowSessionCursor) {
-      // 针对波浪线代码块围栏做特殊处理：必须先于加粗/斜体/删除线的判断，
-      // 否则结尾的 ~~~ 会被当成强调语法，光标占位符会插到围栏所在行内，导致围栏无法被识别
-      if (/\n[^\S\n]*(?:~T)+[^\S\n]*\n*$/.test(md)) {
-        return md.replace(/(\n[^\S\n]*(?:~T)+[^\S\n]*\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
-      }
-      // 流式输入 <svg> 标签时，不追加光标占位
-      if (this.$cherry.options.engine.syntax.svg && this.$isUnclosedSvgTag(outsideCode)) {
+      // 仅检查末行。光标放在换行之前，避免拆开引用前缀和围栏。
+      let end = md.length;
+      while (end && md[end - 1] === '\n') end -= 1;
+      const lineBreak = md.lastIndexOf('\n', end - 1);
+      const fence = lineBreak >= 0 ? CURSOR_FENCE_LINE.exec(md.slice(lineBreak + 1, end)) : null;
+      // 波浪线围栏优先于 SVG 和强调语法，反引号仍遵循 SVG 的光标隐藏规则。
+      if (!fence?.[1] && this.$cherry.options.engine.syntax.svg && this.$isUnclosedSvgTag(outsideCode)) {
         return md;
+      }
+      if (fence) {
+        return `${md.slice(0, lineBreak)}CHERRYFLOWSESSIONCURSOR${md.slice(lineBreak)}`;
       }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面
       if (/(?:[*_^]|~T)+\n*$/.test(md)) {
@@ -421,10 +435,6 @@ export default class Engine {
       // 针对信息面板和手风琴做特殊处理
       if (/:::\s*\n*$/.test(md) || /\+\+[+-]*\s*\n*$/.test(md)) {
         return md;
-      }
-      // 针对代码块做特殊处理
-      if (/\n\s*`{1,}\s*\n*$/.test(md)) {
-        return md.replace(/(\n\s*`{1,}\s*\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
       // 针对无序列表做特殊处理
       if (/\n\s*[-*]$/.test(md)) {
