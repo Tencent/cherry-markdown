@@ -388,6 +388,17 @@ export const inlineNames = [
 ].join('|');
 export const inlineBlock = 'br|img|hr';
 export const whiteList = new RegExp(`^(${blockNames}|${inlineNames}|${inlineBlock})( |$|/)`, 'i');
+
+// ref: http://www.vfmd.org/vfmd-spec/specification/#procedure-for-detecting-automatic-links
+const AUTO_LINK_TAGS = [
+  /^<([a-z][a-z0-9+.-]{1,31}:\/\/[^<> `]+)>$/i,
+  /^<(mailto:[^<> `]+)>$/i,
+  /^<([^()<>[\]:'@\\,"\s`]+@[^()<>[\]:'@\\,"\s`.]+\.[^()<>[\]:'@\\,"\s`]+)>$/i,
+];
+export function isAutoLinkTag(tagMatch) {
+  return AUTO_LINK_TAGS.some((regex) => regex.test(tagMatch));
+}
+
 /**
  * 用于判断一段 html 片段中是否包含任意块级标签。
  */

@@ -155,9 +155,12 @@ export default class Engine {
     if ($str[$str.length - 1] !== '\n') {
       $str += '\n';
     }
-    $str = this.$fireHookAction($str, 'sentence', 'beforeMakeHtml');
-    $str = this.$fireHookAction($str, 'paragraph', 'beforeMakeHtml', this.$dealSentenceByCache.bind(this));
-    return $str;
+    try {
+      $str = this.$fireHookAction($str, 'sentence', 'beforeMakeHtml');
+      return this.$fireHookAction($str, 'paragraph', 'beforeMakeHtml', this.$dealSentenceByCache.bind(this));
+    } finally {
+      this.svgFrame = undefined;
+    }
   }
 
   dealAfterMakeHtml(str) {
@@ -379,16 +382,10 @@ export default class Engine {
    * @returns {boolean}
    */
   $isUnclosedSvgTag(md) {
-    const stack = [];
-    for (const tag of scanSvgTags(md)) {
-      if (tag.type === 'begin') {
-        stack.push(tag);
-      } else if (tag.end !== -1 && stack.length > 0) {
-        // 结束标签必须已经输完，流式输入到 </svg 时仍视为未闭合
-        stack.pop();
-      }
-    }
-    return stack.length > 0;
+    const frame = { unclosed: false };
+    const tags = scanSvgTags(md, true, frame);
+    if (tags.length) this.svgFrame = { ...frame, tags, source: md };
+    return frame.unclosed;
   }
 
   /**
@@ -438,7 +435,10 @@ export default class Engine {
       if (/\n+$/.test(md)) {
         return md.replace(/(\n+)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
-      return `${md}CHERRYFLOWSESSIONCURSOR`;
+      const result = `${md}CHERRYFLOWSESSIONCURSOR`;
+      // 只有末尾追加光标不改变标签偏移，行内插入仍交给 SVG Hook 重新扫描。
+      if (this.svgFrame?.source === md) this.svgFrame.source = result;
+      return result;
     }
     return md;
   }
