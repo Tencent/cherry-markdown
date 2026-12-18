@@ -344,7 +344,9 @@ describe('core/hooks/CodeBlock', () => {
     expect(hook.$dealUnclosingCode('```js\ncode')).toBe('```js\ncode\n```\n');
     expect(hook.$dealUnclosingCode('```js\n')).toBe('```js\n```\n');
     expect(hook.$dealUnclosingCode('```\n')).toBe('```\n```\n');
-    expect(hook.$dealUnclosingCode('text\n```\n')).toBe('text\n');
+    expect(hook.$dealUnclosingCode('text\n```\n')).toBe('text\n```\n```\n');
+    const stream = createCodeBlock({}, { flowSessionContext: true });
+    expect(stream.hook.$dealUnclosingCode('text\n```\n')).toBe('text\n');
   });
 
   it('preserves indentation and blockquote markers through fenced rendering', () => {
@@ -438,16 +440,18 @@ describe('list and quote fences', () => {
     expect(paragraph.querySelector('strong')?.textContent).toBe('after');
   });
 
-  it('keeps indented code and resumes parsing at the next ordered fence', () => {
-    const root = createRenderer()('1. ```txt\n   - example\n\n   more\n2. ~~~js\n   next\n   ~~~');
-    expect(Array.from(root.querySelectorAll('li pre'), (pre) => pre.textContent?.trim())).toEqual([
-      '- example\n\nmore',
-      'nextCURSOR',
-    ]);
+  it.each([
+    ['- ~~~txt\n  first\n~~~\nsecond\n~~~', 'first', 'second'],
+    ['> - ~~~txt\n>   first\n> ~~~\n>second\n>~~~', 'first', 'second'],
+    ['1. ```txt\n   - example\n\n   more\n2. ~~~js\n   next\n   ~~~', '- example\n\nmore', 'next'],
+  ])('starts a new fence outside the previous item: %s', (source, first, second) => {
+    const root = createRenderer(false)(source);
+    expect(Array.from(root.querySelectorAll('pre'), (pre) => pre.textContent?.trim())).toEqual([first, second]);
   });
 
-  it('keeps tab-indented lines in the same list fence', () => {
-    const root = createRenderer()('- ~~~txt\n  first\n\tsecond\n- next');
+  it('keeps indented Markdown and literal fence characters inside the item', () => {
+    const root = createRenderer()('- ~~~txt\n  first~~~\n      ~~~\n\n  ## title\n\tsecond\n- next');
+    expect(root.querySelector('pre')?.textContent).toContain('first~~~\n    ~~~\n\n## title');
     expect(root.querySelector('pre')?.textContent).toContain('second');
     expect(root.querySelectorAll('li')).toHaveLength(2);
   });

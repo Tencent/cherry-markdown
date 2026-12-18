@@ -24,7 +24,7 @@ import {
   getCodeBlockParts,
   getCodeBlockLanguage,
 } from '@/utils/regexp';
-import { prependLineFeedForParagraph } from '@/utils/lineFeed';
+import { getIndent, prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 const CUSTOM_WRAPPER = {
   figure: 'figure',
@@ -391,20 +391,12 @@ export default class CodeBlock extends ParagraphBase {
    */
   static FENCE_LINE_REG = new RegExp(`^(${FENCE_QUOTE})(${FENCE_INDENT})(\`{3,}|~T(?:~T){2,}|~{3,})(.*)$`);
 
-  static readFence(line) {
-    const matched = CodeBlock.FENCE_LINE_REG.exec(line);
-    if (!matched) return null;
-    const [, quote, prefix, fence, lang] = matched;
-    if (fence.startsWith('`') && lang.includes('`')) return null;
-    const indent = quote + prefix.replace(/\S/g, ' ');
-    return { quote, indent, fence, lang, isList: !!prefix.trim() };
-  }
-
-  // 与 List 的缩进规则一致，制表符按四个空格计算，仅比较行首。
-  static continuesList(line, indent) {
-    if (line.startsWith(indent)) return true;
-    const expanded = indent.replace(/\t/g, '    ');
-    return line.slice(0, expanded.length).replace(/\t/g, '    ').startsWith(expanded);
+  // 相对容器的缩进。负值表示已退出容器，列表内的空行不结束列表项。
+  static fenceIndent(line, quote, width) {
+    if (!line.startsWith(quote)) return -1;
+    const { end, column } = getIndent(line, quote.length);
+    if (end === line.length) return 0;
+    return column - (width || (quote && line[quote.length] === ' ' ? 1 : 0));
   }
 
   $dealUnclosingCode(str) {
@@ -418,27 +410,33 @@ export default class CodeBlock extends ParagraphBase {
     let changed = false;
     for (let index = 0; index < lines.length; index++) {
       const line = masked[index];
-      const current = CodeBlock.readFence(line);
-      if (openFence) {
-        // 结束围栏须同类型且不短于起始围栏，不能带列表标记或语言。
-        if (current && !current.isList && current.fence.startsWith(openFence.fence) && !current.lang.trim()) {
-          openFence = null;
-          continue;
-        }
-        if (!openFence.isList) continue;
-        if (!line.trim() || (openFence.quote && line.trimEnd() === openFence.quote.trimEnd())) continue;
-        if (CodeBlock.continuesList(line, openFence.indent)) {
-          openFence.last = index;
-          continue;
-        }
-        // 退出列表项：在最后一行代码后闭合，空行留给正文。当前行仍可能开启下一个围栏。
-        lines[openFence.last] += `\n${openFence.closingFence}`;
+      const offset = openFence ? CodeBlock.fenceIndent(line, openFence.quote, openFence.width) : 0;
+      if (offset < 0) {
+        // 本行仍可能是另一个容器的开始围栏，交给下面的同一套规则解析。
+        lines[index - 1] += `\n${openFence.closingFence}`;
+        if (line) lines[index - 1] += line.startsWith(openFence.quote) ? `\n${openFence.quote}` : '\n';
         changed = true;
         openFence = null;
       }
-      if (current) {
-        openFence = { ...current, closingFence: current.indent + current.fence, index, last: index };
+      const matched = CodeBlock.FENCE_LINE_REG.exec(line);
+      if (!matched) continue;
+      const [, quote, prefix, fence, lang] = matched;
+      if (openFence) {
+        if (quote !== openFence.quote || prefix.trim() || !fence.startsWith(openFence.fence) || lang.trim()) continue;
+        if (offset > 3) {
+          // 缩进超过三列的围栏属于源码。沿用引擎的 ~ 转义，防止块正则再次把它当作结束符。
+          lines[index] = lines[index].replace(fence, `~F${fence}`);
+          changed = true;
+        } else {
+          openFence = null;
+        }
+        continue;
       }
+      if (fence.startsWith('`') && lang.includes('`')) continue;
+      const indent = prefix.replace(/\S/g, ' ');
+      const width = prefix.trim() ? getIndent(indent).column : 0;
+      if (!width && CodeBlock.fenceIndent(line, quote, width) > 3) continue;
+      openFence = { quote, width, fence, lang, index, closingFence: quote + indent + fence };
     }
     if (changed) str = lines.join('\n');
     if (!openFence) return str;
@@ -449,10 +447,10 @@ export default class CodeBlock extends ParagraphBase {
     const { closingFence, index: openIndex, lang } = openFence;
     let last = lines.length - 1;
     while (last > openIndex && !lines[last].trim()) last -= 1;
-    const isEmptyCode = last === openIndex;
+    const isEmptyCode = last === openIndex && this.$cherry.options.engine.global.flowSessionContext;
     // 如果自动闭合的是mermaid图，则再判断第二行以后的内容是否为空，如果为空，则删除代码块
     const isEmptyMermaid = /^\s*mermaid\s*$/.test(lang) && last === openIndex + 1;
-    // 与原逻辑保持一致：代码块位于文档开头时不做删除
+    // 流式输入时暂不展示文末刚开始的空代码块。
     if (openIndex > 0 && (isEmptyCode || isEmptyMermaid)) {
       return `${lines.slice(0, openIndex).join('\n')}\n`;
     }
@@ -490,13 +488,10 @@ export default class CodeBlock extends ParagraphBase {
       }
       $code = this.$recoverCodeInIndent($code);
       $code = $code.replace(/~D/g, '$');
-      $code = $code.replace(/~T/g, '~');
+      $code = $code.replace(/~[TF]/g, (token) => (token === '~T' ? '~' : ''));
 
-      // 结束围栏前的空白已被围栏规则消费，末行可能只剩引用符号。
       if (quote || indent) {
-        const quotePrefix = quote ? `(?:${quote}|${quote.trimEnd()}$)` : '';
-        const spaces = indent ? ` {0,${indent.length}}` : '';
-        $code = $code.replace(new RegExp(`^${quotePrefix}${spaces}`, 'gm'), '');
+        $code = $code.replace(new RegExp(`^${quote} {0,${indent.length}}`, 'gm'), '');
       }
 
       // 还原语言行里被转义的保留关键字（~D => $、~T => ~），并清理流式光标占位符（兼容两种写法）

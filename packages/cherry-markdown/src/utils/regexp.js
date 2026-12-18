@@ -186,7 +186,7 @@ export function getTableRule(merge = false) {
 
 // 列表和围栏共用标记，非捕获组保留代码块的分组编号。
 export const LIST_MARKER = /(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)/;
-export const FENCE_QUOTE = /(?:>[\t ]*)*/.source;
+export const FENCE_QUOTE = /(?:(?:>[\t ]*)*>)?/.source;
 export const FENCE_INDENT = `[^\\S\\n]*(?:${LIST_MARKER.source}[ \\t]+)?`;
 
 // 两种围栏使用不同的捕获组，渲染和源码定位共用同一套取值规则。
@@ -227,8 +227,10 @@ export function getCodeBlockRule() {
    *   波浪线分支：6 围栏、7 围栏单元（`~T` 或 `~`）、8 语言行、9 代码内容
    */
   const leadingSource = `(?:^|\\n)(\\n*(${FENCE_QUOTE})${FENCE_INDENT})`;
-  const backtickBranch = '(`{3,})([^`\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\3`*[ \\t]*(?=$|\\n+)';
-  const tildeBranch = '((~T|~)(?:\\7){2,})([^\\n]*?)\\n([\\w\\W]*?)[^\\S\\n]*\\6(?:\\7)*[ \\t]*(?=$|\\n+)';
+  // 按完整行收集源码。结束围栏必须另起一行，并带上匹配的引用前缀。
+  const body = '\\n((?:[^\\n]*\\n)*?)\\2[ \\t]*';
+  const backtickBranch = `(\`{3,})([^\`\\n]*)${body}\\3\`*[ \\t]*(?=$|\\n)`;
+  const tildeBranch = `((~T|~)(?:\\7){2,})([^\\n]*)${body}\\6(?:\\7)*[ \\t]*(?=$|\\n)`;
   const contentSource = `(?:${backtickBranch}|${tildeBranch})`;
   const beginSource = leadingSource;
   const endSource = '';

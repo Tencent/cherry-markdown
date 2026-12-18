@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getIndent } from '@/utils/lineFeed';
 import { LIST_MARKER } from '@/utils/regexp';
 import ParagraphBase from '@/core/ParagraphBase';
 
 const INDENT_SPACE_NUM = 4; // commonmark default use 1~4 spaces for indent
-const TAB_SPACE_NUM = 4; // 1 tab === 4 space
 
 function attrsToAttributeString(object) {
   if (typeof object !== 'object' && Object.keys(object).length < 1) {
@@ -37,18 +37,6 @@ export function makeChecklist(text) {
       : '<span class="ch-icon ch-icon-check"></span>';
     return `${pre}${checkHtml}`;
   });
-}
-
-// 缩进处理
-function handleIndent(str, node) {
-  const indentRegex = /^(\t|[ ])/;
-  // mac下按tab键会同时插入空格+\t，这种情况下直接去掉空格
-  let $str = str.replace(/^[ ]+(\t+)/, '$1');
-  while (indentRegex.test($str)) {
-    node.space += $str[0] === '\t' ? TAB_SPACE_NUM : 1;
-    $str = $str.replace(indentRegex, '');
-  }
-  return $str;
 }
 
 // 序号样式处理
@@ -133,9 +121,10 @@ export default class List extends ParagraphBase {
     const endLineFlagLength = html.match(/\n*$/g)[0].length;
     for (let i = 0; i < items.length - endLineFlagLength; i++) {
       const node = new Node();
-      items[i] = handleIndent(items[i], node);
-      items[i] = handleMark(items[i], node);
-      node.strs.push(sentenceMakeFunc(items[i]).html);
+      const { end, column } = getIndent(items[i]);
+      node.space = column;
+      const content = handleMark(items[i].slice(end), node);
+      node.strs.push(sentenceMakeFunc(content).html);
       node.index = i;
       if (i === 0) {
         // 根节点

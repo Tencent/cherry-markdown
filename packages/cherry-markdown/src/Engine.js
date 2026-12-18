@@ -39,7 +39,7 @@ import { scanSvgTags } from './utils/svgTag';
 import { initMathEngines } from './utils/math-loader';
 
 // 流式输入时，末行可能只有一两个围栏字符。
-const CURSOR_FENCE_LINE = new RegExp(`^(?:${FENCE_QUOTE}|[ \\t]*)(?:~+|\`+)[ \\t]*$`);
+const CURSOR_FENCE_LINE = new RegExp(`^${FENCE_QUOTE}[ \\t]*(?:~+|\`+)[ \\t]*$`);
 
 export default class Engine {
   /**

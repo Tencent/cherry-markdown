@@ -47,3 +47,14 @@ export function calculateLinesOfParagraph(preLinesMatch, contentLines) {
   }
   return preLineCount + contentLines;
 }
+
+// 列表标记和续行共用列宽。制表符对齐到下一个四列制表位。
+export function getIndent(line, start = 0) {
+  let column = 0;
+  let end = start;
+  while (line[end] === ' ' || line[end] === '\t') {
+    column += line[end] === '\t' ? 4 - (column % 4) : 1;
+    end += 1;
+  }
+  return { end, column };
+}
