@@ -59,6 +59,68 @@ function findTagEnd(str, from) {
   return -1;
 }
 
+// 注释和 CDATA 只查找各自的结束标记，内容不参与标签配对。
+function skipLiteral(str, match) {
+  const delimiter = match[0] === '<!--' ? '-->' : ']]>';
+  const close = str.indexOf(delimiter, match.index + match[0].length);
+  return close < 0 ? -1 : close + delimiter.length;
+}
+
+// 图内样式和脚本中的伪标签不能参与配对，也不能让 DOM 提前闭合 SVG。
+function skipRawText(str, start, delimiter, frame) {
+  delimiter.lastIndex = start;
+  let match;
+  while ((match = delimiter.exec(str))) {
+    if (match[0] !== '<') return delimiter.lastIndex;
+    if (frame) (frame.raw ??= []).push(match.index);
+  }
+  return -1;
+}
+
+// 尚未匹配到标签名时，区分未写完的图元、比较式和 Markdown 自动链接。
+function readLessThan(str, index, textDepth) {
+  if (!textDepth && /[ \t\d]/.test(str[index + 1])) return { boundary: true, end: index + 1 };
+  const end = findTagEnd(str, index + 1);
+  const boundary = !textDepth && end > 0 && isAutoLinkTag(str.slice(index, end));
+  return { index, end, boundary };
+}
+
+// 图外只找 SVG 边界。图内按标签前进，只有文本容器外的内容才可能是正文。
+function readSvgPart(str, pos, current, state) {
+  let match;
+  let index;
+  if (state.recover && current?.boundary < 0) {
+    index = str.indexOf('<', pos);
+    const limit = index < 0 ? str.length : index;
+    if (!state.textDepth && limit > pos && /\S/.test(str.slice(pos, limit))) return { boundary: true, end: limit };
+    if (index < 0) return;
+    SVG_CONTENT_REG.lastIndex = index;
+    match = SVG_CONTENT_REG.exec(str);
+    if (!match) return readLessThan(str, index, state.textDepth);
+  } else {
+    SVG_TAG_REG.lastIndex = pos;
+    match = SVG_TAG_REG.exec(str);
+    if (!match) return;
+    index = match.index;
+  }
+
+  if (match[1] === undefined) return { index, end: skipLiteral(str, match) };
+  const from = index + match[0].length;
+  if (!match[2]) return { index, end: findTagEnd(str, from) };
+  const name = match[2].toLowerCase();
+  const rawEnd = RAW_END[name];
+  if (rawEnd && !current) return { index, end: from };
+
+  const end = findTagEnd(str, from);
+  const closing = !!match[1];
+  const selfClosing = end > 0 && str[end - 2] === '/';
+  if (rawEnd) {
+    if (end < 0 || closing || selfClosing) return { index, end };
+    return { index, end: skipRawText(str, end, rawEnd, state.frame) };
+  }
+  return { index, end, name, closing, selfClosing };
+}
+
 /** @typedef {{ type: 'begin' | 'end' | 'partial' | 'recover', index: number, end: number }} SvgTag */
 
 /**
@@ -75,92 +137,36 @@ export function scanSvgTags(str, recover = false, frame) {
   // 每层只记第一个正文候选位置。收到配对结束标签时直接丢弃，不切开完整图形。
   /** @type {Array<{ boundary: number, offset: number }>} */
   const pending = [];
-  let textDepth = 0;
+  const state = { recover, frame, textDepth: 0 };
   let pos = 0;
   while (pos < str.length) {
     const current = pending[pending.length - 1];
-    let match;
-    let index;
-    const inDrawing = recover && current && current.boundary < 0;
-    if (inDrawing) {
-      index = str.indexOf('<', pos);
-      if (!textDepth && index !== pos && /\S/.test(str.slice(pos, index < 0 ? str.length : index))) {
-        // 把分隔空白留给后续 Markdown，保留列表、表格和标题的行首。
-        current.boundary = pos;
-        current.offset = tags.length;
-        // 候选正文中可能有小于号，接下来只查找 SVG 边界。
-        pos = index < 0 ? str.length : index;
-        continue;
-      }
-      if (index < 0) break;
-      SVG_CONTENT_REG.lastIndex = index;
-      match = SVG_CONTENT_REG.exec(str);
-    } else {
-      SVG_TAG_REG.lastIndex = pos;
-      match = SVG_TAG_REG.exec(str);
-      if (!match) break;
-      index = match.index;
-    }
-
-    if (match && match[1] === undefined) {
-      const delimiter = match[0] === '<!--' ? '-->' : ']]>';
-      const close = str.indexOf(delimiter, index + match[0].length);
-      if (close < 0) {
-        tags.push({ type: 'partial', index, end: -1 });
-        break;
-      }
-      pos = close + delimiter.length;
-      continue;
-    }
-
-    const name = match?.[2]?.toLowerCase();
-    const raw = name === 'style' || name === 'script';
-    if (raw && !current) {
-      pos = index + match[0].length;
-      continue;
-    }
-    // 普通小于号不能吞掉后面的标签。单独的 < 仍可能是下一帧的图元开头。
-    const possibleText = inDrawing && !textDepth && !match;
-    const comparison = possibleText && /[ \t\d]/.test(str[index + 1]);
-    const end = comparison ? -1 : findTagEnd(str, index + (match?.[0].length ?? 1));
-    if (comparison || (possibleText && end > 0 && isAutoLinkTag(str.slice(index, end)))) {
+    const part = readSvgPart(str, pos, current, state);
+    if (!part) break;
+    const { index, end, name, closing, selfClosing } = part;
+    if (part.boundary) {
+      // 保留分隔空白，避免破坏后续列表、表格和标题的行首。
       current.boundary = pos;
       current.offset = tags.length;
-      pos = comparison ? index + 1 : end;
+      pos = end;
       continue;
     }
-    if (name !== 'svg') {
-      if (end < 0) {
-        tags.push({ type: 'partial', index, end });
-        break;
-      }
-      if (raw && !match[1] && str[end - 2] !== '/') {
-        // 图内禁用的原始文本不能参与 SVG 配对。闭合前只显示此前完成的图元。
-        const delimiter = RAW_END[name];
-        delimiter.lastIndex = end;
-        let close;
-        while ((close = delimiter.exec(str)) && close[0] === '<') {
-          if (frame) (frame.raw ??= []).push(close.index);
-        }
-        if (!close) {
-          tags.push({ type: 'partial', index, end: -1 });
-          break;
-        }
-        pos = delimiter.lastIndex;
-        continue;
-      }
-      if (name && !raw && str[end - 2] !== '/') textDepth = Math.max(0, textDepth + (match[1] ? -1 : 1));
-    } else {
-      tags.push({ type: match[1] ? 'end' : 'begin', index, end });
+    if (name === 'svg') {
+      tags.push({ type: closing ? 'end' : 'begin', index, end });
       if (end < 0) break;
-      if (match[1]) {
+      if (closing) {
         pending.pop();
-        if (!pending.length) textDepth = 0;
-      } else if (str[end - 2] === '/') {
+        if (!pending.length) state.textDepth = 0;
+      } else if (selfClosing) {
         tags.push({ type: 'end', index: end, end });
       } else {
         pending.push({ boundary: -1, offset: -1 });
       }
+    } else if (end < 0) {
+      tags.push({ type: 'partial', index, end });
+      break;
+    } else if (name && !selfClosing) {
+      state.textDepth = Math.max(0, state.textDepth + (closing ? -1 : 1));
     }
     pos = end;
   }
@@ -169,8 +175,13 @@ export function scanSvgTags(str, recover = false, frame) {
   if (frame) {
     // 最内层已恢复正文时，外层也一并结束。未写完的起始标签尚未入栈。
     const last = tags[tags.length - 1];
-    frame.unclosed = pending[pending.length - 1]?.boundary < 0 || (last?.type === 'begin' && last.end < 0);
+    const innermost = pending[pending.length - 1];
+    frame.unclosed = innermost?.boundary < 0 || (last?.type === 'begin' && last.end < 0);
   }
+  return mergeBoundaries(tags, pending);
+}
+
+function mergeBoundaries(tags, pending) {
   // 只合并未闭合层留下的候选，不再回读源码。
   /** @type {SvgTag[]} */
   const result = [];

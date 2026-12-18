@@ -35,6 +35,17 @@ sanitizer.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+// 屏蔽样式或脚本中的左尖括号，保留标签偏移和行数。
+function maskRawTags(str, indices) {
+  let clean = '';
+  let from = 0;
+  for (const index of indices) {
+    clean += `${str.slice(from, index)} `;
+    from = index + 1;
+  }
+  return clean + str.slice(from);
+}
+
 // 行首前缀：svg 前面只有换行和缩进（全文开头也算行首）
 const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
 const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|$)/i;
@@ -101,18 +112,13 @@ export default class Svg extends ParagraphBase {
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
     let partial = -1;
-    // DOM 解析也会识别原始文本里的 </svg>。保留偏移和行数，标签本身仍交给清洗器。
-    let clean = '';
-    let from = 0;
-    // 编码、代码块暂存或其他 Hook 可能改变偏移，只复用内容完全相同的帧。
+    // 引擎可能追加一个换行。其余差异（编码、行内光标、其他 Hook）均需重新定位标签。
     const cached = this.$engine.svgFrame;
-    const frame = autoClose && cached?.source === str ? cached : {};
+    const reuse =
+      autoClose && cached && (cached.source === str || (str.endsWith('\n') && cached.source === str.slice(0, -1)));
+    const frame = reuse ? cached : {};
     const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
-    for (const index of frame.raw ?? []) {
-      clean += `${str.slice(from, index)} `;
-      from = index + 1;
-    }
-    if (from) str = clean + str.slice(from);
+    if (frame.raw) str = maskRawTags(str, frame.raw);
     for (const tag of tags) {
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。

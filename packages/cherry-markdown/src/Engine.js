@@ -384,11 +384,7 @@ export default class Engine {
   $isUnclosedSvgTag(md) {
     const frame = { unclosed: false };
     const tags = scanSvgTags(md, true, frame);
-    // 光标追加在文末不会改变已有标签位置。若插在行内或其他 Hook 改写了内容，Svg 会重新扫描。
-    if (tags.length) {
-      const source = frame.unclosed ? md : `${md}CHERRYFLOWSESSIONCURSOR`;
-      this.svgFrame = { ...frame, tags, source: source.endsWith('\n') ? source : `${source}\n` };
-    }
+    if (tags.length) this.svgFrame = { ...frame, tags, source: md };
     return frame.unclosed;
   }
 
@@ -439,7 +435,10 @@ export default class Engine {
       if (/\n+$/.test(md)) {
         return md.replace(/(\n+)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
-      return `${md}CHERRYFLOWSESSIONCURSOR`;
+      const result = `${md}CHERRYFLOWSESSIONCURSOR`;
+      // 只有末尾追加光标不改变标签偏移，行内插入仍交给 SVG Hook 重新扫描。
+      if (this.svgFrame?.source === md) this.svgFrame.source = result;
+      return result;
     }
     return md;
   }
