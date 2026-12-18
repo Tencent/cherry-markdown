@@ -238,18 +238,33 @@ describe('progressive SVG', () => {
     expect(parse(engine.makeHtml(`${source}"\n\nwidth="10"><rect/>`)).querySelector('svg rect')).not.toBeNull();
   });
 
-  it.each([false, true])('only applies selfClosing at the end in normal mode (selfClosing: %s)', (selfClosing) => {
-    const engine = new CherryEngine({ engine: { syntax: { svg: { selfClosing } } } });
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ])('distinguishes stream preview (%s) from explicit selfClosing (%s)', (flowSessionContext, selfClosing) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext }, syntax: { svg: { selfClosing } } } });
     const pending = parse(engine.makeHtml(start));
-    expect(!!pending.querySelector('svg rect')).toBe(selfClosing);
-    if (!selfClosing) expect(pending.textContent?.trim()).toBe(start);
+    expect(!!pending.querySelector('svg rect')).toBe(flowSessionContext || selfClosing);
+    if (!flowSessionContext && !selfClosing) expect(pending.textContent?.trim()).toBe(start);
+
     const source = `${start}<script>const x = "</svg>"</script><image href="https://example.org/"/>`;
     const doc = parse(engine.makeHtml(`${source}\n\n## after\n\n${start}</svg>`));
-    expect(doc.querySelectorAll('svg')).toHaveLength(1);
-    expect(doc.querySelector('svg rect')).not.toBeNull();
-    expect(doc.querySelector('script,image,code')).toBeNull();
-    expect(doc.textContent).toContain(source);
+    expect(doc.querySelectorAll('svg rect')).toHaveLength(selfClosing ? 2 : 1);
+    expect(doc.querySelector('script,image[href],code')).toBeNull();
+    expect(doc.textContent?.includes(source)).toBe(!selfClosing);
     expect(doc.querySelector('h2')?.textContent).toContain('after');
+
+    const partial = '前文 <svg width="10"';
+    for (const tail of ['', '\n\n后续正文']) {
+      const fragment = parse(engine.makeHtml(partial + tail));
+      expect(fragment.querySelector('svg')).toBeNull();
+      expect(fragment.textContent).toContain(partial);
+    }
+    const code = parse(engine.makeHtml(`\`${start}\`\n\n~~~html\n${start}\n~~~`));
+    expect(code.querySelector('svg')).toBeNull();
+    expect(code.querySelectorAll('code')).toHaveLength(2);
   });
 
   it('keeps bare tag mentions and independently renders subsequent examples', () => {

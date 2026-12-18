@@ -134,7 +134,7 @@ function readSvgPart(str, pos, current, state) {
   return { index, end, name, closing, selfClosing };
 }
 
-/** @typedef {{ type: 'begin' | 'end' | 'partial' | 'recover', index: number, end: number }} SvgTag */
+/** @typedef {{ type: 'begin' | 'end' | 'partial' | 'recover', index: number, end: number, incompleteRoot?: boolean }} SvgTag */
 
 /**
  * 扫描字符串中的 svg 起始/结束标签，支持嵌套
@@ -168,7 +168,7 @@ export function scanSvgTags(str, recover = false, frame) {
       tags.push({ type: closing ? 'end' : 'begin', index, end });
       if (end < 0) break;
       if (part.interrupted) {
-        tags.push({ type: 'recover', index: end, end });
+        tags.push({ type: 'recover', index: end, end, incompleteRoot: true });
       } else if (closing) {
         pending.pop();
         if (!pending.length) state.textDepth = 0;

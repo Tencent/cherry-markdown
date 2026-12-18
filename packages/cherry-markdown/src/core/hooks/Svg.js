@@ -155,7 +155,8 @@ export default class Svg extends ParagraphBase {
       return str;
     }
     const { global, syntax } = this.$engine.$cherry.options.engine;
-    const autoClose = syntax.svg && (global.flowSessionContext || syntax.svg.selfClosing);
+    const selfClosing = syntax.svg && syntax.svg.selfClosing;
+    const autoClose = selfClosing || (syntax.svg && global.flowSessionContext);
     const ranges = [];
     let depth = 0;
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
@@ -187,7 +188,7 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       if (tag.type === 'recover') {
-        // 正文边界结束所有未闭合层。不能把这些片段交给清洗器自动闭合。
+        // 正文边界结束所有未闭合层，只有显式开启 selfClosing 才让清洗器补齐图形。
         depth = 0;
       } else {
         depth -= 1;
@@ -196,7 +197,11 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       // 只记录最外层范围，链接匹配和缓存共用同一轮扫描结果。
-      ranges.push({ start: outerBegin.index, end: tag.end, literal: tag.type === 'recover' });
+      ranges.push({
+        start: outerBegin.index,
+        end: tag.end,
+        literal: tag.type === 'recover' && (!selfClosing || tag.incompleteRoot),
+      });
       outerBegin = null;
     }
     // 仅当前末尾具有完整起始标签的图形可以渐进绘制。其余片段沿用字面量缓存。
