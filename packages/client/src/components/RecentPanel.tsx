@@ -1,5 +1,6 @@
 import { computed, defineComponent, h, ref } from 'vue';
 import { useFileStore } from '../store';
+import { t } from '../i18n';
 import ContextMenu from './ui/ContextMenu';
 import { useFileManager } from './composables/useFileManager';
 import type { FileInfo } from './types';
@@ -23,11 +24,16 @@ const formatDateLabel = (dateKey: string): string => {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
 
-  if (date.toDateString() === today.toDateString()) return '今天';
-  if (date.toDateString() === yesterday.toDateString()) return '昨天';
+  if (date.toDateString() === today.toDateString()) return t('今天');
+  if (date.toDateString() === yesterday.toDateString()) return t('昨天');
 
-  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  return `${year}年${String(month).padStart(2, '0')}月${String(day).padStart(2, '0')}日 ${weekdays[date.getDay()]}`;
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'].map((key) => t(key));
+  return t('{year}年{month}月{day}日 {weekday}', {
+    year,
+    month: String(month).padStart(2, '0'),
+    day: String(day).padStart(2, '0'),
+    weekday: weekdays[date.getDay()],
+  });
 };
 
 const formatDirectory = (path: string): string => {
@@ -70,7 +76,7 @@ export default defineComponent({
       }
       return Array.from(groups.entries()).map(([dateKey, files]) => ({
         dateKey,
-        label: dateKey === 'draft' ? '临时文件' : formatDateLabel(dateKey),
+        label: dateKey === 'draft' ? t('临时文件') : formatDateLabel(dateKey),
         files,
       }));
     });
@@ -99,8 +105,8 @@ export default defineComponent({
       h('div', { class: 'recent-panel' }, [
         !sortedRecentFiles.value.length && !fileStore.untitledDraft
           ? h('div', { class: 'empty' }, [
-              h('p', '暂无最近访问文件'),
-              h('button', { type: 'button', onClick: openRecentFile }, '打开文件'),
+              h('p', t('暂无最近访问文件')),
+              h('button', { type: 'button', onClick: openRecentFile }, t('打开文件')),
             ])
           : h(
               'div',
@@ -109,7 +115,7 @@ export default defineComponent({
                 h('section', { key: group.dateKey, class: 'recent-group' }, [
                   h('div', { class: 'recent-group-title' }, [
                     h('span', group.label),
-                    h('span', `${group.files.length} 个文件`),
+                    h('span', t('{count} 个文件', { count: group.files.length })),
                   ]),
                   h(
                     'ul',
@@ -119,7 +125,7 @@ export default defineComponent({
                         {
                           key: file.path,
                           class: { active: isActiveFile(file), draft: file.isDraft },
-                          title: file.isDraft ? '未保存的新建文件，保存后会写入磁盘' : file.path,
+                          title: file.isDraft ? t('未保存的新建文件，保存后会写入磁盘') : file.path,
                           onClick: () => {
                             if (!file.isDraft) void openRecent(file.path);
                           },
@@ -132,12 +138,12 @@ export default defineComponent({
                         [
                           h('div', { class: 'file-row' }, [
                             h('span', { class: 'file-name' }, file.name),
-                            h('span', { class: 'file-time' }, file.isDraft ? '未保存' : formatTime(file.lastAccessed)),
+                            h('span', { class: 'file-time' }, file.isDraft ? t('未保存') : formatTime(file.lastAccessed)),
                           ]),
                           h(
                             'div',
                             { class: 'file-path' },
-                            file.isDraft ? '临时文档 - 保存后写入磁盘' : formatDirectory(file.path),
+                            file.isDraft ? t('临时文档 - 保存后写入磁盘') : formatDirectory(file.path),
                           ),
                         ],
                       ),

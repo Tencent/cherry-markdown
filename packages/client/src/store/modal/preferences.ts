@@ -1,10 +1,18 @@
 import { defineStore } from 'pinia';
+import {
+  UI_PREFERENCES_STORAGE_KEY,
+  getUILocale,
+  isUILocale,
+  setUILocale,
+  type UILocale,
+} from '../../i18n';
 
 export type EditorMode = 'edit&preview' | 'editOnly' | 'previewOnly';
 export type WidthMode = 'fixed' | 'auto';
 export type EditorEngine = 'cherry' | 'milkdown';
 
 interface PreferencesState {
+  locale: UILocale;
   focusMode: boolean;
   widthMode: WidthMode;
   /** 专注模式 - 固定宽度模式下的正文最大宽度（px），仅在 widthMode === 'fixed' 时生效 */
@@ -16,7 +24,7 @@ interface PreferencesState {
   engine: EditorEngine;
 }
 
-const STORAGE_KEY = 'cherry_markdown_ui_preferences';
+const STORAGE_KEY = UI_PREFERENCES_STORAGE_KEY;
 
 /** 固定宽度允许的范围（px），避免用户填入极端值导致布局崩坏 */
 export const FIXED_WIDTH_MIN = 400;
@@ -24,6 +32,7 @@ export const FIXED_WIDTH_MAX = 1600;
 export const FIXED_WIDTH_DEFAULT = 800;
 
 const DEFAULT_STATE: PreferencesState = {
+  locale: getUILocale(),
   focusMode: false,
   widthMode: 'fixed',
   fixedWidthValue: FIXED_WIDTH_DEFAULT,
@@ -49,7 +58,10 @@ const loadFromStorage = (): PreferencesState => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_STATE };
     const parsed = JSON.parse(raw) as Partial<PreferencesState>;
+    const locale = isUILocale(parsed.locale) ? parsed.locale : DEFAULT_STATE.locale;
+    setUILocale(locale);
     return {
+      locale,
       focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : DEFAULT_STATE.focusMode,
       widthMode: isWidthMode(parsed.widthMode) ? parsed.widthMode : DEFAULT_STATE.widthMode,
       fixedWidthValue: clampFixedWidth(parsed.fixedWidthValue),
@@ -78,6 +90,12 @@ const saveToStorage = (state: PreferencesState): void => {
 export const usePreferencesStore = defineStore('preferences', {
   state: (): PreferencesState => loadFromStorage(),
   actions: {
+    setLocale(locale: UILocale) {
+      if (!isUILocale(locale)) return;
+      this.locale = locale;
+      setUILocale(locale);
+      saveToStorage(this.$state);
+    },
     setFocusMode(value: boolean) {
       this.focusMode = value;
       saveToStorage(this.$state);

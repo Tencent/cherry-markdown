@@ -11,6 +11,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { toggleStrikethroughCommand } from '@milkdown/kit/preset/gfm';
 import { tooltipFactory, TooltipProvider } from '@milkdown/kit/plugin/tooltip';
+import { t } from '../../../i18n';
 
 /**
  * 选区工具栏（Selection Tooltip）
@@ -102,39 +103,39 @@ function buildContent(ctx: Ctx): { dom: HTMLElement; refresh: () => void } {
     {
       key: 'bold',
       label: '<b>B</b>',
-      title: '加粗 (Ctrl+B)',
+      title: t('加粗 (Ctrl+B)'),
       markName: 'strong',
       onClick: (c) => callCommand(c, toggleStrongCommand.key),
     },
     {
       key: 'italic',
       label: '<i>I</i>',
-      title: '斜体 (Ctrl+I)',
+      title: t('斜体 (Ctrl+I)'),
       markName: 'emphasis',
       onClick: (c) => callCommand(c, toggleEmphasisCommand.key),
     },
     {
       key: 'strike',
       label: '<span style="text-decoration:line-through">S</span>',
-      title: '删除线',
+      title: t('删除线'),
       markName: 'strike_through',
       onClick: (c) => callCommand(c, toggleStrikethroughCommand.key),
     },
     {
       key: 'code',
       label: '<code style="font-family:monospace;font-size:12px">&lt;/&gt;</code>',
-      title: '行内代码',
+      title: t('行内代码'),
       markName: 'code_inline',
       onClick: (c) => callCommand(c, toggleInlineCodeCommand.key),
     },
     {
       key: 'link',
       label: '<span style="font-size:13px">🔗</span>',
-      title: '链接',
+      title: t('链接'),
       markName: 'link',
       onClick: (c) => {
         // toggleLinkCommand 要求 href；简单起见，弹一次原生 prompt
-        const href = window.prompt('输入链接地址', 'https://');
+        const href = window.prompt(t('输入链接地址'), 'https://');
         if (!href) return;
         try {
           const commands = c.get(commandsCtx) as unknown as {

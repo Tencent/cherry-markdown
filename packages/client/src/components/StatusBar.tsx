@@ -2,6 +2,7 @@ import { openPath, revealItemInDir } from '@tauri-apps/plugin-opener';
 import { stat } from '@tauri-apps/plugin-fs';
 import { computed, defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue';
 import { MESSAGES } from '../constants/i18n';
+import { t } from '../i18n';
 import { useFileStore, usePreferencesStore } from '../store';
 import type { EditorMode } from '../store';
 import { notifyError, notifyInfo } from '../utils/notifications';
@@ -17,11 +18,11 @@ import './status-bar.css';
  */
 type ViewMode = 'editOnly' | 'edit&preview' | 'previewOnly' | 'wysiwyg';
 
-const VIEW_MODE_OPTIONS: Array<{ value: ViewMode; label: string; title: string }> = [
-  { value: 'editOnly', label: '源码', title: '仅显示源码编辑区（Cherry · editOnly）' },
-  { value: 'edit&preview', label: '双栏', title: '源码与预览双栏（Cherry · edit&preview）' },
-  { value: 'previewOnly', label: '预览', title: '仅显示预览（Cherry · previewOnly）' },
-  { value: 'wysiwyg', label: 'WYSIWYG', title: '所见即所得编辑（Milkdown）' },
+const getViewModeOptions = (): Array<{ value: ViewMode; label: string; title: string }> => [
+  { value: 'editOnly', label: t('源码'), title: t('仅显示源码编辑区（Cherry · editOnly）') },
+  { value: 'edit&preview', label: t('双栏'), title: t('源码与预览双栏（Cherry · edit&preview）') },
+  { value: 'previewOnly', label: t('预览'), title: t('仅显示预览（Cherry · previewOnly）') },
+  { value: 'wysiwyg', label: 'WYSIWYG', title: t('所见即所得编辑（Milkdown）') },
 ];
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -264,7 +265,7 @@ export default defineComponent({
 
     const fileName = computed(() => {
       const path = fileStore.currentFilePath;
-      if (!path) return '未命名';
+      if (!path) return t('未命名');
       const parts = path.split(/[\\/]/);
       return parts[parts.length - 1] || path;
     });
@@ -551,12 +552,12 @@ export default defineComponent({
     return () =>
       h('footer', { class: 'status-bar' }, [
         h('div', { class: 'status-left' }, [
-          h('span', { class: ['save-dot', { dirty: props.unsaved }], title: props.unsaved ? '未保存' : '已保存' }),
+          h('span', { class: ['save-dot', { dirty: props.unsaved }], title: props.unsaved ? t('未保存') : t('已保存') }),
           h(
             'span',
             {
               class: ['file-name', { clickable: Boolean(filePath.value) }],
-              title: filePath.value ? `在资源管理器中打开所在文件夹\n${filePath.value}` : fileName.value,
+              title: filePath.value ? t('在资源管理器中打开所在文件夹\n{path}', { path: filePath.value }) : fileName.value,
               onClick: openFileInFolder,
             },
             fileName.value,
@@ -564,7 +565,7 @@ export default defineComponent({
           lastChangeTime.value
             ? h(
                 'span',
-                { class: 'file-change-time', title: `上次变更：${formatFullTime(lastChangeTime.value)}` },
+                { class: 'file-change-time', title: t('上次变更：{time}', { time: formatFullTime(lastChangeTime.value) }) },
                 formatChangeTime(lastChangeTime.value),
               )
             : null,
@@ -578,7 +579,7 @@ export default defineComponent({
               'aria-pressed': focusMode.value,
               onClick: toggleFocusMode,
             },
-            [h(FocusIcon), h('span', { class: 'status-action-label' }, focusMode.value ? '专注中' : '专注')],
+            [h(FocusIcon), h('span', { class: 'status-action-label' }, focusMode.value ? t('专注中') : t('专注'))],
           ),
           focusMode.value
             ? h(
@@ -588,13 +589,13 @@ export default defineComponent({
                   class: ['status-action', 'status-action-width'],
                   title:
                     widthMode.value === 'fixed'
-                      ? '当前：固定宽度，点击切换为 100% 宽度'
-                      : '当前：100% 宽度，点击切换为固定宽度',
+                      ? t('当前：固定宽度，点击切换为 100% 宽度')
+                      : t('当前：100% 宽度，点击切换为固定宽度'),
                   onClick: toggleWidthMode,
                 },
                 [
                   widthMode.value === 'fixed' ? h(FixedWidthIcon) : h(AutoWidthIcon),
-                  h('span', { class: 'status-action-label' }, widthMode.value === 'fixed' ? '固定宽度' : '100% 宽度'),
+                  h('span', { class: 'status-action-label' }, widthMode.value === 'fixed' ? t('固定宽度') : t('100% 宽度')),
                 ],
               )
             : null,
@@ -603,9 +604,9 @@ export default defineComponent({
             {
               class: 'status-view-segment',
               role: 'group',
-              'aria-label': '视图模式',
+              'aria-label': t('视图模式'),
             },
-            VIEW_MODE_OPTIONS.map((opt) =>
+            getViewModeOptions().map((opt) =>
               h(
                 'button',
                 {
@@ -627,9 +628,14 @@ export default defineComponent({
                 'span',
                 {
                   class: 'auto-saved-hint',
-                  title: `已自动快照，可点击「查看历史版本」进行查看\n${formatFullTime(visibleAutoSavedAt.value)}`,
+                  title: t('已自动快照，可点击「查看历史版本」进行查看\n{time}', {
+                    time: formatFullTime(visibleAutoSavedAt.value),
+                  }),
                 },
-                [h('span', { class: 'auto-saved-dot' }), `自动快照 ${formatClockTime(visibleAutoSavedAt.value)}`],
+                [
+                  h('span', { class: 'auto-saved-dot' }),
+                  t('自动快照 {time}', { time: formatClockTime(visibleAutoSavedAt.value) }),
+                ],
               )
             : null,
           visibleAutoSavedAt.value ? h('span', { class: 'status-sep' }) : null,
@@ -639,17 +645,17 @@ export default defineComponent({
                 {
                   type: 'button',
                   class: 'status-action status-action-history',
-                  title: '查看当前文件的本地历史版本',
+                  title: t('查看当前文件的本地历史版本'),
                   onClick: () => emit('openVersionHistory'),
                 },
-                [h('span', { class: 'status-action-label' }, '查看历史版本')],
+                [h('span', { class: 'status-action-label' }, t('查看历史版本'))],
               )
             : null,
-          h('span', { class: 'status-item' }, `${wordCount.value} 字`),
+          h('span', { class: 'status-item' }, t('{count} 字', { count: wordCount.value })),
           h('span', { class: 'status-sep' }),
-          h('span', { class: 'status-item' }, `${wordWords.value} 词`),
+          h('span', { class: 'status-item' }, t('{count} 词', { count: wordWords.value })),
           h('span', { class: 'status-sep' }),
-          h('span', { class: 'status-item' }, `${wordLine.value} 行`),
+          h('span', { class: 'status-item' }, t('{count} 行', { count: wordLine.value })),
         ]),
       ]);
   },

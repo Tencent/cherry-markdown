@@ -4,6 +4,7 @@ import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { block, BlockProvider } from '@milkdown/kit/plugin/block';
 import { turnIntoTextCommand, wrapInBlockquoteCommand } from '@milkdown/kit/preset/commonmark';
+import { t } from '../../../i18n';
 
 /**
  * 段落把手（Block Handle）
@@ -71,28 +72,28 @@ function buildMenu(
 
   const items: BlockMenuItem[] = [
     {
-      label: '转为段落',
+      label: t('转为段落'),
       onSelect: (c, view) => {
         selectBlock(view, providerRef.current);
         callCommand(c, turnIntoTextCommand.key);
       },
     },
     {
-      label: '转为引用',
+      label: t('转为引用'),
       onSelect: (c, view) => {
         selectBlock(view, providerRef.current);
         callCommand(c, wrapInBlockquoteCommand.key);
       },
     },
     {
-      label: '复制段落',
+      label: t('复制段落'),
       onSelect: (_c, view) => {
         copyBlock(view, providerRef.current);
       },
     },
     { label: '__DIVIDER__', onSelect: () => undefined },
     {
-      label: '删除段落',
+      label: t('删除段落'),
       danger: true,
       onSelect: (_c, view) => {
         deleteBlock(view, providerRef.current);
@@ -190,7 +191,7 @@ function buildHandle(onMenu: (rect: DOMRect) => void): HTMLElement {
   const el = document.createElement('div');
   el.className = 'milkdown-block-handle';
   el.dataset.show = 'false';
-  el.title = '拖动此处移动段落，或点击展开操作';
+  el.title = t('拖动此处移动段落，或点击展开操作');
   const dots = document.createElement('div');
   dots.className = 'milkdown-block-handle-dots';
   for (let i = 0; i < 6; i += 1) dots.appendChild(document.createElement('span'));

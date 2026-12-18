@@ -1,5 +1,6 @@
-import { ref } from 'vue';
-import { cherryInstance } from '../CherryMarkdown';
+import { ref, watch } from 'vue';
+import { applyCherryLocale, cherryInstance } from '../CherryMarkdown';
+import { currentLocale } from '../../i18n';
 import type { CherryEditorInstance, CherryEditorMode } from '../editorTypes';
 import { setEditorInstance } from './useEditor';
 import { useImageLightbox, setCurrentLightbox, getCurrentLightbox } from './useImageLightbox';
@@ -61,6 +62,13 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     }
     return editor;
   };
+
+  // 界面语言切换时，同步 Cherry 内部语言（工具栏、主题菜单、提示文案等）
+  watch(currentLocale, () => {
+    if (editor) {
+      applyCherryLocale(editor as unknown as { options?: CherryEditorInstance['options']; setLocale?: (l: string) => boolean });
+    }
+  });
 
   const handleAfterChange = (): void => {
     // 内容变更后同步刷新大图预览的图片列表
