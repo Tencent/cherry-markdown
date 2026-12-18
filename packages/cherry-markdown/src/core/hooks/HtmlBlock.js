@@ -16,6 +16,7 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import {
   whiteList,
+  isAutoLinkTag,
   convertHTMLNumberToName,
   // isValidScheme, encodeURIOnce,
   escapeHTMLEntitiesWithoutSemicolon,
@@ -47,14 +48,8 @@ export default class HtmlBlock extends ParagraphBase {
     this.removeTrailingNewline = config.removeTrailingNewline || false;
   }
 
-  // ref: http://www.vfmd.org/vfmd-spec/specification/#procedure-for-detecting-automatic-links
   isAutoLinkTag(tagMatch) {
-    const REGEX_GROUP = [
-      /^<([a-z][a-z0-9+.-]{1,31}:\/\/[^<> `]+)>$/i,
-      /^<(mailto:[^<> `]+)>$/i,
-      /^<([^()<>[\]:'@\\,"\s`]+@[^()<>[\]:'@\\,"\s`.]+\.[^()<>[\]:'@\\,"\s`]+)>$/i,
-    ];
-    return REGEX_GROUP.some((regex) => regex.test(tagMatch));
+    return isAutoLinkTag(tagMatch);
   }
 
   isHtmlComment(match) {

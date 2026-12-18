@@ -18,7 +18,35 @@ import { escapeHTMLSpecialChar } from '@/utils/sanitize';
 import { protectLongLines } from '@/utils/regexp';
 import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
-import { findTagEnd, scanSvgTags } from '@/utils/svgTag';
+import { scanSvgTags } from '@/utils/svgTag';
+
+// 在清洗器解码实体后检查引用，避免影响 Markdown 图片和普通 HTML 链接。
+const SVG_URL_ATTR = /^(?:style|fill|stroke|filter|clip-path|mask|cursor|marker(?:-start|-mid|-end)?|color-profile)$/i;
+const LOCAL_URL = /url\(\s*(['"]?)#[^\s()'"\\]+\1\s*\)/gi;
+
+sanitizer.addHook('afterSanitizeAttributes', (node) => {
+  if (node.namespaceURI !== 'http://www.w3.org/2000/svg') return;
+  for (const { name, value } of Array.from(node.attributes)) {
+    if (/^(?:href|xlink:href|src|xml:base)$/i.test(name)) {
+      if (!value.trim().startsWith('#') || name === 'xml:base') node.removeAttribute(name);
+    } else if (SVG_URL_ATTR.test(name)) {
+      // CSS 转义和注释可能隐藏资源函数。仅允许本地 url(#id)，包括带引号的形式。
+      const rest = value.replace(LOCAL_URL, '');
+      if (/\\|\/\*|(?:url|image|image-set|src|var)\s*\(/i.test(rest)) node.removeAttribute(name);
+    }
+  }
+});
+
+// 屏蔽样式或脚本中的左尖括号，保留标签偏移和行数。
+function maskRawTags(str, indices) {
+  let clean = '';
+  let from = 0;
+  for (const index of indices) {
+    clean += `${str.slice(from, index)} `;
+    from = index + 1;
+  }
+  return clean + str.slice(from);
+}
 
 // 行首前缀：svg 前面只有换行和缩进（全文开头也算行首）
 const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
@@ -95,6 +123,8 @@ export default class Svg extends ParagraphBase {
       };
     }
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
+    // 只有正文恢复时才会单独缓存裸起始标签。
+    if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
     const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
     if (prefix && context !== 'inline') {
@@ -133,7 +163,14 @@ export default class Svg extends ParagraphBase {
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
     let partial = -1;
-    for (const tag of scanSvgTags(str)) {
+    // 引擎可能追加一个换行。其余差异（编码、行内光标、其他 Hook）均需重新定位标签。
+    const cached = this.$engine.svgFrame;
+    const reuse =
+      autoClose && cached && (cached.source === str || (str.endsWith('\n') && cached.source === str.slice(0, -1)));
+    const frame = reuse ? cached : {};
+    const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
+    if (frame.raw) str = maskRawTags(str, frame.raw);
+    for (const tag of tags) {
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。
         if (depth || tag.type === 'begin') partial = tag.index;
@@ -150,7 +187,12 @@ export default class Svg extends ParagraphBase {
         // 多余的结束标签，直接忽略
         continue;
       }
-      depth -= 1;
+      if (tag.type === 'recover') {
+        // 正文边界结束所有未闭合层。清洗器会补齐片段，沿用完整图形的缓存和排版逻辑。
+        depth = 0;
+      } else {
+        depth -= 1;
+      }
       if (depth > 0) {
         continue;
       }
@@ -174,9 +216,6 @@ export default class Svg extends ParagraphBase {
     const newline = str.endsWith('\n') ? '\n' : '';
     if (!outerBegin) return result + str.slice(cursor, partial) + newline;
 
-    // 扫描器只识别 SVG 边界。图元标签也可能在属性中间被分片。
-    const last = str.lastIndexOf('<');
-    if (partial < 0 && findTagEnd(str, last + 1) === -1) partial = last;
     const end = partial < 0 ? str.length - newline.length : partial;
     const preview = str.slice(0, end) + '</svg>'.repeat(depth);
     const { start, text } = this.$cacheSvg(

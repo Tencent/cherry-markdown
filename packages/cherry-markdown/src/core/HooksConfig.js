@@ -71,6 +71,8 @@ const hooksConfig = [
    * 对应的 afterMakeHtml 阶段会把占位符还原为原字符，Link 行内 hook 依旧拿到原文
    */
   LinkFormatter,
+  // 在公式处理之前缓存图形，避免图内文字和属性中的定界符被解析。
+  Svg,
   /**
    * 理论上行内公式（InlineMath）应该在段落公式（MathBlock）的后面，否则行内公式会破坏段落公式的渲染
    * 但实际交换顺序后，发现没啥问题，还顺带解决了[这个issue #1090](https://github.com/Tencent/cherry-markdown/issues/1090)的问题
@@ -80,7 +82,6 @@ const hooksConfig = [
   MathBlock,
   Transfer,
   AiFlowAutoClose,
-  Svg,
   HtmlBlock,
   Footnote,
   CommentReference,
