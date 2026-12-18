@@ -50,7 +50,7 @@ function maskRawTags(str, indices) {
 
 // 行首前缀：svg 前面只有换行和缩进（全文开头也算行首）
 const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
-const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|$)/i;
+const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|CHERRYFLOWSESSIONCURSOR|$)/i;
 
 /**
  * svg语法
@@ -163,12 +163,17 @@ export default class Svg extends ParagraphBase {
     // 最外层 svg 的起始标签，depth 回到 0 时即为它的结束标签
     let outerBegin = null;
     let partial = -1;
-    // 引擎可能追加一个换行。其余差异（编码、行内光标、其他 Hook）均需重新定位标签。
-    const cached = this.$engine.svgFrame;
-    const reuse =
-      autoClose && cached && (cached.source === str || (str.endsWith('\n') && cached.source === str.slice(0, -1)));
-    const frame = reuse ? cached : {};
-    const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
+    // 代码块已由 CodeBlock 暂存。扫描时排除末尾光标，避免把它当作图外正文。
+    const cursorToken = 'CHERRYFLOWSESSIONCURSOR';
+    const cursorIndex = global.flowSessionContext && global.flowSessionCursor ? str.lastIndexOf(cursorToken) : -1;
+    // 只移除最后一个标签之后的占位符，避免改变后续标签的偏移。
+    const source =
+      cursorIndex < 0 || str.indexOf('<', cursorIndex) >= 0
+        ? str
+        : str.slice(0, cursorIndex) + str.slice(cursorIndex + cursorToken.length);
+    const frame = { unclosed: false, raw: undefined };
+    const tags = scanSvgTags(source, autoClose, frame);
+    if (frame.unclosed) str = source;
     if (frame.raw) str = maskRawTags(str, frame.raw);
     for (const tag of tags) {
       if (tag.end === -1) {

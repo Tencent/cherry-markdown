@@ -185,6 +185,20 @@ describe('core/Engine', () => {
     expect(engine.$deCacheBigData(literal)).toBe(literal);
   });
 
+  it('preserves cursor placement with formatting and hides it on final render', () => {
+    const engine = createEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const render = (source: string) => {
+      const root = document.createElement('div');
+      root.innerHTML = engine.makeHtml(source);
+      return root;
+    };
+    expect(render('~~old~~').querySelector('del')?.textContent).toBe('oldCURSOR');
+    const bold = render('**done**');
+    expect(bold.querySelector('strong')?.textContent).toBe('done');
+    expect(bold.textContent).toContain('doneCURSOR');
+    expect(engine.makeHtml('~~~html\n<svg>\n~~~\n\ndone', 'string', true)).not.toContain('CURSOR');
+  });
+
   it('restores and eventually clears configured flow cursor DOM', () => {
     vi.useFakeTimers();
     const engine = createEngine();

@@ -181,7 +181,7 @@ export default class List extends ParagraphBase {
       // 块级缓存还原后可能是 div 或 pre，不能包在 p 内。
       const first = child.strs[0];
       let str;
-      if (first.startsWith('~~C') && this.isContainsCache(first, true)) {
+      if (this.isContainsCache(first, true)) {
         const tail = child.strs
           .slice(1)
           .join('<br>')

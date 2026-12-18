@@ -12,18 +12,30 @@ describe('progressive SVG', () => {
     return template.content;
   };
 
-  it('scans once while drawing, closing and resuming plain text', () => {
+  it.each(['', '~~~html\n<svg>\n~~~\n\n'])('scans once per frame with prefix %j', (prefix) => {
     const engine = createStream();
     const scan = vi.spyOn(svgTag, 'scanSvgTags');
     try {
       for (const tail of ['', '</svg>', '</svg>\n\nafter']) {
         scan.mockClear();
-        engine.makeHtml(start + tail);
+        engine.makeHtml(`${prefix}${start}${tail}`);
         expect(scan, tail).toHaveBeenCalledTimes(1);
       }
     } finally {
       scan.mockRestore();
     }
+  });
+
+  it.each(['~~~', '```'])('ignores incomplete SVG examples in %s when deciding cursor visibility', (fence) => {
+    const engine = createStream();
+    const render = (source: string) => parse(engine.makeHtml(source));
+    const prefix = `${fence}html\n<svg><text>ABC\n${fence}\n\n`;
+    expect(render(`${prefix}after`).textContent).toContain('afterCURSOR');
+    const drawing = `${prefix}<svg><svg><rect/>`;
+    const pending = render(drawing);
+    expect(pending.querySelector('svg svg rect')).not.toBeNull();
+    expect(pending.textContent).not.toContain('CURSOR');
+    expect(render(`${drawing}</svg></svg>\n\ndone`).textContent).toContain('doneCURSOR');
   });
 
   it('uses the updated offsets after encoding and newline normalization', () => {

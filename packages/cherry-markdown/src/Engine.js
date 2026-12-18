@@ -38,8 +38,8 @@ import LRUCache from './utils/LRUCache';
 import { scanSvgTags } from './utils/svgTag';
 import { initMathEngines } from './utils/math-loader';
 
-// 引擎已把 ~ 编码为 ~T。保留流式输入中尚未满三个字符的围栏。
-const CURSOR_FENCE_LINE = new RegExp(`^(?:${FENCE_QUOTE}|[^\\S\\n]*)(?:((?:~T)+)|\`+)[^\\S\\n]*$`);
+// 流式输入时，末行可能只有一两个围栏字符。
+const CURSOR_FENCE_LINE = new RegExp(`^(?:${FENCE_QUOTE}|[ \\t]*)(?:~+|\`+)[ \\t]*$`);
 
 export default class Engine {
   /**
@@ -166,12 +166,8 @@ export default class Engine {
     if ($str[$str.length - 1] !== '\n') {
       $str += '\n';
     }
-    try {
-      $str = this.$fireHookAction($str, 'sentence', 'beforeMakeHtml');
-      return this.$fireHookAction($str, 'paragraph', 'beforeMakeHtml', this.$dealSentenceByCache.bind(this));
-    } finally {
-      this.svgFrame = undefined;
-    }
+    $str = this.$fireHookAction($str, 'sentence', 'beforeMakeHtml');
+    return this.$fireHookAction($str, 'paragraph', 'beforeMakeHtml', this.$dealSentenceByCache.bind(this));
   }
 
   dealAfterMakeHtml(str) {
@@ -316,7 +312,7 @@ export default class Engine {
   }
 
   // 缓存大文本数据，用以提升渲染性能
-  $cacheBigData(md, forceNoCursor = true) {
+  $cacheBigData(md) {
     // 暂存所有代码块
     const codeBlocks = [];
     let $md = md.replace(getCodeBlockRule().reg, (whole, m1, m2) => {
@@ -325,8 +321,6 @@ export default class Engine {
       return cacheKey;
     });
 
-    // 光标只检查围栏外的 SVG。复用暂存结果，避免再次匹配代码块。
-    const outsideCode = $md;
     $md = $md.replace(base64Reg, (dataUri) => {
       // 关键：cacheKey 以 `~` 包裹。由于 $encodeReservedKeywords 已在本方法之前执行，
       // 用户输入的所有裸 `~` 均已被替换为 `~T`，因此攻击者无法在触发文档中构造出
@@ -386,7 +380,7 @@ export default class Engine {
     $md = tmpArr.join('\n');
     // 恢复所有代码块
     $md = $md.replace(/codeBlockBegin(\d+)codeBlockEnd/g, (whole, index) => codeBlocks[index] ?? '');
-    return this.$setFlowSessionCursorCache($md, forceNoCursor, outsideCode);
+    return $md;
   }
 
   /**
@@ -409,25 +403,10 @@ export default class Engine {
   }
 
   /**
-   * 是否正在流式输入 <svg> 标签的内容（存在尚未闭合的 <svg 起始标签），支持嵌套 svg
-   * @param {string} md 内容
-   * @returns {boolean}
-   */
-  $isUnclosedSvgTag(md) {
-    const frame = { unclosed: false };
-    const tags = scanSvgTags(md, true, frame);
-    if (tags.length) this.svgFrame = { ...frame, tags, source: md };
-    return frame.unclosed;
-  }
-
-  /**
    * 流式输出场景时，在最后增加一个光标占位
-   * @param {string} md 已转义保留字符并恢复代码块的内容
-   * @param {boolean} forceNoCursor 是否强制隐藏光标
-   * @param {string} outsideCode 已暂存代码块的内容
-   * @returns {string}
+   * @param {string} md 内容
    */
-  $setFlowSessionCursorCache(md, forceNoCursor, outsideCode) {
+  $setFlowSessionCursorCache(md, forceNoCursor = false) {
     if (forceNoCursor) {
       return md;
     }
@@ -436,16 +415,11 @@ export default class Engine {
       let end = md.length;
       while (end && md[end - 1] === '\n') end -= 1;
       const lineBreak = md.lastIndexOf('\n', end - 1);
-      const fence = lineBreak >= 0 ? CURSOR_FENCE_LINE.exec(md.slice(lineBreak + 1, end)) : null;
-      // 波浪线围栏优先于 SVG 和强调语法，反引号仍遵循 SVG 的光标隐藏规则。
-      if (!fence?.[1] && this.$cherry.options.engine.syntax.svg && this.$isUnclosedSvgTag(outsideCode)) {
-        return md;
-      }
-      if (fence) {
+      if (lineBreak >= 0 && CURSOR_FENCE_LINE.test(md.slice(lineBreak + 1, end))) {
         return `${md.slice(0, lineBreak)}CHERRYFLOWSESSIONCURSOR${md.slice(lineBreak)}`;
       }
       // 为了不破坏加粗、斜体等语法，光标占位符放在加粗、斜体语法后面
-      const emphasis = /(?:[*_^]|~T)+\n*$/.exec(md);
+      const emphasis = /[*_^~]+\n*$/.exec(md);
       if (emphasis) {
         return `${md.slice(0, emphasis.index)}CHERRYFLOWSESSIONCURSOR${emphasis[0]}`;
       }
@@ -469,10 +443,7 @@ export default class Engine {
       if (/\n+$/.test(md)) {
         return md.replace(/(\n+)$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
-      const result = `${md}CHERRYFLOWSESSIONCURSOR`;
-      // 只有末尾追加光标不改变标签偏移，行内插入仍交给 SVG Hook 重新扫描。
-      if (this.svgFrame?.source === md) this.svgFrame.source = result;
-      return result;
+      return `${md}CHERRYFLOWSESSIONCURSOR`;
     }
     return md;
   }
@@ -507,11 +478,12 @@ export default class Engine {
   makeHtml(md, returnType = 'string', forceNoCursor = false) {
     this.$prepareMakeHtml(md);
     this.cachedBigData = {};
+    let $md = this.$setFlowSessionCursorCache(md, forceNoCursor);
     // 必须在 $cacheBigData 之前执行 $encodeReservedKeywords：
     // 1. 用户文档中的裸 `~` 会被转义为 `~T`，使攻击者无法伪造带裸 `~` 的占位符；
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
-    let $md = this.$encodeReservedKeywords(md);
-    $md = this.$cacheBigData($md, forceNoCursor);
+    $md = this.$encodeReservedKeywords($md);
+    $md = this.$cacheBigData($md);
     $md = this.$beforeMakeHtml($md);
     $md = this.$dealParagraph($md);
     $md = this.$afterMakeHtml($md);

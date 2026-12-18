@@ -391,55 +391,70 @@ export default class CodeBlock extends ParagraphBase {
    */
   static FENCE_LINE_REG = new RegExp(`^(${FENCE_QUOTE})(${FENCE_INDENT})(\`{3,}|~T(?:~T){2,}|~{3,})(.*)$`);
 
+  static readFence(line) {
+    const matched = CodeBlock.FENCE_LINE_REG.exec(line);
+    if (!matched) return null;
+    const [, quote, prefix, fence, lang] = matched;
+    if (fence.startsWith('`') && lang.includes('`')) return null;
+    const indent = quote + prefix.replace(/\S/g, ' ');
+    return { quote, indent, fence, lang, isList: !!prefix.trim() };
+  }
+
+  // 与 List 的缩进规则一致，制表符按四个空格计算，仅比较行首。
+  static continuesList(line, indent) {
+    if (line.startsWith(indent)) return true;
+    const expanded = indent.replace(/\t/g, '    ');
+    return line.slice(0, expanded.length).replace(/\t/g, '    ').startsWith(expanded);
+  }
+
   $dealUnclosingCode(str) {
     // 统计代码块围栏配对时，忽略 HTML 注释（<!-- ... -->）内部的围栏字符。
     // 否则注释里的代码围栏（如 <!-- ```plantuml ... ``` -->）会被误判为「奇数个 ```」，
     // 触发自动闭合后把注释后面的正文（如紧随其后的标题）吞进代码块。见 issue #885。
     const strForCount = str.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[`~]/g, ' '));
-    const lines = strForCount.split('\n');
+    const lines = str.split('\n');
+    const masked = strForCount === str ? lines : strForCount.split('\n');
     let openFence = null;
+    let changed = false;
     for (let index = 0; index < lines.length; index++) {
-      const matched = lines[index].match(CodeBlock.FENCE_LINE_REG);
-      if (!matched) {
-        continue;
-      }
-      const [, blockQuote, indent, fence, rest] = matched;
-      let unit = '`';
-      if (fence[0] !== '`') {
-        unit = fence.startsWith('~T') ? '~T' : '~';
-      }
-      const count = fence.length / unit.length;
-      if (!openFence) {
-        // 反引号围栏的语言行不能包含反引号（CommonMark），否则整行不算围栏
-        if (unit === '`' && rest.includes('`')) {
+      const line = masked[index];
+      const current = CodeBlock.readFence(line);
+      if (openFence) {
+        // 结束围栏须同类型且不短于起始围栏，不能带列表标记或语言。
+        if (current && !current.isList && current.fence.startsWith(openFence.fence) && !current.lang.trim()) {
+          openFence = null;
           continue;
         }
-        openFence = { unit, count, blockQuote, indent, index, lang: rest };
-        continue;
+        if (!openFence.isList) continue;
+        if (!line.trim() || (openFence.quote && line.trimEnd() === openFence.quote.trimEnd())) continue;
+        if (CodeBlock.continuesList(line, openFence.indent)) {
+          openFence.last = index;
+          continue;
+        }
+        // 退出列表项：在最后一行代码后闭合，空行留给正文。当前行仍可能开启下一个围栏。
+        lines[openFence.last] += `\n${openFence.closingFence}`;
+        changed = true;
+        openFence = null;
       }
-      // 代码块内部：只有同类型、长度不小于开始围栏、且该行剩余内容只有空白的围栏才算闭合
-      if (indent.trim() || unit !== openFence.unit || count < openFence.count || rest.trim() !== '') {
-        continue;
+      if (current) {
+        openFence = { ...current, closingFence: current.indent + current.fence, index, last: index };
       }
-      openFence = null;
     }
-    if (!openFence) {
-      return str;
-    }
-    // 如果有未闭合的代码块，则进行自动闭合
-    const { unit, count, blockQuote, indent, index: openIndex, lang } = openFence;
-    const closingFence = `${blockQuote}${indent.replace(/\S/g, ' ')}${unit.repeat(count)}`;
-    // 判断自动闭合的代码块内容是否为空（去掉末尾的空行）
-    const contentLines = str.split('\n').slice(openIndex + 1);
-    while (contentLines.length > 0 && contentLines[contentLines.length - 1].trim() === '') {
-      contentLines.pop();
-    }
-    const isEmptyCode = contentLines.length === 0;
+    if (changed) str = lines.join('\n');
+    if (!openFence) return str;
+    return this.$closeTrailingFence(str, lines, openFence);
+  }
+
+  $closeTrailingFence(str, lines, openFence) {
+    const { closingFence, index: openIndex, lang } = openFence;
+    let last = lines.length - 1;
+    while (last > openIndex && !lines[last].trim()) last -= 1;
+    const isEmptyCode = last === openIndex;
     // 如果自动闭合的是mermaid图，则再判断第二行以后的内容是否为空，如果为空，则删除代码块
-    const isEmptyMermaid = /^\s*mermaid\s*$/.test(lang) && contentLines.length === 1;
+    const isEmptyMermaid = /^\s*mermaid\s*$/.test(lang) && last === openIndex + 1;
     // 与原逻辑保持一致：代码块位于文档开头时不做删除
     if (openIndex > 0 && (isEmptyCode || isEmptyMermaid)) {
-      return `${str.split('\n').slice(0, openIndex).join('\n')}\n`;
+      return `${lines.slice(0, openIndex).join('\n')}\n`;
     }
     const $str = str.replace(/\n+$/, '').replace(/\n(?:`{1,2}|(?:~T){1,2}|~{1,2})$/, '');
     return `${$str}\n${closingFence}\n`;

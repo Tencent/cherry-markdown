@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import CherryEngine from '../../../src/index.engine.core';
 import CodeBlock from '../../../src/core/hooks/CodeBlock';
 import { hashHex } from '../../../src/utils/hash';
 
@@ -409,5 +410,98 @@ describe('core/hooks/CodeBlock', () => {
     expect(first).toContain('class="echarts-result"');
     expect(second).toContain('class="echarts-result"');
     expect(renderer.render).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('list and quote fences', () => {
+  const icon = '<svg width="20"><circle r="4"/></svg>';
+  const createRenderer = (stream = true) => {
+    const engine = new CherryEngine({
+      engine: { global: { flowSessionContext: stream, flowSessionCursor: 'CURSOR' } },
+    });
+    const root = document.createElement('div');
+    return (source: string) => {
+      root.innerHTML = engine.makeHtml(source);
+      return root;
+    };
+  };
+
+  it.each([true, false])('ends a list fence before a sibling or a paragraph (stream: %s)', (stream) => {
+    const render = createRenderer(stream);
+    const start = '- ~~~js\n  let a = 1;';
+    const list = render(`${start}\n- after`);
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    expect(list.querySelector('li:last-child')?.textContent).toContain('after');
+    const paragraph = render(`${start}\n\n**after**`);
+    expect(paragraph.querySelector('li pre')?.textContent?.trim()).toBe('let a = 1;');
+    expect(paragraph.querySelector('li strong')).toBeNull();
+    expect(paragraph.querySelector('strong')?.textContent).toBe('after');
+  });
+
+  it('keeps indented code and resumes parsing at the next ordered fence', () => {
+    const root = createRenderer()('1. ```txt\n   - example\n\n   more\n2. ~~~js\n   next\n   ~~~');
+    expect(Array.from(root.querySelectorAll('li pre'), (pre) => pre.textContent?.trim())).toEqual([
+      '- example\n\nmore',
+      'nextCURSOR',
+    ]);
+  });
+
+  it('keeps tab-indented lines in the same list fence', () => {
+    const root = createRenderer()('- ~~~txt\n  first\n\tsecond\n- next');
+    expect(root.querySelector('pre')?.textContent).toContain('second');
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it('ends a quoted list example before the next quoted item', () => {
+    const root = createRenderer()('> - ~~~html\n>   <svg/>\n> - next');
+    expect(root.querySelector('blockquote li pre')?.textContent?.trim()).toBe('<svg/>');
+    expect(root.querySelector('blockquote li:last-child')?.textContent).toContain('nextCURSOR');
+  });
+
+  it.each([
+    ['> ', '~~~', ''],
+    ['> > ', '```', '  \n\n'],
+    ['> - ', '~~~', '~'],
+    ['> - ', '```', ''],
+  ])('preserves the closing fence in %s%s', (prefix, fence, suffix) => {
+    const render = createRenderer();
+    const indent = prefix.replace('- ', '  ');
+    const source = `${prefix}${fence}html\n${indent}${icon}\n${indent}${fence}`;
+    expect(render(source.slice(0, -1)).querySelector('blockquote pre')).not.toBeNull();
+    const root = render(source + suffix);
+    expect(root.querySelector('blockquote pre')?.textContent?.trim()).toBe(`${icon}CURSOR`);
+    expect(root.textContent).not.toContain(fence);
+    expect(render(`${source}\n\nafter`).textContent).toContain('afterCURSOR');
+  });
+
+  it('keeps the literal quote inside a static code example', () => {
+    const root = createRenderer(false)('> ~~~txt\n> > example\n> ~~~');
+    expect(root.querySelector('blockquote pre')?.textContent?.trim()).toBe('> example');
+  });
+
+  it.each([
+    ['- ', '~~~', true],
+    ['1. ', '```', true],
+    ['1. ', '~~~', false],
+    ['- ', '```', false],
+  ] as const)('keeps SVG source in %s%s and resumes Markdown (stream: %s)', (marker, fence, stream) => {
+    const render = createRenderer(stream);
+    const indent = ' '.repeat(marker.length);
+    const start = `${marker}${fence}html\n${indent}`;
+    const partial = render(`${start}<svg><circle/>`);
+    expect(partial.querySelector('svg')).toBeNull();
+    expect(partial.querySelector('li pre')).not.toBeNull();
+    const root = render(`${start}${icon}\n${indent}${fence}\n\n<svg><rect/></svg>\n\n**after**`);
+    expect(root.querySelector('li > [data-type="codeBlock"] pre')?.textContent).toContain(icon);
+    expect(root.querySelectorAll('svg')).toHaveLength(1);
+    expect(root.querySelector('svg rect')).not.toBeNull();
+    expect(root.querySelector('strong')?.textContent).toContain('after');
+  });
+
+  it.each(['~~~', '```'])('keeps the next item outside a closed %s block', (fence) => {
+    const root = createRenderer()(`- first\n- ${fence}html\n  ${icon}\n  ${fence}\n- last`);
+    expect(root.querySelectorAll('li')).toHaveLength(3);
+    expect(root.querySelector('li:nth-child(2) pre')?.textContent).toContain(icon);
+    expect(root.querySelector('li:last-child')?.textContent).toContain('last');
   });
 });
