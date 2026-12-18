@@ -104,6 +104,10 @@ UMD 产物会暴露全局变量 `Cherry`。需要使用原生 ESM 时：
 
 Cherry 提供多种构建产物（完整包 / 核心包 / 流式输出包 / 引擎包），以适配浏览器、Node.js、AI Chat 流式输出等不同场景。使用示例、构建包差异、mermaid 集成方式及异步动态加载等详细内容，请参考 **[构建产物介绍](https://github.com/Tencent/cherry-markdown/wiki/%E6%9E%84%E5%BB%BA%E4%BA%A7%E7%89%A9%E4%BB%8B%E7%BB%8D)**。
 
+### 结束流式输入
+
+启用 `engine.global.flowSessionContext` 后，每次调用 `stream.setMarkdown(content)` 传入累计文本。生成结束或中断时，调用 `stream.setMarkdown(content, { final: true })` 或 `stream.setValue(content, { final: true })`。即使文本未变化，也会隐藏光标并停止仅由流式模式开启的自动补全。各语法自身的 `selfClosing` 配置仍然生效。下一次省略 `final` 即可继续流式输入。
+
 ## 贡献指南
 
 欢迎加入我们，一起打造强大的 Markdown 编辑器。在实现新功能或提交特性前，请先阅读：

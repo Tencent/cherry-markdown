@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isFlowSessionActive } from '@/utils/config';
 import ParagraphBase from '@/core/ParagraphBase';
 import { compileRegExp } from '@/utils/regexp';
 import { calculateLinesOfParagraph } from '@/utils/lineFeed';
@@ -140,7 +141,7 @@ export default class Header extends ParagraphBase {
   beforeMakeHtml(str) {
     let $str = str;
     if (
-      this.$engine.$cherry.options.engine.global.flowSessionContext ||
+      isFlowSessionActive(this.$engine.$cherry) ||
       (!!this.$engine.$cherry.options.engine.syntax.header &&
         this.$engine.$cherry.options.engine.syntax.header.selfClosing)
     ) {

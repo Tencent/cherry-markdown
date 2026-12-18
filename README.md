@@ -104,6 +104,10 @@ The UMD artifact exposes the global `Cherry` variable. For native ESM:
 
 Cherry provides multiple build artifacts (Full / Core / Stream / Engine) to fit different scenarios such as browser, Node.js, and AI Chat streaming. For usage examples, bundle differences, mermaid integration and dynamic import, please refer to **[Build Artifacts Guide](https://github.com/Tencent/cherry-markdown/wiki/%E6%9E%84%E5%BB%BA%E4%BA%A7%E7%89%A9%E4%BB%8B%E7%BB%8D)**.
 
+### Finishing a stream
+
+With `engine.global.flowSessionContext` enabled, pass the accumulated Markdown to `stream.setMarkdown(content)` on each update. On completion or cancellation, call `stream.setMarkdown(content, { final: true })` or `stream.setValue(content, { final: true })`. This hides the cursor and stops stream-only completion even when the text is unchanged. Each syntax keeps its own `selfClosing` setting. Omit `final` to resume streaming.
+
 ## Contribution Guidelines
 
 Welcome to join us in building a powerful Markdown editor. Before implementing new features or submitting a pull request, please read:
