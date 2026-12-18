@@ -104,10 +104,14 @@ export default class Svg extends ParagraphBase {
     // DOM 解析也会识别原始文本里的 </svg>。保留偏移和行数，标签本身仍交给清洗器。
     let clean = '';
     let from = 0;
-    const tags = scanSvgTags(str, autoClose, (index) => {
+    // 编码、代码块暂存或其他 Hook 可能改变偏移，只复用内容完全相同的帧。
+    const cached = this.$engine.svgFrame;
+    const frame = autoClose && cached?.source === str ? cached : {};
+    const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
+    for (const index of frame.raw ?? []) {
       clean += `${str.slice(from, index)} `;
       from = index + 1;
-    });
+    }
     if (from) str = clean + str.slice(from);
     for (const tag of tags) {
       if (tag.end === -1) {

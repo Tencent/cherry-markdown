@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import * as svgTag from '../../../src/utils/svgTag';
 import CherryEngine from '../../../src/index.engine.core';
 
 describe('progressive SVG', () => {
+  const createStream = () =>
+    new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
   const start = '<svg><rect width="20" height="10"/>';
   const parse = (html: string) => {
     const template = document.createElement('template');
@@ -9,11 +12,56 @@ describe('progressive SVG', () => {
     return template.content;
   };
 
+  it('scans once while drawing, closing and resuming plain text', () => {
+    const engine = createStream();
+    const scan = vi.spyOn(svgTag, 'scanSvgTags');
+    try {
+      for (const tail of ['', '</svg>', '</svg>\n\nafter']) {
+        scan.mockClear();
+        engine.makeHtml(start + tail);
+        expect(scan, tail).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      scan.mockRestore();
+    }
+  });
+
+  it('uses the updated offsets after encoding and newline normalization', () => {
+    const doc = parse(createStream().makeHtml(`cost $5\r\n${start}<svg><circle/><path d="M0`));
+    expect(doc.querySelector('svg svg circle')).not.toBeNull();
+    expect(doc.textContent).toContain('cost $5');
+    expect(doc.textContent).not.toMatch(/CURSOR|<path/);
+  });
+
+  it('keeps metadata and subsequent shapes inside the drawing at every split', () => {
+    const engine = createStream();
+    const source = `${start}<metadata>abc</metadata><circle/></svg>`;
+    for (let i = start.length; i < source.length; i += 1) {
+      const frame = source.slice(0, i);
+      const doc = parse(engine.makeHtml(frame));
+      expect(doc.querySelector('svg rect'), frame).not.toBeNull();
+      expect(!!doc.querySelector('svg circle'), frame).toBe(frame.includes('<circle/>'));
+      expect(doc.textContent, frame).not.toMatch(/CURSOR|<circle|<\/metadata/);
+    }
+    expect(parse(engine.makeHtml(source)).textContent).toContain('CURSOR');
+  });
+
+  it.each(['<https://example.org>', '<a@example.org>', '< 3'])('recovers a paragraph starting with %s', (body) => {
+    const engine = createStream();
+    const tail = `${body}\n\n**after**`;
+    const expected = parse(engine.makeHtml(tail));
+    const doc = parse(engine.makeHtml(`${start}\n\n${tail}`));
+    expect(doc.querySelector('svg rect')).not.toBeNull();
+    expect(doc.querySelector('a')?.getAttribute('href')).toBe(expected.querySelector('a')?.getAttribute('href'));
+    expect(doc.querySelector('strong')?.textContent).toBe('after');
+    expect(doc.textContent?.trim()).toBe(expected.textContent?.trim());
+  });
+
   it.each(['style', 'script'])('ignores SVG boundaries inside %s at every split', (tag) => {
     const content = tag === 'style' ? '.a::after { content: "</svg>"; }' : 'const s = "</svg>";';
     const hidden = `<${tag} data-x=">">${content}<svg><image href="https://example.org/a"/></${tag}>`;
     const source = `${start}${hidden}<circle/></svg>\n\n**after**`;
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     for (let end = start.length; end <= source.length; end += 1) {
       const frame = source.slice(0, end);
       const doc = parse(engine.makeHtml(frame));
@@ -31,7 +79,7 @@ describe('progressive SVG', () => {
   });
 
   it('keeps completed shapes at every split of a nested drawing', () => {
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     const circle = '<circle aria-label="a > b" r="5"/>';
     const path = '<path d="M0 0"/>';
     const source = `${start}<!-- </svg> --><svg x="4">${circle}<svg/><![CDATA[</svg>]]>${path}</svg></svg>`;
@@ -63,7 +111,7 @@ describe('progressive SVG', () => {
   });
 
   it('hides the cursor only until the outer SVG closes', () => {
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     const nested = `${start}<svg><circle r="2"/></svg>`;
     for (const tail of ['', '<', '</', '</sv', '</svg', '</svg ']) {
       const doc = parse(engine.makeHtml(nested + tail));
@@ -103,7 +151,7 @@ describe('progressive SVG', () => {
   });
 
   it('recovers paragraphs, table rows and list items after an interrupted drawing', () => {
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     for (const [source, selector] of [
       [`before ${start}\n\n**after**`, 'strong'],
       [`${start}\n\n## after`, 'h2'],
@@ -120,7 +168,7 @@ describe('progressive SVG', () => {
   });
 
   it.each(['-', '1.'])('recovers the next %s item after a nested SVG on a continuation line', (marker) => {
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     const prefix = `${marker} first\n   ${start}<svg><circle r="2"/>`;
     const pending = parse(engine.makeHtml(prefix));
     expect(pending.textContent).not.toContain('CURSOR');
@@ -132,7 +180,7 @@ describe('progressive SVG', () => {
   });
 
   it('resumes streaming after a recovered drawing and respects the next unclosed root', () => {
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     const prefix = `${start}<svg/>\n\n**after**\n\n${start}`;
     const pending = parse(engine.makeHtml(prefix));
     expect(pending.querySelectorAll('svg rect')).toHaveLength(2);
@@ -163,7 +211,7 @@ describe('progressive SVG', () => {
   });
 
   it('keeps completed CDATA and shapes when the next element is split inside an attribute', () => {
-    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true, flowSessionCursor: 'CURSOR' } } });
+    const engine = createStream();
     const prefix = `${start}<text><![CDATA[it's ok]]>`;
     const suffix = '</text><path aria-label="a > b" d="M0 0"/>';
     for (let i = 0; i <= suffix.length; i += 1) {
