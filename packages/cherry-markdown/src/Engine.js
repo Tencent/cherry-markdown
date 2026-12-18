@@ -401,6 +401,11 @@ export default class Engine {
       return md;
     }
     if (this.$cherry.options.engine.global.flowSessionContext && this.$cherry.options.engine.global.flowSessionCursor) {
+      // 针对波浪线代码块围栏做特殊处理：必须先于加粗/斜体/删除线的判断，
+      // 否则结尾的 ~~~ 会被当成强调语法，光标占位符会插到围栏所在行内，导致围栏无法被识别
+      if (/\n[^\S\n]*~{1,}[^\S\n]*\n*$/.test(md)) {
+        return md.replace(/(\n[^\S\n]*~{1,}[^\S\n]*\n*)$/, 'CHERRYFLOWSESSIONCURSOR$1');
+      }
       // 流式输入 <svg> 标签时，不追加光标占位
       if (this.$cherry.options.engine.syntax.svg && this.$isUnclosedSvgTag(md)) {
         return md;
