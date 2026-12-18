@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { undo } from '@codemirror/commands';
+import type { EditorView } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { copyToClip } from '@/utils/copy';
 import CodeBlockHandler from '../../src/utils/codeBlockContentHandler';
@@ -211,16 +213,28 @@ describe('utils/codeBlockContentHandler', () => {
 
   describe('预览区编辑代码块', () => {
     it.each([
-      ['文首', '```js', '```'],
-      ['段落后', 'intro\n~~~js', '~~~~~  '],
-    ])('%s的代码块从下往上选中正文及末尾换行，排除首尾围栏', (_, opening, closing) => {
-      const body = 'const a = 1;\nconst b = 2;\n';
+      ['文首', '```js', 'const a = 1;\nconst b = 2;\n', '```'],
+      ['段落后', 'intro\n~~~js', 'longline\n\n', '~~~~~  \nAFTERTEXT'],
+      ['缩进', '  ```js', '  const x = 123;\n', '  ```\n后文'],
+    ])('%s的代码块从下往上选中正文及末尾换行，排除首尾围栏', (_, opening, body, closing) => {
       const handler = createHandler(opening + '\n' + body + closing);
       setupCodeBlockTarget(handler);
       handler.$findCodeInEditor();
       const { selection, doc } = handler.codeMirror.view.state;
       expect(selection.main.anchor).toBeGreaterThan(selection.main.head);
       expect(doc.sliceString(selection.main.from, selection.main.to)).toBe(body);
+    });
+
+    it.each([
+      ['~~~#center c', 'c', '~~~#center python'],
+      ['``` #300px #right r #auto', 'r', '``` #300px #right python #auto'],
+    ])('切换 %s 的语言时跳过扩展标记中的同名字符', (opening, lang, expected) => {
+      const rest = '\nabc\n' + opening.slice(0, 3);
+      const handler = createHandler(opening + rest);
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = lang;
+      handler.$changeLang('python');
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(expected + rest);
     });
 
     it.each(['  ```', '  ~~~~'])('在空围栏 %s 后插入语言，保留缩进和首行正文', (opening) => {
@@ -363,7 +377,7 @@ describe('utils/codeBlockContentHandler', () => {
       handler.$remove();
 
       expect(destroy).toHaveBeenCalledTimes(1);
-      expect(handler.codeBlockEditor).toEqual({ info: {}, codeBlockCodes: [], editorDom: {} });
+      expect(handler.codeBlockEditor).toEqual({ info: {}, editorDom: {} });
     });
 
     it('logs destroy failures and still clears handler state', () => {
@@ -376,7 +390,7 @@ describe('utils/codeBlockContentHandler', () => {
       };
 
       handler.$remove();
-      expect(handler.codeBlockEditor).toEqual({ info: {}, codeBlockCodes: [], editorDom: {} });
+      expect(handler.codeBlockEditor).toEqual({ info: {}, editorDom: {} });
     });
 
     it('does not remove while clicking inside the active editor', () => {
@@ -549,32 +563,25 @@ describe('utils/codeBlockContentHandler', () => {
       expect(collapseButton.classList.contains('hidden')).toBe(false);
     });
 
-    it('draws a nested editor and dispatches content edits back to the source editor', () => {
-      const handler = createHandler();
-      const source = 'before selected after';
-      const dispatch = vi.fn();
-      handler.codeMirror.state = {
-        doc: {
-          sliceString: (from: number, to: number) => source.slice(from, to),
-        },
-        selection: { main: { from: 7, to: 15 } },
-      };
-      handler.codeMirror.dispatch = dispatch;
-      handler.codeBlockEditor.info.codeBlockNode = handler.target;
-      handler.target.getBoundingClientRect = vi.fn(() => createRect({ top: 20, left: 30, width: 140, height: 40 }));
-      const parent = handler.previewerDom.parentNode as HTMLElement;
-      parent.getBoundingClientRect = vi.fn(() => createRect({ top: 10, left: 10, height: 300 }));
-
-      handler.$drawEditor();
-      handler.codeBlockEditor.editorDom.inputDom?.dispatch?.({ changes: { from: 0, to: 8, insert: 'changed' } });
-
-      expect(handler.codeBlockEditor.editorDom.inputDiv?.className).toBe(
-        'cherry-previewer-codeBlock-content-handler__input',
-      );
-      expect(handler.container.contains(handler.codeBlockEditor.editorDom.inputDiv as Node)).toBe(true);
-      expect(dispatch).toHaveBeenCalledWith({
-        changes: { from: 7, to: 15, insert: 'changed' },
+    it('预览框内全选替换和撤销时保留结束围栏及后文', () => {
+      const source = '~~~js\nselected\n\n~~~\n后文';
+      const handler = createHandler(source);
+      setupCodeBlockTarget(handler);
+      handler.$findCodeInEditor();
+      const { view } = handler.codeMirror;
+      handler.codeMirror.state = view.state;
+      handler.codeMirror.dispatch = vi.fn((spec) => {
+        view.state = view.state.update(spec).state;
       });
+      handler.codeBlockEditor.info.codeBlockNode = handler.target;
+      handler.$drawEditor();
+      const input = handler.codeBlockEditor.editorDom.inputDom as EditorView;
+      expect(handler.container.contains(input.dom)).toBe(true);
+      input.dispatch({ changes: { from: 0, to: input.state.doc.length, insert: 'changed' } });
+      expect(view.state.doc.toString()).toBe('~~~js\nchanged\n~~~\n后文');
+      expect(undo(input)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      handler.$remove();
     });
 
     it('suppresses editor controls for mermaid source toolbar panels', () => {

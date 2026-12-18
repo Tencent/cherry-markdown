@@ -186,13 +186,19 @@ export function getTableRule(merge = false) {
 
 // 两种围栏使用不同的捕获组，渲染和源码定位共用同一套取值规则。
 export function getCodeBlockParts(match) {
-  return { info: match[4] ?? match[8], code: match[5] ?? match[9] };
+  return { fence: match[3] ?? match[6], info: match[4] ?? match[8], code: match[5] ?? match[9] };
 }
+
+const codeBlockMarkers = /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
 
 // 渲染和源码定位共用语言名解析，尺寸、对齐标记不属于语言名。
 export function getCodeBlockLanguage(info) {
-  const allMarkersRegex = /#([0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
-  return info.replace(allMarkersRegex, '').trim();
+  return info.replace(codeBlockMarkers, '').trim();
+}
+
+export function getCodeBlockLanguageOffset(info, language) {
+  // 用等长空格占位，避免短语言名（如 c）命中前面的 #center。
+  return info.replace(codeBlockMarkers, (marker) => ' '.repeat(marker.length)).indexOf(language);
 }
 
 export function getCodeBlockRule() {
