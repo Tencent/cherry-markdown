@@ -339,17 +339,36 @@ export default class Engine {
       return `${m1}${cacheKey}}`;
     });
 
+    // 长属性可能与后续图元、结束标签连在一起，不能等到清洗之后才恢复。
+    // 只有命中超长文本时才扫描 SVG，按原文偏移推进，保留普通长文本的转义路径。
+    let svgTags;
+    let tagIndex = 0;
+    let depth = 0;
+    let lineStart = 0;
+    const cacheLongText = (whole, offset) => {
+      if (this.$cherry.options.engine.syntax.svg) {
+        svgTags ??= scanSvgTags($md);
+        while (tagIndex < svgTags.length && svgTags[tagIndex].index <= lineStart + offset) {
+          const tag = svgTags[tagIndex];
+          if (tag.type === 'begin') depth += 1;
+          else if (tag.type === 'end' && tag.end >= 0) depth = Math.max(0, depth - 1);
+          tagIndex += 1;
+        }
+        if (depth) return whole;
+      }
+      const cacheKey = `~bigDataBegin${this.hash(whole)}bigDataEnd~`;
+      // 长文本可能被还原到文本节点或属性值上下文，完整转义 < > & " ' 以同时覆盖两种场景，
+      // 避免 DOMPurify 之后写回的内容被浏览器解析为新标签或闭合属性
+      this.cachedBigData[cacheKey] = escapeHTMLSpecialChar(whole);
+      return cacheKey;
+    };
     const tmpArr = $md.split(/\n/);
     for (let i = 0; i < tmpArr.length; i++) {
-      if (tmpArr[i].length > 6000) {
-        tmpArr[i] = tmpArr[i].replace(longTextReg, (whole) => {
-          const cacheKey = `~bigDataBegin${this.hash(whole)}bigDataEnd~`;
-          // 长文本可能被还原到文本节点或属性值上下文，完整转义 < > & " ' 以同时覆盖两种场景，
-          // 避免 DOMPurify 之后写回的内容被浏览器解析为新标签或闭合属性
-          this.cachedBigData[cacheKey] = escapeHTMLSpecialChar(whole);
-          return cacheKey;
-        });
+      const lineLength = tmpArr[i].length;
+      if (lineLength > 6000) {
+        tmpArr[i] = tmpArr[i].replace(longTextReg, cacheLongText);
       }
+      lineStart += lineLength + 1;
     }
     $md = tmpArr.join('\n');
     // 恢复所有代码块
