@@ -417,7 +417,8 @@ export default class CodeBlock extends ParagraphBase {
       openFence = null;
     }
     if (!openFence) {
-      return str;
+      // 流式光标在上一行时，暂不显示缩进的波浪线围栏片段。代码块内部的 ~ 仍是正文。
+      return str.replace(/(CHERRYFLOWSESSIONCURSOR)\n[ \t]+(?:~T){1,2}\n$/, '$1\n');
     }
     // 如果有未闭合的代码块，则进行自动闭合
     const { unit, count, blockQuote, indent, index: openIndex, lang } = openFence;

@@ -440,6 +440,10 @@ export default class Engine {
       }
       // 针对无序列表做特殊处理
       if (/\n\s*[-*]$/.test(md)) {
+        // 下一列表项刚输入 - 时，光标不能回退到上一行的结束围栏内
+        if (/(?:^|\n)[ \t]*(?:`{3,}|~{3,})[ \t]*\n[ \t]*-$/.test(md)) {
+          return md.replace(/-$/, 'CHERRYFLOWSESSIONCURSOR-');
+        }
         return md.replace(/(\n\s*[-*])$/, 'CHERRYFLOWSESSIONCURSOR$1');
       }
       // 针对表格做特殊处理
