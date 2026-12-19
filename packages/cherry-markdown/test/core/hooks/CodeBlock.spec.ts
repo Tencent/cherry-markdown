@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CodeBlock from '../../../src/core/hooks/CodeBlock';
-import { tokenizeCode } from '../../../src/shared/prism';
 import { hashHex } from '../../../src/utils/hash';
 
 interface CustomRenderOptions {
@@ -112,11 +111,13 @@ describe('core/hooks/CodeBlock', () => {
     expect(html).toContain('<pre class="language-javascript">');
     expect(html).toContain('<span class="code-line">');
     expect(html).toContain('token keyword">const</span>');
-    expect(tokenizeCode('const value = 1;', 'javascript')[0]).toMatchObject({ type: 'keyword', content: 'const' });
   });
 
   it('falls back to JavaScript highlighting while preserving the requested language', () => {
     const { hook } = createCodeBlock({ lineNumber: false });
+    for (const name of ['constructor', '__proto__', 'extend', 'insertBefore']) {
+      expect(hook.renderCodeBlock('const n = 1;', name, 'sign', 2)).toContain('<pre class="language-javascript">');
+    }
     const html = hook.renderCodeBlock('plain text', 'UnknownLang', 'sign', 2);
 
     expect(html).toContain('data-lang="unknownlang"');
@@ -124,14 +125,17 @@ describe('core/hooks/CodeBlock', () => {
     expect(html).not.toContain('class="code-line"');
   });
 
-  it('removes a streaming cursor from the language marker', () => {
-    const { hook } = createCodeBlock();
-    const html = hook.renderCodeBlock('const value = 1;', 'javascript CHERRY_FLOW_SESSION_CURSOR', 'sign', 1);
+  it.each(['CHERRY_FLOW_SESSION_CURSOR', 'CHERRYFLOWSESSIONCURSOR'])(
+    'removes %s from the language marker',
+    (cursor) => {
+      const { hook } = createCodeBlock();
+      const html = hook.renderCodeBlock('const value = 1;', `javascript ${cursor}`, 'sign', 1);
 
-    expect(html).toContain('data-lang="javascript"');
-    expect(html).toContain('<pre class="language-javascript">');
-    expect(html).not.toContain('CHERRY_FLOW_SESSION_CURSOR');
-  });
+      expect(html).toContain('data-lang="javascript"');
+      expect(html).toContain('<pre class="language-javascript">');
+      expect(html).not.toContain(cursor);
+    },
+  );
 
   it('uses a custom highlighter and wrapper renderer', () => {
     const highlighter = vi.fn((code: string, language: string) => `<b>${language}:${code}</b>`);

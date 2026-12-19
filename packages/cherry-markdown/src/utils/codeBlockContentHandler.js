@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getCodeBlockRule } from '@/utils/regexp';
+import { getCodeBlockRule, getCodeBlockParts, getCodeBlockLanguage, getCodeBlockLanguageOffset } from '@/utils/regexp';
+import { isMermaidLangLine } from '@/utils/mermaidEditorHelper';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
-import { defaultKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { getCodePreviewLangSelectElement } from '@/utils/code-preview-language-setting';
 import { copyToClip } from '@/utils/copy';
 import Logger from '@/Logger';
@@ -71,7 +72,7 @@ export default class CodeBlockHandler {
         Logger.warn('Failed to destroy EditorView:', e);
       }
     }
-    this.codeBlockEditor = { info: {}, codeBlockCodes: [], editorDom: {} };
+    this.codeBlockEditor = { info: {}, editorDom: {} };
   }
   $tryRemoveMe(event, callback) {
     const dom = this.codeBlockEditor.editorDom.inputDiv;
@@ -85,73 +86,45 @@ export default class CodeBlockHandler {
    * 定位代码块源代码在左侧Editor的位置
    */
   $findCodeInEditor(selectLang = false) {
-    this.$collectCodeBlockDom();
-    this.$collectCodeBlockCode();
+    // Mermaid 渲染失败时，源码块嵌在图表容器内。按容器计数，才能包含前面渲染成功的图表。
+    const diagram = this.target.closest('[data-type="mermaid"]');
+    const list = diagram
+      ? Array.from(this.previewerDom.querySelectorAll('[data-type="mermaid"]'))
+      : Array.from(this.previewerDom.querySelectorAll('[data-type="codeBlock"]')).filter(
+          (block) => block.dataset.lang === this.target.dataset.lang,
+        );
+    const index = list.indexOf(diagram || this.target);
+    if (index < 0) return false;
+
+    const blocks = this.$collectCodeBlockCode();
+    // 预览尚未同步时，同语言代码块的顺序不可靠。
+    if (list.length !== blocks.length) return false;
+    const { infoFrom, info, language, bodyFrom, bodyTo } = blocks[index];
     if (selectLang) {
-      this.$setLangSelection(this.codeBlockEditor.info.codeBlockIndex);
+      const offset = getCodeBlockLanguageOffset(info, language);
+      if (offset < 0) return false;
+      const from = infoFrom + offset;
+      this.codeMirror.setSelection(from, from + language.length);
     } else {
-      this.$setBlockSelection(this.codeBlockEditor.info.codeBlockIndex);
+      // 正文从下往上选中，避免长代码块滚动到底部。
+      this.codeMirror.setSelection(bodyTo, bodyFrom);
     }
-  }
-  /**
-   * 找到预览区被点击编辑按钮的代码块，并记录这个代码块在预览区域所有代码块中的顺位
-   */
-  $collectCodeBlockDom() {
-    const list = Array.from(this.previewerDom.querySelectorAll('[data-type="codeBlock"]'));
-    this.codeBlockEditor.info = {
-      codeBlockNode: this.target,
-      codeBlockIndex: list.indexOf(this.target),
-    };
+    return true;
   }
   $collectCodeBlockCode() {
-    const codeBlockCodes = [];
-    this.codeMirror.view.state.doc.toString().replace(this.codeBlockReg, function (whole, ...args) {
-      const match = whole.replace(/^\n*/, '');
-      const offsetBegin = args[args.length - 2] + whole.match(/^\n*/)[0].length;
-      if (!match.startsWith('```mermaid')) {
-        codeBlockCodes.push({
-          code: match,
-          offset: offsetBegin,
-        });
-      }
-    });
-    this.codeBlockEditor.codeBlockCodes = codeBlockCodes;
-  }
-  $setBlockSelection(index) {
-    const codeBlockCode = this.codeBlockEditor.codeBlockCodes[index];
-    const whole = this.codeMirror.view.state.doc.toString();
-    const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
-    const endLine = beginLine + codeBlockCode.code.match(/\n/g).length;
-    const endCh = codeBlockCode.code.slice(0, -3).match(/[^\n]+\n*$/)[0].length;
-    // 从下往上选中内容，这样当代码块内容很多时，选中整个代码块不会触发滚动条滚动
-    this.codeBlockEditor.info.selection = [
-      { line: endLine - 1, ch: endCh },
-      { line: beginLine + 1, ch: 0 },
-    ];
-    const { doc } = this.codeMirror.view.state;
-    const from =
-      doc.line(this.codeBlockEditor.info.selection[0].line + 1).from + this.codeBlockEditor.info.selection[0].ch;
-    const to =
-      doc.line(this.codeBlockEditor.info.selection[1].line + 1).from + this.codeBlockEditor.info.selection[1].ch;
-    this.codeMirror.setSelection(from, to);
-  }
-  $setLangSelection(index) {
-    const codeBlockCode = this.codeBlockEditor.codeBlockCodes[index];
-    const whole = this.codeMirror.view.state.doc.toString();
-    const beginLine = whole.slice(0, codeBlockCode.offset).match(/\n/g)?.length ?? 0;
-    const firstLine = codeBlockCode.code.match(/```\s*[^\n]+/)[0] ?? '```';
-    const beginCh = 3;
-    const endLine = firstLine.length;
-    this.codeBlockEditor.info.selection = [
-      { line: beginLine, ch: beginCh },
-      { line: beginLine, ch: endLine },
-    ];
-    const { doc } = this.codeMirror.view.state;
-    const from =
-      doc.line(this.codeBlockEditor.info.selection[0].line + 1).from + this.codeBlockEditor.info.selection[0].ch;
-    const to =
-      doc.line(this.codeBlockEditor.info.selection[1].line + 1).from + this.codeBlockEditor.info.selection[1].ch;
-    this.codeMirror.setSelection(from, to);
+    const blocks = [];
+    const source = this.codeMirror.view.state.doc.toString();
+    const target = this.target.dataset.lang;
+    for (const match of source.matchAll(this.codeBlockReg)) {
+      const { fence, info, code } = getCodeBlockParts(match);
+      const language = getCodeBlockLanguage(info);
+      if (target === 'mermaid' ? !isMermaidLangLine(info) : language.toLowerCase() !== target) continue;
+      // 围栏前仅有换行、引用符和缩进，正文捕获组已排除结束围栏及其缩进。
+      const infoFrom = match.index + match[0].indexOf(fence) + fence.length;
+      const bodyFrom = infoFrom + info.length + 1;
+      blocks.push({ infoFrom, info, language, bodyFrom, bodyTo: bodyFrom + code.length });
+    }
+    return blocks;
   }
   showBubble(isEnableBubbleAndEditorShow = true) {
     this.$updateContainerPosition();
@@ -174,8 +147,8 @@ export default class CodeBlockHandler {
    * 展示代码块编辑区的编辑器
    */
   $showContentEditor() {
+    if (!this.$findCodeInEditor()) return;
     this.editing = true;
-    this.$findCodeInEditor();
     this.$drawEditor();
   }
   /**
@@ -300,7 +273,7 @@ export default class CodeBlockHandler {
    * 切换代码块的语言
    */
   $changeLang(lang) {
-    this.$findCodeInEditor(true);
+    if (!this.$findCodeInEditor(true)) return;
     this.codeMirror.replaceSelection(lang, 'around');
   }
   $drawEditor() {
@@ -309,32 +282,22 @@ export default class CodeBlockHandler {
 
     // 创建 CodeMirror 6 编辑器
     const editor = this.codeMirror;
-    // 存储原始选区内容，用于初始化编辑器
-    const originalContent = editor.state.doc.sliceString(
-      editor.state.selection.main.from,
-      editor.state.selection.main.to,
-    );
-    const { from } = editor.state.selection.main;
-
-    // 跟踪当前的替换范围起始位置和长度
-    // 起始位置不变，只需要跟踪长度变化
-    const currentFrom = from;
-    let currentLength = originalContent.length;
+    const { from, to } = editor.state.selection.main;
+    const originalContent = editor.state.doc.sliceString(from, to);
+    let end = to;
 
     const extensions = [
       lineNumbers(),
       EditorView.lineWrapping,
-      keymap.of([...defaultKeymap, indentWithTab]),
+      history(),
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
-          const newContent = update.state.doc.toString();
-          const newLength = newContent.length;
-          // 使用当前范围进行替换，并更新范围长度
-          editor.dispatch({
-            changes: { from: currentFrom, to: currentFrom + currentLength, insert: newContent },
-          });
-          // 更新长度以备下次编辑使用
-          currentLength = newLength;
+          // 全选替换时也要让结束围栏独占一行。
+          const text = update.state.doc.toString();
+          const insert = text && !text.endsWith('\n') ? text + '\n' : text;
+          editor.dispatch({ changes: { from, to: end, insert } });
+          end = from + insert.length;
         }
       }),
     ];

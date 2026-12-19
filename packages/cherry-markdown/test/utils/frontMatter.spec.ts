@@ -11,4 +11,10 @@ describe("front matter serialization", () => {
   it("keeps single-line metadata readable", () => {
     expect(stringifyFrontMatter({ title: "Example" })).toBe("title: Example");
   });
+
+  it("round-trips scalar types and surrounding spaces", () => {
+    const data = { count: 0, published: false, date: null, title: " Example " };
+
+    expect(parseFrontMatterContent(stringifyFrontMatter(data))).toEqual(data);
+  });
 });

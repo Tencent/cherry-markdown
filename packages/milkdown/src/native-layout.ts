@@ -1,5 +1,5 @@
-import { imagePatterns as cherryImagePatterns } from 'cherry-markdown/shared.js';
-export { imageLayoutState } from 'cherry-markdown/shared.js';
+import { imagePatterns as cherryImagePatterns } from '#engine';
+export { imageLayoutState } from '#engine';
 
 export interface NativeLayoutChange {
   type?: string;

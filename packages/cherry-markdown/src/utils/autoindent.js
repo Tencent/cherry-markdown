@@ -46,10 +46,9 @@ function handleCherryList(cm) {
     const lineText = lineObj.text;
 
     const match = cherryListRE.exec(lineText);
-    const cursorBeforeBullet = /^\s*$/.test(lineText.slice(0, ch));
 
     // 如果任一选区不符合条件，直接返回 false
-    if (range.from !== range.to || cursorBeforeBullet || !match) return false;
+    if (range.from !== range.to || !match || ch < match[0].length) return false;
   }
 
   const transaction = state.changeByRange((range) => {

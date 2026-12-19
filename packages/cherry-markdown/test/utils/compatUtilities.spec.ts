@@ -34,13 +34,14 @@ describe('utils/lookbehind-replace', () => {
 });
 
 describe('utils/code-preview-language-setting', () => {
-  it('exports a unique language list', () => {
-    expect(codePreviewLangSelectList).toContain('javascript');
-    expect(codePreviewLangSelectList).toContain('typescript');
-    expect(new Set(codePreviewLangSelectList).size).toBe(codePreviewLangSelectList.length);
+  it('输入提示按名称排序并去重，保留专用渲染语言', () => {
+    expect(codePreviewLangSelectList).toEqual([...new Set(codePreviewLangSelectList)].sort());
+    expect(codePreviewLangSelectList).toEqual(
+      expect.arrayContaining(['latex', 'plantuml', 'ts', 'py', 'yml', 'kotlin', 'elixir', 'haskell']),
+    );
   });
 
-  it('renders a select with only the active language selected', () => {
+  it('菜单只选中当前语言，过滤专用渲染器和辅助组件', () => {
     const html = getCodePreviewLangSelectElement('typescript');
     const container = document.createElement('div');
     container.innerHTML = html;
@@ -48,8 +49,13 @@ describe('utils/code-preview-language-setting', () => {
 
     expect(select?.className).toBe(CODE_PREVIEWER_LANG_SELECT_CLASS_NAME);
     expect(select?.value).toBe('typescript');
-    expect(container.querySelector('option[value="typescript"]')?.getAttribute('selected')).toBe('selected');
-    expect(container.querySelector('option[value="javascript"]')?.hasAttribute('selected')).toBe(false);
+    const options = Array.from(container.querySelectorAll('option')).filter((option) => option.value);
+    expect(options.filter((option) => option.defaultSelected).map((option) => option.value)).toEqual(['typescript']);
+    const values = options.map((option) => option.value);
+    expect(values).toEqual(
+      expect.arrayContaining(['javascript', 'tex', 'plant-uml', 'plaintext', 'golang', 'c++', 'c#']),
+    );
+    for (const name of ['latex', 'plantuml', 'markup-templating']) expect(values).not.toContain(name);
   });
 });
 

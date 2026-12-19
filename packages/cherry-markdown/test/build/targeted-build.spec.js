@@ -51,7 +51,6 @@ it.each(['build:core', 'build:engine', 'build:stream'])(
       'cherry-markdown.engine.js',
       'cherry-markdown.esm.js',
       'cherry-markdown.js',
-      'cherry-markdown.shared.esm.js',
       'cherry-markdown.stream.esm.js',
       'cherry-markdown.stream.js',
     ]);
@@ -61,7 +60,7 @@ it.each(['build:core', 'build:engine', 'build:stream'])(
 it('builds only the public Engine ESM needed by Milkdown', async () => {
   await run(main, ['--targets=engine-core-esm']);
   expect(filenames()).toEqual(['cherry-markdown.engine.core.esm.js']);
-  expect(build.mock.calls[0][0].build.lib.entry).toBe(resolve(root, 'src/index.engine.core.browser.js'));
+  expect(build.mock.calls[0][0].build.lib.entry).toBe(resolve(root, 'src/index.engine.core.js'));
   expect(build.mock.calls[0][0].build.rolldownOptions.treeshake).toBe(false);
 });
 

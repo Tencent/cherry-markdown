@@ -43,7 +43,7 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 
 ## 日常 PR 与发布接口检查
 
-`test:e2e --grep @smoke` 复用带 `@smoke` 标签的关键交互；共享边界或构建配置变更、合并到 dev/main 后执行全量。完整用例继续保留，不复制成另一套测试。
+`test:e2e --grep @smoke` 复用带 `@smoke` 标签的关键交互；涉及共享边界或构建配置的 PR 执行全量。完整用例继续保留，不复制成另一套测试。
 
 ```sh
 vp run -F @cherry-markdown/milkdown build:test

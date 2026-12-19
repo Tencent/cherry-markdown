@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { cherryMilkdown } from '@cherry-markdown/milkdown';
-import CherryEngine from 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js';
+import CherryEngine from '#engine';
 import basicMd from '../../../examples/assets/markdown/index.md?raw';
 import { createDemoOptions } from './demo-options';
 import './react/styles.css';

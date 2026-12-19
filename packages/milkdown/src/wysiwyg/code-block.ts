@@ -1,4 +1,3 @@
-import { copyToClip } from 'cherry-markdown/shared.js';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
@@ -7,29 +6,10 @@ import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
-import { tokenizeCode, type CodeToken } from '../cherry/engine.js';
+import { codePreviewLanguages, copyToClip, resolveCodeLanguage, tokenizeCode, type CodeToken } from '#engine';
 import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
-const CODE_LANGUAGES = [
-  '',
-  'javascript',
-  'typescript',
-  'html',
-  'css',
-  'markdown',
-  'json',
-  'shell',
-  'bash',
-  'python',
-  'java',
-  'c',
-  'cpp',
-  'csharp',
-  'go',
-  'rust',
-  'sql',
-  'yaml',
-] as const;
+const codeLanguages = ['', ...codePreviewLanguages];
 
 function languageName(value: unknown) {
   return String(value ?? '')
@@ -87,7 +67,7 @@ function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => nu
   const languageSelect = document.createElement('select');
   languageSelect.className = 'cherry-milkdown-code-block__language';
   languageSelect.setAttribute('aria-label', '代码语言');
-  for (const value of CODE_LANGUAGES) {
+  for (const value of codeLanguages) {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = value || '纯文本';
@@ -123,17 +103,17 @@ function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => nu
   function sync() {
     languageSelect.disabled = !view.editable;
     const language = languageName(currentNode.attrs.language);
-    if (language && !Array.from(languageSelect.options).some((option) => option.value === language)) {
-      const option = document.createElement('option');
-      option.value = language;
-      option.textContent = language;
-      languageSelect.append(option);
+    if (dom.dataset.lang !== language) {
+      languageSelect.value = language;
+      if (languageSelect.selectedIndex < 0) {
+        // 保留文档已有的自定义语言。
+        languageSelect.add(new Option(language, language, false, true));
+      }
+      dom.dataset.lang = language;
+      const languageClass = `language-${resolveCodeLanguage(language) || language || 'text'}`;
+      pre.className = languageClass;
+      contentDOM.className = `cherry-milkdown-code-block__content ${languageClass}`;
     }
-    languageSelect.value = language;
-    dom.dataset.lang = language;
-    const languageClass = `language-${language || 'text'}`;
-    pre.className = languageClass;
-    contentDOM.className = `cherry-milkdown-code-block__content ${languageClass}`;
     const lines = Math.max(1, currentNode.textContent.split('\n').length);
     if (gutter.childElementCount === lines) return;
     dom.dataset.lines = String(lines);

@@ -1,0 +1,53 @@
+# 核对上游构建对应的 PR、来源仓库、分支及提交，仅输出通过校验的 PR 编号。
+name: 'Reusable: Verify preview PR'
+
+on:
+  workflow_call:
+    outputs:
+      number:
+        value: ${{ jobs.verify.outputs.number }}
+
+permissions:
+  actions: read
+  pull-requests: read
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'Tencent/cherry-markdown' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.verify.outputs.number }}
+    steps:
+      # fork PR 的关联列表可能为空。产物仅提供候选编号，必须通过 API 验证。
+      - name: Download fallback PR number
+        if: ${{ !github.event.workflow_run.pull_requests[0].number }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: pr-id
+          path: pr-info
+
+      - name: Verify PR source and revision
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          number=${PR_NUMBER:-$(<pr-info/pr-id.txt)}
+          [[ "$number" =~ ^[1-9][0-9]*$ ]] || exit 1
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
+          if jq -e --slurpfile event "$GITHUB_EVENT_PATH" '
+            $event[0].workflow_run as $run |
+            .state == "open" and .base.repo.id == $event[0].repository.id and
+            .head.repo.id != null and .head.repo.id == $run.head_repository.id and
+            .head.ref == $run.head_branch and .head.sha == $run.head_sha
+          ' <<< "$pr" > /dev/null; then
+            echo "number=$number" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping closed, stale or unrelated PR."
+          fi

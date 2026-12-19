@@ -44,7 +44,7 @@ function createFixture(prefix = 'cherry-prism-') {
     root,
     cherry,
     languageFile: join(cherry, 'build/prism-languages.json'),
-    entryFile: join(cherry, 'src/shared/prism.js'),
+    entryFile: join(cherry, 'src/utils/prism.js'),
   };
 }
 
@@ -59,7 +59,7 @@ describe('shared Prism Babel adapter', () => {
   });
 
   it('injects core before the original language dependency order and returns a source map', async () => {
-    const entry = join(projectRoot, 'src/shared/prism.js');
+    const entry = join(projectRoot, 'src/utils/prism.js');
     const source = readFileSync(entry, 'utf8');
     const result = await prismLanguagePlugin().transform(source, `${entry}?test`);
     const imports = [...result.code.matchAll(/import (?:\w+ from )?["']prismjs\/components\/prism-([^"']+)["'];/g)].map(
@@ -89,7 +89,7 @@ describe('shared Prism Babel adapter', () => {
     const plugin = prismLanguagePlugin();
     const code = "import Prism from 'prismjs';";
     expect(await plugin.transform(code, join(projectRoot, 'src/utils/other.js'))).toBeNull();
-    expect(await plugin.transform(code, join(projectRoot, 'src/other/CodeBlock.js'))).toBeNull();
+    expect(await plugin.transform(code, join(projectRoot, 'src/other/prism.js'))).toBeNull();
     expect(await plugin.transform(code, join(repoRoot, 'node_modules/prismjs/prism.js'))).toBeNull();
     expect(
       await plugin.transform('global.Prism = value;', join(repoRoot, 'node_modules/other/prism-core.js')),
@@ -132,14 +132,14 @@ describe('shared Prism Babel adapter', () => {
       expect(server.config.configFileDependencies.map(normalizePath)).toContain(normalizePath(fixture.languageFile));
       const source = readFileSync(fixture.entryFile, 'utf8');
       const url = `/@fs/${normalizePath(fixture.entryFile)}`;
-      expect((await server.transformRequest(url)).code).not.toContain('prism-kotlin.js');
+      expect((await server.transformRequest(url)).code).not.toContain('prism-zig.js');
       await expect
         .poll(() => Object.values(server.watcher.getWatched()).flat(), { timeout: 10000 })
         .toContain('prism-languages.json');
-      addLanguage(fixture, 'kotlin');
+      addLanguage(fixture, 'zig');
       await expect
         .poll(async () => (await server.transformRequest(url)).code, { timeout: 10000 })
-        .toContain('prism-kotlin.js');
+        .toContain('prism-zig.js');
       expect(readFileSync(fixture.entryFile, 'utf8')).toBe(source);
     } finally {
       await server.close();
@@ -153,7 +153,7 @@ describe('shared Prism Babel adapter', () => {
     writeFileSync(probe, 'module.exports = typeof global;');
     writeFileSync(
       fixture.entryFile,
-      `${readFileSync(fixture.entryFile, 'utf8')}\nimport probe from 'other-global-probe';\nexport { Prism, probe };`,
+      `${readFileSync(fixture.entryFile, 'utf8')}\nimport probe from 'other-global-probe';\nexport { Prism as default, probe };`,
     );
     const server = await createServer({
       configFile: join(fixture.cherry, 'vite.config.ts'),
@@ -220,7 +220,7 @@ describe('shared Prism Babel adapter', () => {
       miniEntry,
       `${readFileSync(miniEntry, 'utf8')}\nexport { default as probe } from './other-global-probe.cjs';`,
     );
-    addLanguage(fixture, 'kotlin');
+    addLanguage(fixture, 'zig');
     const source = readFileSync(fixture.entryFile, 'utf8');
     execFileSync(process.execPath, [join(mini, 'build/vite.build.js')], {
       cwd: fixture.root,
@@ -234,7 +234,7 @@ describe('shared Prism Babel adapter', () => {
         '--experimental-vm-modules',
         join(projectRoot, 'test/build/verify-prism-headless.mjs'),
         join(mini, 'dist/miniProgram.esm.js'),
-        'kotlin',
+        'zig',
       ],
       { stdio: 'pipe', timeout: 30000 },
     );

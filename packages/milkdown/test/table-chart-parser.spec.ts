@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import CherryEngine from '../src/cherry/engine';
+import CherryEngine from '#engine';
 import { createTableChartParser, tableChartCellType } from '../src/wysiwyg/table-chart';
 import { TableChartDescriptorEngine, readTableChartDescriptor } from '../src/wysiwyg/table-chart-render-engine';
 

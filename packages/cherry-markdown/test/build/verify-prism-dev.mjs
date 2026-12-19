@@ -24,10 +24,7 @@ await module.link((specifier, parent) => {
   return getModule(file);
 });
 await module.evaluate();
-assert.equal(module.namespace.resolveCodeLanguage('unknown-language'), 'javascript');
-assert.equal(typeof module.namespace.highlightCode, 'function');
-assert.equal(typeof module.namespace.tokenizeCode, 'function');
-const { Prism } = module.namespace;
+const Prism = module.namespace.default;
 assert.equal(module.namespace.probe, 'undefined', 'unrelated dependencies must retain the original global semantics');
 assert.equal(Prism.manual, true);
 const languages = JSON.parse(readFileSync(new URL('../../build/prism-languages.json', import.meta.url), 'utf8'));

@@ -1,10 +1,38 @@
 /** Types for Cherry's generated runtime entries used by this package. */
-declare module 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js' {
+declare module '#engine' {
   const CherryEngine: new (options: object) => {
     makeHtml(markdown: string): string;
   };
 
-  export type CodeToken = import('cherry-markdown/types/code-token.js').CodeToken;
+  export interface InlineRule {
+    readonly begin: string;
+    readonly content: string;
+    readonly end: string;
+    readonly nestedContent?: string;
+    readonly groups: Readonly<{ leading: number; text: number; attribute?: number; trailing?: number }>;
+  }
+  export const inlineRules: Readonly<
+    Record<'Color' | 'BackgroundColor' | 'Size' | 'Sub' | 'Sup' | 'Ruby' | 'Underline' | 'HighLight', InlineRule>
+  >;
+  export const imagePatterns: Readonly<{ size: string; decoration: string; alignment: string }>;
+  export function imageLayoutState(source: string): {
+    alignment: string;
+    border: boolean;
+    shadow: boolean;
+    radius: boolean;
+  };
+  export function isValidScheme(url: string): boolean;
+  export function copyToClip(text?: string, html?: string): Promise<void>;
+  export const chartLocale: Readonly<{
+    mapChartLoading: string;
+    mapChartError: string;
+    mapChartRetry: string;
+    chartRenderError: string;
+    [key: string]: unknown;
+  }>;
+  export function resolveCodeLanguage(language: string): string | undefined;
+  export const codePreviewLanguages: readonly string[];
+  export type CodeToken = string | { type: string; alias?: string | string[]; content: CodeToken | CodeToken[] };
   export function tokenizeCode(source: string, language?: string): CodeToken[];
   export default CherryEngine;
 }

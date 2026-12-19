@@ -1,5 +1,5 @@
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
-import CherryEngine from '../cherry/engine.js';
+import CherryEngine from '#engine';
 
 export interface FootnoteContext {
   readonly labels: readonly string[];

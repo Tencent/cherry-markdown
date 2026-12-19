@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mountCherryChart } from '../src/cherry/echarts';
-import { chartLocale as cherryChartLocale } from 'cherry-markdown/shared.js';
+import { chartLocale as cherryChartLocale } from '#engine';
 import { util } from 'echarts';
 
 const table = { header: ['', 'Jan'], rows: [['Sales', '1']], colLength: 2, rowLength: 1 };

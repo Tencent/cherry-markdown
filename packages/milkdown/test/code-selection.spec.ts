@@ -1,9 +1,38 @@
-import { tokenizeCode } from '../src/cherry/engine';
+import { tokenizeCode } from '#engine';
 import { expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { undo } from '@milkdown/kit/prose/history';
 import * as editorDom from '../src/wysiwyg/editor-dom';
 import { createTestEditor } from './helpers/create-editor';
+
+it('代码菜单和分词共用 Cherry 的语言别名', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  const instance = await createTestEditor({ el: root, value: '```c++\nint main() {}\n```' });
+  try {
+    instance.editor.action((ctx) => {
+      const select = ctx
+        .get(editorViewCtx)
+        .dom.querySelector<HTMLSelectElement>('.cherry-milkdown-code-block__language')!;
+      const languages = Array.from(select.options, (option) => option.value);
+      expect(select.value).toBe('c++');
+      expect(ctx.get(editorViewCtx).dom.querySelector('code.language-cpp')).not.toBeNull();
+      expect(languages).toContain('kotlin');
+      expect(languages).not.toContain('latex');
+      expect(languages).not.toContain('plantuml');
+      for (const [alias, grammar] of [
+        ['c++', 'cpp'],
+        ['c#', 'csharp'],
+        ['golang', 'go'],
+      ] as const) {
+        expect(languages).toContain(alias);
+        expect(tokenizeCode('int main() {}', alias)).toEqual(tokenizeCode('int main() {}', grammar));
+      }
+    });
+  } finally {
+    await instance.destroy();
+    root.remove();
+  }
+});
 
 it.each(['forward', 'backward'])(
   'preserves a %s composed code-word selection on mouse activation',
@@ -42,7 +71,7 @@ it.each(['forward', 'backward'])(
   },
 );
 
-vi.mock(import('../src/cherry/engine'), async (load) => {
+vi.mock(import('#engine'), async (load) => {
   const engine = await load();
   return { ...engine, tokenizeCode: vi.fn(engine.tokenizeCode) };
 });

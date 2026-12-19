@@ -1,5 +1,5 @@
 # Core tests and Milkdown validation run independently. Ordinary Milkdown PRs
-# run tagged interaction regressions; shared boundaries and dev/main run all.
+# run tagged interaction regressions; shared boundaries run all.
 name: 'PR: Unit Test'
 
 on:
@@ -20,21 +20,6 @@ on:
       - 'examples/**'
       - '.changeset/**'
       - '.github/workflows/pr-test.yml'
-  push:
-    branches: [main, dev]
-    paths:
-      - 'packages/milkdown/**'
-      - 'packages/cherry-markdown/**'
-      - 'package.json'
-      - 'yarn.lock'
-      - '.npmrc'
-      - '.yarnrc*'
-      - '.node-version'
-      - 'tsconfig*.json'
-      - 'vite.config.*'
-      - 'build/**'
-      - 'examples/**'
-      - '.github/workflows/pr-test.yml'
 
 permissions:
   contents: read
@@ -49,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           version-file: package.json
@@ -59,7 +44,7 @@ jobs:
         run: vp run -F cherry-markdown test && vp run -F @cherry-markdown/miniprogram test
       - name: Upload core coverage
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unit-test-coverage
           path: packages/cherry-markdown/coverage
@@ -69,19 +54,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: dorny/paths-filter@de90cc6fb38fc0963ad72b210f1f284cd68cea36 # v3.0.2
         id: changes
         with:
-          # PRs use their base; branch pushes compare only the pushed commits.
-          base: ${{ github.ref }}
           filters: |
             milkdown:
               - 'packages/milkdown/{src,scripts,test,e2e,examples}/**'
               - 'packages/milkdown/*.{json,ts,mjs,css}'
               # Shared Engine, styles, addons and package entry points. MenuBase is exported by Engine.
               - &cherrySource 'packages/cherry-markdown/src/{*.js,toolbars/MenuBase.js,core/**,shared/**,addons/**,sass/**,libs/**,locales/**,utils/**}'
-              - &cherryBuild 'packages/cherry-markdown/{build/**,package.json,tsconfig*.json,shared.js,shared.d.ts,types/code-token.d.ts}'
+              - &cherryBuild 'packages/cherry-markdown/{build/**,package.json,tsconfig*.json}'
               - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
               - 'build/**'
               - 'examples/**'
@@ -115,14 +98,14 @@ jobs:
         if: steps.changes.outputs.milkdown == 'true'
         run: vp run -F @cherry-markdown/milkdown test:prepared
         env:
-          COVERAGE_THRESHOLDS: ${{ (steps.changes.outputs.full == 'true' || github.event_name == 'push') && '1' || '' }}
+          COVERAGE_THRESHOLDS: ${{ steps.changes.outputs.full == 'true' && '1' || '' }}
       - name: Install Chromium
         if: steps.changes.outputs.milkdown == 'true'
         run: vp exec playwright install --with-deps chromium
       - name: Browser interactions
         if: steps.changes.outputs.milkdown == 'true'
         env:
-          FULL_SUITE: ${{ steps.changes.outputs.full == 'true' || github.event_name == 'push' }}
+          FULL_SUITE: ${{ steps.changes.outputs.full == 'true' }}
           MILKDOWN_E2E_DEMO_PREBUILT: '1'
         run: |
           if [ "$FULL_SUITE" = true ]; then
@@ -131,15 +114,15 @@ jobs:
             vp run -F @cherry-markdown/milkdown test:e2e --grep @smoke --fully-parallel --workers=2
           fi
       - name: Upload Milkdown coverage
-        if: ${{ !cancelled() && steps.changes.outputs.milkdown == 'true' && (steps.changes.outputs.full == 'true' || github.event_name == 'push') }}
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.changes.outputs.milkdown == 'true' && steps.changes.outputs.full == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: milkdown-coverage
           path: packages/milkdown/coverage
           if-no-files-found: ignore
       - name: Upload Milkdown diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: milkdown-diagnostics
           path: |

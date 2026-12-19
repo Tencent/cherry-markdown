@@ -1,4 +1,4 @@
-import CherryEngine from 'cherry-markdown/dist/cherry-markdown.engine.core.esm.js';
+import CherryEngine from '#engine';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { fullManual } from './helpers/manual';
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';

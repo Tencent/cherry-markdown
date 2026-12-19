@@ -2,12 +2,11 @@
 '@cherry-markdown/milkdown': patch
 ---
 
-`cherryMilkdown()` 现在统一使用 Shadow DOM 并自动加载样式。移除 `@cherry-markdown/milkdown/style.css` 入口，接入方可以通过 CSS 变量和 `::part()` 定制编辑区。
+refactor(milkdown)!: 统一实验版编辑器的入口、样式隔离和代码高亮
 
-新增 `createEChartsRenderers({ transformOption })`，代码块和表格图表都可以覆盖预览数据，原配置和 Markdown 按原样保存。
-
-收紧公开配置和 Engine 渲染钩子的类型与运行时校验。未知字段、非法值和冲突配置返回明确错误，随包提供配置范围说明。
-
-统一公开 API：根入口仅提供具名 `cherryMilkdown`，图表入口仅提供 `createEChartsRenderers`；移除默认导出、预创建图表渲染器及重复类型别名。实例仅保留 `getMarkdown`、`setMarkdown`、`setTheme`、`focus`、`destroy`，不再暴露 Engine 或接受任意 Milkdown 插件。上传统一为 `fileUpload(file, { signal }) => Promise<string>`；渲染回调不再接收内部 Engine。不保留这些旧接口的兼容层。
-
-将 Cherry 和 Milkdown Kit 改为精确的内部运行时依赖，接入方不再单独管理底层 SDK 和渲染引擎版本；本包统一验证升级，预览包自动使用同批 Cherry 运行时。
+  - **编辑器入口**：改用具名导出 `cherryMilkdown`。移除默认导出、预创建的图表渲染器和重复类型别名。实例提供 `getMarkdown`、`setMarkdown`、`setTheme`、`focus` 和 `destroy`。
+  - **样式**：编辑区统一使用 Shadow DOM 并自动加载样式。请移除 `@cherry-markdown/milkdown/style.css` 引用，改用 CSS 变量和 `::part()` 定制。
+  - **代码块**：语言菜单与 Cherry 共用语法清单，支持 `golang`、`c++` 和 `c#` 等别名。语法高亮保留 Markdown 中的别名写法。
+  - **图表**：从 `@cherry-markdown/milkdown/echarts` 导入 `createEChartsRenderers({ transformOption })`，可覆盖代码块和表格图表的预览数据，保留原配置和 Markdown。
+  - **配置**：未知字段、非法值和冲突配置会报错。实例和渲染回调不再暴露内部 Engine，不再接受任意 Milkdown 插件。上传回调改为 `fileUpload(file, { signal }) => Promise<string>`。
+  - **依赖**：Milkdown 管理 Cherry 和 Milkdown Kit 的精确版本。预览包自动使用同批 Cherry 依赖。

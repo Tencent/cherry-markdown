@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import glob from 'glob';
 import { JSDOM } from 'jsdom';
+import ts from 'typescript';
 import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { describe, expect, it } from 'vite-plus/test';
 
@@ -29,8 +30,8 @@ const bundleNames = [
 ];
 
 const nodeBundleName = 'cherry-markdown.engine.core.node.js';
-const publishedBundleNames = [...bundleNames, nodeBundleName, 'cherry-markdown.shared.esm.js'];
-const declarationNames = [...bundleNames, nodeBundleName].map((file) => file.replace(/\.js$/, '.d.ts'));
+const publishedBundleNames = [...bundleNames, nodeBundleName];
+const declarationNames = publishedBundleNames.map((file) => file.replace(/\.js$/, '.d.ts'));
 const umdFiles = [
   ...bundleNames.filter((file) => !file.endsWith('.esm.js')),
   ...glob.sync('src/addons/**/*-plugin.js', { cwd: projectRoot }).map((file) => file.replace(/^src\//, '')),
@@ -65,13 +66,25 @@ describe('built Cherry Markdown artifact contract', () => {
     [...publishedBundleNames, ...declarationNames].forEach((file) => {
       expect(existsSync(resolve(distRoot, file)), file).toBe(true);
     });
-    expect(existsSync(resolve(projectRoot, 'shared.d.ts'))).toBe(true);
-    expect(readFileSync(resolve(projectRoot, 'shared.js'), 'utf8')).toContain('./dist/cherry-markdown.shared.esm.js');
-    expect(readDistFile('cherry-markdown.engine.core.esm.d.ts')).toContain('tokenizeCode');
   });
 
   it('re-exports the original generic CherryOptions type from the package root', () => {
     expect(readDistFile('types/index.d.ts')).toContain('export type { CherryOptions } from "../../types/cherry.js";');
+  });
+
+  it('registers createSyntaxHook classes through the published types', () => {
+    const program = ts.createProgram([resolve(projectRoot, 'test/build/verify-syntax-hook.mts')], {
+      strict: true,
+      skipLibCheck: true,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2020,
+      types: [],
+    });
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`);
+    expect(errors).toEqual([]);
   });
 
   it('publishes every addon in both formats with its declaration', () => {

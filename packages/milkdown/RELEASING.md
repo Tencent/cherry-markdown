@@ -9,7 +9,7 @@ Milkdown 使用仓库现有的 Changesets 和 `.github/workflows/release.yml` �
 3. 版本 PR 合入后，发布工作流按生成的包名和版本构建、发布 npm 包并上传对应标签的 dist zip。同批 Cherry core 发布必须先成功；Milkdown 单独发布时允许 core 任务跳过。
 4. 核对 npm registry、GitHub Release 和实际安装结果。CI 成功、标签或 zip 存在，均不能单独证明 npm 发布成功。
 
-Milkdown 发布 job 在全新 workspace 中先运行已有 `build:cherry-runtime`，生成配套共享入口、引擎、图表 addon、CSS 和字体，再构建 Milkdown。跨 job 的先后顺序只保证 npm 发布顺序，不会传递本地构建目录；不能依赖前一个 job 留下 dist。
+Milkdown 发布 job 在全新 workspace 中先运行已有 `build:cherry-runtime`，生成图表 addon、CSS 和字体，再构建 Milkdown 及其包内私有引擎。跨 job 的先后顺序只保证 npm 发布顺序，不会传递本地构建目录；不能依赖前一个 job 留下 dist。
 
 现有工作流只对历史首发版本 `0.0.1` 设置了手动 npm 发布分支，其余版本走 npm OIDC。不要把这个历史条件套用到后续版本，也不要为重构恢复兼容发布路径。若需更改发布编排，应直接修改工作流并同步本文。
 
@@ -38,7 +38,7 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 构建入口测试不等于 npm 消费测试。发布前做一次本地 tarball 安装，发布后再使用 registry 中的实际版本复验：
 
 1. 在构建完成的 `packages/milkdown` 中运行 `npm pack --dry-run --json --workspaces=false`，核对清单只包含 manifest、dist、许可证和发布文档。随后用 `npm pack --pack-destination <临时目录> --workspaces=false` 生成 tarball。
-2. 在仓库外的新目录创建消费项目，通过 npm 安装该 tarball、需要验收的可选 peer。若依赖同批 Cherry 新增的共享入口，发布前同时安装该 Cherry 构建的 tarball；版本 PR 必须将 Cherry 内部依赖版本更新到提供这些入口的版本。Cherry 和 Kit 均由 Milkdown 管理，消费项目无需单独指定；本地未发布的双 tarball 验收不使用 registry 中的旧 Cherry 替代新构建。不要使用 workspace 链接、源码 alias、仓库 node_modules 或 Vite `dedupe` 来掩盖缺失依赖。
+2. 在仓库外的新目录创建消费项目，通过 npm 安装该 tarball、需要验收的可选 peer。发布前同时安装同批 Cherry 构建的 tarball，确认包内 `#engine` 可以解析。Cherry 和 Kit 均由 Milkdown 管理，消费项目无需单独指定；本地未发布的双 tarball 验收不使用 registry 中的旧 Cherry 替代新构建。不要使用 workspace 链接、源码 alias、仓库 node_modules 或 Vite `dedupe` 来掩盖缺失依赖。
 3. 通过 `@cherry-markdown/milkdown` 和 `@cherry-markdown/milkdown/echarts` 导入，构建并预览正式产物。确认正文样式、CSS 变量与 `::part`、选区和撤销、图片、公式以及两种 ECharts 数据覆盖均正常。确认网络请求不依赖仓库源码、测试夹具或 dev server。
 4. 发布后，将 tarball 依赖替换为 registry 中的确切 Milkdown 版本，再安装、构建和冷启动。记录所用 Milkdown、Cherry 和可选 peer 版本、浏览器版本及结果。
 

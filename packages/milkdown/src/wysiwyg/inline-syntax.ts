@@ -1,4 +1,4 @@
-import { inlineRules as rules, type InlineRule } from 'cherry-markdown/shared.js';
+import { inlineRules as rules, type InlineRule } from '#engine';
 
 /** Import and live input share Cherry's capture map, including nested colors. */
 function inlineSyntax(type: string, rule: InlineRule, attribute?: string, content = rule.content) {

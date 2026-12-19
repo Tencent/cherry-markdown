@@ -1,7 +1,7 @@
 import EChartsCodeBlockEngine from 'cherry-markdown/dist/addons/advance/cherry-codeblock-echarts-plugin.esm.js';
 import EChartsTableEngine from 'cherry-markdown/dist/addons/advance/cherry-table-echarts-plugin.esm.js';
 import type { EChartsOption } from 'echarts';
-import { chartLocale as cherryChartLocale } from 'cherry-markdown/shared.js';
+import { chartLocale as cherryChartLocale } from '#engine';
 import { createMapOptions } from './map.js';
 import { reportRendererError } from '../wysiwyg/renderer-cleanup.js';
 
