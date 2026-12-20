@@ -22,7 +22,7 @@ import {
   escapeHTMLEntitiesWithoutSemicolon,
 } from '@/utils/sanitize';
 import { sanitizer } from '@/Sanitizer';
-import { htmlFlows, groupHtmlFlows } from '@/utils/htmlFlow';
+import { htmlFlows, groupHtmlFlows, pendingSvgClose } from '@/utils/htmlFlow';
 import { isBrowser } from '@/utils/env';
 
 /**
@@ -50,11 +50,18 @@ export default class HtmlBlock extends ParagraphBase {
     this.removeTrailingNewline = config.removeTrailingNewline || false;
   }
 
-  protectBlocks(source, encode, hash) {
+  protectBlocks(source, encode, hash, global) {
     this.rawBlocks = undefined;
     if (!this.commonMark) return encode(source);
-    const blocks = htmlFlows(source);
+    let blocks = htmlFlows(source);
     if (!blocks.length) return encode(source);
+    if (global.flowSessionContext) {
+      const pending = pendingSvgClose(source, blocks, global.flowSessionCursor);
+      if (pending >= 0) {
+        source = source.slice(0, pending);
+        blocks = htmlFlows(source);
+      }
+    }
     const groups = groupHtmlFlows(source, blocks, hash);
     this.rawBlocks = new Map();
     let result = '';

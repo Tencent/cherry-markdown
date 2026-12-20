@@ -500,7 +500,7 @@ export default class Engine {
     const encode = this.$encodeReservedKeywords.bind(this);
     $md =
       html && 'protectBlocks' in html && typeof html.protectBlocks === 'function'
-        ? html.protectBlocks($md, encode, this.hash.bind(this))
+        ? html.protectBlocks($md, encode, this.hash.bind(this), this.$cherry.options.engine.global)
         : encode($md);
     $md = this.$cacheBigData($md);
     $md = this.$beforeMakeHtml($md);

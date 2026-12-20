@@ -15,6 +15,7 @@
  */
 import { parse, postprocess, preprocess } from 'micromark';
 import { Parser } from 'htmlparser2';
+import { scanSvgTags } from './svgTag';
 
 // 使用原始输入判断空行、缩进、围栏和列表/引用边界。先替换保留字会改变波浪线围栏。
 export function htmlFlows(source) {
@@ -26,18 +27,40 @@ export function htmlFlows(source) {
   );
   const blocks = [];
   let nesting = 0;
+  let svgStart;
   for (const [action, token, context] of events) {
     if (['blockQuote', 'listOrdered', 'listUnordered'].includes(token.type)) {
       nesting += action === 'enter' ? 1 : -1;
     }
-    if (action !== 'enter' || token.type !== 'htmlFlow') continue;
+    if (action !== 'enter') continue;
+    // 多行起始标签可能被识别为段落，随后的图元却成为独立 HTML 块。
+    // 只从段落开头追踪 SVG，避免把代码示例里的 <svg 当作起始标签。
+    if (token.type === 'paragraph' && !nesting) {
+      svgStart = /^<svg\s/i.test(source.slice(token.start.offset, token.start.offset + 5)) ? token.start : undefined;
+    }
+    if (token.type !== 'htmlFlow') continue;
+    let start = token.start;
+    if (svgStart && !nesting) {
+      const prefix = source.slice(svgStart.offset, start.offset);
+      const [opening, next] = scanSvgTags(prefix);
+      if (
+        opening?.type === 'begin' &&
+        opening.end > 0 &&
+        !next &&
+        prefix.slice(0, opening.end).includes('\n') &&
+        !prefix.slice(opening.end).trim()
+      ) {
+        start = svgStart;
+      }
+    }
+    svgStart = undefined;
     blocks.push({
-      start: token.start.offset,
+      start: start.offset,
       end: token.end.offset,
-      line: token.start.line,
+      line: start.line,
       last: token.end.line,
       nested: nesting > 0,
-      raw: context.sliceSerialize(token),
+      raw: start === token.start ? context.sliceSerialize(token) : source.slice(start.offset, token.end.offset),
     });
   }
   return blocks;
@@ -87,4 +110,52 @@ export function groupHtmlFlows(source, blocks, hash) {
   // 未配对的标签由 HTML 清洗器在文末补齐，签名覆盖所有后续内容。
   if (first) group(source.length, source.trimEnd().split('\n').length);
   return groups;
+}
+
+// 仅在原始 HTML 块的流式末尾暂缓显示尚未写完的容器结束标签。
+// 每帧均基于原文重新判断，一旦变为正文或不匹配的标签就正常展示。
+export function pendingSvgClose(source, blocks, hasCursor) {
+  const end =
+    hasCursor && source.endsWith('CHERRYFLOWSESSIONCURSOR')
+      ? source.length - 'CHERRYFLOWSESSIONCURSOR'.length
+      : source.length;
+  const index = source.lastIndexOf('<', end - 1);
+  if (index < 0) return -1;
+  const tail = source.slice(index, end);
+  if (!/^<(?:\/[a-zA-Z0-9-]*)?$/.test(tail)) return -1;
+  const prefix = source.slice(0, index).trimEnd();
+  if (!/<\/svg\s*>$/i.test(prefix)) return -1;
+  // 空行会将独占一行的 SVG 分到容器外的 Markdown 块。仅接受紧邻原始块的
+  // 图形，保留代码围栏、四空格缩进和普通段落里的字面标签。
+  let previous;
+  for (const block of blocks) {
+    if (block.start >= prefix.length) break;
+    previous = block;
+  }
+  if (!previous || previous.nested) return -1;
+  if (previous.end < prefix.length) {
+    const gap = prefix.slice(previous.end);
+    if (!/^(?:[ \t]*\r?\n)+ {0,3}<svg(?=[\s>])[^\r\n]*<\/svg[ \t]*>$/i.test(gap)) return -1;
+  }
+  const stack = [];
+  let closedSvg = false;
+  const parser = new Parser({
+    onopentag(name) {
+      stack.push(name);
+    },
+    onclosetag(name, implied) {
+      closedSvg = name === 'svg' && !implied;
+      stack.pop();
+    },
+  });
+  for (const block of blocks) {
+    if (block.nested || block.start >= index) continue;
+    parser.write(source.slice(block.start, Math.min(index, block.end)) + '\n');
+  }
+  if (previous.end < prefix.length) parser.write(prefix.slice(previous.end));
+  if (!closedSvg) return -1;
+  const name = stack[stack.length - 1];
+  return name && /^(div|section|article|figure|center|p)$/.test(name) && `</${name}>`.startsWith(tail.toLowerCase())
+    ? index
+    : -1;
 }
