@@ -48,7 +48,7 @@ describe('core/hooks/Image', () => {
 
   it('keeps descriptive hashtags separate from layout directives', () => {
     const { hook } = createImage();
-    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide#right-aligned';
+    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide#right-aligned#left中文#B猫#100px宽';
     expect(render(hook, `![${alt}](image.png)`)).not.toMatch(/cherry-img-(deco|align)|width:100px/);
   });
 

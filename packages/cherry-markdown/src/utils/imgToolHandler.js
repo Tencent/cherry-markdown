@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import imgAltHelper from './image.js';
+
 /**
  * 用于在图片被点击时弹出调整图片边框|阴影|圆角的工具栏
  */
@@ -91,12 +93,13 @@ const imgToolHandler = {
     const alignDiv = document.createElement('div');
     alignDiv.className = 'img-tool-group';
     this.container.appendChild(alignDiv);
-    alignList.forEach((align, index) => {
+    const alignment = this.isMermaid ? '' : imgAltHelper.$getAlignment(this.img.getAttribute('alt') || '');
+    alignList.forEach((align) => {
       if (this.isMermaid) {
         // mermaid figure 的对齐通过 class 标记
         align.active = this.img.classList.contains(`cherry-mermaid-align-${align.type}`);
       } else {
-        align.active = this.img.className.match(`cherry-img-align-${align.type}`);
+        align.active = alignment === align.type;
       }
       const div = document.createElement('div');
       const icon = document.createElement('i');
