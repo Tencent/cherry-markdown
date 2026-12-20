@@ -49,7 +49,8 @@
     "typecheck": "tsc --project test/tsconfig.json --noEmit"
   },
   "dependencies": {
-    "htmlparser2": "^10.0.0"
+    "htmlparser2": "^10.0.0",
+    "micromark": "^4.0.0"
   },
   "devDependencies": {
     "rimraf": "^3.0.2"

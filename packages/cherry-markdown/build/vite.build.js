@@ -124,6 +124,7 @@ for (const current of selectBuilds(builds, buildArguments(import.meta.url))) {
           'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'production'),
         },
         resolve: {
+          ...(current.id === 'engine-core-node-esm' ? { conditions: ['node', 'module', 'development|production'] } : {}),
           alias: {
             ...current.aliases,
             '@': src,

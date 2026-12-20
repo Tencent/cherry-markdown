@@ -114,8 +114,8 @@ exports[`engine > CommonMark-20 1`] = `
 `;
 
 exports[`engine > CommonMark-21 1`] = `
-"<p data-sign="47c7234f288c78511" data-type="p" data-lines="1"><a href="/bar%5c/)"></a></p><a href="/bar%5c/)">
-</a>"
+"<div data-sign="029e2385989b573a" data-lines="1"><a href="/bar%5c/)">
+</a></div>"
 `;
 
 exports[`engine > CommonMark-22 1`] = `
@@ -179,8 +179,8 @@ exports[`engine > CommonMark-30 1`] = `
 `;
 
 exports[`engine > CommonMark-31 1`] = `
-"<p data-sign="f4fb4b86f478b5f41" data-type="p" data-lines="1"><a href="öö.html"></a></p><a href="öö.html">
-</a>"
+"<div data-sign="8c4c0f1cf6c95aac" data-lines="1"><a href="öö.html">
+</a></div>"
 `;
 
 exports[`engine > CommonMark-32 1`] = `
@@ -1226,115 +1226,139 @@ exports[`engine > CommonMark-147 1`] = `
 `;
 
 exports[`engine > CommonMark-148 1`] = `
-"<div data-sign="804553c9b16544833" data-type="div" data-lines="3"><table><tbody><tr><td><pre><strong>Hello</strong>,<p data-sign="ad81338159d1b4054" data-type="p" data-lines="4"><em>world</em>.</p></pre></td></tr></tbody></table><p></p>
-</div>"
+"<div data-sign="b6ba087762c3f2c5" data-lines="7"><table><tbody><tr><td>
+<pre>**Hello**,<p data-sign="043279e53da80ca53" data-type="p" data-lines="3"><em>world</em>.<br></p></pre><p></p>
+
+</td></tr></tbody></table></div>
+"
 `;
 
 exports[`engine > CommonMark-149 1`] = `
-"<div data-sign="8bec89d394d757da7" data-type="div" data-lines="7"><br><table>  <tbody><tr>    <td>           hi</td>  </tr></tbody></table></div><p data-sign="6cbbce550883cedb2" data-type="p" data-lines="2">okay.</p>
+"<div data-sign="8bec89d394d757da" data-lines="7"><table>
+  <tbody><tr>
+    <td>
+           hi
+    </td>
+  </tr>
+</tbody></table></div><p data-sign="6cbbce550883cedb2" data-type="p" data-lines="2">okay.</p>
 "
 `;
 
 exports[`engine > CommonMark-150 1`] = `
-"<div data-sign="48e92bc172b019df3" data-type="div" data-lines="3"> <div>  <em>hello</em><br>         &lt;foo&gt;<a></a></div><a>
-</a></div>"
+"<div data-sign="15577e0bdf71116f" data-lines="3"> <div>
+  *hello*
+         &lt;foo&gt;<a>
+</a></div></div>"
 `;
 
 exports[`engine > CommonMark-151 1`] = `
-"<p data-sign="6584c173954050442" data-type="p" data-lines="2"><br><em>foo</em></p>
+"<section data-sign="6584c17395405044" data-lines="2">
+*foo*</section>
 "
 `;
 
 exports[`engine > CommonMark-152 1`] = `
-"<div data-sign="7748adbedb744c961" data-type="div" data-lines="1"><div class="foo"></div><p data-sign="60f7412d4aef9cce2" data-type="p" data-lines="2"><em>Markdown</em></p><p data-sign="4af445dc79b565fb2" data-type="p" data-lines="2"></p></div><p></p>
+"<div data-sign="595a6e554f9626c7" data-lines="5"><div class="foo"><p data-sign="60f7412d4aef9cce2" data-type="p" data-lines="2"><em>Markdown</em></p>
+
+</div></div>
 "
 `;
 
 exports[`engine > CommonMark-153 1`] = `
-"<div data-sign="948a047bfe82a2a23" data-type="div" data-lines="3"><div id="foo">  class="bar"&gt;</div></div>
+"<div data-sign="948a047bfe82a2a2" data-lines="3"><div id="foo" class="bar">
+</div></div>
 "
 `;
 
 exports[`engine > CommonMark-154 1`] = `
-"<div data-sign="854d4c5b5b87e3cc3" data-type="div" data-lines="3"><div id="foo" class="bar<br>  baz"></div></div>
+"<div data-sign="854d4c5b5b87e3cc" data-lines="3"><div id="foo" class="bar
+  baz">
+</div></div>
 "
 `;
 
 exports[`engine > CommonMark-155 1`] = `
-"<div data-sign="88b3e0bc040b95542" data-type="div" data-lines="2"><div><em>foo</em></div><p data-sign="28093d78b3dd22ea2" data-type="p" data-lines="2"><em>bar</em></p>
-</div>"
+"<div data-sign="363d3294c1568f87" data-lines="4"><div>
+*foo*<p data-sign="28093d78b3dd22ea2" data-type="p" data-lines="2"><em>bar</em></p>
+</div></div>"
 `;
 
 exports[`engine > CommonMark-156 1`] = `
-"<p data-sign="0417f2e3cbb02c6d2" data-type="p" data-lines="2">&lt;div id="foo"<br><em>hi</em></p>
+"<div data-sign="a9d9b564b318c0ae" data-lines="2">&lt;div id="foo"
+*hi*</div>
 "
 `;
 
 exports[`engine > CommonMark-157 1`] = `
-"<p data-sign="4ab491bed72ff40d2" data-type="p" data-lines="2">&lt;div class<br>foo</p>
+"<div data-sign="bfd509239af1c9f6" data-lines="2">&lt;div class
+foo</div>
 "
 `;
 
 exports[`engine > CommonMark-158 1`] = `
-"<p data-sign="cedd500fed4293ad2" data-type="p" data-lines="2">&lt;div *???-&amp;&amp;&amp;-&lt;---<br><em>foo</em></p>
+"<div data-sign="d1b1bb1f7314a9bf" data-lines="2">&lt;div *???-&amp;&amp;&amp;-&lt;---
+*foo*</div>
 "
 `;
 
 exports[`engine > CommonMark-159 1`] = `
-"<div data-sign="29bdb80fc1e91a3d1" data-type="div" data-lines="1"><div><a href="bar"><em>foo</em></a></div></div>
+"<div data-sign="29bdb80fc1e91a3d" data-lines="1"><div><a href="bar">*foo*</a></div></div>
 "
 `;
 
 exports[`engine > CommonMark-160 1`] = `
-"<div data-sign="ca4790e406ede0323" data-type="div" data-lines="3"><table><tbody><tr><td>foo<br></td></tr></tbody></table></div>
+"<div data-sign="ca4790e406ede032" data-lines="3"><table><tbody><tr><td>
+foo
+</td></tr></tbody></table></div>
 "
 `;
 
 exports[`engine > CommonMark-161 1`] = `
-"<div data-sign="b17620ebdc531de51" data-type="div" data-lines="1"><div></div></div><div
-        data-sign="64facb7fa65440e7"
-        data-type="codeBlock"
-        data-lines="3" 
-        data-edit-code="true" 
-        data-copy-code="true"
-        data-expand-code="false"
-        data-change-lang="true"
-        data-lang="c"
-        style="position:relative"
-        class="cherry-code-expand"
-      >
-      <pre class="language-c"><code class="language-c"><span class="code-line"><span class="token keyword">int</span> x <span class="token operator">=</span> <span class="token number">33</span><span class="token punctuation">;</span></span></code></pre>
-      </div>
+"<div data-sign="7cc5bc2ea1e53363" data-lines="4"><div></div>
+\`\`\` c
+int x = 33;
+\`\`\`</div>
 "
 `;
 
 exports[`engine > CommonMark-162 1`] = `
-"<p data-sign="739aebb60b382f5b3" data-type="p" data-lines="3"><a href="foo"><br><em>bar</em><br></a></p>
+"<div data-sign="739aebb60b382f5b" data-lines="3"><a href="foo">
+*bar*
+</a></div>
 "
 `;
 
 exports[`engine > CommonMark-163 1`] = `
-"<p data-sign="ccfc4e4b870fa61f3" data-type="p" data-lines="3">&lt;Warning&gt;<br><em>bar</em><br>&lt;/Warning&gt;</p>
+"<div data-sign="1201b3e151619129" data-lines="3">&lt;Warning&gt;
+*bar*
+&lt;/Warning&gt;</div>
 "
 `;
 
 exports[`engine > CommonMark-164 1`] = `
-"<p data-sign="4863d6990041700c3" data-type="p" data-lines="3"><i class="foo"><br><em>bar</em><br></i></p>
+"<div data-sign="4863d6990041700c" data-lines="3"><i class="foo">
+*bar*
+</i></div>
 "
 `;
 
 exports[`engine > CommonMark-165 1`] = `
-"<p data-sign="8d5c75433aa8514d2" data-type="p" data-lines="2"><br><em>bar</em></p>
+"<div data-sign="8d5c75433aa8514d" data-lines="2">
+*bar*</div>
 "
 `;
 
 exports[`engine > CommonMark-166 1`] = `
-"<p data-sign="73e87de0479d0c863" data-type="p" data-lines="3"><del><br><em>foo</em><br></del></p>
+"<div data-sign="73e87de0479d0c86" data-lines="3"><del>
+*foo*
+</del></div>
 "
 `;
 
 exports[`engine > CommonMark-167 1`] = `
-"<p data-sign="e41a993b3881aabe1" data-type="p" data-lines="1"><del></del></p><p data-sign="b8c5e94da7280c622" data-type="p" data-lines="2"><em>foo</em></p><p data-sign="8f9aabe4285490f52" data-type="p" data-lines="2"></p>
+"<div data-sign="c09936893783f18d" data-lines="5"><del><p data-sign="b8c5e94da7280c622" data-type="p" data-lines="2"><em>foo</em></p>
+
+</del></div>
 "
 `;
 
@@ -1344,93 +1368,133 @@ exports[`engine > CommonMark-168 1`] = `
 `;
 
 exports[`engine > CommonMark-169 1`] = `
-"<div data-sign="2fd339f9727d23052" data-type="div" data-lines="2"><pre><code>import Text.HTML.TagSoup</code></pre></div><p data-sign="69fa07d51af4c0d25" data-type="p" data-lines="5"><code>main :: IO ()<br>main = print $ parseTags tags<br></code><br>okay</p>
+"<div data-sign="dba1eb4b5bc02a41" data-lines="6"><pre><code>
+import Text.HTML.TagSoup
+
+main :: IO ()
+main = print $ parseTags tags
+</code></pre></div><p data-sign="d8a5d962e5de1e361" data-type="p" data-lines="1">okay</p>
 "
 `;
 
 exports[`engine > CommonMark-170 1`] = `
-"<p data-sign="cdb6d7502af927d62" data-type="p" data-lines="2">&lt;script type="text/javascript"&gt;<br>// JavaScript example</p><p data-sign="2ef9d570683d18f44" data-type="p" data-lines="4">document.getElementById("demo").innerHTML = "Hello JavaScript!";<br>&lt;/script&gt;<br>okay</p>
+"<div data-sign="6c5d3fb18b5a83e8" data-lines="5">&lt;script type="text/javascript"&gt;
+// JavaScript example
+
+document.getElementById("demo").innerHTML = "Hello JavaScript!";
+&lt;/script&gt;</div><p data-sign="d8a5d962e5de1e361" data-type="p" data-lines="1">okay</p>
 "
 `;
 
 exports[`engine > CommonMark-171 1`] = `
-"<p data-sign="837f5801b34ffc4b1" data-type="p" data-lines="1"><textarea>&lt;/p&gt;&lt;p data-sign="b8c5e94da7280c622" data-type="p" data-lines="2"&gt;&lt;em&gt;foo&lt;/em&gt;&lt;/p&gt;&lt;p data-sign="aca14a0ca3b053d92" data-type="p" data-lines="2"&gt;&lt;em&gt;bar&lt;/em&gt;&lt;/p&gt;&lt;p data-sign="08eade432f9fbe2a2" data-type="p" data-lines="2"&gt;</textarea></p>
+"<div data-sign="97cb2bf0e5db8859" data-lines="7"><textarea>
+*foo*
+
+_bar_
+
+</textarea></div>
 "
 `;
 
 exports[`engine > CommonMark-172 1`] = `
-"<p data-sign="4c3ec1ebe672a5353" data-type="p" data-lines="3">&lt;style<br>  type="text/css"&gt;<br>h1 {color:red;}</p><p data-sign="03c578cc84bd6f2e4" data-type="p" data-lines="4">p {color:blue;}<br>&lt;/style&gt;<br>okay</p>
+"<div data-sign="8d02ef1c5fb59159" data-lines="6">&lt;style
+  type="text/css"&gt;
+h1 {color:red;}
+
+p {color:blue;}
+&lt;/style&gt;</div><p data-sign="d8a5d962e5de1e361" data-type="p" data-lines="1">okay</p>
 "
 `;
 
 exports[`engine > CommonMark-173 1`] = `
-"<p data-sign="09accac8e69a7cac2" data-type="p" data-lines="2">&lt;style<br>  type="text/css"&gt;</p><p data-sign="4f722366414118de2" data-type="p" data-lines="2">foo</p>
-"
+"<div data-sign="ec4a57378c460e87" data-lines="4">&lt;style
+  type="text/css"&gt;
+
+foo
+
+</div>"
 `;
 
 exports[`engine > CommonMark-174 1`] = `
-"<blockquote data-sign="39a24dd3ec5c8fca_2" data-lines="2"><div data-sign="ddf12fe3555760b92" data-type="div" data-lines="2"> <div> foo</div></div></blockquote><p data-sign="4a0fd440a46395012" data-type="p" data-lines="2">bar</p>
+"<blockquote data-sign="a3cdad98973e9337_3" data-lines="3"> <div>
+foo</div></blockquote><p data-sign="4a0fd440a46395012" data-type="p" data-lines="2">bar</p>
 "
 `;
 
-exports[`engine > CommonMark-175 1`] = `"<ul data-lines="2" data-sign="fd9d1b3aa45a207c" class="cherry-list__default"><li class="cherry-list-item"><p></p><div><p></p></div></li><li class="cherry-list-item"><p>foo</p></li></ul>"`;
+exports[`engine > CommonMark-175 1`] = `"<ul data-lines="3" data-sign="075e538f74572237" class="cherry-list__default"><li class="cherry-list-item"><p></p><div><p></p></div></li><li class="cherry-list-item"><p>foo</p></li></ul>"`;
 
 exports[`engine > CommonMark-176 1`] = `
-"<p data-sign="5324294d5fdcf8882" data-type="p" data-lines="2">&lt;style&gt;p{color:red;}&lt;/style&gt;<br><em>foo</em></p>
+"<div data-sign="d955aba3080f54e9" data-lines="1">&lt;style&gt;p{color:red;}&lt;/style&gt;</div><p data-sign="4326f7e2aafe1ced1" data-type="p" data-lines="1"><em>foo</em></p>
 "
 `;
 
 exports[`engine > CommonMark-177 1`] = `
-"<p data-sign="18482e854228c89d2" data-type="p" data-lines="2"><em>bar</em><br><em>baz</em></p>
+"<div data-sign="f308badf95884d51" data-lines="1">*bar*</div><p data-sign="4f380fd343c61b3e1" data-type="p" data-lines="1"><em>baz</em></p>
 "
 `;
 
 exports[`engine > CommonMark-178 1`] = `
-"<p data-sign="75315974144295d53" data-type="p" data-lines="3">&lt;script&gt;<br>foo<br>&lt;/script&gt;1. <em>bar</em></p>
+"<div data-sign="350b97961e41d319" data-lines="3">&lt;script&gt;
+foo
+&lt;/script&gt;1. *bar*</div>
 "
 `;
 
 exports[`engine > CommonMark-179 1`] = `
-"<p data-sign="1a55c5286b9fa8cd1" data-type="p" data-lines="1">&lt;!-- Foo</p><p data-sign="d499f4d0fc59959b4" data-type="p" data-lines="4">bar<br>   baz --&gt;<br>okay</p>
+"<div data-sign="ea05c5281bf146fe" data-lines="4">&lt;!-- Foo
+
+bar
+   baz --&gt;</div><p data-sign="d8a5d962e5de1e361" data-type="p" data-lines="1">okay</p>
 "
 `;
 
 exports[`engine > CommonMark-180 1`] = `
-"<p data-sign="9e4738ad771a2a591" data-type="p" data-lines="1">&lt;?php</p><p data-sign="2ee9017f400311422" data-type="p" data-lines="2">  echo '&gt;';</p><p data-sign="d1fc48807049fb343" data-type="p" data-lines="3">?&gt;<br>okay</p>
+"<div data-sign="a6e0b3b32ff4c4a8" data-lines="5">&lt;?php
+
+  echo '&gt;';
+
+?&gt;</div><p data-sign="d8a5d962e5de1e361" data-type="p" data-lines="1">okay</p>
 "
 `;
 
 exports[`engine > CommonMark-181 1`] = `
-"<p data-sign="c11982896a40453a1" data-type="p" data-lines="1">&lt;!DOCTYPE html&gt;</p>
+"<div data-sign="07a3b65d34e9b3cf" data-lines="1">&lt;!DOCTYPE html&gt;</div>
 "
 `;
 
 exports[`engine > CommonMark-182 1`] = `
-"<p data-sign="1f4c04a923d105e55" data-type="p" data-lines="5">function matchwo(a,b)<br>{<br>  if (a &lt; b &amp;&amp; a &lt; 0) then {<br>    return 1;</p><p data-sign="66f74882264afa1d2" data-type="p" data-lines="2">  } else {</p><pre data-sign="211d928d8065d3d8" data-lines="2"><code class="indent-code">return 0;</code></pre><p data-sign="0b89ced8dd7c7b184" data-type="p" data-lines="4">  }<br>}<br>]]&gt;<br>okay</p>
-"
+"<div data-sign="593502d8cd90d3b7" data-lines="12"><p data-sign="d8a5d962e5de1e361" data-type="p" data-lines="1">okay</p>
+</div>"
 `;
 
 exports[`engine > CommonMark-183 1`] = `
-"<p data-sign="71c7554ca7afe7ab1" data-type="p" data-lines="1">  </p>
+"<div data-sign="71c7554ca7afe7ab" data-lines="1">  </div>
 
 <pre data-sign="1dd9b9123f63f9ee" data-lines="3"><code class="indent-code">&lt;!-- foo --&gt;
 </code></pre>"
 `;
 
 exports[`engine > CommonMark-184 1`] = `
-"<div data-sign="db7995f77040db871" data-type="div" data-lines="1">  <div></div>
+"<div data-sign="e5bc6883733fa580" data-lines="3">  <div>
 
 <pre data-sign="b0e14ac877147852" data-lines="3"><code class="indent-code">&lt;div&gt;
-</code></pre></div>"
+</code></pre></div></div>"
 `;
 
 exports[`engine > CommonMark-185 1`] = `
-"<div data-sign="d4d6ec75d3a1f41c4" data-type="div" data-lines="4">Foo<br><div>bar<br></div></div>
+"<p data-sign="7874e957b8ec27871" data-type="p" data-lines="1">Foo</p>
+
+<div data-sign="4dc7bda4b55095a1" data-lines="3"><div>
+bar
+</div></div>
 "
 `;
 
 exports[`engine > CommonMark-186 1`] = `
-"<div data-sign="6f7683f0f4d0739e4" data-type="div" data-lines="4"><div>bar</div><em>foo</em></div>
+"<div data-sign="6f7683f0f4d0739e" data-lines="4"><div>
+bar
+</div>
+*foo*</div>
 "
 `;
 
@@ -1440,26 +1504,47 @@ exports[`engine > CommonMark-187 1`] = `
 `;
 
 exports[`engine > CommonMark-188 1`] = `
-"<div data-sign="c5f554389b08ef601" data-type="div" data-lines="1"><div></div><p data-sign="76f9c503072b4ec62" data-type="p" data-lines="2"><em>Emphasized</em> text.</p><p data-sign="39d4ed0216ea540f2" data-type="p" data-lines="2"></p></div><p></p>
+"<div data-sign="813f29ef00be4d41" data-lines="5"><div><p data-sign="76f9c503072b4ec62" data-type="p" data-lines="2"><em>Emphasized</em> text.</p>
+
+</div></div>
 "
 `;
 
 exports[`engine > CommonMark-189 1`] = `
-"<div data-sign="9bfeff925ada5c433" data-type="div" data-lines="3"><div><em>Emphasized</em> text.<br></div></div>
+"<div data-sign="9bfeff925ada5c43" data-lines="3"><div>
+*Emphasized* text.
+</div></div>
 "
 `;
 
 exports[`engine > CommonMark-190 1`] = `
-"<div data-sign="182dd3ad8d08dd641" data-type="div" data-lines="1"><div data-sign="3b5b3160fe5d81182" data-type="div" data-lines="2"></div><div data-sign="ac81853cdb7c90f04" data-type="div" data-lines="4"></div><p data-sign="5e34d00d6cc581f22" data-type="p" data-lines="2"></p><p></p><p data-sign="fefa1ff420eaf7f12" data-type="p" data-lines="2"></p><table><tbody><tr><td>Hi<br></td></tr></tbody></table><p></p>
-</div>"
+"<div data-sign="f839990763c57c6b" data-lines="11"><table>
+
+<tbody><tr>
+
+<td>
+Hi
+</td>
+
+</tr>
+
+</tbody></table></div>
+"
 `;
 
 exports[`engine > CommonMark-191 1`] = `
-"<div data-sign="182dd3ad8d08dd641" data-type="div" data-lines="1"><div data-sign="36a5f7463c647e962" data-type="div" data-lines="2">  </div><p data-sign="5ce38a4ae21840e51" data-type="p" data-lines="1">  </p><p></p><p data-sign="fefa1ff420eaf7f12" data-type="p" data-lines="2"></p><table><tbody><tr></tr></tbody></table><pre data-sign="b94ce37478eb809b" data-lines="5"><code class="indent-code">&lt;td&gt;
+"<div data-sign="e4dfea6de6923dea" data-lines="11"><table>
+
+  <tbody><tr></tr>
+
+</tbody></table>
+
+<pre data-sign="10c650d783323bb4" data-lines="4"><code class="indent-code">&lt;td&gt;
   Hi
-&lt;/td&gt;
-</code></pre><p></p>
-</div>"
+&lt;/td&gt;</code></pre>
+
+  </div>
+"
 `;
 
 exports[`engine > CommonMark-192 1`] = `
@@ -2094,7 +2179,9 @@ exports[`engine > CommonMark-307 1`] = `
 `;
 
 exports[`engine > CommonMark-308 1`] = `
-"<ul data-lines="2" data-sign="c85bda3ca0dbd502" class="cherry-list__default"><li class="cherry-list-item"><p>foo</p></li><li class="cherry-list-item"><p>bar</p></li></ul><p data-sign="c0c2f813da440b122" data-type="p" data-lines="2"></p>
+"<ul data-lines="2" data-sign="c85bda3ca0dbd502" class="cherry-list__default"><li class="cherry-list-item"><p>foo</p></li><li class="cherry-list-item"><p>bar</p></li></ul>
+
+<div data-sign="b461cb4dc5f8bced" data-lines="1"></div>
 
 <ul data-lines="3" data-sign="67510801d306168b" class="cherry-list__default"><li class="cherry-list-item"><p>baz</p></li><li class="cherry-list-item"><p>bim</p></li></ul>"
 `;
@@ -2104,7 +2191,9 @@ exports[`engine > CommonMark-309 1`] = `
 
 <pre data-sign="2f0fb6e9247efb43" data-lines="2"><code class="indent-code">notcode</code></pre>
 
-<ul data-lines="2" data-sign="af63e3a107178726" class="cherry-list__default"><li class="cherry-list-item"><p>foo</p></li></ul><p data-sign="c0c2f813da440b122" data-type="p" data-lines="2"></p>
+<ul data-lines="2" data-sign="af63e3a107178726" class="cherry-list__default"><li class="cherry-list-item"><p>foo</p></li></ul>
+
+<div data-sign="b461cb4dc5f8bced" data-lines="1"></div>
 
 <pre data-sign="79bc5bf8bdaba141" data-lines="3"><code class="indent-code">code
 </code></pre>"

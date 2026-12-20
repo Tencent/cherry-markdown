@@ -519,6 +519,8 @@ export interface CherryEngineOptions {
     htmlBlock?:
       | false
       | {
+          /** 按 CommonMark §4.6 识别原始 HTML 块，默认开启。 */
+          commonMark?: boolean;
           /**
            * 是否过滤html标签中的style属性
            *    true：过滤style属性

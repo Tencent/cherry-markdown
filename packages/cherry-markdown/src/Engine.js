@@ -496,7 +496,12 @@ export default class Engine {
     // 必须在 $cacheBigData 之前执行 $encodeReservedKeywords：
     // 1. 用户文档中的裸 `~` 会被转义为 `~T`，使攻击者无法伪造带裸 `~` 的占位符；
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
-    $md = this.$encodeReservedKeywords($md);
+    const html = this.hooks.paragraph.find((hook) => hook.getName() === 'htmlBlock');
+    const encode = this.$encodeReservedKeywords.bind(this);
+    $md =
+      html && 'protectBlocks' in html && typeof html.protectBlocks === 'function'
+        ? html.protectBlocks($md, encode, this.hash.bind(this))
+        : encode($md);
     $md = this.$cacheBigData($md);
     $md = this.$beforeMakeHtml($md);
     $md = this.$dealParagraph($md);

@@ -22,6 +22,7 @@ import {
   escapeHTMLEntitiesWithoutSemicolon,
 } from '@/utils/sanitize';
 import { sanitizer } from '@/Sanitizer';
+import { htmlFlows, groupHtmlFlows } from '@/utils/htmlFlow';
 import { isBrowser } from '@/utils/env';
 
 /**
@@ -44,8 +45,45 @@ export default class HtmlBlock extends ParagraphBase {
   static HOOK_NAME = 'htmlBlock';
   constructor({ config }) {
     super({ needCache: true });
+    this.commonMark = config.commonMark !== false;
     this.filterStyle = config.filterStyle || false;
     this.removeTrailingNewline = config.removeTrailingNewline || false;
+  }
+
+  protectBlocks(source, encode, hash) {
+    this.rawBlocks = undefined;
+    if (!this.commonMark) return encode(source);
+    const blocks = htmlFlows(source);
+    if (!blocks.length) return encode(source);
+    const groups = groupHtmlFlows(source, blocks, hash);
+    this.rawBlocks = new Map();
+    let result = '';
+    const end = source.trimEnd().length;
+    let cursor = 0;
+    for (const block of groups) {
+      const key = `${this.cacheKey}I${hash(block.raw)}_${block.start}_L${block.last - block.line + 1}$`;
+      this.rawBlocks.set(key, { ...block, atEnd: block.end >= end });
+      const before = source.slice(cursor, block.start);
+      // 原始块可打断上一段或引用，替换后的占位符也需保留这一边界。
+      const split = !block.nested && /[^\n]\n$/.test(before);
+      result += encode(before) + (split ? '\n' : '') + key;
+      cursor = block.end;
+    }
+    return result + encode(source.slice(cursor));
+  }
+
+  restoreBlocks(str) {
+    if (!this.rawBlocks) return str;
+    const svg = this.$engine.hooks.paragraph.find((hook) => hook.getName() === 'svg');
+    const pattern = new RegExp(`${this.cacheKey}I\\w+\\$`, 'g');
+    return str.replace(pattern, (key) => {
+      const block = this.rawBlocks.get(key);
+      if (!block) return '';
+      let raw = this.$engine.$encodeReservedKeywords(block.raw);
+      if (svg && 'protectSvg' in svg && typeof svg.protectSvg === 'function')
+        raw = svg.protectSvg(raw, true, block.atEnd);
+      return (block.prefix || '') + this.beforeMakeHtml(raw) + (block.suffix || '');
+    });
   }
 
   isAutoLinkTag(tagMatch) {
@@ -57,7 +95,7 @@ export default class HtmlBlock extends ParagraphBase {
     return htmlComment.test(match);
   }
 
-  beforeMakeHtml(str, sentenceMakeFunc) {
+  beforeMakeHtml(str, _sentenceMakeFunc) {
     if (this.$engine.htmlWhiteListAppend) {
       /**
        * @property
@@ -84,7 +122,8 @@ export default class HtmlBlock extends ParagraphBase {
     $str = convertHTMLNumberToName($str);
     $str = escapeHTMLEntitiesWithoutSemicolon($str);
     $str = $str.replace(/<[/]?([^<]*?)>/g, (whole, m1) => {
-      if (htmlBlackList && htmlBlackList.test(m1) && !this.isAutoLinkTag(whole) && !this.isHtmlComment(whole)) {
+      const tag = this.commonMark ? m1.replace(/^([\w-]+)\s+/, '$1 ') : m1;
+      if (htmlBlackList && htmlBlackList.test(tag) && !this.isAutoLinkTag(whole) && !this.isHtmlComment(whole)) {
         if (/\n[\t ]*$/.test(m1)) {
           return whole.replace(/</g, '&#60;');
         }
@@ -92,8 +131,8 @@ export default class HtmlBlock extends ParagraphBase {
       }
       // 匹配到非白名单且非AutoLink语法的尖括号会被转义
       // 如果是HTML注释，放行
-      if (!whiteList.test(m1) && !this.isAutoLinkTag(whole) && !this.isHtmlComment(whole)) {
-        if (this.htmlWhiteListAppend === false || !this.htmlWhiteListAppend.test(m1)) {
+      if (!whiteList.test(tag) && !this.isAutoLinkTag(whole) && !this.isHtmlComment(whole)) {
+        if (this.htmlWhiteListAppend === false || !this.htmlWhiteListAppend.test(tag)) {
           if (/\n[\t ]*$/.test(m1)) {
             return whole.replace(/</g, '&#60;');
           }
@@ -164,7 +203,7 @@ export default class HtmlBlock extends ParagraphBase {
   //     return str;
   // }
 
-  makeHtml(str, sentenceMakeFunc) {
+  makeHtml(str, _sentenceMakeFunc) {
     return str;
   }
 
@@ -245,7 +284,8 @@ export default class HtmlBlock extends ParagraphBase {
   }
 
   afterMakeHtml(str) {
-    let $str = str;
+    // 原始块必须在 DOMPurify 之前恢复，继续应用标签、属性和 URL 限制。
+    let $str = this.restoreBlocks(str);
     const config = {
       ALLOW_UNKNOWN_PROTOCOLS: true,
       ADD_ATTR: ['target'],
@@ -276,7 +316,7 @@ export default class HtmlBlock extends ParagraphBase {
           'width',
         ]);
         config.SANITIZE_DOM = false;
-        $str = $str.replace(/<iframe(>| [^>]*>).*?<\/iframe>/gi, (match) => {
+        $str = $str.replace(/<iframe(>| [^>]*>)[\s\S]*?<\/iframe>/gi, (match) => {
           return match.replace(/<br>/gi, '').replace(/\n/g, '');
         });
       }
