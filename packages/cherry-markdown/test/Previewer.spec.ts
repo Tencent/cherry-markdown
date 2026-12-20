@@ -58,6 +58,55 @@ describe('Previewer rendering pipeline', () => {
     expect(previewerDom.querySelectorAll(':scope > [data-sign]')).toHaveLength(3);
   });
 
+  it('renders an SVG streamed inside an HTML container at every split point', () => {
+    const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
+    const source =
+      '<div align="center">\n<svg width="100" height="100"><circle cx="50" cy="50" r="40" fill="green"/></svg>\n</div>';
+    const full = engine.makeHtml(source);
+    const { previewer, previewerDom } = createPreviewer();
+
+    for (let split = 1; split < source.length; split++) {
+      previewer.update('');
+      previewer.update(engine.makeHtml(source.slice(0, split)));
+      previewer.update(full);
+      expect(previewerDom.querySelectorAll('svg circle[fill="green"]'), `split at ${split}`).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    ['## Title', 'h2', 'Title'],
+    ['- Apple\n- Banana', 'li:last-child', 'Banana'],
+    ['> Quote', 'blockquote', 'Quote'],
+    ['| A | B |\n|---|---|\n| 1 | 2 |', 'tbody td:last-child', '2'],
+    ['```js\nconst n = 1\n```', 'pre code', 'const n = 1'],
+    ['first\n\nsecond', 'p', 'second'],
+  ])('keeps %s up to date as the HTML container streams', (content, selector, text) => {
+    const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
+    const { previewer, previewerDom } = createPreviewer();
+    const source = `<div align="center">\n${content}\n</div>`;
+    for (let end = 1; end <= source.length; end++) {
+      previewer.update(engine.makeHtml(source.slice(0, end)));
+    }
+    expect(previewerDom.querySelector(selector)?.textContent?.trim()).toBe(text);
+  });
+
+  it('tracks child block order and removal without changing container signs or replacing unchanged SVGs', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (blocks: string, tail = 'after') =>
+      previewer.update(`<div data-type="div" data-sign="outer">${blocks}</div><p data-sign="${tail}">${tail}</p>`);
+    const drawing = '<div data-sign="drawing"><svg><circle/></svg></div>';
+    const heading = '<h2 data-sign="title">Title</h2>';
+    render(drawing + heading);
+    const svg = previewerDom.querySelector('svg');
+    render(drawing + heading, 'changed');
+    expect(previewerDom.querySelector('svg')).toBe(svg);
+    render(heading + drawing);
+    expect(previewerDom.querySelector('h2 + div svg')).not.toBeNull();
+    render(heading);
+    expect(previewerDom.querySelector('svg')).toBeNull();
+    expect(previewerDom.firstElementChild?.getAttribute('data-sign')).toBe('outer');
+  });
+
   it('reuses unchanged block DOM while updating adjacent content', () => {
     const engine = createEngine();
     const { previewer, previewerDom } = createPreviewer();

@@ -684,14 +684,22 @@ export default class Previewer {
     return false;
   }
   $getSignData(list) {
-    // const list = dom.querySelectorAll('[data-sign]');
     const ret = { list: [], signs: {} };
     for (let i = 0; i < list.length; i++) {
-      if (!list[i].getAttribute('data-sign')) {
+      const dom = list[i];
+      const sign = dom.getAttribute('data-sign');
+      if (!sign) {
         continue;
       }
-      const sign = list[i].getAttribute('data-sign');
-      ret.list.push({ sign, dom: list[i] });
+      // HTML 段落的签名不包含独立缓存的块。仅在比较时按顺序合并直接子块的签名。
+      let diffKey = sign;
+      if (dom.dataset.type === 'div') {
+        const childSigns = Array.from(dom.children, (child) => child.getAttribute('data-sign')).filter(Boolean);
+        if (childSigns.length) {
+          diffKey = JSON.stringify([sign, ...childSigns]);
+        }
+      }
+      ret.list.push({ sign, diffKey, dom });
       if (!ret.signs[sign]) {
         ret.signs[sign] = [];
       }
@@ -787,7 +795,7 @@ export default class Previewer {
   $dealUpdate(domContainer, oldHtmlList, newHtmlList) {
     if (newHtmlList.list !== oldHtmlList.list) {
       if (newHtmlList.list.length && oldHtmlList.list.length) {
-        const myersDiff = new MyersDiff(newHtmlList.list, oldHtmlList.list, (obj, index) => obj[index].sign);
+        const myersDiff = new MyersDiff(newHtmlList.list, oldHtmlList.list, (obj, index) => obj[index].diffKey);
         const res = myersDiff.doDiff();
         // Logger.log(res);
         this.$dealWithMyersDiffResult(res, oldHtmlList.list, newHtmlList.list, domContainer);
