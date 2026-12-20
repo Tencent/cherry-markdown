@@ -8,7 +8,7 @@ var imgAltHelper = {
    * @returns
    */
   processExtendAttributesInAlt(alt) {
-    const attrRegex = /#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)/g;
+    const attrRegex = /#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)(?![\w-])/g;
     const info = alt.match(attrRegex);
     if (!info) {
       return '';
@@ -43,7 +43,7 @@ var imgAltHelper = {
    * @param alt
    */
   $addDecorationStyle(result, alt) {
-    const info = alt.match(/#(border|shadow|radius|B|S|R)/g);
+    const info = alt.match(/#(border|shadow|radius|B|S|R)(?![\w-])/g);
     if (info) {
       for (let i = 0; i < info.length; i++) {
         switch (info[i]) {
@@ -72,7 +72,7 @@ var imgAltHelper = {
    * @returns {string}
    */
   $getAlignment(alt) {
-    const styleRegex = /#(center|right|left|float-right|float-left)/i;
+    const styleRegex = /#(center|right|left|float-right|float-left)(?![\w-])/;
     const match = alt.match(styleRegex);
     return match ? match[1] : '';
   },
