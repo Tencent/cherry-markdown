@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
+import { createInlineRule } from '@/shared/inline-rules';
 
 // 拼音语法
 export default class Ruby extends SyntaxBase {
@@ -27,8 +28,6 @@ export default class Ruby extends SyntaxBase {
   }
 
   rule() {
-    const ret = { begin: '(^| )\\{', end: '\\}( |$)', content: '([^\n]+?)\\|([^\n]+?)' };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
+    return createInlineRule('Ruby');
   }
 }
