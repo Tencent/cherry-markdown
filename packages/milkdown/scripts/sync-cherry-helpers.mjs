@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 import ts from 'typescript';
 import { format } from 'prettier';
-import { isLookbehindSupported } from '../../cherry-markdown/src/utils/regexp.js';
+import { inlineRules } from '../../cherry-markdown/src/shared/inline-rules.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cherry = resolve(root, '../cherry-markdown/src');
@@ -42,14 +41,7 @@ function methodBody(path, name) {
   return body;
 }
 const rules = {};
-for (const name of ['Color', 'BackgroundColor', 'Size', 'Sub', 'Sup', 'Ruby', 'Underline', 'HighLight']) {
-  // Evaluate only the pure rule builder, never construct a Cherry UI hook.
-  const body = methodBody(resolve(cherry, `core/hooks/${name}.js`), 'rule');
-  const { begin, content, end } = runInNewContext(
-    `(function() ${body})()`,
-    { isLookbehindSupported },
-    { timeout: 1000 },
-  );
+for (const [name, { begin, content, end }] of Object.entries(inlineRules)) {
   rules[name] = { begin, content, end };
 }
 const imagePath = resolve(cherry, 'utils/image.js');
