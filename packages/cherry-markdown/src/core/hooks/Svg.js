@@ -53,7 +53,7 @@ const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|$)/i;
 
 // 代码围栏和行内代码已缓存。只扫描图形之间的 HTML，避免把 SVG 内的标签当成外层容器。
 function containerTracker(str) {
-  if (!/<(?:div|section|article|center|p|figure)(?=[\s>])/i.test(str)) return () => false;
+  if (!/<(?:div|section|article|center|p|figure)(?=[\s>])/i.test(str)) return () => undefined;
   const stack = [];
   let parsed = 0;
   const parser = new Parser({
@@ -74,7 +74,7 @@ function containerTracker(str) {
       !/^(div|section|article|center|p|figure)$/.test(top.name) ||
       stack.some(({ name }) => /^(?:pre|code|script|style|textarea|table)$/.test(name))
     ) {
-      return false;
+      return undefined;
     }
     // 仅吸收紧邻容器起始标签或前一张 SVG 的空行，保留正文的段落边界。
     // parser 的偏移不含已跳过的 SVG。容器在上一段打开时，从本段开头计。
@@ -101,7 +101,7 @@ export default class Svg extends ParagraphBase {
    * @param {number} beginIndex svg 起始标签的位置
    * @param {number} endIndex svg 结束标签之后的位置
    * @param {number} cursor 上一个 svg 消费到的位置
-   * @param {false | {name: string, before: string, direct: boolean}} inside 当前容器及其与图形的间隔
+   * @param {undefined | {name: string, before: string, direct: boolean}} inside 当前容器及其与图形的间隔
    * @returns {{ start: number, text: string, skip?: number }} start：本次替换片段的起始位置；text：替换后的内容
    */
   $cacheSvg(str, beginIndex, endIndex, cursor, inside) {
