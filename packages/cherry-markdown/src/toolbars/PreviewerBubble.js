@@ -23,25 +23,34 @@ import TableHandler from '@/utils/tableContentHandler';
 import FootnoteHoverHandler from '@/utils/footnoteHoverHandler';
 import CodeHandler from '@/utils/codeBlockContentHandler';
 import { drawioDialog } from '@/utils/dialog';
-import { imgDrawioReg, getValueWithoutCode } from '@/utils/regexp';
+import { getImageRule, getValueWithoutCode, imgDrawioReg, joinAltLines } from '@/utils/regexp';
 import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
 
 // 使用当前文档重新定位，避免撤销或其他编辑后沿用旧的属性区间。
-function imageAltRange({ editor, imgIndex, totalImgs }, image) {
+function imageAltRange({ editor, previewerDom }, image) {
   const { doc } = editor.editor.view.state;
   const content = getValueWithoutCode(doc.toString());
-  const images = Array.from(content.matchAll(/!\[([^\n]*?)\]\(([^)\n]+)\)/g));
-  const match = images[imgIndex];
-  if (!match || (images.length !== totalImgs && image.getAttribute('src') !== match[2].trim())) return;
+  let nodes = Array.from(previewerDom.querySelectorAll('img'));
+  let matches = Array.from(content.matchAll(getImageRule().reg)).filter((match) => match[3] !== undefined);
+
+  // HTML、引用图片等可能只出现在预览中。按描述缩小范围，再用出现顺序区分重复图片。
+  if (nodes.length !== matches.length) {
+    const alt = image.getAttribute('alt');
+    nodes = nodes.filter((node) => node.getAttribute('alt') === alt);
+    matches = matches.filter((match) => joinAltLines(match[2]) === alt);
+    if (nodes.length !== matches.length) return;
+  }
+  const match = matches[nodes.indexOf(image)];
+  if (!match) return;
 
   // 屏蔽代码块后行数不变，但行长可能变化，按原文行首换算位置。
-  const before = content.slice(0, match.index);
+  const before = content.slice(0, match.index + match[1].length);
   const line = doc.line(before.split('\n').length);
   const column = before.length - (before.lastIndexOf('\n') + 1);
   const from = line.from + column + 2; // 跳过 ![
-  const to = from + match[1].length;
+  const to = from + match[2].length;
   return { from, to, alt: doc.sliceString(from, to) };
 }
 
@@ -836,9 +845,6 @@ export default class PreviewerBubble {
       return;
     }
     this.$createPreviewerBubbles('click', 'img-handler');
-    const list = Array.from(this.previewerDom.querySelectorAll('img'));
-    this.totalImgs = list.length;
-    this.imgIndex = list.indexOf(htmlElement);
     if (!this.beginChangeImgValue(htmlElement)) {
       return { emit: () => {} };
     }
