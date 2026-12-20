@@ -691,10 +691,12 @@ export default class Previewer {
       if (!sign) {
         continue;
       }
-      // HTML 段落的签名不包含独立缓存的块。仅在比较时按顺序合并直接子块的签名。
+      // HTML 段落的签名不包含独立缓存的块。仅在比较时按顺序合并所有嵌套块的签名。
       let diffKey = sign;
       if (dom.dataset.type === 'div') {
-        const childSigns = Array.from(dom.children, (child) => child.getAttribute('data-sign')).filter(Boolean);
+        const childSigns = Array.from(dom.querySelectorAll('[data-sign]'), (child) =>
+          child.getAttribute('data-sign'),
+        ).filter(Boolean);
         if (childSigns.length) {
           diffKey = JSON.stringify([sign, ...childSigns]);
         }

@@ -90,6 +90,37 @@ describe('Previewer rendering pipeline', () => {
     expect(previewerDom.querySelector(selector)?.textContent?.trim()).toBe(text);
   });
 
+  it.each([
+    ['<pre>', '</pre>'],
+    ['<table><tr><td>', '</td></tr></table>'],
+  ])('streams a heading under %s', (start, end) => {
+    const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
+    const { previewer, previewerDom } = createPreviewer();
+    const source = `${start}\n<div align="center">\n## Hello\n</div>\n${end}`;
+    for (let i = 1; i <= source.length; i++) previewer.update(engine.makeHtml(source.slice(0, i)));
+    expect(previewerDom.querySelector('h2')?.textContent).toBe('Hello');
+  });
+
+  it('tracks nested changes below a stable signed child and preserves unchanged drawings', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (content: string, tail = 'x') =>
+      previewer.update(
+        `<div data-type="div" data-sign="outer"><section data-sign="stable"><div>${content}</div></section></div><p data-sign="${tail}">${tail}</p>`,
+      );
+    const a = '<div data-sign="a"><svg><circle/></svg></div>';
+    const b = '<h2 data-sign="b">Title</h2>';
+    render(a + b);
+    const svg = previewerDom.querySelector('svg');
+    expect(svg).not.toBeNull();
+    render(a + b, 'y');
+    expect(previewerDom.querySelector('svg')).toBe(svg);
+    render(b + a);
+    expect(previewerDom.querySelector('h2 + div svg')).not.toBeNull();
+    render(b);
+    expect(previewerDom.querySelector('svg')).toBeNull();
+    expect(previewerDom.firstElementChild?.getAttribute('data-sign')).toBe('outer');
+  });
+
   it('tracks child block order and removal without changing container signs or replacing unchanged SVGs', () => {
     const { previewer, previewerDom } = createPreviewer();
     const render = (blocks: string, tail = 'after') =>
