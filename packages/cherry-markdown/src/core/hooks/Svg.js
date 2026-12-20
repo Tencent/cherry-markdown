@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { Parser } from 'htmlparser2';
 import { sanitizer } from '@/Sanitizer';
 import ParagraphBase from '@/core/ParagraphBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
@@ -50,6 +51,40 @@ function maskRawTags(str, indices) {
 const LINE_START_PREFIX_REG = /(?:^|\n)(\n*)[ \t]*$/;
 const HAS_SVG_TAG_REG = /<svg(?=[\s/>]|$)/i;
 
+// 代码围栏和行内代码已缓存。只扫描图形之间的 HTML，避免把 SVG 内的标签当成外层容器。
+function containerTracker(str) {
+  if (!/<(?:div|section|article|center|p|figure)(?=[\s>])/i.test(str)) return () => false;
+  const stack = [];
+  let parsed = 0;
+  const parser = new Parser({
+    onopentag(name) {
+      stack.push({ name, end: parser.endIndex + 1 });
+    },
+    onclosetag() {
+      stack.pop();
+    },
+  });
+  return (cursor, index) => {
+    const gap = str.slice(cursor, index);
+    parser.write(gap);
+    parsed += gap.length;
+    const top = stack[stack.length - 1];
+    if (
+      !top ||
+      !/^(div|section|article|center|p|figure)$/.test(top.name) ||
+      stack.some(({ name }) => /^(?:pre|code|script|style|textarea|table)$/.test(name))
+    ) {
+      return false;
+    }
+    // 仅吸收紧邻容器起始标签或前一张 SVG 的空行，保留正文的段落边界。
+    // parser 的偏移不含已跳过的 SVG。容器在上一段打开时，从本段开头计。
+    const from = Math.max(0, gap.length - (parsed - top.end));
+    const space = gap.slice(from);
+    const before = /^[ \t]*\n(?:[ \t]*\n)+[ \t]*$/.test(space) ? space : '';
+    return { name: top.name, before, direct: !/\S/.test(space) };
+  };
+}
+
 /**
  * svg语法
  */
@@ -66,16 +101,17 @@ export default class Svg extends ParagraphBase {
    * @param {number} beginIndex svg 起始标签的位置
    * @param {number} endIndex svg 结束标签之后的位置
    * @param {number} cursor 上一个 svg 消费到的位置
-   * @returns {{ start: number, text: string }} start：本次替换片段的起始位置；text：替换后的内容
+   * @param {false | {name: string, before: string, direct: boolean}} inside 当前容器及其与图形的间隔
+   * @returns {{ start: number, text: string, skip?: number }} start：本次替换片段的起始位置；text：替换后的内容
    */
-  $cacheSvg(str, beginIndex, endIndex, cursor) {
+  $cacheSvg(str, beginIndex, endIndex, cursor, inside) {
     const source = str.slice(beginIndex, endIndex);
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
     // 只有正文恢复时才会单独缓存裸起始标签。
     if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
     const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
-    if (prefix) {
+    if (prefix && !inside) {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
@@ -91,12 +127,21 @@ export default class Svg extends ParagraphBase {
       );
       return { start, text: prependLineFeedForParagraph(match, placeHolder) };
     }
-    // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
-    const lineCount = this.getLineCount(source, '');
+    // 行内图和容器内的图走段落内缓存，避免分段时提前闭合外层 HTML。
+    const before = inside?.before || '';
+    const after = inside?.direct && str.slice(endIndex).match(/^((?:[ \t]*\n){2,}[ \t]*)<\/([a-z]+)\s*>/i);
+    const trailing = after && after[2].toLowerCase() === inside.name ? after[1] : '';
+    // 折叠的换行仍计入占位符的源码行数。
+    const extra = (space) => Math.max(0, (space.match(/\n/g) || []).length - 1);
+    const lineCount = this.getLineCount(source, '') + extra(before) + extra(trailing);
     const sign = this.$engine.hash(`svg${svg}`);
     return {
-      start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+      start: beginIndex - before.length,
+      skip: trailing.length,
+      text:
+        (before ? '\n' : '') +
+        this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount) +
+        (trailing ? '\n' : ''),
     };
   }
 
@@ -119,6 +164,7 @@ export default class Svg extends ParagraphBase {
     const frame = reuse ? cached : {};
     const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
     if (frame.raw) str = maskRawTags(str, frame.raw);
+    const inContainer = containerTracker(str);
     for (const tag of tags) {
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。
@@ -146,9 +192,13 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       // 最外层 svg 已经闭合，整体放进缓存（嵌套的 svg 一并被带上）
-      const { start, text } = this.$cacheSvg(str, outerBegin.index, tag.end, cursor);
+      const {
+        start,
+        text,
+        skip = 0,
+      } = this.$cacheSvg(str, outerBegin.index, tag.end, cursor, inContainer(cursor, outerBegin.index));
       result += `${str.slice(cursor, start)}${text}`;
-      cursor = tag.end;
+      cursor = tag.end + skip;
       outerBegin = null;
     }
     if (!autoClose || (!outerBegin && partial < 0)) {
@@ -161,7 +211,13 @@ export default class Svg extends ParagraphBase {
 
     const end = partial < 0 ? str.length - newline.length : partial;
     const preview = str.slice(0, end) + '</svg>'.repeat(depth);
-    const { start, text } = this.$cacheSvg(preview, outerBegin.index, preview.length, cursor);
+    const { start, text } = this.$cacheSvg(
+      preview,
+      outerBegin.index,
+      preview.length,
+      cursor,
+      inContainer(cursor, outerBegin.index),
+    );
     return result + str.slice(cursor, start) + text + newline;
   }
 
