@@ -6,6 +6,7 @@ import { DIALOGS, MESSAGES } from '../../constants/i18n';
 import { SUPPORTED_FILE_EXTENSIONS } from '../../constants/files';
 import { usePreferencesStore, useFileStore } from '../../store';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
+import { t } from '../../i18n';
 import { normalizePath } from '../fileUtils';
 import type { FileOperationResult } from '../types';
 import type { OpenFileFromSidebarEvent } from './useAppEvents';
@@ -49,7 +50,10 @@ export function useAppFileOperations({
     if (size <= MILKDOWN_MAX_BYTES) return;
     preferences.setEngine('cherry');
     notifyInfo(
-      `文件大小 ${(size / 1024).toFixed(1)}KB 超过 Milkdown 推荐阈值（${MILKDOWN_MAX_BYTES / 1024}KB），已自动切换到 Cherry 引擎。`,
+      t('文件大小 {size}KB 超过 Milkdown 推荐阈值（{threshold}KB），已自动切换到 Cherry 引擎。', {
+        size: (size / 1024).toFixed(1),
+        threshold: MILKDOWN_MAX_BYTES / 1024,
+      }),
     );
   };
 

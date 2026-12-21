@@ -1,5 +1,12 @@
 import { defineComponent, h, Teleport, Transition, ref, computed, watch } from 'vue';
-import { useImageBedStore, usePreferencesStore, type ImageBedProvider, type ImageBedState } from '../../store';
+import {
+  useImageBedStore,
+  usePreferencesStore,
+  type ImageBedProvider,
+  type ImageBedState,
+  type UILocale,
+} from '../../store';
+import { LOCALE_OPTIONS, t } from '../../i18n';
 import {
   CONTENT_FONT_SIZE_DEFAULT,
   CONTENT_FONT_SIZE_MAX,
@@ -11,10 +18,10 @@ import {
 import { testImageBedConnection } from '../composables/useImageBedUploader';
 import './settings-dialog.css';
 
-const PROVIDER_OPTIONS: Array<{ value: ImageBedProvider; label: string; hint: string }> = [
-  { value: 'none', label: '禁用（Base64 内联）', hint: '不使用图床，图片以 base64 内联到 markdown' },
-  { value: 'picgo', label: 'PicGo Server', hint: '本地运行 PicGo，通过 HTTP 接口上传' },
-  { value: 'custom', label: '自定义 HTTP 上传', hint: '任意支持 multipart/form-data 的上传接口' },
+const getProviderOptions = (): Array<{ value: ImageBedProvider; label: string; hint: string }> => [
+  { value: 'none', label: t('禁用（Base64 内联）'), hint: t('不使用图床，图片以 base64 内联到 markdown') },
+  { value: 'picgo', label: 'PicGo Server', hint: t('本地运行 PicGo，通过 HTTP 接口上传') },
+  { value: 'custom', label: t('自定义 HTTP 上传'), hint: t('任意支持 multipart/form-data 的上传接口') },
 ];
 
 type TestResult = { ok: boolean; message: string } | null;
@@ -40,6 +47,8 @@ export default defineComponent({
     const fixedWidthDraft = ref<number>(preferences.fixedWidthValue);
     const contentFontSizeDraft = ref<number>(preferences.contentFontSize);
     const explorerShowHiddenItemsDraft = ref<boolean>(preferences.explorerShowHiddenItems);
+    const localeDraft = ref<UILocale>(preferences.locale);
+    let localeBeforeOpen: UILocale = preferences.locale;
 
     // 每次弹窗打开时，用最新的 store 状态刷新草稿
     watch(
@@ -50,6 +59,8 @@ export default defineComponent({
           fixedWidthDraft.value = preferences.fixedWidthValue;
           contentFontSizeDraft.value = preferences.contentFontSize;
           explorerShowHiddenItemsDraft.value = preferences.explorerShowHiddenItems;
+          localeDraft.value = preferences.locale;
+          localeBeforeOpen = preferences.locale;
           testResult.value = null;
         }
       },
@@ -83,10 +94,17 @@ export default defineComponent({
         Math.min(CONTENT_FONT_SIZE_MAX, Math.max(CONTENT_FONT_SIZE_MIN, Math.round(fontSize))),
       );
       preferences.setExplorerShowHiddenItems(explorerShowHiddenItemsDraft.value);
+      if (preferences.locale !== localeDraft.value) {
+        preferences.setLocale(localeDraft.value);
+      }
       emit('close');
     };
 
     const handleCancel = (): void => {
+      if (preferences.locale !== localeBeforeOpen) {
+        preferences.setLocale(localeBeforeOpen);
+        localeDraft.value = localeBeforeOpen;
+      }
       emit('close');
     };
 
@@ -116,19 +134,48 @@ export default defineComponent({
                     },
                     [
                       h('div', { class: 'dialog-content settings-dialog' }, [
-                        h('h3', { class: 'dialog-title' }, '设置'),
+                        h('h3', { class: 'dialog-title' }, t('设置')),
+
+                        // ==== 语言分节 ====
+                        h('section', { class: 'settings-section' }, [
+                          h('h4', { class: 'settings-section-title' }, t('语言')),
+                          h('p', { class: 'settings-section-desc' }, t('界面显示语言。切换后立即生效。')),
+                          h('div', { class: 'settings-form' }, [
+                            h('div', { class: 'settings-field' }, [
+                              h('span', { class: 'settings-field-label' }, t('语言')),
+                              h(
+                                'div',
+                                { class: 'settings-radio-row' },
+                                LOCALE_OPTIONS.map((opt) =>
+                                  h('label', { class: 'settings-radio-item', key: opt.value }, [
+                                    h('input', {
+                                      type: 'radio',
+                                      name: 'ui-locale',
+                                      checked: localeDraft.value === opt.value,
+                                      onChange: () => {
+                                        localeDraft.value = opt.value;
+                                        preferences.setLocale(opt.value);
+                                      },
+                                    }),
+                                    h('span', opt.label),
+                                  ]),
+                                ),
+                              ),
+                            ]),
+                          ]),
+                        ]),
 
                         // ==== 专注模式分节 ====
                         h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, '专注模式'),
+                          h('h4', { class: 'settings-section-title' }, t('专注模式')),
                           h(
                             'p',
                             { class: 'settings-section-desc' },
-                            '专注模式下，正文采用居中固定宽度布局，便于阅读。可在下方自定义宽度，修改后立即生效。',
+                            t('专注模式下，正文采用居中固定宽度布局，便于阅读。可在下方自定义宽度，修改后立即生效。'),
                           ),
                           h('div', { class: 'settings-form' }, [
                             h('label', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, `固定宽度（px）`),
+                              h('span', { class: 'settings-field-label' }, t('固定宽度（px）')),
                               h('input', {
                                 class: 'settings-input',
                                 type: 'number',
@@ -145,7 +192,14 @@ export default defineComponent({
                               h(
                                 'span',
                                 { class: 'settings-field-hint' },
-                                `建议范围 ${FIXED_WIDTH_MIN} – ${FIXED_WIDTH_MAX}，默认 ${FIXED_WIDTH_DEFAULT}。仅在“固定宽度”模式下生效，100% 宽度不受影响。`,
+                                t(
+                                  '建议范围 {min} – {max}，默认 {default}。仅在“固定宽度”模式下生效，100% 宽度不受影响。',
+                                  {
+                                    min: FIXED_WIDTH_MIN,
+                                    max: FIXED_WIDTH_MAX,
+                                    default: FIXED_WIDTH_DEFAULT,
+                                  },
+                                ),
                               ),
                             ]),
                           ]),
@@ -186,11 +240,11 @@ export default defineComponent({
 
                         // ==== 资源管理器分节 ====
                         h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, '资源管理器'),
-                          h('p', { class: 'settings-section-desc' }, '控制左侧资源管理器中文件和目录的展示方式。'),
+                          h('h4', { class: 'settings-section-title' }, t('资源管理器')),
+                          h('p', { class: 'settings-section-desc' }, t('控制左侧资源管理器中文件和目录的展示方式。')),
                           h('div', { class: 'settings-form' }, [
                             h('div', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, '是否展示隐藏文件/目录'),
+                              h('span', { class: 'settings-field-label' }, t('是否展示隐藏文件/目录')),
                               h('div', { class: 'settings-radio-row' }, [
                                 h('label', { class: 'settings-radio-item' }, [
                                   h('input', {
@@ -201,7 +255,7 @@ export default defineComponent({
                                       explorerShowHiddenItemsDraft.value = true;
                                     },
                                   }),
-                                  h('span', '是'),
+                                  h('span', t('是')),
                                 ]),
                                 h('label', { class: 'settings-radio-item' }, [
                                   h('input', {
@@ -212,7 +266,7 @@ export default defineComponent({
                                       explorerShowHiddenItemsDraft.value = false;
                                     },
                                   }),
-                                  h('span', '否'),
+                                  h('span', t('否')),
                                 ]),
                               ]),
                             ]),
@@ -221,18 +275,18 @@ export default defineComponent({
 
                         // ==== 图床设置分节 ====
                         h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, '图床'),
+                          h('h4', { class: 'settings-section-title' }, t('图床')),
                           h(
                             'p',
                             { class: 'settings-section-desc' },
-                            '选择上传图片时使用的图床。修改后立即生效，无需重启。',
+                            t('选择上传图片时使用的图床。修改后立即生效，无需重启。'),
                           ),
 
                           // Provider radio group
                           h(
                             'div',
                             { class: 'settings-provider-list' },
-                            PROVIDER_OPTIONS.map((opt) =>
+                            getProviderOptions().map((opt) =>
                               h(
                                 'label',
                                 {
@@ -262,7 +316,7 @@ export default defineComponent({
                           draft.value.provider === 'picgo'
                             ? h('div', { class: 'settings-form' }, [
                                 h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, 'PicGo Server 上传地址'),
+                                  h('span', { class: 'settings-field-label' }, t('PicGo Server 上传地址')),
                                   h('input', {
                                     class: 'settings-input',
                                     type: 'text',
@@ -275,7 +329,7 @@ export default defineComponent({
                                   h(
                                     'span',
                                     { class: 'settings-field-hint' },
-                                    '本地需先启动 PicGo 桌面客户端并在 "PicGo Server" 设置中打开监听。',
+                                    t('本地需先启动 PicGo 桌面客户端并在 "PicGo Server" 设置中打开监听。'),
                                   ),
                                 ]),
                               ])
@@ -285,7 +339,7 @@ export default defineComponent({
                           draft.value.provider === 'custom'
                             ? h('div', { class: 'settings-form' }, [
                                 h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, '上传 URL'),
+                                  h('span', { class: 'settings-field-label' }, t('上传 URL')),
                                   h('input', {
                                     class: 'settings-input',
                                     type: 'text',
@@ -297,7 +351,7 @@ export default defineComponent({
                                   }),
                                 ]),
                                 h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, '表单字段名'),
+                                  h('span', { class: 'settings-field-label' }, t('表单字段名')),
                                   h('input', {
                                     class: 'settings-input',
                                     type: 'text',
@@ -310,11 +364,11 @@ export default defineComponent({
                                   h(
                                     'span',
                                     { class: 'settings-field-hint' },
-                                    'multipart/form-data 中承载文件的字段名，多数服务为 file / image。',
+                                    t('multipart/form-data 中承载文件的字段名，多数服务为 file / image。'),
                                   ),
                                 ]),
                                 h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, '响应 URL 字段路径'),
+                                  h('span', { class: 'settings-field-label' }, t('响应 URL 字段路径')),
                                   h('input', {
                                     class: 'settings-input',
                                     type: 'text',
@@ -327,12 +381,12 @@ export default defineComponent({
                                   h(
                                     'span',
                                     { class: 'settings-field-hint' },
-                                    '响应为 JSON 时，用点号路径提取最终图片 URL，例如 data.url、result.0.url。',
+                                    t('响应为 JSON 时，用点号路径提取最终图片 URL，例如 data.url、result.0.url。'),
                                   ),
                                 ]),
                                 h('div', { class: 'settings-field' }, [
                                   h('div', { class: 'settings-headers-header' }, [
-                                    h('span', { class: 'settings-field-label' }, '自定义请求头'),
+                                    h('span', { class: 'settings-field-label' }, t('自定义请求头')),
                                     h(
                                       'button',
                                       {
@@ -340,7 +394,7 @@ export default defineComponent({
                                         type: 'button',
                                         onClick: addHeader,
                                       },
-                                      '+ 添加',
+                                      t('+ 添加'),
                                     ),
                                   ]),
                                   ...draft.value.custom.headers.map((header, index) =>
@@ -349,7 +403,7 @@ export default defineComponent({
                                         class: 'settings-input',
                                         type: 'text',
                                         value: header.key,
-                                        placeholder: 'Header 名，如 Authorization',
+                                        placeholder: t('Header 名，如 Authorization'),
                                         onInput: (e: Event) => {
                                           draft.value.custom.headers[index].key = (e.target as HTMLInputElement).value;
                                         },
@@ -358,7 +412,7 @@ export default defineComponent({
                                         class: 'settings-input',
                                         type: 'text',
                                         value: header.value,
-                                        placeholder: 'Header 值',
+                                        placeholder: t('Header 值'),
                                         onInput: (e: Event) => {
                                           draft.value.custom.headers[index].value = (
                                             e.target as HTMLInputElement
@@ -372,7 +426,7 @@ export default defineComponent({
                                           type: 'button',
                                           onClick: () => removeHeader(index),
                                         },
-                                        '删除',
+                                        t('删除'),
                                       ),
                                     ]),
                                   ),
@@ -391,7 +445,7 @@ export default defineComponent({
                                     disabled: testing.value,
                                     onClick: handleTest,
                                   },
-                                  testing.value ? '测试中…' : '测试连接',
+                                  testing.value ? t('测试中…') : t('测试连接'),
                                 ),
                                 testResult.value
                                   ? h(
@@ -408,8 +462,8 @@ export default defineComponent({
 
                         // ==== 底部操作按钮 ====
                         h('div', { class: 'dialog-actions' }, [
-                          h('button', { class: 'btn btn-primary', onClick: handleSave }, '保存'),
-                          h('button', { class: 'btn btn-secondary', onClick: handleCancel }, '取消'),
+                          h('button', { class: 'btn btn-primary', onClick: handleSave }, t('保存')),
+                          h('button', { class: 'btn btn-secondary', onClick: handleCancel }, t('取消')),
                         ]),
                       ]),
                     ],

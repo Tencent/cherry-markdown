@@ -1,4 +1,5 @@
-import { computed, defineComponent, h, ref, shallowRef, type Component } from 'vue';
+import { computed, defineComponent, h, ref, type Component } from 'vue';
+import { t } from '../i18n';
 import ExplorerPanel from './ExplorerPanel';
 import RecentPanel from './RecentPanel';
 import { FileIcon, FolderIcon, LocateIcon, NewFileIcon, OpenFileIcon, OpenFolderIcon, RefreshIcon } from './icons';
@@ -40,15 +41,15 @@ export default defineComponent({
   setup(_, { emit }) {
     const version = __APP_VERSION__;
     const fileStore = useFileStore();
-    const panels = shallowRef<PanelDefinition[]>([
+    const panels = computed<PanelDefinition[]>(() => [
       {
         id: 'explorer',
-        label: '资源管理器',
+        label: t('资源管理器'),
         subtitle: '',
         icon: FolderIcon,
         component: ExplorerPanel,
       },
-      { id: 'recent', label: '最近文件', subtitle: '', icon: FileIcon, component: RecentPanel },
+      { id: 'recent', label: t('最近文件'), subtitle: '', icon: FileIcon, component: RecentPanel },
     ]);
     const panelIds = computed(() => panels.value.map((panel) => panel.id));
     const panelRef = ref<PanelExposeApi | null>(null);
@@ -71,22 +72,22 @@ export default defineComponent({
     const activePanelActions = computed<PanelHeaderAction[]>(() => {
       if (activePanelId.value === 'explorer') {
         return [
-          { id: 'new-file', label: '新建文件', icon: NewFileIcon },
-          { id: 'open-directory', label: '打开目录', icon: OpenFolderIcon },
-          { id: 'refresh-directory', label: '刷新目录', icon: RefreshIcon },
+          { id: 'new-file', label: t('新建文件'), icon: NewFileIcon },
+          { id: 'open-directory', label: t('打开目录'), icon: OpenFolderIcon },
+          { id: 'refresh-directory', label: t('刷新目录'), icon: RefreshIcon },
           {
             id: 'reveal-current',
-            label: '定位当前文件',
+            label: t('定位当前文件'),
             icon: LocateIcon,
             disabled: !fileStore.currentFilePath,
-            disabledReason: '当前没有打开的文件',
+            disabledReason: t('当前没有打开的文件'),
           },
         ];
       }
 
       return [
-        { id: 'open-file', label: '打开文件', icon: OpenFileIcon },
-        { id: 'new-file', label: '新建文件', icon: NewFileIcon },
+        { id: 'open-file', label: t('打开文件'), icon: OpenFileIcon },
+        { id: 'new-file', label: t('新建文件'), icon: NewFileIcon },
       ];
     });
 
