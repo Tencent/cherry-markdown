@@ -329,32 +329,56 @@ describe('Previewer rendering pipeline', () => {
     expect(previewerDom.textContent).toBe('atail');
   });
 
-  it('reads the root atomic flag once per collection and respects changes on the next pass', () => {
+  it.each(['div', 'section'])('respects live atomic boundaries on %s across updates', (tag) => {
     const { previewer, previewerDom } = createPreviewer();
-    previewerDom.innerHTML = `<div data-sign="root">${'<p data-sign="item">text</p>'.repeat(100)}</div>`;
-    const root = previewerDom.firstElementChild!;
-    const read = vi.spyOn(root, 'getAttribute');
-    const collect = () => previewer.$getSignData(previewerDom)[0].diffKey;
-    const initial = collect();
-    expect(initial).not.toBe('');
-    expect(read.mock.calls.filter(([name]) => name === 'data-cm-atomic')).toHaveLength(1);
-
-    root.setAttribute('data-cm-atomic', 'true');
-    expect(collect()).toBe('');
-    root.removeAttribute('data-cm-atomic');
-    expect(collect()).toBe(initial);
-    expect(read.mock.calls.filter(([name]) => name === 'data-cm-atomic')).toHaveLength(3);
+    const render = (text: string) =>
+      `<div data-sign="root"><section><main>${`<b data-sign="${text}">${text}</b>`.repeat(100)}</main></section></div>`;
+    previewer.update(render('first'));
+    const node = previewerDom.querySelector(tag)!;
+    node.setAttribute('data-cm-atomic', 'true');
+    const read = vi.spyOn(node, 'getAttribute');
+    previewer.update(render('second').replace(`<${tag}`, `<${tag} data-cm-atomic="true"`));
+    expect(read.mock.calls.filter(([attr]) => attr === 'data-cm-atomic')).toHaveLength(1);
+    expect(previewerDom.textContent).toBe('first'.repeat(100));
+    node.removeAttribute('data-cm-atomic');
+    previewer.update(render('second'));
+    expect(previewerDom.textContent).toBe('second'.repeat(100));
   });
 
-  it('reuses the depth of shared wrappers within one collection', () => {
+  it.each(['xb', 'ax', 'x'])('does not transfer input values after changing parent identities to %s', (ids) => {
     const { previewer, previewerDom } = createPreviewer();
-    previewerDom.innerHTML = `<div data-sign="root"><section><main>${'<b data-sign="item"></b>'.repeat(100)}</main></section></div>`;
-    const section = previewerDom.querySelector('section')!;
-    const lookup = vi.spyOn(section, 'getAttribute');
-    const before = previewer.$getSignData(previewerDom)[0].diffKey;
-    expect(lookup).toHaveBeenCalledTimes(1);
-    section.setAttribute('data-cm-atomic', 'true');
-    expect(previewer.$getSignData(previewerDom)[0].diffKey).not.toBe(before);
+    const render = (s: string) =>
+      previewer.update(
+        Array.from(
+          s,
+          (id) => `<div data-sign="${id}"><span data-cm-atomic="true" data-sign="widget-${id}"></span></div>`,
+        ).join(''),
+      );
+    render('ab');
+    previewerDom.querySelectorAll('span').forEach((el, i) => {
+      el.appendChild(document.createElement('input')).value = 'ab'[i];
+    });
+    render(ids);
+    expect(previewerDom.children).toHaveLength(ids.length);
+    Array.from(previewerDom.children).forEach((el, i) => {
+      expect(el.getAttribute('data-sign')).toBe(ids[i]);
+      expect(el.querySelector('input')?.value).toBe(ids[i] === 'x' ? undefined : ids[i]);
+    });
+  });
+
+  it('keeps a stable plugin when only its parent signature changes', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (id: string) =>
+      previewer.update(
+        `<div data-sign="${id}"><span data-cm-atomic="true" data-sign="widget"></span><p>${id}</p></div>`,
+      );
+    render('before');
+    const input = previewerDom.querySelector('span')!.appendChild(document.createElement('input'));
+    input.value = 'saved';
+    render('after');
+    expect(previewerDom.querySelector('input')).toBe(input);
+    expect(input.value).toBe('saved');
+    expect(previewerDom.textContent).toBe('after');
   });
 
   it('tracks nested changes below a stable signed child and preserves unchanged drawings', () => {
@@ -595,14 +619,35 @@ describe('Previewer virtual DOM helpers', () => {
     expect(previewer.hasNewSign(signData, 'different', 0)).toBeUndefined();
   });
 
-  it('collects nested signs once per container without querying each root', () => {
+  it('inserts before a reused suffix when a nested block also changes', () => {
     const { previewer, previewerDom } = createPreviewer();
-    previewerDom.innerHTML = '<div data-sign="a"><b data-sign="b"></b></div>'.repeat(40);
+    const render = (title: string, extra = '') =>
+      previewer.update(
+        `<div data-sign="root"><h2 data-sign="${title}">${title}</h2></div>${extra}<p data-sign="end">end</p>`,
+      );
+    render('old');
+    const suffix = previewerDom.lastElementChild;
+    render('new', '<p data-sign="added">added</p>');
+    expect(Array.from(previewerDom.children, (node) => node.textContent)).toEqual(['new', 'added', 'end']);
+    expect(previewerDom.lastElementChild).toBe(suffix);
+  });
+
+  it('does not collect nested keys from unchanged blocks on either side of a change', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const side = '<div data-sign="a"><b data-sign="b"></b></div>'.repeat(20);
+    const render = (s: string) => previewer.update(side + s + side);
+    render('');
+    const first = previewerDom.firstElementChild;
+    const last = previewerDom.lastElementChild;
     const query = vi.spyOn(Element.prototype, 'querySelectorAll');
-    const blocks = previewer.$getSignData(previewerDom);
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(blocks).toHaveLength(40);
-    expect(blocks[0].diffKey).toBe(blocks[39].diffKey);
+    render('<p data-sign="x">x</p>');
+    render('<p data-sign="y">y</p>');
+    expect(previewerDom.children[20].textContent).toBe('y');
+    render('');
+    expect(query.mock.calls.filter(([selector]) => String(selector).includes('[data-sign]'))).toHaveLength(0);
+    expect(previewerDom.firstElementChild).toBe(first);
+    expect(previewerDom.lastElementChild).toBe(last);
+    expect(previewerDom.children).toHaveLength(40);
   });
 
   it('ignores signed descendants of unsigned roots and resets depth across siblings', () => {

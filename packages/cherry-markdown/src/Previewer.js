@@ -18,36 +18,38 @@ import vDDiff from 'virtual-dom/diff';
 import vDPatch from 'virtual-dom/patch';
 import MyersDiff from './utils/myersDiff';
 import { getBlockTopAndHeightWithMargin } from './utils/dom';
-import Logger from './Logger';
 // import locale from './utils/locale';
 import { addEvent, removeEvent } from './utils/event';
 import { exportPDF, exportScreenShot, exportMarkdownFile, exportHTMLFile, exportWordFile } from './utils/export';
 import PreviewerBubble from './toolbars/PreviewerBubble';
 import LazyLoadImg from '@/utils/lazyLoadImg';
 
-// 无签名的包装层不计入深度，原子节点内部由插件维护。
-function getChildDepth(dom, root, container, depths) {
-  let parent = dom.parentElement;
-  let depth = 0;
-  // 0 表示原子节点内部或不属于当前顶层块。
-  while (parent && parent !== container) {
-    if (parent === root.dom) {
-      depth = root.atomic ? 0 : 1;
-      break;
+// DOM 顺序即前序顺序。只记录有签名的祖先，原子节点内的内容由插件维护。
+function collectNestedSigns(root) {
+  if (!root.dom.firstElementChild || root.dom.getAttribute('data-cm-atomic') === 'true') return;
+  const parents = [];
+  let atomicHost;
+  for (const child of root.dom.querySelectorAll('[data-sign], [data-cm-atomic]')) {
+    if (atomicHost?.contains(child)) continue;
+    const atomic = child.getAttribute('data-cm-atomic') === 'true';
+    atomicHost = atomic ? child : undefined;
+    const sign = child.getAttribute('data-sign');
+    if (!sign) continue;
+    while (parents.length && !parents[parents.length - 1].contains(child)) parents.pop();
+    const part = `|${parents.length + 1}:${sign.length}:${sign}`;
+    root.diffKey ||= `${root.sign.length}:${root.sign}`;
+    root.diffKey += part;
+    if (atomic) {
+      root.atomicKey += part;
+    } else if (child.firstElementChild) {
+      parents.push(child);
     }
-    const cached = depths.get(parent);
-    if (cached !== undefined) {
-      depth = cached;
-      break;
-    }
-    if (parent.getAttribute('data-cm-atomic') === 'true') break;
-    parent = parent.parentElement;
   }
-  // 同一层的兄弟共享无签名包装，将回溯路径上的结果保存到本次收集结束。
-  for (let node = dom.parentElement; node && node !== parent; node = node.parentElement) {
-    depths.set(node, depth);
-  }
-  return depth;
+}
+
+// 匹配时插件只在同父签名下参与定位。更新时只比较插件本身，父签名变化不应重置同一插件。
+function pluginMatchKey(block) {
+  return block.atomicKey && `@${block.sign.length}:${block.sign}${block.atomicKey}`;
 }
 
 // 只给新旧两侧都有的键分配数字，和原始父签名（字符串）区分。
@@ -55,7 +57,7 @@ function getBlockMatcher(oldList, newList) {
   const keys = new Map();
   for (const block of oldList) {
     if (block.diffKey) keys.set(block.diffKey, null);
-    if (block.atomicKey) keys.set(block.atomicKey, null);
+    if (block.atomicKey) keys.set(pluginMatchKey(block), null);
   }
   if (!keys.size) return (list, index) => list[index].sign;
 
@@ -68,12 +70,12 @@ function getBlockMatcher(oldList, newList) {
   };
   for (const block of newList) {
     if (block.diffKey) markShared(block.diffKey);
-    if (block.atomicKey) markShared(block.atomicKey);
+    if (block.atomicKey) markShared(pluginMatchKey(block));
   }
   // 优先匹配完整内容，其次匹配原子节点，最后沿用父签名。
   return (list, index) => {
     const block = list[index];
-    return keys.get(block.diffKey) ?? keys.get(block.atomicKey) ?? block.sign;
+    return keys.get(block.diffKey) ?? keys.get(pluginMatchKey(block)) ?? block.sign;
   };
 }
 
@@ -735,36 +737,11 @@ export default class Previewer {
     }
     return false;
   }
-  // 每个容器只查询一次。只有直接子元素参与 Myers 对比，后代只影响所属块的比较键。
   $getSignData(container) {
     const list = [];
-    const blocks = container.querySelectorAll('[data-sign]');
-    let root;
-    let depths;
-    for (let i = 0; i < blocks.length; i++) {
-      const dom = blocks[i];
+    for (let dom = container.firstElementChild; dom; dom = dom.nextElementSibling) {
       const sign = dom.getAttribute('data-sign');
-      if (!sign) continue;
-      if (dom.parentElement === container) {
-        root = { sign, dom, diffKey: '', atomicKey: '', atomic: undefined };
-        list.push(root);
-      } else if (root) {
-        depths ??= new Map();
-        root.atomic ??= root.dom.getAttribute('data-cm-atomic') === 'true';
-        const depth = getChildDepth(dom, root, container, depths);
-        if (!depth) continue;
-        const atomic = dom.hasAttribute('data-cm-atomic') && dom.getAttribute('data-cm-atomic') === 'true';
-        if (dom.firstElementChild) depths.set(dom, atomic ? 0 : depth + 1);
-        // 长度前缀区分包含分隔符的签名，顺序和深度均参与比较。
-        root.diffKey ||= `${root.sign.length}:${root.sign}`;
-        const part = `|${depth}:${sign.length}:${sign}`;
-        root.diffKey += part;
-        // 同签名父块同时插入和更新时，保留仍能由原子节点签名定位的块。
-        if (atomic) {
-          root.atomicKey ||= `@${root.sign.length}:${root.sign}`;
-          root.atomicKey += part;
-        }
-      }
+      if (sign) list.push({ sign, dom, diffKey: '', atomicKey: '' });
     }
     return list;
   }
@@ -786,7 +763,7 @@ export default class Previewer {
     return false;
   }
 
-  $dealWithMyersDiffResult(result, oldContent, newContent, domContainer) {
+  $dealWithMyersDiffResult(result, oldContent, newContent, domContainer, anchor = null) {
     result.forEach((change) => {
       if (newContent[change.newIndex].dom) {
         newContent[change.newIndex].dom.innerHTML = this.lazyLoadImg.changeLoadedDataSrc2Src(
@@ -798,17 +775,13 @@ export default class Previewer {
           domContainer.removeChild(oldContent[change.oldIndex].dom);
           break;
         case 'insert':
-          if (oldContent[change.oldIndex]) {
-            domContainer.insertBefore(newContent[change.newIndex].dom, oldContent[change.oldIndex].dom);
-          } else {
-            domContainer.appendChild(newContent[change.newIndex].dom);
-          }
+          domContainer.insertBefore(newContent[change.newIndex].dom, oldContent[change.oldIndex]?.dom ?? anchor);
           break;
         case 'update': {
           const prev = oldContent[change.oldIndex];
           const next = newContent[change.newIndex];
-          // 父签名不变时，若原子节点身份或顺序变化，按位置 patch 会把插件状态交给其他节点。
-          if (prev.sign === next.sign && prev.atomicKey !== next.atomicKey) {
+          // 原子节点身份或顺序变化时，按位置 patch 会把插件状态交给其他节点。
+          if (prev.atomicKey !== next.atomicKey) {
             domContainer.replaceChild(next.dom, prev.dom);
             break;
           }
@@ -861,28 +834,33 @@ export default class Previewer {
     });
   }
 
-  $dealUpdate(domContainer, oldHtmlList, newHtmlList) {
-    if (newHtmlList !== oldHtmlList) {
-      if (newHtmlList.length && oldHtmlList.length) {
-        // 匹配到原块后，仍需检查嵌套内容是否变化。
-        const myersDiff = new MyersDiff(newHtmlList, oldHtmlList, getBlockMatcher(oldHtmlList, newHtmlList));
-        const res = myersDiff.doDiff((prev, next) => prev.diffKey !== next.diffKey);
-        // Logger.log(res);
-        this.$dealWithMyersDiffResult(res, oldHtmlList, newHtmlList, domContainer);
-      } else if (newHtmlList.length && !oldHtmlList.length) {
-        // 全新增
-        Logger.log('add all');
-        newHtmlList.forEach((piece) => {
-          domContainer.appendChild(piece.dom);
-        });
-      } else if (!newHtmlList.length && oldHtmlList.length) {
-        // 全删除
-        Logger.log('delete all');
-        oldHtmlList.forEach((piece) => {
-          domContainer.removeChild(piece.dom);
-        });
-      }
+  $dealUpdate(domContainer, oldList, newList) {
+    // 仅排除结构完全相同的首尾块，签名相同仍可能有子块变化。
+    let start = 0;
+    let oldEnd = oldList.length;
+    let newEnd = newList.length;
+    while (start < oldEnd && start < newEnd && oldList[start].dom.isEqualNode(newList[start].dom)) start++;
+    while (oldEnd > start && newEnd > start && oldList[oldEnd - 1].dom.isEqualNode(newList[newEnd - 1].dom)) {
+      oldEnd--;
+      newEnd--;
     }
+    // 保留后缀首节点作为末尾插入位置。
+    const anchor = oldList[oldEnd]?.dom ?? null;
+    const before = oldList.slice(start, oldEnd);
+    const after = newList.slice(start, newEnd);
+    if (!before.length) {
+      after.forEach(({ dom }) => domContainer.insertBefore(dom, anchor));
+      return;
+    }
+    if (!after.length) {
+      before.forEach(({ dom }) => domContainer.removeChild(dom));
+      return;
+    }
+    before.forEach(collectNestedSigns);
+    after.forEach(collectNestedSigns);
+    const diff = new MyersDiff(after, before, getBlockMatcher(before, after));
+    const changes = diff.doDiff((prev, next) => prev.diffKey !== next.diffKey || prev.atomicKey !== next.atomicKey);
+    this.$dealWithMyersDiffResult(changes, before, after, domContainer, anchor);
   }
 
   /**
