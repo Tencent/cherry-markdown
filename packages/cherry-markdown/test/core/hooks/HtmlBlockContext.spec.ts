@@ -16,6 +16,6 @@ describe('HTML context for cached fragments', () => {
   });
 
   it('leaves paragraph breaks after text untouched', () => {
-    expect(context('<div>text\n\n', '\n\n</div>')).toEqual({ before: '', after: '', lines: 0 });
+    expect(context('<div>text\n\n', '\n\n</div>')).toBeUndefined();
   });
 });

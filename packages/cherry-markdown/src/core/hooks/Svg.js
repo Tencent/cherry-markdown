@@ -96,7 +96,8 @@ export default class Svg extends ParagraphBase {
     }
     // 行内图和容器内的图走段落内缓存，避免分段时提前闭合外层 HTML。
     const { before, after, lines } = inside || { before: '', after: '', lines: 0 };
-    const lineCount = this.getLineCount(source, '') + lines;
+    // 同行片段与外层标签或上一张图共享首行，不能再次计入缓存。
+    const lineCount = this.getLineCount(source, '') + lines - (inside && !prefix ? 1 : 0);
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex - before.length,
@@ -127,7 +128,7 @@ export default class Svg extends ParagraphBase {
     const frame = reuse ? cached : {};
     const tags = frame.tags ?? scanSvgTags(str, autoClose, frame);
     if (frame.raw) str = maskRawTags(str, frame.raw);
-    const getContext = createHtmlBlockContext(str);
+    const getContext = createHtmlBlockContext(str, this.$engine.htmlBlackList);
     for (const tag of tags) {
       if (tag.end === -1) {
         // 只截断图内的残片或未写完的根标签，保留图外的注释等内容。

@@ -46,6 +46,53 @@ describe('blank lines next to wrapped SVG', () => {
     expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(String(source.split('\n').length));
   });
 
+  it.each([
+    ['- A\n' + svg + '\n- B', 'li svg', 'ul', 2],
+    ['> Quote\n' + svg, 'blockquote svg', 'blockquote', 1],
+    [svg + '\n---', 'h2 svg', 'hr', 1],
+  ] as const)('keeps the Markdown block boundary in %s', (body, excluded, selector, count) => {
+    for (const flow of [false, true]) {
+      const doc = render([container, body, '</div>'].join('\n'), flow);
+      expect(doc.querySelectorAll('svg circle')).toHaveLength(1);
+      expect(doc.querySelector(excluded)).toBeNull();
+      expect(doc.querySelectorAll(selector)).toHaveLength(count);
+    }
+  });
+
+  it.each([
+    [container + svg, '', '</div>'],
+    [container, svg + svg, '</div>'],
+    [container + svg + svg, '', '</div>'],
+    [container, svg + '\n\n' + svg, '</div>'],
+  ])('counts shared source lines once in %s %s', (...parts) => {
+    const block = parts.join('\n');
+    for (const flow of [false, true]) {
+      const doc = render(block + '\n\n## Next', flow);
+      expect(doc.querySelectorAll('[align=center] svg')).toHaveLength(block.split('<svg').length - 1);
+      expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(String(block.split('\n').length));
+      expect(doc.lastElementChild?.textContent).toBe('Next');
+    }
+  });
+
+  it.each([
+    ['\\<div>', '', ''],
+    ['<div>', 'div|aside', 'div'],
+    ['<div>', '*', ''],
+    ['<custom-box>', '', 'custom-box'],
+  ])('does not turn %s into a layout container when disabled or escaped', (tag, htmlBlackList, htmlWhiteList) => {
+    const engine = new CherryEngine({ engine: { global: { htmlBlackList, htmlWhiteList } } });
+    const template = document.createElement('template');
+    template.innerHTML = engine.makeHtml(tag + '\n\n' + svg);
+    expect(template.content.querySelector('div[data-sign]:not([data-type]) > svg')).not.toBeNull();
+  });
+
+  it('handles separate containers after skipping previous drawings', () => {
+    const source = ['<div>', svg, '</div>', '<aside>', svg, '</aside>'].join('\n\n');
+    const doc = render(source);
+    expect(doc.querySelector('aside svg')).not.toBeNull();
+    expect(doc.querySelectorAll('svg')).toHaveLength(2);
+  });
+
   it('leaves paragraph boundaries to the details hook', () => {
     const doc = render('<details open>\n<summary>Title</summary>\n\n' + svg + '\n\n</details>');
     expect(doc.querySelector('details svg circle')).not.toBeNull();
