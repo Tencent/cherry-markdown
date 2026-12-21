@@ -71,14 +71,14 @@ export default class Svg extends ParagraphBase {
    * @returns {{ start: number, text: string, skip?: number }} start：本次替换片段的起始位置；text：替换后的内容
    */
   $cacheSvg(str, beginIndex, endIndex, cursor, getContext) {
-    const inside = getContext(cursor, beginIndex, endIndex);
+    const spacing = getContext(cursor, beginIndex, endIndex);
     const source = str.slice(beginIndex, endIndex);
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
     // 只有正文恢复时才会单独缓存裸起始标签。
     if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
     const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
-    if (prefix && !inside) {
+    if (prefix && !spacing) {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
@@ -95,17 +95,16 @@ export default class Svg extends ParagraphBase {
       return { start, text: prependLineFeedForParagraph(match, placeHolder) };
     }
     // 行内图和容器内的图走段落内缓存，避免分段时提前闭合外层 HTML。
-    const { before, after, lines } = inside || { before: '', after: '', lines: 0 };
+    const { before = '', after = '', lines = 0 } = spacing ?? {};
     // 同行片段与外层标签或上一张图共享首行，不能再次计入缓存。
-    const lineCount = this.getLineCount(source, '') + lines - (inside && !prefix ? 1 : 0);
+    const sharedLine = spacing && !prefix ? 1 : 0;
+    const lineCount = this.getLineCount(source) + lines - sharedLine;
     const sign = this.$engine.hash(`svg${svg}`);
+    const placeholder = this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount);
     return {
       start: beginIndex - before.length,
       skip: after.length,
-      text:
-        (before ? '\n' : '') +
-        this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount) +
-        (after ? '\n' : ''),
+      text: (before ? '\n' : '') + placeholder + (after ? '\n' : ''),
     };
   }
 

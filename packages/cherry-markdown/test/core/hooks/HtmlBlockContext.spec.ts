@@ -18,4 +18,22 @@ describe('HTML context for cached fragments', () => {
   it('leaves paragraph breaks after text untouched', () => {
     expect(context('<div>text\n\n', '\n\n</div>')).toBeUndefined();
   });
+
+  it.each(['<ul>', '<div><span>', '<textarea /><div>', '<div\n align="center">'])(
+    'keeps the original paragraph boundary after %s',
+    (opening) => {
+      expect(context(opening + '\n\n', '')).toBeUndefined();
+    },
+  );
+
+  it('only resumes folding after the mixed container closes', () => {
+    const source = '<div>text X\n\nY</div><section>\n\nZ\n\n</section>';
+    const getContext = createHtmlBlockContext(source);
+    const first = source.indexOf('X');
+    const second = source.indexOf('Y');
+    const third = source.indexOf('Z');
+    expect(getContext(0, first, first + 1)).toBeUndefined();
+    expect(getContext(first + 1, second, second + 1)).toBeUndefined();
+    expect(getContext(second + 1, third, third + 1)).toEqual({ before: '\n\n', after: '\n\n', lines: 2 });
+  });
 });

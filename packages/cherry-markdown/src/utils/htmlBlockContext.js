@@ -23,61 +23,54 @@ const STRUCTURAL = /^(?:ul|ol|dl|details)$/;
 // 不改变原始文本、代码或表格内部的分段规则。
 const PROTECTED = /^(?:pre|code|script|style|textarea|table)$/;
 
-/**
- * 按源码顺序处理已由语法 Hook 识别的独立片段。只把片段之间的 HTML 送入解析器，
- * 避免把片段内部标签当成外层容器。返回值描述片段在当前 HTML 段落中的位置。
- * @param {string} source
- * @param {string} [blackList] 禁用的 HTML 标签
- */
+// 图后必须是标签、文末或段落边界，避免把列表、引用或分隔线吸入同一段。
+const PARAGRAPH_BOUNDARY = /^[ \t]*(?:<|$|\n[ \t]*(?:<|\n|$))/;
+
+// 空行折叠成一个换行。其余行数仍计入缓存，供同步滚动使用。
+function getSpacing(space, tail, name) {
+  const before = /\n[ \t]*\n/.test(space) ? space : '';
+  const closing = tail.match(/^((?:[ \t]*\n){2,}[ \t]*)<\/([\w-]+)\s*>/);
+  const after = closing && closing[2].toLowerCase() === name ? closing[1] : '';
+  // split 得到的段数比换行数多 1，再扣除保留的那个换行。
+  const extraLines = (gap) => (gap ? gap.split('\n').length - 2 : 0);
+  return { before, after, lines: extraLines(before) + extraLines(after) };
+}
+
+/** 按源码顺序只解析相邻片段之间的 HTML。返回 undefined 时沿用原有分段。 */
 export function createHtmlBlockContext(source, blackList = '') {
   const blocked = getHtmlBlackList(blackList);
   const stack = [];
-  let offset = 0;
   let parser;
-  let gap = '';
+  let parsedLength = 0;
+  let gap;
+
+  function onopentag(name) {
+    // parser 的位置只计入已传入的 HTML，不包含跳过的图形。
+    const start = parser.startIndex - parsedLength;
+    const tag = gap.slice(start + 1, parser.endIndex - parsedLength);
+    const allowed = start >= 0 && gap[start - 1] !== '\\' && whiteList.test(tag) && !blocked.test(tag);
+    stack.push({ name, allowed, contentStart: parser.endIndex + 1 });
+  }
+
   return (from, start, end) => {
     gap = source.slice(from, start);
-    // 仅在片段外出现 HTML 块时启动解析。片段自身的标签不参与父级判定。
-    if (!parser) {
-      if (!HAS_BLOCK.test(gap)) return undefined;
-      parser = new Parser({
-        onopentag(name) {
-          const tagStart = parser.startIndex - offset;
-          const tag = gap.slice(tagStart + 1, parser.endIndex - offset);
-          const allowed = tagStart >= 0 && gap[tagStart - 1] !== '\\' && whiteList.test(tag) && !blocked.test(tag);
-          stack.push({ name, allowed, start: parser.endIndex + 1 });
-        },
-        onclosetag() {
-          stack.pop();
-        },
-      });
-    }
+    if (!parser && !HAS_BLOCK.test(gap)) return;
+    parser ??= new Parser({ onopentag, onclosetag: () => stack.pop() });
     parser.write(gap);
-    const parent = stack[stack.length - 1];
-    const previous = offset;
-    offset += gap.length;
-    if (
-      !parent?.allowed ||
-      !BLOCK.test(parent.name) ||
-      STRUCTURAL.test(parent.name) ||
-      stack.some(({ name }) => PROTECTED.test(name))
-    ) {
-      return undefined;
-    }
+    const gapStart = parsedLength;
+    parsedLength += gap.length;
 
-    // 只折叠开标签或前一片段紧邻的空白，避免跨过正文或其他块。
-    const space = gap.slice(Math.max(0, parent.start - previous));
-    // 有其他正文时保留块级边界。图后只允许标签、文末或空行分隔的下一段。
+    const parent = stack[stack.length - 1];
+    if (!parent?.allowed || !BLOCK.test(parent.name) || STRUCTURAL.test(parent.name)) return;
+    if (stack.some(({ name }) => PROTECTED.test(name))) return;
+
+    const space = gap.slice(Math.max(0, parent.contentStart - gapStart));
     const tail = source.slice(end);
-    if (/\S/.test(space) || !/^[ \t]*(?:<|$|\n[ \t]*(?:<|\n|$))/.test(tail)) {
+    if (/\S/.test(space) || !PARAGRAPH_BOUNDARY.test(tail)) {
+      // 父容器已有正文，后续图形也保留原有分段。
       parent.allowed = false;
-      return undefined;
+      return;
     }
-    const before = /\n[ \t]*\n/.test(space) ? space : '';
-    const next = tail.match(/^((?:[ \t]*\n){2,}[ \t]*)<\/([\w-]+)\s*>/);
-    const after = next && next[2].toLowerCase() === parent.name ? next[1] : '';
-    // 折叠时保留一个换行，其余行数计入片段缓存供同步滚动使用。
-    const extra = (value) => Math.max(0, (value.match(/\n/g) || []).length - 1);
-    return { before, after, lines: extra(before) + extra(after) };
+    return getSpacing(space, tail, parent.name);
   };
 }
