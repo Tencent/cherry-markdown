@@ -23,6 +23,35 @@ describe('blank lines next to wrapped SVG', () => {
       });
     }
   }
+  it.each(['aside', 'footer', 'figcaption', 'blockquote'])('keeps a drawing inside %s', (name) => {
+    const source = ['<' + name + ' data-note="a>b">', svg, '</' + name + '>'].join('\n\n');
+    for (const flow of [false, true]) {
+      expect(render(source, flow).querySelector(name + ' svg circle')).not.toBeNull();
+    }
+  });
+
+  it('tracks mixed-case tags and stops at the matching closing tag', () => {
+    const source = ['<DIV align="center">', '', svg, '', '</dIv>', '', svg].join('\n');
+    for (const flow of [false, true]) {
+      const doc = render(source, flow);
+      expect(doc.querySelectorAll('[align=center] svg')).toHaveLength(1);
+      expect(doc.querySelectorAll('svg')).toHaveLength(2);
+    }
+  });
+
+  it('accounts for blank lines between consecutive drawings', () => {
+    const source = [container, svg, svg, '</div>'].join('\n\n\n');
+    const doc = render(source);
+    expect(doc.querySelectorAll('[align=center] svg')).toHaveLength(2);
+    expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(String(source.split('\n').length));
+  });
+
+  it('leaves paragraph boundaries to the details hook', () => {
+    const doc = render('<details open>\n<summary>Title</summary>\n\n' + svg + '\n\n</details>');
+    expect(doc.querySelector('details svg circle')).not.toBeNull();
+    expect(doc.querySelector('details p svg')).toBeNull();
+  });
+
   it('keeps two drawings inside and the following heading outside', () => {
     const doc = render([container, svg, svg, '</div>', '## after'].join('\n\n'));
     expect(doc.querySelectorAll('[align=center] svg')).toHaveLength(2);
