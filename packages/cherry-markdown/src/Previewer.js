@@ -25,40 +25,14 @@ import { exportPDF, exportScreenShot, exportMarkdownFile, exportHTMLFile, export
 import PreviewerBubble from './toolbars/PreviewerBubble';
 import LazyLoadImg from '@/utils/lazyLoadImg';
 
-// 与 $html2H 一致，比较原子节点本身，忽略插件维护的内部 DOM。
-// 旧预览可能挂在另一个插件内，查找范围必须限定在正在比较的根块内。
-function isInsideAtomicBlock(block, root) {
-  const atomicParent = block.parentElement.closest('[data-cm-atomic="true"]');
-  return atomicParent !== null && root.contains(atomicParent);
-}
-
-// 按文档顺序访问时，离开一个签名块就从祖先路径中移除它。无签名的包装层不计入深度。
-function trackSignedBlock(block, ancestors) {
-  while (ancestors.length && !ancestors[ancestors.length - 1].contains(block)) {
-    ancestors.pop();
+// 无签名的包装层不计入深度，原子节点内部由插件维护。
+function getChildDepth(dom, root, container, depths) {
+  for (let parent = dom.parentElement; parent && parent !== container; parent = parent.parentElement) {
+    if (parent.getAttribute('data-cm-atomic') === 'true') return;
+    if (parent === root) return 1;
+    const depth = depths.get(parent);
+    if (depth) return depth + 1;
   }
-  const depth = ancestors.length;
-  ancestors.push(block);
-  return depth;
-}
-
-// 父块签名不一定包含子块的变化。顺序相同时，还要区分兄弟块 B、C 和 B 内嵌 C。
-// 例如根块 A 下，前者为 [A, 0, B, 0, C]，后者为 [A, 0, B, 1, C]。
-function getBlockDiffKey(root, sign) {
-  if (!root.firstElementChild || root.getAttribute('data-cm-atomic') === 'true') return sign;
-  const blocks = root.querySelectorAll('[data-sign]');
-  if (!blocks.length) return sign;
-
-  const key = [sign];
-  const ancestors = [];
-  for (const block of blocks) {
-    const childSign = block.getAttribute('data-sign');
-    if (!childSign || isInsideAtomicBlock(block, root)) continue;
-
-    const depth = trackSignedBlock(block, ancestors);
-    key.push(depth, childSign);
-  }
-  return key.length === 1 ? sign : JSON.stringify(key);
 }
 
 /**
@@ -719,21 +693,29 @@ export default class Previewer {
     }
     return false;
   }
-  $getSignData(list) {
-    const ret = { list: [], signs: {} };
-    for (let i = 0; i < list.length; i++) {
-      const dom = list[i];
+  // 每个容器只查询一次。只有直接子元素参与 Myers 对比，后代只影响所属块的比较键。
+  $getSignData(container) {
+    const list = [];
+    const blocks = container.querySelectorAll('[data-sign]');
+    let root;
+    let depths;
+    for (let i = 0; i < blocks.length; i++) {
+      const dom = blocks[i];
       const sign = dom.getAttribute('data-sign');
-      if (!sign) {
-        continue;
+      if (!sign) continue;
+      if (dom.parentElement === container) {
+        root = { sign, dom, diffKey: `${sign.length}:${sign}` };
+        list.push(root);
+      } else if (root) {
+        depths ??= new Map();
+        const depth = getChildDepth(dom, root.dom, container, depths);
+        if (!depth) continue;
+        depths.set(dom, depth);
+        // 长度前缀区分包含分隔符的签名，顺序和深度均参与比较。
+        root.diffKey += `|${depth}:${sign.length}:${sign}`;
       }
-      ret.list.push({ sign, dom, diffKey: getBlockDiffKey(dom, sign) });
-      if (!ret.signs[sign]) {
-        ret.signs[sign] = [];
-      }
-      ret.signs[sign].push(i);
     }
-    return ret;
+    return list;
   }
 
   hasNewSign(list, sign, signIndex) {
@@ -821,22 +803,22 @@ export default class Previewer {
   }
 
   $dealUpdate(domContainer, oldHtmlList, newHtmlList) {
-    if (newHtmlList.list !== oldHtmlList.list) {
-      if (newHtmlList.list.length && oldHtmlList.list.length) {
-        const myersDiff = new MyersDiff(newHtmlList.list, oldHtmlList.list, (obj, index) => obj[index].diffKey);
+    if (newHtmlList !== oldHtmlList) {
+      if (newHtmlList.length && oldHtmlList.length) {
+        const myersDiff = new MyersDiff(newHtmlList, oldHtmlList, (obj, index) => obj[index].diffKey);
         const res = myersDiff.doDiff();
         // Logger.log(res);
-        this.$dealWithMyersDiffResult(res, oldHtmlList.list, newHtmlList.list, domContainer);
-      } else if (newHtmlList.list.length && !oldHtmlList.list.length) {
+        this.$dealWithMyersDiffResult(res, oldHtmlList, newHtmlList, domContainer);
+      } else if (newHtmlList.length && !oldHtmlList.length) {
         // 全新增
         Logger.log('add all');
-        newHtmlList.list.forEach((piece) => {
+        newHtmlList.forEach((piece) => {
           domContainer.appendChild(piece.dom);
         });
-      } else if (!newHtmlList.list.length && oldHtmlList.list.length) {
+      } else if (!newHtmlList.length && oldHtmlList.length) {
         // 全删除
         Logger.log('delete all');
-        oldHtmlList.list.forEach((piece) => {
+        oldHtmlList.forEach((piece) => {
           domContainer.removeChild(piece.dom);
         });
       }
@@ -878,8 +860,8 @@ export default class Previewer {
         tmpDiv = document.createElement('div');
         tmpDiv.innerHTML = newHtml;
       }
-      const newHtmlList = this.$getSignData(tmpDiv.children);
-      const oldHtmlList = this.$getSignData(domContainer.children);
+      const newHtmlList = this.$getSignData(tmpDiv);
+      const oldHtmlList = this.$getSignData(domContainer);
 
       try {
         this.$dealUpdate(domContainer, oldHtmlList, newHtmlList);

@@ -106,9 +106,7 @@ describe('Previewer rendering pipeline', () => {
     const { previewer, previewerDom } = createPreviewer();
     const render = (keys: string[]) =>
       previewer.update(
-        '<blockquote data-sign="outer">' +
-          keys.map((key) => `<p data-sign="${key}">${key}</p>`).join('') +
-          '</blockquote>',
+        `<blockquote data-sign="outer">${keys.map((key) => `<p data-sign="${key}">${key}</p>`).join('')}</blockquote>`,
       );
     render(['a', 'a', 'b']);
     render(['a', 'b', 'a']);
@@ -132,15 +130,10 @@ describe('Previewer rendering pipeline', () => {
   it('updates when a signed block moves out of a signed parent without changing signature order', () => {
     const { previewer, previewerDom } = createPreviewer();
     const child = '<p data-sign="child">Content</p>';
-    const render = (nested: boolean) =>
-      previewer.update(
-        '<blockquote data-sign="outer">' +
-          '<section data-sign="stable">' +
-          (nested ? child : '') +
-          '</section>' +
-          (nested ? '' : child) +
-          '</blockquote>',
-      );
+    const render = (nested: boolean) => {
+      const section = `<section data-sign="stable">${nested ? child : ''}</section>`;
+      previewer.update(`<blockquote data-sign="outer">${section}${nested ? '' : child}</blockquote>`);
+    };
     render(true);
     expect(previewerDom.querySelector('section > p')).not.toBeNull();
     render(false);
@@ -165,16 +158,8 @@ describe('Previewer rendering pipeline', () => {
     '<blockquote data-sign="root"><section data-cm-atomic="true">',
   ])('leaves runtime children of %s alone when the next block changes', (start) => {
     const { previewer, previewerDom } = createPreviewer();
-    const render = (tail: string) =>
-      previewer.update(
-        start +
-          (start.includes('section') ? '</section>' : '') +
-          '</blockquote><p data-sign="' +
-          tail +
-          '">' +
-          tail +
-          '</p>',
-      );
+    const end = start.includes('section') ? '</section></blockquote>' : '</blockquote>';
+    const render = (tail: string) => previewer.update(`${start}${end}<p data-sign="${tail}">${tail}</p>`);
     render('old');
     const widget = document.createElement('span');
     widget.dataset.sign = 'runtime';
@@ -445,16 +430,60 @@ describe('Previewer virtual DOM helpers', () => {
       '<p data-sign="abcdefghijkl-two">two</p>',
     ].join('');
 
-    const signData = previewer.$getSignData(previewerDom.children);
+    const signData = previewer.$getSignData(previewerDom);
 
-    expect(signData.list.map((item) => item.sign)).toEqual(['abcdefghijkl-one', 'abcdefghijkl-two']);
-    expect(signData.signs['abcdefghijkl-one']).toEqual([0]);
-    expect(previewer.hasNewSign(signData.list, 'abcdefghijkl-current', 0)).toEqual({
+    expect(signData.map((item) => item.sign)).toEqual(['abcdefghijkl-one', 'abcdefghijkl-two']);
+    expect(signData[0].dom).toBe(previewerDom.firstElementChild);
+    expect(previewer.hasNewSign(signData, 'abcdefghijkl-current', 0)).toEqual({
       index: 1,
       sign: 'abcdefghijkl-current',
     });
     expect(previewer.hasNewSign([], 'missing', 0)).toBe(false);
-    expect(previewer.hasNewSign(signData.list, 'different', 0)).toBeUndefined();
+    expect(previewer.hasNewSign(signData, 'different', 0)).toBeUndefined();
+  });
+
+  it('collects nested signs once per container without querying each root', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    previewerDom.innerHTML = '<div data-sign="a"><b data-sign="b"></b></div>'.repeat(40);
+    const query = vi.spyOn(Element.prototype, 'querySelectorAll');
+    const blocks = previewer.$getSignData(previewerDom);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(blocks).toHaveLength(40);
+    expect(blocks[0].diffKey).toBe(blocks[39].diffKey);
+  });
+
+  it('ignores signed descendants of unsigned roots and resets depth across siblings', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (value: string) =>
+      previewer.update(
+        '<div data-sign="a"><span data-sign="child">keep</span></div>' +
+          `<aside><p data-sign="${value}">ignored</p></aside>` +
+          `<div data-sign="b"><section><p data-sign="${value}">${value}</p></section></div>`,
+      );
+    render('first');
+    const patch = vi.spyOn(previewer, '$updateDom');
+    render('second');
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(previewerDom.textContent).toBe('keepsecond');
+  });
+
+  it('does not confuse a literal signature with an encoded descendant path', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    previewer.update('<div data-sign="a|1:1:b">before</div>');
+    previewer.update('<div data-sign="a"><span data-sign="b">after</span></div>');
+    expect(previewerDom.textContent).toBe('after');
+  });
+
+  it('reads live signatures again after a refresh or external replacement', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const html = '<div data-sign="a"><span data-sign="b">current</span></div>';
+    previewer.update(html);
+    previewer.refresh('<div data-sign="a"><span data-sign="c">stale</span></div>');
+    previewer.update(html);
+    expect(previewerDom.textContent).toBe('current');
+    previewerDom.firstElementChild!.innerHTML = '<span data-sign="d">other</span>';
+    previewer.update(html);
+    expect(previewerDom.textContent).toBe('current');
   });
 
   it('detects signed nesting and bounded indexes', () => {
@@ -495,8 +524,8 @@ describe('Previewer virtual DOM helpers', () => {
     );
     expect([...previewerDom.children].map((item) => item.textContent)).toEqual(['new', 'old']);
 
-    const oldHtmlList = previewer.$getSignData(previewerDom.children);
-    previewer.$dealUpdate(previewerDom, oldHtmlList, { list: [], signs: {} });
+    const oldHtmlList = previewer.$getSignData(previewerDom);
+    previewer.$dealUpdate(previewerDom, oldHtmlList, []);
     expect(previewerDom.children).toHaveLength(0);
   });
 
