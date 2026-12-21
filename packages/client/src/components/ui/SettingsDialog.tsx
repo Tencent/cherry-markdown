@@ -6,8 +6,15 @@ import {
   type ImageBedState,
   type UILocale,
 } from '../../store';
-import { FIXED_WIDTH_DEFAULT, FIXED_WIDTH_MAX, FIXED_WIDTH_MIN } from '../../store/modal/preferences';
 import { LOCALE_OPTIONS, t } from '../../i18n';
+import {
+  CONTENT_FONT_SIZE_DEFAULT,
+  CONTENT_FONT_SIZE_MAX,
+  CONTENT_FONT_SIZE_MIN,
+  FIXED_WIDTH_DEFAULT,
+  FIXED_WIDTH_MAX,
+  FIXED_WIDTH_MIN,
+} from '../../store/modal/preferences';
 import { testImageBedConnection } from '../composables/useImageBedUploader';
 import './settings-dialog.css';
 
@@ -38,6 +45,7 @@ export default defineComponent({
     const draft = ref<ImageBedState>(cloneState(store.$state));
     // 专注模式 - 固定宽度草稿（px）；同样只在“保存”时提交
     const fixedWidthDraft = ref<number>(preferences.fixedWidthValue);
+    const contentFontSizeDraft = ref<number>(preferences.contentFontSize);
     const explorerShowHiddenItemsDraft = ref<boolean>(preferences.explorerShowHiddenItems);
     const localeDraft = ref<UILocale>(preferences.locale);
     let localeBeforeOpen: UILocale = preferences.locale;
@@ -49,6 +57,7 @@ export default defineComponent({
         if (v) {
           draft.value = cloneState(store.$state);
           fixedWidthDraft.value = preferences.fixedWidthValue;
+          contentFontSizeDraft.value = preferences.contentFontSize;
           explorerShowHiddenItemsDraft.value = preferences.explorerShowHiddenItems;
           localeDraft.value = preferences.locale;
           localeBeforeOpen = preferences.locale;
@@ -79,6 +88,11 @@ export default defineComponent({
       const raw = Number(fixedWidthDraft.value);
       const px = Number.isFinite(raw) ? raw : FIXED_WIDTH_DEFAULT;
       preferences.setFixedWidthValue(Math.min(FIXED_WIDTH_MAX, Math.max(FIXED_WIDTH_MIN, Math.round(px))));
+      const rawFontSize = Number(contentFontSizeDraft.value);
+      const fontSize = Number.isFinite(rawFontSize) ? rawFontSize : CONTENT_FONT_SIZE_DEFAULT;
+      preferences.setContentFontSize(
+        Math.min(CONTENT_FONT_SIZE_MAX, Math.max(CONTENT_FONT_SIZE_MIN, Math.round(fontSize))),
+      );
       preferences.setExplorerShowHiddenItems(explorerShowHiddenItemsDraft.value);
       if (preferences.locale !== localeDraft.value) {
         preferences.setLocale(localeDraft.value);
@@ -186,6 +200,39 @@ export default defineComponent({
                                     default: FIXED_WIDTH_DEFAULT,
                                   },
                                 ),
+                              ),
+                            ]),
+                          ]),
+                        ]),
+
+                        // ==== 字体分节 ====
+                        h('section', { class: 'settings-section' }, [
+                          h('h4', { class: 'settings-section-title' }, '字体'),
+                          h(
+                            'p',
+                            { class: 'settings-section-desc' },
+                            '调整编辑区、预览区和所见即所得编辑区的正文字号，保存后立即生效。',
+                          ),
+                          h('div', { class: 'settings-form' }, [
+                            h('label', { class: 'settings-field' }, [
+                              h('span', { class: 'settings-field-label' }, '正文字号（px）'),
+                              h('input', {
+                                class: 'settings-input',
+                                type: 'number',
+                                min: CONTENT_FONT_SIZE_MIN,
+                                max: CONTENT_FONT_SIZE_MAX,
+                                step: 1,
+                                value: contentFontSizeDraft.value,
+                                placeholder: String(CONTENT_FONT_SIZE_DEFAULT),
+                                onInput: (e: Event) => {
+                                  const v = Number((e.target as HTMLInputElement).value);
+                                  contentFontSizeDraft.value = Number.isFinite(v) ? v : CONTENT_FONT_SIZE_DEFAULT;
+                                },
+                              }),
+                              h(
+                                'span',
+                                { class: 'settings-field-hint' },
+                                `建议范围 ${CONTENT_FONT_SIZE_MIN} – ${CONTENT_FONT_SIZE_MAX}，默认 ${CONTENT_FONT_SIZE_DEFAULT}。仅影响正文内容，不改变工具栏与侧边栏字号。`,
                               ),
                             ]),
                           ]),

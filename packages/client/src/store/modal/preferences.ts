@@ -11,6 +11,8 @@ interface PreferencesState {
   widthMode: WidthMode;
   /** 专注模式 - 固定宽度模式下的正文最大宽度（px），仅在 widthMode === 'fixed' 时生效 */
   fixedWidthValue: number;
+  /** 编辑区与预览区的正文字号（px） */
+  contentFontSize: number;
   /** Explorer: whether hidden files and directories are visible. */
   explorerShowHiddenItems: boolean;
   editorMode: EditorMode;
@@ -25,11 +27,17 @@ export const FIXED_WIDTH_MIN = 400;
 export const FIXED_WIDTH_MAX = 1600;
 export const FIXED_WIDTH_DEFAULT = 800;
 
+/** 正文字号允许的范围（px） */
+export const CONTENT_FONT_SIZE_MIN = 12;
+export const CONTENT_FONT_SIZE_MAX = 28;
+export const CONTENT_FONT_SIZE_DEFAULT = 16;
+
 const DEFAULT_STATE: PreferencesState = {
   locale: getUILocale(),
   focusMode: false,
   widthMode: 'fixed',
   fixedWidthValue: FIXED_WIDTH_DEFAULT,
+  contentFontSize: CONTENT_FONT_SIZE_DEFAULT,
   explorerShowHiddenItems: true,
   editorMode: 'edit&preview',
   toolbarVisible: true,
@@ -47,6 +55,11 @@ const clampFixedWidth = (v: unknown): number => {
   return Math.min(FIXED_WIDTH_MAX, Math.max(FIXED_WIDTH_MIN, Math.round(n)));
 };
 
+const clampContentFontSize = (v: unknown): number => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? v : CONTENT_FONT_SIZE_DEFAULT;
+  return Math.min(CONTENT_FONT_SIZE_MAX, Math.max(CONTENT_FONT_SIZE_MIN, Math.round(n)));
+};
+
 const loadFromStorage = (): PreferencesState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -59,6 +72,7 @@ const loadFromStorage = (): PreferencesState => {
       focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : DEFAULT_STATE.focusMode,
       widthMode: isWidthMode(parsed.widthMode) ? parsed.widthMode : DEFAULT_STATE.widthMode,
       fixedWidthValue: clampFixedWidth(parsed.fixedWidthValue),
+      contentFontSize: clampContentFontSize(parsed.contentFontSize),
       explorerShowHiddenItems:
         typeof parsed.explorerShowHiddenItems === 'boolean'
           ? parsed.explorerShowHiddenItems
@@ -100,6 +114,10 @@ export const usePreferencesStore = defineStore('preferences', {
     },
     setFixedWidthValue(value: number) {
       this.fixedWidthValue = clampFixedWidth(value);
+      saveToStorage(this.$state);
+    },
+    setContentFontSize(value: number) {
+      this.contentFontSize = clampContentFontSize(value);
       saveToStorage(this.$state);
     },
     setExplorerShowHiddenItems(value: boolean) {
