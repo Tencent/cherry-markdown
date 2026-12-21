@@ -185,6 +185,39 @@ describe('core/Engine', () => {
     expect(engine.$deCacheBigData(literal)).toBe(literal);
   });
 
+  it('hides partial indented tilde fences only while streaming outside code', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const container = document.createElement('div');
+
+    for (const partial of ['~', '~~']) {
+      const markdown = `- 项目\n    ${partial}`;
+      container.innerHTML = engine.makeHtml(markdown);
+      expect(container.textContent).toBe('项目');
+      expect(container.querySelector('.cursor')).not.toBeNull();
+      container.innerHTML = engine.makeHtml(markdown, 'string', true);
+      expect(container.textContent).toContain(partial);
+    }
+
+    container.innerHTML = engine.makeHtml('- 项目\n    ```text\n    hello\n    ~~');
+    expect(container.querySelector('code')?.textContent).toContain('~~');
+  });
+
+  it.each(['~~~', '```'])('keeps a %s list fence closed as the next marker arrives', (fence) => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const container = document.createElement('div');
+    const markdown = ['- 项目', `    ${fence}html`, '    hello', `    ${fence}`, ''].join('\n');
+
+    for (const suffix of ['', '-', '- ', '- 下一项']) {
+      container.innerHTML = engine.makeHtml(markdown + suffix);
+      expect(container.querySelector('pre code')?.textContent).toBe('hello');
+    }
+    expect(container.querySelectorAll('li')).toHaveLength(2);
+  });
+
   it('restores and eventually clears configured flow cursor DOM', () => {
     vi.useFakeTimers();
     const engine = createEngine();
