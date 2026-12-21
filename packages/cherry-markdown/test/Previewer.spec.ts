@@ -204,15 +204,15 @@ describe('Previewer rendering pipeline', () => {
     expect(plugin.textContent).toBe('mounted');
   });
 
-  it.each(['ba', 'b', 'x', 'xab', 'axb', ''])(
-    'does not transfer plugin state when ab changes to %s inside a stable block',
+  it.each(['21', '2', '3', '312', '132', ''])(
+    'does not transfer plugin state when 12 changes to %s inside a stable block',
     (order) => {
       const { previewer, previewerDom } = createPreviewer();
       const render = (ids: string) =>
         previewer.update(
           `<div data-sign="root">${Array.from(ids, (id) => `<span data-cm-atomic="true" data-sign="${id}"></span>`).join('')}</div><p data-sign="tail">tail</p>`,
         );
-      render('ab');
+      render('12');
       const tail = previewerDom.lastElementChild;
       previewerDom.querySelectorAll('span').forEach((host) => {
         const input = host.appendChild(document.createElement('input'));
