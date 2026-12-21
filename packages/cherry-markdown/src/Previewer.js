@@ -804,7 +804,14 @@ export default class Previewer {
             domContainer.appendChild(newContent[change.newIndex].dom);
           }
           break;
-        case 'update':
+        case 'update': {
+          const prev = oldContent[change.oldIndex];
+          const next = newContent[change.newIndex];
+          // 父签名不变时，若原子节点身份或顺序变化，按位置 patch 会把插件状态交给其他节点。
+          if (prev.sign === next.sign && prev.atomicKey !== next.atomicKey) {
+            domContainer.replaceChild(next.dom, prev.dom);
+            break;
+          }
           try {
             let hasUpdate = false;
             // 处理表格包含图表的特殊场景
@@ -849,6 +856,7 @@ export default class Previewer {
             domContainer.insertBefore(newContent[change.newIndex].dom, oldContent[change.oldIndex].dom);
             domContainer.removeChild(oldContent[change.oldIndex].dom);
           }
+        }
       }
     });
   }

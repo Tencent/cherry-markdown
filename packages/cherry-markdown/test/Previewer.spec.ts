@@ -204,6 +204,31 @@ describe('Previewer rendering pipeline', () => {
     expect(plugin.textContent).toBe('mounted');
   });
 
+  it.each(['ba', 'b', 'x', 'xab', 'axb', ''])(
+    'does not transfer plugin state when ab changes to %s inside a stable block',
+    (order) => {
+      const { previewer, previewerDom } = createPreviewer();
+      const render = (ids: string) =>
+        previewer.update(
+          `<div data-sign="root">${Array.from(ids, (id) => `<span data-cm-atomic="true" data-sign="${id}"></span>`).join('')}</div><p data-sign="tail">tail</p>`,
+        );
+      render('ab');
+      const tail = previewerDom.lastElementChild;
+      previewerDom.querySelectorAll('span').forEach((host) => {
+        const input = host.appendChild(document.createElement('input'));
+        input.value = host.dataset.sign!;
+      });
+      render(order);
+      const hosts = Array.from(previewerDom.querySelectorAll('span'));
+      expect(hosts.map((host) => host.dataset.sign).join('')).toBe(order);
+      for (const host of hosts) {
+        const input = host.querySelector('input');
+        if (input) expect(input.value).toBe(host.dataset.sign);
+      }
+      expect(previewerDom.lastElementChild).toBe(tail);
+    },
+  );
+
   it('keeps live inputs with their parent when adjacent children change together', () => {
     const { previewer, previewerDom } = createPreviewer();
     const render = (value: string) =>
