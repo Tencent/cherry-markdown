@@ -68,6 +68,9 @@ describe('Previewer rendering pipeline', () => {
     for (let split = 1; split < source.length; split++) {
       previewer.update('');
       previewer.update(engine.makeHtml(source.slice(0, split)));
+      if (source.slice(0, split).includes('/>')) {
+        expect(previewerDom.querySelector('svg circle[fill="green"]')).not.toBeNull();
+      }
       previewer.update(full);
       expect(previewerDom.querySelectorAll('svg circle[fill="green"]'), `split at ${split}`).toHaveLength(1);
     }
@@ -179,6 +182,41 @@ describe('Previewer rendering pipeline', () => {
     render('new');
     expect(previewerDom.contains(widget)).toBe(true);
     expect(previewerDom.lastElementChild?.textContent).toBe('new');
+  });
+
+  it('ignores an atomic host outside the preview when comparing signed descendants', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    previewerDom.parentElement!.setAttribute('data-cm-atomic', 'true');
+    const render = (tail: string) =>
+      previewer.update(
+        '<div data-sign="root"><section data-sign="drawing"><svg><circle/></svg></section></div>' +
+          `<p data-sign="${tail}">${tail}</p>`,
+      );
+    render('first');
+    const drawing = previewerDom.querySelector('svg');
+    expect(drawing).not.toBeNull();
+    render('second');
+    expect(previewerDom.querySelector('svg')).toBe(drawing);
+    expect(previewerDom.lastElementChild?.textContent).toBe('second');
+  });
+
+  it('updates signed siblings inside the same block while leaving plugin content alone', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (tail: string) =>
+      previewer.update(
+        '<div data-sign="root"><span data-sign="plugin" data-cm-atomic="true"></span>' +
+          `<p data-sign="${tail}">${tail}</p></div>`,
+      );
+    render('first');
+    const plugin = previewerDom.querySelector('[data-cm-atomic]')!;
+    plugin.innerHTML = '<i data-sign="runtime">mounted</i>';
+    const patch = vi.spyOn(previewer, '$updateDom');
+    render('first');
+    expect(patch).not.toHaveBeenCalled();
+    render('second');
+    expect(previewerDom.querySelector('p')?.textContent).toBe('second');
+    expect(previewerDom.querySelector('[data-cm-atomic]')).toBe(plugin);
+    expect(plugin.textContent).toBe('mounted');
   });
 
   it('tracks nested changes below a stable signed child and preserves unchanged drawings', () => {

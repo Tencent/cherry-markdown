@@ -35,7 +35,10 @@ function getBlockDiffKey(dom, sign) {
   const parents = [];
   for (const block of blocks) {
     const childSign = block.getAttribute('data-sign');
-    if (!childSign || block.parentElement.closest('[data-cm-atomic="true"]')) continue;
+    if (!childSign) continue;
+    // 只检查当前块内的原子边界。已挂载的预览区可能位于另一个插件内部。
+    const atomic = block.parentElement.closest('[data-cm-atomic="true"]');
+    if (atomic && dom.contains(atomic)) continue;
     // querySelectorAll 按文档顺序返回，栈中只保留当前块的有签名祖先。
     while (parents.length && !parents[parents.length - 1].contains(block)) parents.pop();
     key.push(parents.length, childSign);
