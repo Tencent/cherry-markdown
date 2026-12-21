@@ -25,24 +25,38 @@ import { exportPDF, exportScreenShot, exportMarkdownFile, exportHTMLFile, export
 import PreviewerBubble from './toolbars/PreviewerBubble';
 import LazyLoadImg from '@/utils/lazyLoadImg';
 
-// 比较有签名的块和它们之间的父子关系。与 $html2H 一致，原子节点自行维护内部 DOM。
-function getBlockDiffKey(dom, sign) {
-  if (!dom.firstElementChild || dom.getAttribute('data-cm-atomic') === 'true') return sign;
-  const blocks = dom.querySelectorAll('[data-sign]');
+// 与 $html2H 一致，比较原子节点本身，忽略插件维护的内部 DOM。
+// 旧预览可能挂在另一个插件内，查找范围必须限定在正在比较的根块内。
+function isInsideAtomicBlock(block, root) {
+  const atomicParent = block.parentElement.closest('[data-cm-atomic="true"]');
+  return atomicParent !== null && root.contains(atomicParent);
+}
+
+// 按文档顺序访问时，离开一个签名块就从祖先路径中移除它。无签名的包装层不计入深度。
+function trackSignedBlock(block, ancestors) {
+  while (ancestors.length && !ancestors[ancestors.length - 1].contains(block)) {
+    ancestors.pop();
+  }
+  const depth = ancestors.length;
+  ancestors.push(block);
+  return depth;
+}
+
+// 父块签名不一定包含子块的变化。顺序相同时，还要区分兄弟块 B、C 和 B 内嵌 C。
+// 例如根块 A 下，前者为 [A, 0, B, 0, C]，后者为 [A, 0, B, 1, C]。
+function getBlockDiffKey(root, sign) {
+  if (!root.firstElementChild || root.getAttribute('data-cm-atomic') === 'true') return sign;
+  const blocks = root.querySelectorAll('[data-sign]');
   if (!blocks.length) return sign;
 
   const key = [sign];
-  const parents = [];
+  const ancestors = [];
   for (const block of blocks) {
     const childSign = block.getAttribute('data-sign');
-    if (!childSign) continue;
-    // 只检查当前块内的原子边界。已挂载的预览区可能位于另一个插件内部。
-    const atomic = block.parentElement.closest('[data-cm-atomic="true"]');
-    if (atomic && dom.contains(atomic)) continue;
-    // querySelectorAll 按文档顺序返回，栈中只保留当前块的有签名祖先。
-    while (parents.length && !parents[parents.length - 1].contains(block)) parents.pop();
-    key.push(parents.length, childSign);
-    parents.push(block);
+    if (!childSign || isInsideAtomicBlock(block, root)) continue;
+
+    const depth = trackSignedBlock(block, ancestors);
+    key.push(depth, childSign);
   }
   return key.length === 1 ? sign : JSON.stringify(key);
 }
