@@ -28,7 +28,8 @@ const PARAGRAPH_BOUNDARY = /^[ \t]*(?:<|$|\n[ \t]*(?:<|\n|$))/;
 
 // 空行折叠成一个换行。其余行数仍计入缓存，供同步滚动使用。
 function getSpacing(space, tail, name) {
-  const before = /\n[ \t]*\n/.test(space) ? space : '';
+  // 换行和行首缩进一起消费，避免段落缓存重复计算缩进所在行。
+  const before = space.includes('\n') ? space : '';
   const closing = tail.match(/^((?:[ \t]*\n){2,}[ \t]*)<\/([\w-]+)\s*>/);
   const after = closing && closing[2].toLowerCase() === name ? closing[1] : '';
   // split 得到的段数比换行数多 1，再扣除保留的那个换行。
@@ -49,7 +50,8 @@ export function createHtmlBlockContext(source, blackList = '') {
     const start = parser.startIndex - parsedLength;
     const tag = gap.slice(start + 1, parser.endIndex - parsedLength);
     const allowed = start >= 0 && gap[start - 1] !== '\\' && whiteList.test(tag) && !blocked.test(tag);
-    stack.push({ name, allowed, contentStart: parser.endIndex + 1 });
+    const protectedContent = stack[stack.length - 1]?.protectedContent || PROTECTED.test(name);
+    stack.push({ name, allowed, protectedContent, contentStart: parser.endIndex + 1 });
   }
 
   return (from, start, end) => {
@@ -62,7 +64,7 @@ export function createHtmlBlockContext(source, blackList = '') {
 
     const parent = stack[stack.length - 1];
     if (!parent?.allowed || !BLOCK.test(parent.name) || STRUCTURAL.test(parent.name)) return;
-    if (stack.some(({ name }) => PROTECTED.test(name))) return;
+    if (parent.protectedContent) return;
 
     const space = gap.slice(Math.max(0, parent.contentStart - gapStart));
     const tail = source.slice(end);

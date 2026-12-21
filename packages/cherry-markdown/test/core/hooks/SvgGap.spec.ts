@@ -134,4 +134,27 @@ describe('blank lines next to wrapped SVG', () => {
     const doc = render(prefix + '\n\n' + svg);
     expect(doc.querySelector('div[data-sign]:not([data-type]) > svg')).not.toBeNull();
   });
+
+  it.each(['\n', '\n  ', '\n\t', '\n\n', '\n  \n  '])('counts source lines and respects classicBr for %j', (gap) => {
+    const block = `${container}${(gap + svg).repeat(3)}\n</div>`;
+    for (const classicBr of [true, false]) {
+      for (const flowSessionContext of [true, false]) {
+        const engine = new CherryEngine({ engine: { global: { classicBr, flowSessionContext } } });
+        const template = document.createElement('template');
+        template.innerHTML = engine.makeHtml(`${block}\n\n## Next`);
+        const doc = template.content;
+        expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(String(block.split('\n').length));
+        expect(doc.querySelectorAll('[align=center] svg')).toHaveLength(3);
+        const adjacent = classicBr ? 'svg + svg' : 'svg + br + svg';
+        expect(doc.querySelectorAll(`[align=center] ${adjacent}`)).toHaveLength(2);
+        expect(doc.lastElementChild?.textContent).toBe('Next');
+      }
+    }
+  });
+
+  it('does not add line breaks between same-line drawings', () => {
+    const doc = render(`${container}${svg}${svg}</div>`);
+    expect(doc.querySelectorAll('[align=center] svg + svg')).toHaveLength(1);
+    expect(doc.firstElementChild?.getAttribute('data-lines')).toBe('1');
+  });
 });

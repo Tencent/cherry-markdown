@@ -36,4 +36,13 @@ describe('HTML context for cached fragments', () => {
     expect(getContext(first + 1, second, second + 1)).toBeUndefined();
     expect(getContext(second + 1, third, third + 1)).toEqual({ before: '\n\n', after: '\n\n', lines: 2 });
   });
+
+  it.each(['pre', 'table', 'code'])('restores context after leaving nested %s', (name) => {
+    const source = `<${name}>${'<div>'.repeat(50)}\nX\n${'</div>'.repeat(50)}</${name}><div>\n  Y\n</div>`;
+    const getContext = createHtmlBlockContext(source);
+    const x = source.indexOf('X');
+    const y = source.indexOf('Y');
+    expect(getContext(0, x, x + 1)).toBeUndefined();
+    expect(getContext(x + 1, y, y + 1)).toEqual({ before: '\n  ', after: '', lines: 0 });
+  });
 });
