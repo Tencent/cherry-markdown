@@ -186,7 +186,17 @@ export function getTableRule(merge = false) {
 
 // 两种围栏使用不同的捕获组，渲染和源码定位共用同一套取值规则。
 export function getCodeBlockParts(match) {
-  return { fence: match[3] ?? match[6], info: match[4] ?? match[8], code: match[5] ?? match[9] };
+  const quote = match[2];
+  let code = match[5] ?? match[9];
+  // 结束围栏前的空白已由正则消费。仅排除结束行上与开头同层的引用前缀，保留正文末尾换行。
+  if (quote && !code.endsWith('\n')) {
+    const lineStart = code.lastIndexOf('\n') + 1;
+    const prefix = code.slice(lineStart);
+    if (prefix.replace(/[ \t]/g, '') === quote.replace(/[ \t]/g, '')) {
+      code = code.slice(0, lineStart);
+    }
+  }
+  return { fence: match[3] ?? match[6], info: match[4] ?? match[8], code };
 }
 
 const codeBlockMarkers = /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;

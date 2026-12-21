@@ -346,6 +346,19 @@ describe('core/hooks/CodeBlock', () => {
     expect(hook.$dealUnclosingCode('text\n```\n')).toBe('text\n');
   });
 
+  it.each([
+    ['> ```html\n> <svg/>\n> ```', '<svg/>'],
+    ['> ~~~html\n> <svg/>\n> ~~~~', '<svg/>'],
+    ['> > ```js\n> > value\n>>```', 'value'],
+    ['> ```html\n> >\n> ```', '>'],
+    ['```html\n>\n```', '>'],
+  ])('只排除结束围栏的引用前缀 %s', (input, expected) => {
+    const { hook } = createCodeBlock();
+    const root = document.createElement('div');
+    root.innerHTML = restoreFencedCode(hook, input);
+    expect(root.querySelector('code')?.textContent).toBe(expected);
+  });
+
   it('preserves indentation and blockquote markers through fenced rendering', () => {
     const { hook } = createCodeBlock();
     const indented = restoreFencedCode(hook, '  ```javascript\n  const value = 1;\n  ```');

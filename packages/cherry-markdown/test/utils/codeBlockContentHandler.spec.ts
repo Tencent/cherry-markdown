@@ -213,6 +213,8 @@ describe('utils/codeBlockContentHandler', () => {
 
   describe('预览区编辑代码块', () => {
     it.each([
+      ['引用', '> ```js', '> const x = 1;\n> >\n', '> ```\n后文'],
+      ['多层引用', '> > ~~~js', '> > abc\n', '>>~~~~'],
       ['文首', '```js', 'const a = 1;\nconst b = 2;\n', '```'],
       ['段落后', 'intro\n~~~js', 'longline\n\n', '~~~~~  \nAFTERTEXT'],
       ['缩进', '  ```js', '  const x = 123;\n', '  ```\n后文'],
