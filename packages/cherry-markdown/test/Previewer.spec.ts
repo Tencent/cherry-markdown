@@ -204,6 +204,134 @@ describe('Previewer rendering pipeline', () => {
     expect(plugin.textContent).toBe('mounted');
   });
 
+  it('keeps live inputs with their parent when adjacent children change together', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (value: string) =>
+      previewer.update(
+        ['a', 'b', 'c']
+          .map(
+            (id) =>
+              `<div data-sign="${id}"><span data-cm-atomic="true" data-sign="widget-${id}"></span><p data-sign="${value}-${id}">${value}</p></div>`,
+          )
+          .join(''),
+      );
+    render('old');
+    const inputs = Array.from(previewerDom.querySelectorAll('span'), (host, i) => {
+      const input = document.createElement('input');
+      input.value = String(i);
+      return host.appendChild(input);
+    });
+    render('new');
+    expect(previewerDom.textContent).toBe('newnewnew');
+    inputs.forEach((input, i) => {
+      expect(previewerDom.children[i].querySelector('input')).toBe(input);
+      expect(input.value).toBe(String(i));
+    });
+  });
+
+  it('keeps exact matches when duplicate parent signs gain or lose a sibling', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (ids: string[]) =>
+      previewer.update(ids.map((id) => `<div data-sign="same"><p data-sign="${id}">${id}</p></div>`).join(''));
+    render(['a', 'b']);
+    const [a, b] = Array.from(previewerDom.children);
+    render(['x', 'a', 'b']);
+    expect(previewerDom.children[1]).toBe(a);
+    expect(previewerDom.children[2]).toBe(b);
+    render(['b']);
+    expect(previewerDom.firstElementChild).toBe(b);
+  });
+
+  it.each(['xab', 'xAb', 'Axb', 'aBx', 'xaB', 'xAB', 'AxB', 'ABx', 'AB'])(
+    'keeps signed plugin inputs with repeated parent signs during %s',
+    (order) => {
+      const { previewer, previewerDom } = createPreviewer();
+      // 大写表示正文更新，x 为新插入的块。
+      const render = (ids: string) =>
+        previewer.update(
+          Array.from(
+            ids,
+            (id) =>
+              `<div data-sign="same"><span data-cm-atomic="true" data-sign="widget-${id.toLowerCase()}"></span><p data-sign="${id}">${id}</p></div>`,
+          ).join(''),
+        );
+      render('ab');
+      const parents = Array.from(previewerDom.children);
+      const inputs = parents.map((parent, index) => {
+        const input = document.createElement('input');
+        input.value = 'ab'[index];
+        return parent.firstElementChild!.appendChild(input);
+      });
+      document.body.appendChild(previewerDom.parentElement!);
+      inputs[0].focus();
+      render(order);
+      expect(previewerDom.textContent).toBe(order);
+      inputs.forEach((input, i) => {
+        const node = previewerDom.children[order.toLowerCase().indexOf('ab'[i])];
+        expect(node).toBe(parents[i]);
+        expect(node.querySelector('input')).toBe(input);
+        expect(input.value).toBe('ab'[i]);
+      });
+      if (order.includes('x')) expect(previewerDom.children[order.indexOf('x')].querySelector('input')).toBeNull();
+      expect(document.activeElement).toBe(inputs[0]);
+      previewerDom.parentElement!.remove();
+    },
+  );
+
+  it('keeps the original input when only one side has duplicate parent signs', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (order: string) =>
+      previewer.update(
+        `${Array.from(
+          order,
+          (key) =>
+            `<div data-sign="same"><span data-sign="widget-${key.toLowerCase()}" data-cm-atomic="true"></span><p data-sign="${key}">${key}</p></div>`,
+        ).join('')}<div data-sign="unique"><p data-sign="tail">tail</p></div>`,
+      );
+    render('a');
+    const [a, tail] = Array.from(previewerDom.children);
+    const input = a.firstElementChild!.appendChild(document.createElement('input'));
+    input.value = 'saved';
+    render('xA');
+    expect(previewerDom.firstElementChild!.querySelector('input')).toBeNull();
+    expect(previewerDom.children[1]).toBe(a);
+    expect(previewerDom.textContent).toBe('xAtail');
+    render('a');
+    expect(previewerDom.firstElementChild).toBe(a);
+    expect(a.querySelector('input')).toBe(input);
+    expect(input.value).toBe('saved');
+    expect(previewerDom.lastElementChild).toBe(tail);
+    expect(previewerDom.textContent).toBe('atail');
+  });
+
+  it('reads the root atomic flag once per collection and respects changes on the next pass', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    previewerDom.innerHTML = `<div data-sign="root">${'<p data-sign="item">text</p>'.repeat(100)}</div>`;
+    const root = previewerDom.firstElementChild!;
+    const read = vi.spyOn(root, 'getAttribute');
+    const collect = () => previewer.$getSignData(previewerDom)[0].diffKey;
+    const initial = collect();
+    expect(initial).not.toBe('');
+    expect(read.mock.calls.filter(([name]) => name === 'data-cm-atomic')).toHaveLength(1);
+
+    root.setAttribute('data-cm-atomic', 'true');
+    expect(collect()).toBe('');
+    root.removeAttribute('data-cm-atomic');
+    expect(collect()).toBe(initial);
+    expect(read.mock.calls.filter(([name]) => name === 'data-cm-atomic')).toHaveLength(3);
+  });
+
+  it('reuses the depth of shared wrappers within one collection', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    previewerDom.innerHTML = `<div data-sign="root"><section><main>${'<b data-sign="item"></b>'.repeat(100)}</main></section></div>`;
+    const section = previewerDom.querySelector('section')!;
+    const lookup = vi.spyOn(section, 'getAttribute');
+    const before = previewer.$getSignData(previewerDom)[0].diffKey;
+    expect(lookup).toHaveBeenCalledTimes(1);
+    section.setAttribute('data-cm-atomic', 'true');
+    expect(previewer.$getSignData(previewerDom)[0].diffKey).not.toBe(before);
+  });
+
   it('tracks nested changes below a stable signed child and preserves unchanged drawings', () => {
     const { previewer, previewerDom } = createPreviewer();
     const render = (content: string, tail = 'x') =>

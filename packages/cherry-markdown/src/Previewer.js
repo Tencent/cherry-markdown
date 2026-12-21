@@ -27,12 +27,54 @@ import LazyLoadImg from '@/utils/lazyLoadImg';
 
 // 无签名的包装层不计入深度，原子节点内部由插件维护。
 function getChildDepth(dom, root, container, depths) {
-  for (let parent = dom.parentElement; parent && parent !== container; parent = parent.parentElement) {
-    if (parent.getAttribute('data-cm-atomic') === 'true') return;
-    if (parent === root) return 1;
-    const depth = depths.get(parent);
-    if (depth) return depth + 1;
+  let parent = dom.parentElement;
+  let depth = 0;
+  // 0 表示原子节点内部或不属于当前顶层块。
+  while (parent && parent !== container) {
+    if (parent === root.dom) {
+      depth = root.atomic ? 0 : 1;
+      break;
+    }
+    const cached = depths.get(parent);
+    if (cached !== undefined) {
+      depth = cached;
+      break;
+    }
+    if (parent.getAttribute('data-cm-atomic') === 'true') break;
+    parent = parent.parentElement;
   }
+  // 同一层的兄弟共享无签名包装，将回溯路径上的结果保存到本次收集结束。
+  for (let node = dom.parentElement; node && node !== parent; node = node.parentElement) {
+    depths.set(node, depth);
+  }
+  return depth;
+}
+
+// 只给新旧两侧都有的键分配数字，和原始父签名（字符串）区分。
+function getBlockMatcher(oldList, newList) {
+  const keys = new Map();
+  for (const block of oldList) {
+    if (block.diffKey) keys.set(block.diffKey, null);
+    if (block.atomicKey) keys.set(block.atomicKey, null);
+  }
+  if (!keys.size) return (list, index) => list[index].sign;
+
+  let id = 0;
+  const markShared = (key) => {
+    if (keys.get(key) === null) {
+      keys.set(key, id);
+      id += 1;
+    }
+  };
+  for (const block of newList) {
+    if (block.diffKey) markShared(block.diffKey);
+    if (block.atomicKey) markShared(block.atomicKey);
+  }
+  // 优先匹配完整内容，其次匹配原子节点，最后沿用父签名。
+  return (list, index) => {
+    const block = list[index];
+    return keys.get(block.diffKey) ?? keys.get(block.atomicKey) ?? block.sign;
+  };
 }
 
 /**
@@ -704,15 +746,24 @@ export default class Previewer {
       const sign = dom.getAttribute('data-sign');
       if (!sign) continue;
       if (dom.parentElement === container) {
-        root = { sign, dom, diffKey: `${sign.length}:${sign}` };
+        root = { sign, dom, diffKey: '', atomicKey: '', atomic: undefined };
         list.push(root);
       } else if (root) {
         depths ??= new Map();
-        const depth = getChildDepth(dom, root.dom, container, depths);
+        root.atomic ??= root.dom.getAttribute('data-cm-atomic') === 'true';
+        const depth = getChildDepth(dom, root, container, depths);
         if (!depth) continue;
-        depths.set(dom, depth);
+        const atomic = dom.hasAttribute('data-cm-atomic') && dom.getAttribute('data-cm-atomic') === 'true';
+        if (dom.firstElementChild) depths.set(dom, atomic ? 0 : depth + 1);
         // 长度前缀区分包含分隔符的签名，顺序和深度均参与比较。
-        root.diffKey += `|${depth}:${sign.length}:${sign}`;
+        root.diffKey ||= `${root.sign.length}:${root.sign}`;
+        const part = `|${depth}:${sign.length}:${sign}`;
+        root.diffKey += part;
+        // 同签名父块同时插入和更新时，保留仍能由原子节点签名定位的块。
+        if (atomic) {
+          root.atomicKey ||= `@${root.sign.length}:${root.sign}`;
+          root.atomicKey += part;
+        }
       }
     }
     return list;
@@ -805,8 +856,9 @@ export default class Previewer {
   $dealUpdate(domContainer, oldHtmlList, newHtmlList) {
     if (newHtmlList !== oldHtmlList) {
       if (newHtmlList.length && oldHtmlList.length) {
-        const myersDiff = new MyersDiff(newHtmlList, oldHtmlList, (obj, index) => obj[index].diffKey);
-        const res = myersDiff.doDiff();
+        // 匹配到原块后，仍需检查嵌套内容是否变化。
+        const myersDiff = new MyersDiff(newHtmlList, oldHtmlList, getBlockMatcher(oldHtmlList, newHtmlList));
+        const res = myersDiff.doDiff((prev, next) => prev.diffKey !== next.diffKey);
         // Logger.log(res);
         this.$dealWithMyersDiffResult(res, oldHtmlList, newHtmlList, domContainer);
       } else if (newHtmlList.length && !oldHtmlList.length) {
