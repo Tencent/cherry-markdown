@@ -2,4 +2,4 @@
 'cherry-markdown': patch
 ---
 
-fix(previewer): 修复 HTML 容器内的标题、列表、表格、代码块和 SVG 等内容在流式预览中缺失或停留在旧版本的问题。
+fix(previewer): 修复父块签名不变时，嵌套块内容或层级变化未能触发预览更新的问题。

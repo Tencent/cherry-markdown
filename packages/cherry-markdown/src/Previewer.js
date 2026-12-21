@@ -25,6 +25,25 @@ import { exportPDF, exportScreenShot, exportMarkdownFile, exportHTMLFile, export
 import PreviewerBubble from './toolbars/PreviewerBubble';
 import LazyLoadImg from '@/utils/lazyLoadImg';
 
+// 比较有签名的块和它们之间的父子关系。与 $html2H 一致，原子节点自行维护内部 DOM。
+function getBlockDiffKey(dom, sign) {
+  if (!dom.firstElementChild || dom.getAttribute('data-cm-atomic') === 'true') return sign;
+  const blocks = dom.querySelectorAll('[data-sign]');
+  if (!blocks.length) return sign;
+
+  const key = [sign];
+  const parents = [];
+  for (const block of blocks) {
+    const childSign = block.getAttribute('data-sign');
+    if (!childSign || block.parentElement.closest('[data-cm-atomic="true"]')) continue;
+    // querySelectorAll 按文档顺序返回，栈中只保留当前块的有签名祖先。
+    while (parents.length && !parents[parents.length - 1].contains(block)) parents.pop();
+    key.push(parents.length, childSign);
+    parents.push(block);
+  }
+  return key.length === 1 ? sign : JSON.stringify(key);
+}
+
 /**
  * 作用：
  *  dom更新
@@ -691,17 +710,7 @@ export default class Previewer {
       if (!sign) {
         continue;
       }
-      // HTML 段落的签名不包含独立缓存的块。仅在比较时按顺序合并所有嵌套块的签名。
-      let diffKey = sign;
-      if (dom.dataset.type === 'div') {
-        const childSigns = Array.from(dom.querySelectorAll('[data-sign]'), (child) =>
-          child.getAttribute('data-sign'),
-        ).filter(Boolean);
-        if (childSigns.length) {
-          diffKey = JSON.stringify([sign, ...childSigns]);
-        }
-      }
-      ret.list.push({ sign, diffKey, dom });
+      ret.list.push({ sign, dom, diffKey: getBlockDiffKey(dom, sign) });
       if (!ret.signs[sign]) {
         ret.signs[sign] = [];
       }

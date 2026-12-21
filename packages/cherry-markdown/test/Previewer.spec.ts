@@ -79,7 +79,6 @@ describe('Previewer rendering pipeline', () => {
     ['> Quote', 'blockquote', 'Quote'],
     ['| A | B |\n|---|---|\n| 1 | 2 |', 'tbody td:last-child', '2'],
     ['```js\nconst n = 1\n```', 'pre code', 'const n = 1'],
-    ['first\n\nsecond', 'p', 'second'],
   ])('keeps %s up to date as the HTML container streams', (content, selector, text) => {
     const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
     const { previewer, previewerDom } = createPreviewer();
@@ -88,6 +87,32 @@ describe('Previewer rendering pipeline', () => {
       previewer.update(engine.makeHtml(source.slice(0, end)));
     }
     expect(previewerDom.querySelector(selector)?.textContent?.trim()).toBe(text);
+  });
+
+  it('updates both paragraphs without assuming a particular HTML wrapper', () => {
+    const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
+    const { previewer, previewerDom } = createPreviewer();
+    const source = '<div align="center">\nfirst\n\nsecond\n</div>';
+    for (let end = 1; end <= source.length; end++) {
+      previewer.update(engine.makeHtml(source.slice(0, end)));
+    }
+    expect(previewerDom.textContent?.replace(/\s/g, '')).toBe('firstsecond');
+  });
+
+  it('tracks nested blocks independently of the parent tag and preserves duplicate signatures', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (keys: string[]) =>
+      previewer.update(
+        '<blockquote data-sign="outer">' +
+          keys.map((key) => `<p data-sign="${key}">${key}</p>`).join('') +
+          '</blockquote>',
+      );
+    render(['a', 'a', 'b']);
+    render(['a', 'b', 'a']);
+    expect(previewerDom.textContent).toBe('aba');
+    render(['a', 'b']);
+    expect(previewerDom.textContent).toBe('ab');
+    expect(previewerDom.firstElementChild?.getAttribute('data-sign')).toBe('outer');
   });
 
   it.each([
@@ -99,6 +124,61 @@ describe('Previewer rendering pipeline', () => {
     const source = `${start}\n<div align="center">\n## Hello\n</div>\n${end}`;
     for (let i = 1; i <= source.length; i++) previewer.update(engine.makeHtml(source.slice(0, i)));
     expect(previewerDom.querySelector('h2')?.textContent).toBe('Hello');
+  });
+
+  it('updates when a signed block moves out of a signed parent without changing signature order', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const child = '<p data-sign="child">Content</p>';
+    const render = (nested: boolean) =>
+      previewer.update(
+        '<blockquote data-sign="outer">' +
+          '<section data-sign="stable">' +
+          (nested ? child : '') +
+          '</section>' +
+          (nested ? '' : child) +
+          '</blockquote>',
+      );
+    render(true);
+    expect(previewerDom.querySelector('section > p')).not.toBeNull();
+    render(false);
+    expect(previewerDom.querySelector('blockquote > p')?.textContent).toBe('Content');
+    render(true);
+    expect(previewerDom.querySelector('section > p')?.textContent).toBe('Content');
+  });
+
+  it('updates a nested heading when the outer signed heading is unchanged', () => {
+    const engine = createEngine({ engine: { global: { flowSessionContext: true } } });
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (title: string) =>
+      previewer.update(engine.makeHtml(`<table>\n---\n<div>\n## ${title}\n</div>\n</table>`));
+    render('Alpha');
+    expect(previewerDom.textContent?.trim()).toBe('Alpha');
+    render('Beta');
+    expect(previewerDom.textContent?.trim()).toBe('Beta');
+  });
+
+  it.each([
+    '<blockquote data-sign="root" data-cm-atomic="true">',
+    '<blockquote data-sign="root"><section data-cm-atomic="true">',
+  ])('leaves runtime children of %s alone when the next block changes', (start) => {
+    const { previewer, previewerDom } = createPreviewer();
+    const render = (tail: string) =>
+      previewer.update(
+        start +
+          (start.includes('section') ? '</section>' : '') +
+          '</blockquote><p data-sign="' +
+          tail +
+          '">' +
+          tail +
+          '</p>',
+      );
+    render('old');
+    const widget = document.createElement('span');
+    widget.dataset.sign = 'runtime';
+    previewerDom.querySelector('[data-cm-atomic]')?.appendChild(widget);
+    render('new');
+    expect(previewerDom.contains(widget)).toBe(true);
+    expect(previewerDom.lastElementChild?.textContent).toBe('new');
   });
 
   it('tracks nested changes below a stable signed child and preserves unchanged drawings', () => {
