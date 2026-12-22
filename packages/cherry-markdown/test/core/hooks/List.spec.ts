@@ -105,11 +105,19 @@ describe('core/hooks/list', () => {
     expect(container.querySelector('ul > li > ol > li')?.textContent).toBe('ordered child');
   });
 
-  it('returns no subtree HTML for a leaf and counts text without line endings', () => {
+  it('returns no subtree HTML for a leaf', () => {
     const hook = createList({ indentSpace: 2 });
     hook.buildTree('- leaf', sentenceMake);
 
     expect(hook.renderTree(1)).toBe('');
-    expect(hook.$getLineNum('leaf')).toBe(0);
+  });
+
+  it('reuses the rendered line count for inline and indented cached blocks', () => {
+    const list = createList({ indentSpace: 2 });
+    const input = '- a\n- b ~~C2I!inline_L0$\n\n  ~~C2Iblock_L1$\n- c\n';
+    const first = list.makeHtml(input, sentenceMake);
+    expect(first).toContain('_L4$');
+    expect(list.makeHtml(input, sentenceMake)).toBe(first);
+    expect(list.restoreCache(first)).toContain('data-lines="4"');
   });
 });

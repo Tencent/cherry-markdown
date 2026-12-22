@@ -259,4 +259,38 @@ describe('progressive SVG', () => {
       parse(engine.makeHtml('![test](https://example.org/a)')).querySelector('img')?.getAttribute('src'),
     ).toContain('example.org');
   });
+
+  it('keeps nested and ordered list continuations in the correct item while streaming', () => {
+    const engine = createStream();
+    const icon = '<svg width="14"><rect width="14" height="14"/></svg>';
+    for (const [prefix, selector] of [
+      ['1. first\n2. second\n   ', 'ol > li:nth-child(2)'],
+      ['- parent\n  - child\n    ', 'ul > li > ul > li'],
+    ]) {
+      const doc = parse(engine.makeHtml(prefix + icon));
+      expect(doc.querySelectorAll('svg')).toHaveLength(1);
+      expect(doc.querySelector(`${selector} > div > svg rect`)).not.toBeNull();
+      expect(doc.querySelector('ul,ol')?.getAttribute('data-lines')).toBe('3');
+    }
+  });
+
+  it.each([false, true])('keeps a continuation SVG inside its list item (flow=%s)', (flowSessionContext) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext } } });
+    const icon = '<svg width="14"><rect width="14" height="14"/></svg>';
+    const source = `- A\n- B ${icon}\n  ${icon}\n- C`;
+    for (const md of [
+      source,
+      source,
+      source.replace('  <svg', '  <svg\n '),
+      source.replace('\n  <svg', '\n\n  <svg'),
+    ]) {
+      const doc = parse(engine.makeHtml(md));
+      expect(doc.querySelectorAll('ul')).toHaveLength(1);
+      expect(doc.querySelectorAll('li')).toHaveLength(3);
+      expect(doc.querySelectorAll('li:nth-child(2) svg')).toHaveLength(2);
+      expect(doc.querySelector('li:nth-child(2) p:empty')).toBeNull();
+      expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe(String(md.split('\n').length));
+    }
+    expect(parse(engine.makeHtml(`- A\n${icon}\n- B`)).querySelector('li svg')).toBeNull();
+  });
 });

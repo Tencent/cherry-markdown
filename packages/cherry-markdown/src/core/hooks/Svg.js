@@ -89,10 +89,13 @@ export default class Svg extends ParagraphBase {
         sign,
         lineCount,
       );
-      return { start, text: prependLineFeedForParagraph(match, placeHolder) };
+      // 保留续行缩进，后续 List 据此决定块归属。独立块继续沿用原有换行。
+      const indent = prefix[0].match(/\n([ \t]+)$/)?.[1] ?? '';
+      return { start, text: prependLineFeedForParagraph(match, indent + placeHolder) };
     }
     // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
-    const lineCount = this.getLineCount(source, '');
+    // 行内 SVG 和段落共享首行，缓存只记录折叠掉的换行。
+    const lineCount = this.getLineCount(source) - 1;
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,

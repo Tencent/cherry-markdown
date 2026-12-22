@@ -98,6 +98,7 @@ class Node {
     this.start = 1;
     this.listStyle = '';
     this.strs = [];
+    this.hasIndentedBlock = false;
     this.children = [];
     this.lines = 0;
   }
@@ -116,7 +117,11 @@ export default class List extends ParagraphBase {
 
   addNode(node, current, parent, last) {
     if (node.type === 'blank') {
-      this.tree[last].strs.push(node.strs[0]);
+      const line = node.strs[0];
+      if (node.space && this.isContainsCache(line)) {
+        this.tree[last].hasIndentedBlock = true;
+      }
+      this.tree[last].strs.push(line);
     } else {
       this.tree[parent].children.push(current);
       this.tree[current] = {
@@ -179,8 +184,12 @@ export default class List extends ParagraphBase {
       const itemAttr = {
         class: 'cherry-list-item',
       };
-      const str = `<p>${child.strs.join('<br>')}</p>`;
-      child.lines += this.getLineCount(child.strs.join('\n'));
+      const source = child.strs.join('\n');
+      // 缩进块由列表接收，在段落外恢复，避免生成 <p><div>。
+      const str = child.hasIndentedBlock
+        ? this.makeExcludingCached(source, (text) => (text ? `<p>${text.replace(/\n/g, '<br>')}</p>` : ''))
+        : `<p>${child.strs.join('<br>')}</p>`;
+      child.lines += this.getLineCount(source);
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
       lines += child.lines;
@@ -230,23 +239,17 @@ export default class List extends ParagraphBase {
     const text = wholeMatch.replace(/~0$/g, '').replace(/^\n+/, '');
     this.buildTree(makeChecklist(text), sentenceMakeFunc);
     const result = this.renderTree(0);
-    return this.pushCache(result, this.sign, this.$getLineNum(wholeMatch));
-  }
-
-  $getLineNum(str) {
-    const beginLine = str.match(/^\n\n/)?.length ?? 0;
-    const $str = str.replace(/^\n+/, '').replace(/\n+$/, '\n');
-    return ($str.match(/\n/g)?.length ?? 0) + beginLine;
+    // 按列表树的实际行数缓存，避免把占位符补出的段落换行计入源码。
+    return this.pushCache(result, this.sign, this.tree[0].lines + this.emptyLines);
   }
 
   makeHtml(str, sentenceMakeFunc) {
     let $str = `${str}~0`;
     if (this.test($str)) {
       $str = $str.replace(this.RULE.reg, (wholeMatch) => {
-        return this.getCacheWithSpace(
-          this.checkCache(wholeMatch, sentenceMakeFunc, this.$getLineNum(wholeMatch)),
-          wholeMatch,
-        );
+        this.sign = this.$engine.hash(wholeMatch);
+        const cached = this.testHasCache(this.sign);
+        return this.getCacheWithSpace(cached || this.toHtml(wholeMatch, sentenceMakeFunc), wholeMatch);
       });
     }
     $str = $str.replace(/~0$/g, '');
