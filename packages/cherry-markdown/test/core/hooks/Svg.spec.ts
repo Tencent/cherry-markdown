@@ -329,4 +329,81 @@ describe('progressive SVG', () => {
       expect(lines).toBe(source.split('\n').length);
     }
   });
+
+  it.each([
+    [':::success T', ':::'],
+    ['+++ T', '+++'],
+  ])('preserves container lines and spacing in %s', (open, close) => {
+    const e = createStream();
+    const svg = '<svg width="14"><rect width="14" height="14"/></svg>';
+    for (const body of [`A\n  ${svg}`, `- A\n  ${svg}\n- B`]) {
+      const source = [open, body, close].join('\n');
+      const doc = parse(e.makeHtml(source));
+      expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(String(source.split('\n').length));
+      expect(doc.querySelectorAll('svg')).toHaveLength(1);
+      expect(doc.querySelector('br')).toBeNull();
+    }
+  });
+
+  it('distinguishes a leading empty line from a list continuation in both orders', () => {
+    const icon = '<svg width="14"><rect width="14" height="14"/></svg>';
+    for (const order of [
+      [0, 1, 0],
+      [1, 0, 1],
+    ]) {
+      const e = createStream();
+      for (const i of order) {
+        const doc = parse(e.makeHtml(i ? `- A\n  ${icon}\n- B` : `\n  ${icon}`));
+        expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(i ? '3' : '2');
+      }
+    }
+  });
+
+  it('keeps SVG cache keys readable by independently bundled paragraph hooks', async () => {
+    vi.resetModules();
+    const { default: ExternalBase } = await import('../../../src/core/ParagraphBase');
+    const keys: string[] = [];
+    class Container extends ExternalBase {
+      static HOOK_NAME = 'externalContainer';
+
+      constructor() {
+        super({ needCache: true });
+      }
+
+      makeHtml(source: string) {
+        return source.replace(/\n\+\+(\n[\s\S]+?\n)\+\+\n/g, (whole, body) => {
+          // 独立打包的插件仍按原有格式读取块级和行内缓存。
+          keys.push(...(body.match(/~~C[^$]+\$/g) || []));
+          const lines = this.getLineCount(whole);
+          const sign = this.$engine.hash(whole);
+          const html = `<div class="external" data-sign="${sign}" data-lines="${lines}">${body}</div>`;
+          return this.pushCache(html, sign, lines);
+        });
+      }
+    }
+    const engine = new CherryEngine({
+      engine: {
+        global: { flowSessionContext: true },
+        customSyntax: { externalContainer: { syntaxClass: Container, before: 'normalParagraph' } },
+      },
+    });
+    for (const color of ['orange', 'green']) {
+      keys.length = 0;
+      const icon = `<svg width="14"><rect fill="${color}"/></svg>`;
+      const doc = parse(engine.makeHtml(`text\n\n++\nA\n  ${icon}\n++\n\nend`));
+      expect(keys).toEqual([expect.stringMatching(/^~~C\d+I\w+_L1\$/)]);
+      expect(doc.querySelector('.external')?.getAttribute('data-lines')).toBe('5');
+      expect(doc.querySelector('.external rect')?.getAttribute('fill')).toBe(color);
+
+      keys.length = 0;
+      const inline = parse(engine.makeHtml(`text\n\n++\nA ${icon}\n++\n\nend`));
+      expect(keys).toEqual([expect.stringMatching(/^~~C\d+I!\w+_L1\$/)]);
+      expect(inline.querySelector('.external rect')?.getAttribute('fill')).toBe(color);
+    }
+  });
+
+  it('keeps the existing automatic heading anchor with inline SVG', () => {
+    const doc = parse(new CherryEngine({}).makeHtml('## T <svg width="14"><rect width="14" height="14"/></svg>'));
+    expect(doc.querySelector('h2')?.id).toMatch(/-l1$/);
+  });
 });

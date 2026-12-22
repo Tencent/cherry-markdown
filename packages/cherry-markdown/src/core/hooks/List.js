@@ -189,7 +189,14 @@ export default class List extends ParagraphBase {
       const str = child.hasIndentedBlock
         ? this.makeExcludingCached(source, (text) => (text ? `<p>${text.replace(/\n/g, '<br>')}</p>` : ''))
         : `<p>${child.strs.join('<br>')}</p>`;
-      child.lines += this.getLineCount(source);
+      // 行内图形和文字共享首行，只在统计该列表项时扣除。
+      const counted =
+        source.includes('~~C') && source.includes('!')
+          ? source.replace(/(~~C\d+)I(!\w+)_L(\d+)\$/g, (key, owner, sign, lines) =>
+              this.$cachedLayout(owner, sign)?.sharedLine ? `${owner}I${sign}_L${lines - 1}$` : key,
+            )
+          : source;
+      child.lines += this.getLineCount(counted);
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
       lines += child.lines;
@@ -243,9 +250,23 @@ export default class List extends ParagraphBase {
     return this.pushCache(result, this.sign, this.tree[0].lines + this.emptyLines);
   }
 
+  $cachedLayout(owner, sign) {
+    const hook = /** @type {ParagraphBase[]} */ (this.$engine.hooks?.paragraph)?.find(
+      (item) => item.cacheKey === owner,
+    );
+    return hook?.cache?.get(sign)?.listLayout;
+  }
+
   makeHtml(str, sentenceMakeFunc) {
     let $str = `${str}~0`;
     if (this.test($str)) {
+      // 匹配边界前只恢复块级续行的缩进，行内占位符保持原样。
+      if ($str.includes('\n\n~~C')) {
+        $str = $str.replace(/\n\n((~~C\d+)I(\w+)_L\d+\$)/g, (match, key, owner, sign) => {
+          const indent = this.$cachedLayout(owner, sign)?.indent;
+          return indent ? `\n\n${indent}${key}` : match;
+        });
+      }
       $str = $str.replace(this.RULE.reg, (wholeMatch) => {
         this.sign = this.$engine.hash(wholeMatch);
         const cached = this.testHasCache(this.sign);

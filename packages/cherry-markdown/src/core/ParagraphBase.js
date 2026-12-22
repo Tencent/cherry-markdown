@@ -326,9 +326,10 @@ export default class ParagraphBase extends SyntaxBase {
    * @param {string} str 渲染后的内容
    * @param {string} sign 签名
    * @param {number} lineCount md原文的行数
+   * @param {{indent?: string, sharedLine?: boolean}} [listLayout] 列表解析所需的原文布局信息
    * @return {string} cacheKey ~~C0I0_L1$
    */
-  pushCache(str, sign = '', lineCount = 0) {
+  pushCache(str, sign = '', lineCount = 0, listLayout = undefined) {
     if (!this.needCache) {
       return;
     }
@@ -337,6 +338,7 @@ export default class ParagraphBase extends SyntaxBase {
     this.cache.set($sign, {
       content: str,
       key,
+      listLayout,
     });
     return key;
   }

@@ -82,8 +82,8 @@ export default class Svg extends ParagraphBase {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
-      // 块签名覆盖源码及前置换行，命中时复用已清洗的块和行数。
-      const sign = this.$engine.hash(`svg${match}`);
+      // 文首空行与上一行的结尾可能产生相同的 match，但行数不同。
+      const sign = this.$engine.hash(`svg${prefix[1].length}:${match}`);
       let placeHolder = this.testHasCache(sign);
       if (!placeHolder) {
         const lineCount = this.getLineCount(source, prefix[1]);
@@ -92,20 +92,18 @@ export default class Svg extends ParagraphBase {
           `<div data-sign="${sign}" data-lines="${lineCount}">${svg}</div>`,
           sign,
           lineCount,
+          { indent: prefix[0].match(/\n([ \t]+)$/)?.[1] },
         );
       }
-      // 保留续行缩进，后续 List 据此决定块归属。独立块继续沿用原有换行。
-      const indent = prefix[0].match(/\n([ \t]+)$/)?.[1] ?? '';
-      return { start, text: prependLineFeedForParagraph(match, indent + placeHolder) };
+      return { start, text: prependLineFeedForParagraph(match, placeHolder) };
     }
     // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
-    // 行内 SVG 和段落共享首行，缓存只记录折叠掉的换行。
-    const lineCount = this.getLineCount(source) - 1;
+    const lineCount = this.getLineCount(source);
     const svg = sanitizeSvg(source);
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, { sharedLine: true }),
     };
   }
 
