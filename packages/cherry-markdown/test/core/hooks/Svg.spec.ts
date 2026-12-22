@@ -337,7 +337,8 @@ describe('progressive SVG', () => {
           expect(icon.closest('li')?.querySelector('p')?.textContent).toBe(owner);
         }
         if (tail.includes('说')) expect(doc.textContent).toContain(tail.includes('明') ? '说明' : '说');
-        expect(Array.from(doc.querySelectorAll('li')).at(-1)?.textContent).toBe('C');
+        const items = doc.querySelectorAll('li');
+        expect(items[items.length - 1]?.textContent).toBe('C');
       }
     }
   });
