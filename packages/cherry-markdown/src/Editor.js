@@ -63,6 +63,9 @@ import { handleNewlineIndentList } from './utils/autoindent';
 import { createMarkdownKeymap } from './utils/markdownKeymap';
 import diff from 'fast-diff';
 
+// 单词可以包含连字符，但列表标记、分隔线和表格对齐标记本身不算单词。
+const countEnglishWords = (text) => (text.match(/[a-zA-Z][a-zA-Z-]*/g) || []).length;
+
 /**
  * 自定义语法高亮器 - 将 Lezer tags 映射为 cm-* 类名
  * 用于保持样式兼容性
@@ -2774,7 +2777,7 @@ export default class Editor {
           /[\u4e00-\u9fa5]|[\u3001\u3002\uff01\uff0c\uff1b\uff1a\u201c\u201d\u2018\u2019\u300a\u300b\u3008\u3009\u3010\u3011\u300e\u300f\u300c\u300d\uff08\uff09\u2014\u2026\u2013\uff0e]/g;
         const characters = markdown.replace(/\n|\s/g, '').length;
         const chineseWords = (markdown.match(pattern) || []).length;
-        const englishWords = (markdown.match(/[a-zA-Z-]+/g) || []).length;
+        const englishWords = countEnglishWords(markdown);
         const words = chineseWords + englishWords;
         const lines = markdown.split(/\n[\s\t\n]*/).length;
         return { characters, words, lines };
@@ -2789,7 +2792,7 @@ export default class Editor {
       }
       case 3: {
         const chineseWords = (markdown.match(/[\u4e00-\u9fa5]/g) || []).length;
-        const englishWords = (markdown.match(/[a-zA-Z-]+/g) || []).length;
+        const englishWords = countEnglishWords(markdown);
         const numbers = (markdown.match(/\d+/g) || []).length;
         const symbols = (
           markdown.match(
