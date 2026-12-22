@@ -112,6 +112,28 @@ describe('core/hooks/list', () => {
     expect(hook.renderTree(1)).toBe('');
   });
 
+  it('builds split lists once and reuses unchanged sections across block updates', () => {
+    const list = createList({ indentSpace: 2 });
+    const build = vi.spyOn(list, 'buildTree');
+    const render = vi.spyOn(list, 'renderTree');
+    const read = (sign: string) => {
+      const block = `~~C2I${sign}_L1$`;
+      const input = `- [x] 中文🐱\n\n ${block}\n\n- B\n\n ${block}\n- C\n`;
+      const html = list.restoreCache(list.makeHtml(input, sentenceMake));
+      expect(html.split(block)).toHaveLength(3);
+      expect(html.match(/<ul /g)).toHaveLength(3);
+      return html;
+    };
+
+    const first = read('first');
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledTimes(3);
+    render.mockClear();
+    expect(read('next')).toBe(first.replaceAll('~~C2Ifirst_L1$', '~~C2Inext_L1$'));
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(render).not.toHaveBeenCalled();
+  });
+
   it('reuses the rendered line count for inline and indented cached blocks', () => {
     const list = createList({ indentSpace: 2 });
     const input = '- a\n- b ~~C2I!inline_L0$\n\n  ~~C2Iblock_L1$\n- c\n';

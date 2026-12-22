@@ -30,7 +30,8 @@ function attrsToAttributeString(object) {
 }
 
 export function makeChecklist(text) {
-  return text.replace(/^((?:|[\t ]+)[*+-]\s+)\[(\s|x)\]/gm, (whole, pre, test) => {
+  // 复选框不能跨行，否则替换标记会改变列表行与原文的对应关系。
+  return text.replace(/^((?:|[\t ]+)[*+-]\s+)\[([^\S\r\n]|x)\]/gm, (whole, pre, test) => {
     const checkHtml = /\s/.test(test)
       ? '<span class="ch-icon ch-icon-square"></span>'
       : '<span class="ch-icon ch-icon-check"></span>';
@@ -77,16 +78,20 @@ function getListStyle(m2) {
 function handleMark(str, node) {
   const listRegex =
     /^((([*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)([^\r]*?)($|\n{2,}(?=\S)(?![ \t]*(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)))/;
-  if (!listRegex.test(str)) {
+  const match = listRegex.exec(str);
+  if (!match) {
     node.type = 'blank';
     return str;
   }
-  return str.replace(listRegex, (wholeMatch, m1, m2, m3, m4) => {
-    node.type = m2.search(/[*+-]/g) > -1 ? 'ul' : 'ol';
-    node.listStyle = getListStyle(m2);
-    node.start = Number(m2.replace('.', '')) ? Number(m2.replace('.', '')) : 1;
-    return m4;
-  });
+  const [, , marker, label, content] = match;
+  node.type = /[*+-]/.test(marker) ? 'ul' : 'ol';
+  node.listStyle = getListStyle(marker);
+  node.start = Number(marker.replace('.', '')) || 1;
+  node.contentColumn = node.space + label.length;
+  for (let i = label.length; i < marker.length; i++) {
+    node.contentColumn += marker[i] === '\t' ? TAB_SPACE_NUM - (node.contentColumn % TAB_SPACE_NUM) : 1;
+  }
+  return content;
 }
 
 class Node {
@@ -98,6 +103,8 @@ class Node {
     this.start = 1;
     this.listStyle = '';
     this.strs = [];
+    this.contentColumn = 0;
+    this.parent = undefined;
     this.hasIndentedBlock = false;
     this.children = [];
     this.lines = 0;
@@ -124,37 +131,72 @@ export default class List extends ParagraphBase {
       this.tree[last].strs.push(line);
     } else {
       this.tree[parent].children.push(current);
-      this.tree[current] = {
-        ...node,
-        parent,
-      };
+      node.parent = parent;
+      this.tree[current] = node;
     }
   }
 
   buildTree(html, sentenceMakeFunc) {
-    const items = html.split('\n');
-    this.tree = [];
-    items.unshift('');
-    // 列表结尾换行符个数
-    const endLineFlagLength = html.match(/\n*$/g)[0].length;
-    for (let i = 0; i < items.length - endLineFlagLength; i++) {
-      const node = new Node();
-      items[i] = handleIndent(items[i], node);
-      items[i] = handleMark(items[i], node);
-      node.strs.push(sentenceMakeFunc(items[i]).html);
-      node.index = i;
-      if (i === 0) {
-        // 根节点
-        node.space = -2;
-        this.tree.push(node);
-        continue;
+    const text = html.replace(/^\n+/, '').replace(/~0$/, '').replace(/\n+$/, '');
+    const items = makeChecklist(text).split('\n');
+    // 只在分段时向前定位原文行首，避免任务标记替换后的长度影响签名。
+    let lineNumber = 1;
+    let offset = html.match(/^\n*/)[0].length;
+    const lineStart = (index) => {
+      while (lineNumber < index) {
+        offset = html.indexOf('\n', offset) + 1;
+        lineNumber++;
       }
-      let last = i - 1;
-      while (!this.tree[last]) last -= 1;
+      return offset;
+    };
+    const sections = [];
+    this.tree = [new Node()];
+    this.tree[0].space = -2;
+    let start = 0;
+    let last = 0;
+    let root = 0;
+    for (let i = 1; i <= items.length; i++) {
+      const node = new Node();
+      const line = handleMark(handleIndent(items[i - 1], node), node);
+      if (start < 0) {
+        if (node.type === 'blank' || node.space > 3) continue;
+        // 新列表前的换行属于该段，保留原始空行数。
+        start = lineStart(i);
+        while (html[start - 1] === '\n') start--;
+        this.tree[0] = new Node();
+        this.tree[0].space = -2;
+      }
+      node.strs.push(sentenceMakeFunc(line).html);
+      node.index = i;
       if (node.type === 'blank') {
+        if (node.space && this.isContainsCache(line, true)) {
+          // 续块回退缩进时沿父链寻找内容列，不满足任何一层则结束当前列表。
+          let owner = last;
+          while (owner && node.space < this.tree[owner].contentColumn) owner = this.tree[owner].parent;
+          if (owner !== last) {
+            const previous = this.tree[last].strs;
+            if (previous[previous.length - 1] === '') previous.pop();
+            if (!owner) {
+              sections.push({ start, end: lineStart(i), root: this.tree[0] });
+              start = -1;
+              root = i;
+              last = 0;
+              continue;
+            }
+            // 父项的首段在子列表之前。续块及后续正文作为有序子节点保留在子列表之后。
+            node.type = 'block';
+            node.hasIndentedBlock = true;
+            node.contentColumn = this.tree[owner].contentColumn;
+            this.addNode(node, i, owner);
+            last = i;
+            continue;
+          }
+        }
         this.addNode(node, i, this.tree[last].parent, last);
       } else {
-        while (!this.tree[last] || this.tree[last].space > node.space) last -= 1;
+        if (this.tree[last].type === 'block') last = this.tree[last].parent;
+        while (last > root && (!this.tree[last] || this.tree[last].space > node.space)) last -= 1;
+        if (last <= root) last = 0;
         const { space } = node;
         const lastSpace = this.tree[last].space;
         if (space < lastSpace + this.indentSpace) {
@@ -172,8 +214,11 @@ export default class List extends ParagraphBase {
           node.type = 'blank';
           this.addNode(node, i, this.tree[last].parent, last);
         }
+        if (this.tree[i]) last = i;
       }
     }
+    if (sections.length && start >= 0) sections.push({ start, end: html.length, root: this.tree[0] });
+    return sections;
   }
 
   renderSubTree(node, children, type) {
@@ -184,11 +229,11 @@ export default class List extends ParagraphBase {
       const itemAttr = {
         class: 'cherry-list-item',
       };
-      const source = child.strs.join('\n');
+      const source = child.strs.length === 1 ? child.strs[0] : child.strs.join('\n');
       // 缩进块由列表接收，在段落外恢复，避免生成 <p><div>。
       const str = child.hasIndentedBlock
         ? this.makeExcludingCached(source, (text) => (text ? `<p>${text.replace(/\n/g, '<br>')}</p>` : ''))
-        : `<p>${child.strs.join('<br>')}</p>`;
+        : `<p>${child.strs.length === 1 ? source : child.strs.join('<br>')}</p>`;
       // 行内图形和文字共享首行，只在统计该列表项时扣除。
       const counted =
         source.includes('~~C') && source.includes('!')
@@ -196,7 +241,12 @@ export default class List extends ParagraphBase {
               this.$cachedLayout(owner, sign)?.sharedLine ? `${owner}I${sign}_L${lines - 1}$` : key,
             )
           : source;
-      child.lines += this.getLineCount(counted);
+      child.lines += counted.includes('~~C') || counted.includes('\n') ? this.getLineCount(counted) : 1;
+      if (type === 'block') {
+        // 续块以占位符起始，首行已包含在缓存行数内。
+        node.lines += child.lines - 1;
+        return html + str;
+      }
       const children = child.children.length ? this.renderTree(item) : '';
       node.lines += child.lines;
       lines += child.lines;
@@ -207,6 +257,7 @@ export default class List extends ParagraphBase {
       }
       return `${html}<li${attrsToAttributeString(itemAttr)}>${str}${children}</li>`;
     }, '');
+    if (type === 'block') return content;
     if (node.parent === undefined) {
       // 根节点增加属性
       attr['data-lines'] = node.index === 0 ? lines + this.emptyLines : lines;
@@ -240,14 +291,29 @@ export default class List extends ParagraphBase {
     return html + childrenHtml;
   }
 
+  cacheTree(source) {
+    this.emptyLines = source.startsWith('\n\n') ? 1 : 0;
+    const html = this.renderTree(0);
+    const key = this.pushCache(html, this.sign, this.tree[0].lines + this.emptyLines);
+    return this.getCacheWithSpace(key, source);
+  }
+
   toHtml(wholeMatch, sentenceMakeFunc) {
-    // 行数计算吸收的空行
-    this.emptyLines = wholeMatch.match(/^\n\n/)?.length ?? 0;
-    const text = wholeMatch.replace(/~0$/g, '').replace(/^\n+/, '');
-    this.buildTree(makeChecklist(text), sentenceMakeFunc);
-    const result = this.renderTree(0);
-    // 按列表树的实际行数缓存，避免把占位符补出的段落换行计入源码。
-    return this.pushCache(result, this.sign, this.tree[0].lines + this.emptyLines);
+    const sections = this.buildTree(wholeMatch, sentenceMakeFunc);
+    if (!sections.length) return this.cacheTree(wholeMatch);
+
+    let cursor = 0;
+    let result = '';
+    for (const { start, end, root } of sections) {
+      result += wholeMatch.slice(cursor, start).trimStart();
+      const source = wholeMatch.slice(start, end);
+      this.tree[0] = root;
+      this.sign = this.$engine.hash(source);
+      const cached = this.testHasCache(this.sign);
+      result += cached ? this.getCacheWithSpace(cached, source) : this.cacheTree(source);
+      cursor = end;
+    }
+    return result + wholeMatch.slice(cursor).trimStart().replace(/~0$/, '');
   }
 
   makeHtml(str, sentenceMakeFunc) {
@@ -263,7 +329,7 @@ export default class List extends ParagraphBase {
       $str = $str.replace(this.RULE.reg, (wholeMatch) => {
         this.sign = this.$engine.hash(wholeMatch);
         const cached = this.testHasCache(this.sign);
-        return this.getCacheWithSpace(cached || this.toHtml(wholeMatch, sentenceMakeFunc), wholeMatch);
+        return cached ? this.getCacheWithSpace(cached, wholeMatch) : this.toHtml(wholeMatch, sentenceMakeFunc);
       });
     }
     $str = $str.replace(/~0$/g, '');
