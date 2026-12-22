@@ -319,6 +319,29 @@ describe('progressive SVG', () => {
     }
   });
 
+  it.each([false, true])('keeps block ownership when text follows an SVG (flow=%s)', (flowSessionContext) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext } } });
+    const svg = '<svg width="12"><rect fill="red"/></svg>';
+    for (const [prefix, owner] of [
+      ['- A\n\n ', undefined],
+      ['10. A\n\n  ', undefined],
+      ['- A\n\n  ', 'A'],
+      ['- A\n  - B\n\n  ', 'A'],
+      ['- A\n  - B\n    ', 'B'],
+    ] as const) {
+      for (const tail of ['', '说', '说明', ' **说明**', ` ${svg}`, '']) {
+        const doc = parse(engine.makeHtml(`${prefix}${svg}${tail}\n- C`));
+        const icons = doc.querySelectorAll('svg');
+        expect(icons).toHaveLength(tail.includes('<svg') ? 2 : 1);
+        for (const icon of icons) {
+          expect(icon.closest('li')?.querySelector('p')?.textContent).toBe(owner);
+        }
+        if (tail.includes('说')) expect(doc.textContent).toContain(tail.includes('明') ? '说明' : '说');
+        expect(Array.from(doc.querySelectorAll('li')).at(-1)?.textContent).toBe('C');
+      }
+    }
+  });
+
   it('keeps list signatures and leading blank lines around standalone blocks', () => {
     const engine = createStream();
     const read = (color: string) => {

@@ -18,6 +18,11 @@ import ParagraphBase from '@/core/ParagraphBase';
 const INDENT_SPACE_NUM = 4; // commonmark default use 1~4 spaces for indent
 const TAB_SPACE_NUM = 4; // 1 tab === 4 space
 
+// 缩进恢复和建树共用行首块缓存边界，尾随文字不改变归属，行内缓存以 ! 开头。
+const blockCache = /(~~C\d+)I(\w+)_L\d+\$/;
+const blockAtLineStart = new RegExp(`^${blockCache.source}`);
+const blockAfterBlankLine = new RegExp(`\\n\\n(${blockCache.source})`, 'g');
+
 function attrsToAttributeString(object) {
   if (typeof object !== 'object' && Object.keys(object).length < 1) {
     return '';
@@ -169,7 +174,7 @@ export default class List extends ParagraphBase {
       node.strs.push(sentenceMakeFunc(line).html);
       node.index = i;
       if (node.type === 'blank') {
-        if (node.space && this.isContainsCache(line, true)) {
+        if (node.space && blockAtLineStart.test(line)) {
           // 续块回退缩进时沿父链寻找内容列，不满足任何一层则结束当前列表。
           let owner = last;
           while (owner && node.space < this.tree[owner].contentColumn) owner = this.tree[owner].parent;
@@ -321,7 +326,7 @@ export default class List extends ParagraphBase {
     if (this.test($str)) {
       // 匹配边界前只恢复块级续行的缩进，行内占位符保持原样。
       if ($str.includes('\n\n~~C')) {
-        $str = $str.replace(/\n\n((~~C\d+)I(\w+)_L\d+\$)/g, (match, key, owner, sign) => {
+        $str = $str.replace(blockAfterBlankLine, (match, key, owner, sign) => {
           const indent = this.$cachedLayout(owner, sign)?.indent;
           return indent ? `\n\n${indent}${key}` : match;
         });
