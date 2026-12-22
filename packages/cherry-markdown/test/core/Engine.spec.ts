@@ -22,6 +22,32 @@ describe('core/Engine', () => {
     vi.restoreAllMocks();
   });
 
+  it('reads list layout from the owning engine without refreshing the paragraph cache', () => {
+    const setup = (indent: string) => {
+      const engine = createEngine();
+      engine.makeHtml('- item');
+      const hooks = engine.hooks.paragraph as ParagraphBase[];
+      const producer = hooks.find((hook) => hook.getName() === 'svg')!;
+      const list = hooks.find((hook) => hook.getName() === 'list')!;
+      producer.pushCache('<div>block</div>', 'block', 1, { indent });
+      producer.pushCache('inline', '!inline', 1, { sharedLine: true });
+      return { list, producer };
+    };
+
+    const first = setup('  ');
+    const second = setup('    ');
+    const owner = first.producer.cacheKey;
+    expect(second.producer.cacheKey).toBe(owner);
+    const order = first.producer.cache.keys();
+    expect(first.list.$cachedLayout(owner, 'block')).toEqual({ indent: '  ' });
+    expect(first.producer.cache.keys()).toEqual(order);
+    expect(second.list.$cachedLayout(owner, 'block')).toEqual({ indent: '    ' });
+    expect(first.list.$cachedLayout(owner, '!inline')).toEqual({ sharedLine: true });
+    first.producer.cache.delete('block');
+    expect(first.list.$cachedLayout(owner, 'block')).toBeUndefined();
+    expect(second.list.$cachedLayout(owner, 'block')).toEqual({ indent: '    ' });
+  });
+
   it('exposes stable hash aliases and memoizes sentence rendering', () => {
     const engine = createEngine();
     const render = vi.fn((markdown: string) => `<p>${markdown}</p>`);

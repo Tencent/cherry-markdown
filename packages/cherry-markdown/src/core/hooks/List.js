@@ -250,13 +250,6 @@ export default class List extends ParagraphBase {
     return this.pushCache(result, this.sign, this.tree[0].lines + this.emptyLines);
   }
 
-  $cachedLayout(owner, sign) {
-    const hook = /** @type {ParagraphBase[]} */ (this.$engine.hooks?.paragraph)?.find(
-      (item) => item.cacheKey === owner,
-    );
-    return hook?.cache?.get(sign)?.listLayout;
-  }
-
   makeHtml(str, sentenceMakeFunc) {
     let $str = `${str}~0`;
     if (this.test($str)) {

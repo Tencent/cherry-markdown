@@ -22,6 +22,16 @@ describe('utils/LRUCache', () => {
     expect(cache.size).toBe(0);
   });
 
+  it('peeks without refreshing the eviction order', () => {
+    const cache = new LRUCache(3);
+    cache.set('first', 1);
+    cache.set('second', 2);
+
+    expect(cache.peek('first')).toBe(1);
+    expect(cache.peek('missing')).toBeUndefined();
+    expect(cache.keys()).toEqual(['first', 'second']);
+  });
+
   it('refreshes recently read and updated entries', () => {
     const cache = new LRUCache(3);
     cache.set('a', 1);

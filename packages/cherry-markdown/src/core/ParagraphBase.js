@@ -214,6 +214,10 @@ export default class ParagraphBase extends SyntaxBase {
     return this.restoreCache(str);
   }
 
+  $cachedLayout(owner, sign) {
+    return this.$engine.paragraphCaches?.get(owner)?.peek?.(sign)?.listLayout;
+  }
+
   isContainsCache(str, fullMatch) {
     if (fullMatch) {
       // 如果是全匹配：不能包含CherryINPRAGRAPH

@@ -51,6 +51,8 @@ export default class Engine {
     ParagraphBase.resetCacheCounter();
     this.hookCenter = new HookCenter(hooksConfig, markdownParams, cherry);
     this.hooks = this.hookCenter.getHookList();
+    // 每个引擎独立编号。首次绑定 Hook 时索引已有缓存，避免逐个占位符遍历 Hook。
+    this.paragraphCaches = new Map();
     this.asyncRenderHandler = new AsyncRenderHandler(cherry);
     // 使用LRU缓存替代普通对象
     this.hashCache = new LRUCache(20000); // 缓存最多20000个渲染结果
@@ -221,6 +223,9 @@ export default class Engine {
         }
         if (!oneHook.$engine) {
           oneHook.$engine = this;
+          if (type === 'paragraph' && oneHook.cacheKey && oneHook.cache) {
+            this.paragraphCaches.set(oneHook.cacheKey, oneHook.cache);
+          }
           // Deprecated
           Object.defineProperty(oneHook, '_engine', {
             get() {
