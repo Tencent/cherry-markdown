@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { sanitizer } from '../../../src/Sanitizer';
 import * as svgTag from '../../../src/utils/svgTag';
 import CherryEngine from '../../../src/index.engine.core';
 
@@ -292,5 +293,40 @@ describe('progressive SVG', () => {
       expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe(String(md.split('\n').length));
     }
     expect(parse(engine.makeHtml(`- A\n${icon}\n- B`)).querySelector('li svg')).toBeNull();
+  });
+
+  it('reuses only unchanged sanitized blocks across list updates', () => {
+    const engine = createStream();
+    const sanitize = vi.spyOn(sanitizer, 'sanitize');
+    const icon = (color: string) => `<svg width="14"><rect fill="${color}" onload="noop()"/></svg>`;
+    try {
+      for (const [color, count] of [
+        ['red', 2],
+        ['blue', 1],
+        ['red', 0],
+      ] as const) {
+        sanitize.mockClear();
+        const doc = parse(engine.makeHtml(`- a\n  ${icon('green')}\n- b\n  ${icon(color)}`));
+        expect(sanitize.mock.calls.filter(([text]) => String(text).startsWith('<svg '))).toHaveLength(count);
+        expect(Array.from(doc.querySelectorAll('li rect'), (r) => r.getAttribute('fill'))).toEqual(['green', color]);
+        expect(doc.querySelector('[onload]')).toBeNull();
+        expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe('4');
+      }
+    } finally {
+      sanitize.mockRestore();
+    }
+  });
+
+  it('keeps line counts and block placement current when the same SVG moves', () => {
+    const engine = createStream();
+    const icon = '<svg width="14">\n<rect width="14" height="14"/>\n</svg>';
+    for (const gap of ['\n  ', '\n\n  ', '\n', '\n  ']) {
+      const source = `- item${gap}${icon}\n- after`;
+      const doc = parse(engine.makeHtml(source));
+      expect(doc.querySelectorAll('svg')).toHaveLength(1);
+      expect(!!doc.querySelector('li svg')).toBe(gap.endsWith('  '));
+      const lines = Array.from(doc.children).reduce((sum, el) => sum + Number(el.getAttribute('data-lines')), 0);
+      expect(lines).toBe(source.split('\n').length);
+    }
   });
 });
