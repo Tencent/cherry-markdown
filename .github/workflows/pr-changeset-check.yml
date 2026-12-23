@@ -40,7 +40,6 @@ jobs:
         if: steps.skip-label.outputs.skip != 'true'
         with:
           fetch-depth: 0
-          persist-credentials: false
 
       - name: Check if only docs/CI changes
         if: steps.skip-label.outputs.skip != 'true'

@@ -20,12 +20,12 @@ on:
     branches:
       - main
 
-permissions: {}
+permissions:
+  contents: write
+  id-token: write
 
 jobs:
   release:
-    permissions:
-      contents: write
     # 不需要在fork仓库的pr中运行, 仅当pr合并时运行
     if: github.repository == 'Tencent/cherry-markdown'
     runs-on: ubuntu-latest
@@ -79,9 +79,6 @@ jobs:
           echo "milkdownVersion=$milkdownVersion"
 
   build-core-release:
-    permissions:
-      contents: write
-      id-token: write
     needs: release
     if: ${{ contains(needs.release.outputs.publishedPackages, '"name":"cherry-markdown"') }}
     uses: ./.github/workflows/reusable-npm-release.yml
@@ -91,11 +88,9 @@ jobs:
       package_version: ${{ needs.release.outputs.publishedCoreVersion }}
       dist_asset_name: 'cherry-markdown'
       release_tag: 'cherry-markdown@${{ needs.release.outputs.publishedCoreVersion }}'
+    secrets: inherit
 
   build-miniProgram-release:
-    permissions:
-      contents: write
-      id-token: write
     needs: release
     if: ${{ contains(needs.release.outputs.publishedPackages, '"name":"@cherry-markdown/miniprogram"') }}
     uses: ./.github/workflows/reusable-npm-release.yml
@@ -105,11 +100,9 @@ jobs:
       package_version: ${{ needs.release.outputs.publishedMiniProgramVersion }}
       dist_asset_name: 'cherry-markdown-mini-program'
       release_tag: '@cherry-markdown/miniprogram@${{ needs.release.outputs.publishedMiniProgramVersion }}'
+    secrets: inherit
 
   build-milkdown-release:
-    permissions:
-      contents: write
-      id-token: write
     needs: [release, build-core-release]
     # A Milkdown-only release may skip core; a failed core publish must block it.
     if: >-
@@ -127,31 +120,24 @@ jobs:
       publish_npm: ${{ needs.release.outputs.publishedMilkdownVersion != '0.0.1' }}
 
   build-client-release:
-    permissions:
-      contents: write
     needs: release
     if: ${{ contains(needs.release.outputs.publishedPackages, '"name":"@cherry-markdown/client"') }}
     uses: ./.github/workflows/reusable-client-build.yml
     with:
       mode: release
       client_version: ${{ needs.release.outputs.publishedClientVersion }}
+    secrets: inherit
 
   build-vscodePlugin-release:
-    permissions:
-      contents: read
-      id-token: write
     needs: release
     if: ${{ contains(needs.release.outputs.publishedPackages, '"name":"cherry-markdown-vscode-plugin"') }}
     uses: ./.github/workflows/reusable-vscode-plugin.yml
     with:
       mode: release
-    secrets:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+    secrets: inherit
 
   # 仅当有实际版本发布时才同步 main 到 dev，避免意外覆盖 dev
   sync-main-to-dev:
-    permissions:
-      contents: read
     needs: release
     if: needs.release.outputs.publishedPackages != ''
     runs-on: ubuntu-latest

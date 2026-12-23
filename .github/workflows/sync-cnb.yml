@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0
 
       - name: Sync to CNB Repository
-        uses: docker://tencentcom/git-sync@sha256:b7c4672616ddea5b89948dcd034610b29d37d8430e74b4bc83b421c963c25f77
+        uses: docker://tencentcom/git-sync
         env:
           PLUGIN_TARGET_URL: 'https://cnb.cool/tencent/cherry-markdown/cherry-markdown.git'
           PLUGIN_AUTH_TYPE: 'https'
