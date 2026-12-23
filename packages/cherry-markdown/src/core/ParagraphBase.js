@@ -22,6 +22,28 @@ import LRUCache from '../utils/LRUCache';
 // The editor and standalone addon bundles each contain a copy of this base class.
 export const PARAGRAPH_HOOK = 'Cherry$$PARAGRAPH_HOOK';
 
+const blockCache = /(~~C\d+)I(\w+)_L\d+\$/;
+const blockAtLineStart = new RegExp(`^${blockCache.source}`);
+const blockAfterBlankLine = new RegExp(`\\n\\n(${blockCache.source})`, 'g');
+const inlinePrefix = '!';
+const cachedLines = new RegExp(`\\n*(~~C\\d+)I(${inlinePrefix}?\\w+?)_L(\\d+)\\$`, 'g');
+
+// 普通段落沿用占位符行数。仅独立源码片段需要扣除重复计入的首行。
+function countLines(source, hook) {
+  let total = 1;
+  const text = source.replace(/^\n+/, '').replace(cachedLines, (match, owner, sign, lines, offset) => {
+    const count = Number(lines);
+    total += count;
+    if (hook && count > 0) {
+      const inline = sign.startsWith(inlinePrefix);
+      const sharesLine = inline ? hook.$cachedLayout(owner, sign)?.sharesFirstLine : offset === 0;
+      if (sharesLine) total--;
+    }
+    return '';
+  });
+  return total + (text.match(/\n/g) || []).length;
+}
+
 let cacheCounter = 0;
 // ~~C${cacheCounter}I${cacheIndex}$
 // let cacheMap = {};
@@ -30,7 +52,7 @@ export default class ParagraphBase extends SyntaxBase {
   static HOOK_TYPE = HOOKS_TYPE_LIST.PAR;
   static [PARAGRAPH_HOOK] = true;
   // 不需要排他的sign前缀，如~~C0I${IN_PARAGRAPH_CACHE_KEY_PREFIX}sign$
-  static IN_PARAGRAPH_CACHE_KEY_PREFIX = '!';
+  static IN_PARAGRAPH_CACHE_KEY_PREFIX = inlinePrefix;
   static IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX = '\\!';
 
   /**
@@ -215,7 +237,25 @@ export default class ParagraphBase extends SyntaxBase {
   }
 
   $cachedLayout(owner, sign) {
-    return this.$engine.paragraphCaches?.get(owner)?.peek?.(sign)?.listLayout;
+    return this.$engine?.paragraphCaches?.get(owner)?.peek?.(sign)?.sourceLayout;
+  }
+
+  startsWithCachedBlock(line) {
+    return blockAtLineStart.test(line);
+  }
+
+  restoreBlockIndent(source) {
+    if (!source.includes('\n\n~~C')) return source;
+    return source.replace(blockAfterBlankLine, (match, key, owner, sign) => {
+      const indent = this.$cachedLayout(owner, sign)?.indent;
+      return indent ? `\n\n${indent}${key}` : match;
+    });
+  }
+
+  // 独立片段按缓存布局计数，前置空行仍由外层处理。
+  getSourceLineCount(source) {
+    if (!source.includes('~~C') && !source.includes('\n')) return 1;
+    return countLines(source, this);
   }
 
   isContainsCache(str, fullMatch) {
@@ -297,7 +337,6 @@ export default class ParagraphBase extends SyntaxBase {
    * @return {number} 行数
    */
   getLineCount(md, preSpace = '') {
-    let content = md;
     /**
      * 前置换行个数，【注意】：前置换行个数不包括上文的最后一个\n
      *    例：
@@ -309,20 +348,9 @@ export default class ParagraphBase extends SyntaxBase {
      *    cc的前置换行个数为 1，bb后的\n不计算在内
      *    cc的正则为：/(?:^|\n)(\n*)xxxxxx/
      */
-    let preLineCount = preSpace.match(/^\n+/g)?.[0]?.length ?? 0;
-    preLineCount = preLineCount === 1 ? 1 : 0; // 前置换行超过2个就交给BR进行渲染
-    content = content.replace(/^\n+/g, '');
-
-    const regex = new RegExp(
-      `\n*~~C\\d+I(?:${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+?_L(\\d+)\\$`,
-      'g',
-    );
-    let cacheLineCount = 0;
-    content = content.replace(regex, (match, lineCount) => {
-      cacheLineCount += parseInt(lineCount, 10);
-      return match.replace(/^\n+/g, '');
-    });
-    return preLineCount + cacheLineCount + (content.match(/\n/g) || []).length + 1; // 实际内容所占行数，至少为1行
+    // 前置换行超过一个时交给 Br 处理。
+    const preLineCount = /^\n(?!\n)/.test(preSpace) ? 1 : 0;
+    return preLineCount + countLines(md);
   }
 
   /**
@@ -330,10 +358,10 @@ export default class ParagraphBase extends SyntaxBase {
    * @param {string} str 渲染后的内容
    * @param {string} sign 签名
    * @param {number} lineCount md原文的行数
-   * @param {{indent?: string, sharedLine?: boolean}} [listLayout] 列表解析所需的原文布局信息
+   * @param {{indent?: string, sharesFirstLine?: boolean}} [sourceLayout] 块级缩进，以及行内内容是否与前文共享首行
    * @return {string} cacheKey ~~C0I0_L1$
    */
-  pushCache(str, sign = '', lineCount = 0, listLayout = undefined) {
+  pushCache(str, sign = '', lineCount = 0, sourceLayout = undefined) {
     if (!this.needCache) {
       return;
     }
@@ -342,7 +370,7 @@ export default class ParagraphBase extends SyntaxBase {
     this.cache.set($sign, {
       content: str,
       key,
-      listLayout,
+      sourceLayout,
     });
     return key;
   }

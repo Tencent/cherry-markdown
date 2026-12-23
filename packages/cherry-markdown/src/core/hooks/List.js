@@ -18,11 +18,6 @@ import ParagraphBase from '@/core/ParagraphBase';
 const INDENT_SPACE_NUM = 4; // commonmark default use 1~4 spaces for indent
 const TAB_SPACE_NUM = 4; // 1 tab === 4 space
 
-// 缩进恢复和建树共用行首块缓存边界，尾随文字不改变归属，行内缓存以 ! 开头。
-const blockCache = /(~~C\d+)I(\w+)_L\d+\$/;
-const blockAtLineStart = new RegExp(`^${blockCache.source}`);
-const blockAfterBlankLine = new RegExp(`\\n\\n(${blockCache.source})`, 'g');
-
 function attrsToAttributeString(object) {
   if (typeof object !== 'object' && Object.keys(object).length < 1) {
     return '';
@@ -174,7 +169,7 @@ export default class List extends ParagraphBase {
       node.strs.push(sentenceMakeFunc(line).html);
       node.index = i;
       if (node.type === 'blank') {
-        if (node.space && blockAtLineStart.test(line)) {
+        if (node.space && this.startsWithCachedBlock(line)) {
           // 续块回退缩进时沿父链寻找内容列，不满足任何一层则结束当前列表。
           let owner = last;
           while (owner && node.space < this.tree[owner].contentColumn) owner = this.tree[owner].parent;
@@ -239,17 +234,9 @@ export default class List extends ParagraphBase {
       const str = child.hasIndentedBlock
         ? this.makeExcludingCached(source, (text) => (text ? `<p>${text.replace(/\n/g, '<br>')}</p>` : ''))
         : `<p>${child.strs.length === 1 ? source : child.strs.join('<br>')}</p>`;
-      // 行内图形和文字共享首行，只在统计该列表项时扣除。
-      const counted =
-        source.includes('~~C') && source.includes('!')
-          ? source.replace(/(~~C\d+)I(!\w+)_L(\d+)\$/g, (key, owner, sign, lines) =>
-              this.$cachedLayout(owner, sign)?.sharedLine ? `${owner}I${sign}_L${lines - 1}$` : key,
-            )
-          : source;
-      child.lines += counted.includes('~~C') || counted.includes('\n') ? this.getLineCount(counted) : 1;
+      child.lines += this.getSourceLineCount(source);
       if (type === 'block') {
-        // 续块以占位符起始，首行已包含在缓存行数内。
-        node.lines += child.lines - 1;
+        node.lines += child.lines;
         return html + str;
       }
       const children = child.children.length ? this.renderTree(item) : '';
@@ -324,13 +311,7 @@ export default class List extends ParagraphBase {
   makeHtml(str, sentenceMakeFunc) {
     let $str = `${str}~0`;
     if (this.test($str)) {
-      // 匹配边界前只恢复块级续行的缩进，行内占位符保持原样。
-      if ($str.includes('\n\n~~C')) {
-        $str = $str.replace(blockAfterBlankLine, (match, key, owner, sign) => {
-          const indent = this.$cachedLayout(owner, sign)?.indent;
-          return indent ? `\n\n${indent}${key}` : match;
-        });
-      }
+      $str = this.restoreBlockIndent($str);
       $str = $str.replace(this.RULE.reg, (wholeMatch) => {
         this.sign = this.$engine.hash(wholeMatch);
         const cached = this.testHasCache(this.sign);

@@ -103,7 +103,7 @@ export default class Svg extends ParagraphBase {
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, { sharedLine: true }),
+      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, { sharesFirstLine: true }),
     };
   }
 
