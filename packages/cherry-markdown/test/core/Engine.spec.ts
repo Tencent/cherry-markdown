@@ -138,11 +138,76 @@ describe('core/Engine', () => {
     expect(keys.length).toBeGreaterThan(0);
     expect(list.cache.keys().length).toBeGreaterThan(0);
     engine.$clearRenderCache('url');
-    expect(list.cache.keys()).toEqual([]);
+    expect(list.cache.keys().length).toBeGreaterThan(0);
     expect(cache.keys()).toEqual(keys);
     engine.clearCache();
+    expect(list.cache.keys()).toEqual([]);
     expect(svg.cache).toBe(cache);
     expect(cache.keys()).toEqual([]);
+  });
+
+  it('preserves string values and empty inline results under their original keys', () => {
+    const engine = createEngine();
+    const render = vi.fn((text: string) => text);
+    for (const text of ['', 'plain', '<b>item</b>']) {
+      engine.$checkCache(text, render);
+      expect(engine.hashCache.get(engine.hash(text))).toBe(text);
+      expect(engine.$checkCache(text, render)).toEqual({ sign: engine.hash(text), html: text });
+    }
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it('reuses a plain list across URL refreshes and clears it explicitly', () => {
+    const engine = createEngine();
+    const list = (engine.hooks.paragraph as ParagraphBase[]).find((hook) => hook.getName() === 'list')!;
+    const write = vi.spyOn(list, 'pushCache');
+    const md = '- one\n- two\n\n[other](https://example.com/out)';
+    engine.makeHtml(md);
+    expect(write).toHaveBeenCalledTimes(1);
+    engine.$clearRenderCache('url');
+    engine.makeHtml(md);
+    expect(write).toHaveBeenCalledTimes(1);
+    engine.clearCache();
+    engine.makeHtml(md);
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidates ambiguous inline hits until a URL refresh starts a fresh cache', () => {
+    const engine = createEngine();
+    const list = (engine.hooks.paragraph as ParagraphBase[]).find((hook) => hook.getName() === 'list')!;
+    const write = vi.spyOn(list, 'pushCache');
+    engine.makeHtml('- one\n\n[other](https://example.com/out)');
+    const edited = '- one\n- two';
+    engine.makeHtml(edited);
+    write.mockClear();
+
+    // The edited list reused an inline entry from a cache that had processed a URL.
+    engine.$clearRenderCache('url');
+    engine.makeHtml(edited);
+    expect(write).toHaveBeenCalledOnce();
+
+    // A fresh cache containing only plain text can be reused again.
+    engine.$clearRenderCache('url');
+    engine.makeHtml(edited);
+    expect(write).toHaveBeenCalledOnce();
+  });
+
+  it('tracks cached inline URLs even after an explicit paragraph clear and a document switch', () => {
+    const engine = createEngine();
+    let resolve: ((url: string) => void) | undefined;
+    engine.$cherry.options.callback.urlProcessor = (url: string, _type: string, cb: (url: string) => void) => {
+      resolve = cb;
+      return url;
+    };
+    vi.spyOn(engine, 'reMakeHtml').mockImplementation(() => undefined);
+    const md = '- [item](https://example.com/raw)';
+    engine.makeHtml(md);
+    engine.clearCache();
+    engine.makeHtml(md);
+    engine.makeHtml('- plain');
+    resolve?.('https://example.com/done');
+    engine.$clearRenderCache('url');
+    expect(engine.makeHtml(md)).toContain('href="https://example.com/done"');
   });
 
   it('keeps in-flight placeholders when a Node URL callback resolves synchronously', () => {
