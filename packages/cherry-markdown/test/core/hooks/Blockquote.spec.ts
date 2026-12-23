@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Blockquote from '../../../src/core/hooks/Blockquote';
+import CherryEngine from '../../../src/index.engine.core';
 import { hashHex } from '../../../src/utils/hash';
 
 const sentenceMake = (markdown: string) => ({ html: markdown });
@@ -79,5 +80,34 @@ describe('core/hooks/Blockquote', () => {
     expect(container.querySelector('blockquote .outside')).toBeNull();
     expect(container.querySelector(':scope > .outside')?.textContent).toBe('after');
     expect(container.querySelector('blockquote')?.getAttribute('data-lines')).toBe('2');
+  });
+
+  it('strips quote prefixes of fenced code blocks with or without space after ">"', () => {
+    const engine = new CherryEngine({});
+    const withSpace = engine.makeHtml('> ```js\n> const a = 1;\n>```\n');
+    const withoutSpace = engine.makeHtml('>```js\n> const a = 1;\n>```\n');
+    const withClosingSpace = engine.makeHtml('> ```js\n> const a = 1;\n> ```\n');
+
+    [withSpace, withClosingSpace].forEach((html) => {
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const codeLines = container.querySelectorAll('blockquote pre code .code-line');
+      expect(codeLines).toHaveLength(1);
+      expect(codeLines[0].textContent).toContain('const a = 1;');
+      expect(container.querySelector('blockquote pre code')?.textContent).not.toContain('>');
+    });
+    const plain = document.createElement('div');
+    plain.innerHTML = withoutSpace;
+    expect(plain.querySelectorAll('blockquote pre code .code-line')).toHaveLength(1);
+  });
+
+  it('strips nested quote prefixes while preserving leading ">" inside code', () => {
+    const engine = new CherryEngine({});
+    const html = engine.makeHtml('> > ```js\n> >   > nested\n> > ```\n');
+    const container = document.createElement('div');
+    container.innerHTML = html;
+
+    expect(container.querySelectorAll('blockquote blockquote')).toHaveLength(1);
+    expect(container.querySelector('pre code')?.textContent).toContain('> nested');
   });
 });

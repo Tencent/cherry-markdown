@@ -484,8 +484,14 @@ export default class CodeBlock extends ParagraphBase {
 
       // 如果本代码块处于一个引用块（形如 "> " 或 "> > "）中，那么需要从代码中每一行去掉引用块的符号
       if (leadingContentBlockQuote) {
-        const regex = new RegExp(`(^|\\n)${leadingContentBlockQuote}`, 'g');
-        $code = $code.replace(regex, '$1');
+        // 不能直接使用 leadingContentBlockQuote：它包含 `>` 后的空白（如 "> "），
+        // 当代码行本身以 `>` 开头（例如引用块闭合行 `>``` ` 被并入代码内容）时会因缺少空白而无法剥离。
+        // 这里按引用层级逐级剥离 `>` 及紧跟的可选单个空白，兼容 "> "、">"、"> > "、">>" 等写法。
+        const quoteLevel = leadingContentBlockQuote.split('>').length - 1;
+        if (quoteLevel > 0) {
+          const regex = new RegExp(`(^|\\n)(?:>[\\t ]?){${quoteLevel}}`, 'g');
+          $code = $code.replace(regex, '$1');
+        }
       }
 
       // 还原语言行里被转义的保留关键字（~D => $、~T => ~），并清理流式光标占位符（兼容两种写法）
