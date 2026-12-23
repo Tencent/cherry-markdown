@@ -218,6 +218,99 @@ describe('core/Engine', () => {
     expect(container.querySelectorAll('li')).toHaveLength(2);
   });
 
+  it.each(['```', '~~~', '````', '~~~~'])('keeps quoted %s stable while the cursor is active', (fence) => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    for (const [open, close] of [
+      ['>', '>'],
+      ['> ', '> '],
+      ['> > ', '>>'],
+    ]) {
+      const start = `${open}${fence}js\n${open}value\n${close}`;
+      root.innerHTML = engine.makeHtml(start + fence, 'string', true);
+      const expected = root.querySelector('pre code')?.textContent;
+      expect(expected).toContain('value');
+      for (const end of [fence[0], fence.slice(0, 2), fence, fence + fence[0], `${fence}\n`, `${fence}\n-`]) {
+        root.innerHTML = engine.makeHtml(start + end);
+        expect(root.querySelector('pre code')?.textContent).toBe(expected);
+      }
+    }
+  });
+
+  it('keeps quoted SVG source and the cursor on the last code line while the fence closes', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    const svg = '<svg width="70" height="42"><rect width="70" height="42" fill="orange"/></svg>';
+    const start = `> \`\`\`html\n> ${svg}\n> next\n> `;
+    for (const end of ['`', '``', '```']) {
+      root.innerHTML = engine.makeHtml(start + end);
+      const lines = root.querySelectorAll('blockquote pre code .code-line');
+      expect(Array.from(lines, (line) => line.textContent)).toEqual([svg, 'next']);
+      expect(lines[1].querySelector('.cursor')).not.toBeNull();
+      // 末行已有真实输入，补齐围栏时不能再扣掉这一行。
+      expect(root.querySelector('blockquote [data-type="codeBlock"]')?.getAttribute('data-lines')).toBe('4');
+      expect(root.querySelector('svg')).toBeNull();
+    }
+  });
+
+  it('keeps a closing fence intact when another block starts, and preserves quoted examples in ordinary code', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    for (const tail of ['`', '``', '```', '~~~']) {
+      root.innerHTML = engine.makeHtml(`> \`\`\`js\n> x\n> \`\`\`\n> ${tail}`);
+      expect(root.querySelector('pre code')?.textContent).toBe('x');
+    }
+    root.innerHTML = engine.makeHtml('```js\n> ```');
+    expect(root.querySelector('pre code')?.textContent).toBe('> ```');
+    root.innerHTML = engine.makeHtml('> ```js\r\n> x\r\n> ```\r\n');
+    expect(root.querySelector('pre code')?.textContent).toBe('x');
+    expect(root.querySelector('.cursor')).not.toBeNull();
+    root.innerHTML = engine.makeHtml('> ```js\n> x\n> ```');
+    expect(root.querySelector('pre code .cursor')).not.toBeNull();
+  });
+
+  it('保留引用内缩进四列的围栏正文，直到真实结束行', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    const start = '> ```js\n> x\n>\n>     ';
+    for (const [tail, expected] of [
+      ['`', '`'],
+      ['``', '``'],
+      ['```', '```'],
+      ['```\n> next\n> ```', '```\nnext'],
+    ]) {
+      root.innerHTML = engine.makeHtml(start + tail);
+      expect(root.querySelector('pre code')?.textContent?.trimEnd()).toBe(`x\n\n    ${expected}`);
+    }
+  });
+
+  it('restores literal quote content when the cursor moves or clears', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    const start = '>```js\n> const a = 1;\n>';
+    for (const [suffix, expected] of [
+      ['`text', '`text'],
+      ['~~', '~~'],
+      ['>``', '>``'],
+      ['`\n>next\n>```', '`\nnext'],
+    ]) {
+      root.innerHTML = engine.makeHtml(start + suffix);
+      expect(root.querySelector('pre code')?.textContent).toContain(expected);
+    }
+    root.innerHTML = engine.makeHtml(`${start}\`\``, 'string', true);
+    expect(root.querySelector('pre code')?.textContent).toContain('``');
+  });
+
   it('restores and eventually clears configured flow cursor DOM', () => {
     vi.useFakeTimers();
     const engine = createEngine();
