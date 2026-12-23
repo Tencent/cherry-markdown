@@ -76,8 +76,7 @@ export default class Engine {
       this.timer = null;
     }
     this.timer = setTimeout(() => {
-      this.hashCache.clear();
-      this.clearCache();
+      this.$clearRenderCache('url');
       const markdownText =
         this.$cherry.editor?.editor?.view?.state?.doc?.toString() ?? this.$cherry.getMarkdown?.() ?? '';
       const html = this.makeHtml(markdownText);
@@ -548,7 +547,14 @@ export default class Engine {
    * 清理engine的缓存
    */
   clearCache() {
+    this.$clearRenderCache('paragraph');
+  }
+
+  // 显式清理只作用于段落。URL 更新还需要重新执行行内语法。
+  $clearRenderCache(reason) {
+    if (reason === 'url') this.hashCache.clear();
     this.hooks.paragraph?.forEach((hook) => {
+      if (reason === 'url' && 'urlIndependent' in hook && hook.urlIndependent === true) return;
       // @ts-ignore
       hook.clearCache && hook.clearCache();
     });

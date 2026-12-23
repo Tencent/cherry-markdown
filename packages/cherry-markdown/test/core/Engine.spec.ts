@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
 import Engine from '../../src/Engine';
+import NodeEngine from '../../src/Engine.node';
 import ParagraphBase from '../../src/core/ParagraphBase';
 import SyntaxBase from '../../src/core/SyntaxBase';
 import hooksConfig from '../../src/core/HooksConfig';
@@ -72,11 +73,11 @@ describe('core/Engine', () => {
     expect(urlProcessor).toHaveBeenCalledWith('https://example.com', 'link', callback);
   });
 
-  it('re-renders the current document once after a burst of URL updates', () => {
+  it.each(['', '- ', '> ', '> - '])('refreshes links and images after a burst of URL updates (prefix=%j)', (prefix) => {
     vi.useFakeTimers();
     const image = 'https://example.com/original.png';
     const link = 'https://example.com/original';
-    const markdownText = `![image](${image}) [link](${link})`;
+    const markdownText = `${prefix}![image](${image}) [link](${link})`;
     const callbacks = new Map<string, (url: string) => void>();
     const engine = createEngine({
       engine: {
@@ -111,6 +112,56 @@ describe('core/Engine', () => {
       markdownText,
       html,
     });
+  });
+
+  it('keeps the inline result across explicit clears but recomputes it on URL refresh', () => {
+    const engine = createEngine();
+    const render = vi.fn((source: string) => source);
+    const read = () => engine.$checkCache('item', render);
+    read();
+    engine.clearCache();
+    read();
+    expect(render).toHaveBeenCalledTimes(1);
+    engine.$clearRenderCache('url');
+    read();
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains URL-independent blocks only on URL refresh', () => {
+    const engine = createEngine();
+    engine.makeHtml('<svg width="12"><rect width="12"/></svg>\n\n- item');
+    const hooks = engine.hooks.paragraph as ParagraphBase[];
+    const svg = hooks.find((hook) => hook.getName() === 'svg')!;
+    const list = hooks.find((hook) => hook.getName() === 'list')!;
+    const cache = svg.cache;
+    const keys = cache.keys();
+    expect(keys.length).toBeGreaterThan(0);
+    expect(list.cache.keys().length).toBeGreaterThan(0);
+    engine.$clearRenderCache('url');
+    expect(list.cache.keys()).toEqual([]);
+    expect(cache.keys()).toEqual(keys);
+    engine.clearCache();
+    expect(svg.cache).toBe(cache);
+    expect(cache.keys()).toEqual([]);
+  });
+
+  it('keeps in-flight placeholders when a Node URL callback resolves synchronously', () => {
+    const { markdownParams, $cherry } = createEngine({
+      engine: {
+        global: {
+          urlProcessor(url: string, _type: string, done: (url: string) => void) {
+            done('https://example.com/resolved');
+            return url;
+          },
+        },
+      },
+    });
+    const engine = new NodeEngine(markdownParams, $cherry);
+    const md = '<svg width="12"><rect width="12"/></svg>\n\n- [item](https://example.com/raw)';
+    expect(engine.makeHtml(md)).toContain('<svg');
+    const html = engine.makeHtml(md);
+    expect(html).toContain('<svg');
+    expect(html).toContain('href="https://example.com/resolved"');
   });
 
   it('validates legacy hook instances and rejects invalid inheritance', () => {
