@@ -370,6 +370,21 @@ describe('progressive SVG', () => {
     }
   });
 
+  it.each([false, true])('keeps list content in source order after a parent continuation (nested=%s)', (listNested) => {
+    const engine = new CherryEngine({ engine: { syntax: { list: { listNested, indentSpace: 2 } } } });
+    const icon = '<svg width="12"><rect/></svg>';
+    for (const tail of ['     - C\n    - D', '    - C\n  - D', '      - C\n- D']) {
+      const md = `- A\n  - B\n  ${icon}\n${tail}\n- E`;
+      for (const source of [md, md.replace('D', 'DD'), md]) {
+        const doc = parse(engine.makeHtml(source));
+        expect(doc.querySelector('li > ul + div > svg')).not.toBeNull();
+        expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe('6');
+        doc.querySelector('svg')?.replaceWith('V');
+        expect(doc.textContent?.replace(/\s/g, '')).toBe(source === md ? 'ABVCDE' : 'ABVCDDE');
+      }
+    }
+  });
+
   it('reuses only unchanged sanitized blocks across list updates', () => {
     const engine = createStream();
     const sanitize = vi.spyOn(sanitizer, 'sanitize');

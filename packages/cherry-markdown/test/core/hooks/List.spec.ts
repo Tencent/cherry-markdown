@@ -115,19 +115,20 @@ describe('core/hooks/list', () => {
 
   it('returns no subtree HTML for a leaf', () => {
     const hook = createList({ indentSpace: 2 });
-    hook.buildTree('- leaf', sentenceMake);
+    hook.buildTree('- leaf');
 
-    expect(hook.renderTree(1)).toBe('');
+    expect(hook.renderTree(1, sentenceMake)).toBe('');
   });
 
   it('builds split lists once and reuses unchanged sections across block updates', () => {
     const list = createList({ indentSpace: 2 });
     const build = vi.spyOn(list, 'buildTree');
     const render = vi.spyOn(list, 'renderTree');
+    const sentence = vi.fn(sentenceMake);
     const read = (sign: string) => {
       const block = `~~C2I${sign}_L1$`;
       const input = `- [x] 中文🐱\n\n ${block}\n\n- B\n\n ${block}\n- C\n`;
-      const html = list.restoreCache(list.makeHtml(input, sentenceMake));
+      const html = list.restoreCache(list.makeHtml(input, sentence));
       expect(html.split(block)).toHaveLength(3);
       expect(html.match(/<ul /g)).toHaveLength(3);
       return html;
@@ -136,10 +137,13 @@ describe('core/hooks/list', () => {
     const first = read('first');
     expect(build).toHaveBeenCalledTimes(1);
     expect(render).toHaveBeenCalledTimes(3);
+    expect(sentence).toHaveBeenCalled();
+    sentence.mockClear();
     render.mockClear();
     expect(read('next')).toBe(first.replaceAll('~~C2Ifirst_L1$', '~~C2Inext_L1$'));
     expect(build).toHaveBeenCalledTimes(2);
     expect(render).not.toHaveBeenCalled();
+    expect(sentence).not.toHaveBeenCalled();
   });
 
   it('reuses the rendered line count for inline and indented cached blocks', () => {
