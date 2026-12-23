@@ -199,7 +199,7 @@ export default class List extends ParagraphBase {
         if (last <= root) last = 0;
         const { space } = node;
         const lastSpace = this.tree[last].space;
-        if (space < lastSpace + this.indentSpace) {
+        if (last && space < lastSpace + this.indentSpace) {
           // 成为同级节点
           if (this.config.listNested && this.tree[last].type !== node.type) {
             this.addNode(node, i, last);

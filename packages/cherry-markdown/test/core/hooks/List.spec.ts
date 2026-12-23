@@ -96,6 +96,14 @@ describe('core/hooks/list', () => {
     });
   });
 
+  it('attaches the first item to the root regardless of the configured indent', () => {
+    const html = renderList('- first\n    - nested\n- last', { indentSpace: 4, listNested: false });
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    expect(root.querySelectorAll('ul > li')).toHaveLength(3);
+    expect(root.querySelector('li > ul > li')?.textContent).toBe('nested');
+  });
+
   it('nests a same-level list when listNested changes the marker type', () => {
     const html = renderList('- parent\n1. ordered child', { indentSpace: 2, listNested: true });
     const container = document.createElement('div');
