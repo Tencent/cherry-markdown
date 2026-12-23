@@ -1,3 +1,5 @@
+@use '../theme/colors' as theme;
+
 // CodeMirror v6 样式补充
 .cherry {
   .cm-editor .cm-cursor {
@@ -9,8 +11,8 @@
   }
   
   .cm-editor .cm-gutter {
-    border-right: 1px solid var(--base-border-color);
-    background-color: var(--base-editor-bg);
+    border-right: 1px solid #{theme.color('cherry-border-color')};
+    background-color: #{theme.color('cherry-editor-bg')};
   }
   
   .cm-editor .cm-lineNumbers {
