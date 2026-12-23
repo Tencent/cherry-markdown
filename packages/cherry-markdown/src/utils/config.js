@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+// Explicit selfClosing options are independent of stream-only completion.
+export function isFlowSessionActive(cherry) {
+  return cherry.options.engine.global.flowSessionContext && !cherry.engine?.flowSessionFinished;
+}
+
 /**
  * 用于 mergeWith 的 customizer
  * @param {any} objValue

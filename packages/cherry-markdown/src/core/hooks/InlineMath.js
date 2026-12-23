@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isFlowSessionActive } from '@/utils/config';
 import ParagraphBase from '@/core/ParagraphBase';
 import { escapeFormulaPunctuations, LoadMathModule, renderMathFallback } from '@/utils/mathjax';
 import { getHTML } from '@/utils/dom';
@@ -139,7 +140,7 @@ export default class InlineMath extends ParagraphBase {
   isSelfClosing() {
     return (
       (this.$cherry.options.engine.syntax.inlineMath && this.$cherry.options.engine.syntax.inlineMath.selfClosing) ||
-      this.$cherry.options.engine.global.flowSessionContext
+      isFlowSessionActive(this.$cherry)
     );
   }
 

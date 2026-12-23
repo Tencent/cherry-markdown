@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isFlowSessionActive } from '@/utils/config';
 import ParagraphBase from '@/core/ParagraphBase';
 import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
@@ -443,7 +444,7 @@ export default class CodeBlock extends ParagraphBase {
     let $str = str;
 
     // 处理段落代码块自动闭合
-    if (this.selfClosing || this.$cherry.options.engine.global.flowSessionContext) {
+    if (this.selfClosing || isFlowSessionActive(this.$cherry)) {
       $str = this.$dealUnclosingCode($str);
     }
 
@@ -620,10 +621,7 @@ export default class CodeBlock extends ParagraphBase {
      * 注意：表格里的行内代码块暂【不支持】自动补全
      */
     if (needAutoClose) {
-      if (
-        this.$cherry.options.engine.syntax.inlineCode.selfClosing ||
-        this.$cherry.options.engine.global.flowSessionContext
-      ) {
+      if (this.$cherry.options.engine.syntax.inlineCode.selfClosing || isFlowSessionActive(this.$cherry)) {
         let hasAutoClose = false;
         $str = $str.replace(/(^|\n)([^\n]+)(\n$)/, (match, prefix, content, suffix) => {
           let $content = content.replace(/\\`/g, '~~not~inlineCode').replace(/`+$/, '');

@@ -446,19 +446,30 @@ export default class CherryStream extends CherryStatic {
   /**
    * 设置markdown内容并渲染（流式渲染核心方法）
    * @param {string} content markdown内容
+   * @param {{final?: boolean}} [options] 最后一帧（含中断）停止流式补全和光标，保留各语法单独配置的 selfClosing
    */
-  setValue(content) {
+  setValue(content, options = {}) {
+    const markdownText = content || '';
+    const finished = options?.final === true;
+    const previousText = this.lastMarkdownText;
+    const previousFinished = this.engine.flowSessionFinished;
+    if (markdownText === previousText && finished === previousFinished) return;
+
+    let html;
     try {
-      const markdownText = content || '';
-      if (markdownText !== this.lastMarkdownText) {
-        this.lastMarkdownText = markdownText;
-        const html = this.engine.makeHtml(markdownText);
-        this.previewer.update(html);
-        this.$event.emit('afterChange', {
-          markdownText,
-          html,
-        });
-      }
+      this.engine.flowSessionFinished = finished;
+      this.lastMarkdownText = markdownText;
+      html = this.engine.makeHtml(markdownText);
+      this.previewer.update(html);
+    } catch (e) {
+      // 失败的帧不能参与去重，否则相同内容和结束状态无法重试。
+      this.lastMarkdownText = previousText;
+      this.engine.flowSessionFinished = previousFinished;
+      throw new NestedError(e);
+    }
+
+    try {
+      this.$event.emit('afterChange', { markdownText, html });
     } catch (e) {
       throw new NestedError(e);
     }
@@ -467,9 +478,10 @@ export default class CherryStream extends CherryStatic {
   /**
    * 设置markdown内容并渲染
    * @param {string} content markdown内容
+   * @param {{final?: boolean}} [options] 结束时可传入与上一帧相同的内容
    */
-  setMarkdown(content) {
-    return this.setValue(content);
+  setMarkdown(content, options = {}) {
+    return this.setValue(content, options);
   }
 
   /**

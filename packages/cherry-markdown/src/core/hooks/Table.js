@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isFlowSessionActive } from '@/utils/config';
 import ParagraphBase from '@/core/ParagraphBase';
 import { getTableRule } from '@/utils/regexp';
 import Logger from '@/Logger';
@@ -336,7 +337,7 @@ export default class Table extends ParagraphBase {
   makeHtml(str, sentenceMakeFunc) {
     let $str = str;
     // 表格在流式输出下的适配
-    if (this.$engine.$cherry.options.engine.global.flowSessionContext || this.selfClosing) {
+    if (isFlowSessionActive(this.$engine.$cherry) || this.selfClosing) {
       if (/(^|^(\s*[^|\s])[^\n]*\n|\n\n|\n(\s*[^|\s])[^\n]*\n)\s*\|[^\n]+\n{0,1}[|:-\s]*\n*$/.test($str)) {
         $str = `${$str.replace(/\n[|:-\s]*\n*$/, '')}\n|-|`;
       }

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { isFlowSessionActive } from '@/utils/config';
 import ParagraphBase from '@/core/ParagraphBase';
 import { compileRegExp } from '@/utils/regexp';
 import { escapeHTMLSpecialChar } from '@/utils/sanitize';
@@ -121,7 +122,7 @@ export default class Footnote extends ParagraphBase {
       /**
        * 自闭合模式下，未定义的角标也显示角标
        */
-      if (this.config.selfClosing || this.$cherry.options.engine.global.flowSessionContext) {
+      if (this.config.selfClosing || isFlowSessionActive(this.$cherry)) {
         const $key = key.replace(/"/g, "'");
         if (unMatched.indexOf($key) === -1) {
           unMatched.push($key);
