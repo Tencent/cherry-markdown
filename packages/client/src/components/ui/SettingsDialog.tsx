@@ -207,15 +207,15 @@ export default defineComponent({
 
                         // ==== 字体分节 ====
                         h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, '字体'),
+                          h('h4', { class: 'settings-section-title' }, t('字体')),
                           h(
                             'p',
                             { class: 'settings-section-desc' },
-                            '调整编辑区、预览区和所见即所得编辑区的正文字号，保存后立即生效。',
+                            t('调整编辑区、预览区和所见即所得编辑区的正文字号，保存后立即生效。'),
                           ),
                           h('div', { class: 'settings-form' }, [
                             h('label', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, '正文字号（px）'),
+                              h('span', { class: 'settings-field-label' }, t('正文字号（px）')),
                               h('input', {
                                 class: 'settings-input',
                                 type: 'number',
@@ -232,7 +232,14 @@ export default defineComponent({
                               h(
                                 'span',
                                 { class: 'settings-field-hint' },
-                                `建议范围 ${CONTENT_FONT_SIZE_MIN} – ${CONTENT_FONT_SIZE_MAX}，默认 ${CONTENT_FONT_SIZE_DEFAULT}。仅影响正文内容，不改变工具栏与侧边栏字号。`,
+                                t(
+                                  '建议范围 {min} – {max}，默认 {default}。仅影响正文内容，不改变工具栏与侧边栏字号。',
+                                  {
+                                    min: CONTENT_FONT_SIZE_MIN,
+                                    max: CONTENT_FONT_SIZE_MAX,
+                                    default: CONTENT_FONT_SIZE_DEFAULT,
+                                  },
+                                ),
                               ),
                             ]),
                           ]),
