@@ -438,6 +438,26 @@ describe('utils/tableContentHandler', () => {
   });
 
   describe('editing rendered table cells', () => {
+    const openCell = (tableCode: string, selector: string) => {
+      const previewerDom = document.createElement('div');
+      previewerDom.innerHTML = new CherryEngine().makeHtml(tableCode);
+      const wrapper = document.createElement('div');
+      wrapper.appendChild(previewerDom);
+      const target = previewerDom.querySelector(selector) as HTMLTableCellElement;
+      const { codeMirror, $cherry } = createHandler(tableCode);
+      const handler = new TableHandler(
+        'click',
+        target,
+        document.createElement('div'),
+        previewerDom,
+        codeMirror,
+        target.closest('table'),
+        $cherry,
+      );
+      handler.showBubble();
+      return { handler, codeMirror, textarea: handler.tableEditor.editorDom.inputDom };
+    };
+
     it.each([
       ['A \\| B', '| ', ' |', ''],
       ['A \\\\| B', '| ', ' |', ''],
@@ -453,29 +473,38 @@ describe('utils/tableContentHandler', () => {
         .map((row) => `${quote}${start}${row}${end}`)
         .join('\n');
       const tableCode = quote ? `# Table\n\n${tableRows}` : tableRows;
-      const previewerDom = document.createElement('div');
-      previewerDom.innerHTML = new CherryEngine().makeHtml(tableCode);
-      const wrapper = document.createElement('div');
-      wrapper.appendChild(previewerDom);
-      const target = previewerDom.querySelectorAll('td')[1] as HTMLTableCellElement;
-      const { codeMirror, $cherry } = createHandler(tableCode);
-      const handler = new TableHandler(
-        'click',
-        target,
-        document.createElement('div'),
-        previewerDom,
-        codeMirror,
-        target.closest('table'),
-        $cherry,
-      );
-      handler.showBubble();
-      const textarea = handler.tableEditor.editorDom.inputDom;
+      const { handler, codeMirror, textarea } = openCell(tableCode, 'td:nth-child(2)');
       expect(textarea.value).toBe('2');
 
       textarea.value = '3';
       handler.emit('keyup', { target: textarea });
 
       expect(codeMirror.doc.toString()).toBe(tableCode.replace(' | 2', ' | 3'));
+    });
+
+    const quotedTable = '> | A | B |\n> | --- | --- |\n> | x | 2 |';
+    const twoRows = '> | A | B |\n> | --- | --- |\n> | abcdefgh | 2 |\n> | y | 3 |';
+    it.each([
+      [quotedTable, 'td:nth-child(2)', '2'],
+      [`${quotedTable}\n`, 'td:nth-child(2)', '2'],
+      ['> | A | B |\n> | --- | --- |', 'th:nth-child(2)', 'B'],
+      [twoRows, 'th:nth-child(2)', 'B'],
+      [twoRows, 'td:nth-child(2)', '2'],
+      [twoRows, 'tr:last-child td:nth-child(2)', '3'],
+      [`Intro\n\n${quotedTable}\n\nAfter`, 'td:nth-child(2)', '2'],
+      [`Intro\n\n${quotedTable.replace(/> /g, '>\u00a0')}`, 'td:nth-child(2)', '2'],
+      [`> Intro\n>\n${quotedTable}`, 'td:nth-child(2)', '2'],
+      ['> > | A | B |\n> > | --- | --- |\n> > | x \\| y | 2 |', 'td:nth-child(2)', '2'],
+    ])('edits the quoted table cell in %j at %s', (tableCode, selector, value) => {
+      const { handler, codeMirror, textarea } = openCell(tableCode, selector);
+      const { from, to } = codeMirror.view.state.selection.main;
+      expect(tableCode.slice(from, to)).toBe(value);
+      expect(textarea.value).toBe(value);
+
+      textarea.value = '9';
+      handler.emit('keyup', { target: textarea });
+
+      expect(codeMirror.doc.toString()).toBe(tableCode.replace(`| ${value} |`, '| 9 |'));
     });
 
     it.each([true, false])('replaces the whole escaped cell in the header: %s', (isTHead) => {
@@ -567,7 +596,10 @@ describe('utils/tableContentHandler', () => {
         'html',
       ]);
       expect(handler.tableEditor.tableCodes[0].code).toContain('| 1 | 2 |');
-      expect(handler.tableEditor.tableCodes[1].code).toContain('> | 3 | 4 |');
+      expect(handler.tableEditor.tableCodes[1]).toMatchObject({
+        code: '> | QA | QB |\n> | - | - |\n> | 3 | 4 |',
+        offset: editorValue.indexOf('> | QA'),
+      });
       expect(handler.tableEditor.footnoteTableCodes).toMatchObject([{ type: 'markdown' }]);
       expect(handler.tableEditor.tableCodes.every(({ code }) => !code.includes('ignored'))).toBe(true);
     });
@@ -839,18 +871,18 @@ describe('utils/tableContentHandler', () => {
       const tableCode = '> | Name | Value |\n> | --- | --- |\n> | foo |  bar  |';
 
       expect(handler.$getBlockquoteTdOffset(tableCode, false, 0, 1)).toEqual({
-        preLine: 1,
+        preLine: 2,
         preCh: 11,
         plusCh: 3,
         currentTd: 'bar',
       });
     });
 
-    it('uses the current blockquote row when no following row exists', () => {
+    it('locates the blockquote header on the first line', () => {
       const handler = createHandler();
 
       expect(handler.$getBlockquoteTdOffset('> | A | B |', true, 0, 1)).toEqual({
-        preLine: -1,
+        preLine: 0,
         preCh: 8,
         plusCh: 1,
         currentTd: 'B',
@@ -861,7 +893,7 @@ describe('utils/tableContentHandler', () => {
       const handler = createHandler();
 
       expect(handler.$getBlockquoteTdOffset('Name | Value\n--- | ---\nfoo | bar', false, 0, 1)).toEqual({
-        preLine: 1,
+        preLine: 2,
         preCh: 6,
         plusCh: 3,
         currentTd: 'bar',
