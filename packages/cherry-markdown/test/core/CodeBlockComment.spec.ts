@@ -54,3 +54,11 @@ describe('core/CodeBlock — fenced code inside HTML comment (issue #885)', () =
     expect(html).toMatch(/<h3[^>]*>after<\/h3>/);
   });
 });
+
+it('does not join an unmatched comment fence to a later real code block', () => {
+  const md = ['<!--', '```js', '-->', '', '### title', '', '```js', 'actual', '```'].join('\n');
+  const root = document.createElement('div');
+  root.innerHTML = render(md);
+  expect(root.querySelector('h3')?.textContent).toBe('title');
+  expect(Array.from(root.querySelectorAll('pre code'), (code) => code.textContent)).toEqual(['actual']);
+});

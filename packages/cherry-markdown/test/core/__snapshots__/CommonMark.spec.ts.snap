@@ -886,10 +886,10 @@ exports[`engine > CommonMark-127 1`] = `
 `;
 
 exports[`engine > CommonMark-128 1`] = `
-"<blockquote data-sign="e8eb21d75bf8988b_6" data-lines="6"> <div
-        data-sign="f88b83b211bf0f23"
+"<blockquote data-sign="1663cfa3aefb1b67_2" data-lines="2"> <div
+        data-sign="863cd8f1b8ce4dbc"
         data-type="codeBlock"
-        data-lines="5" 
+        data-lines="2" 
         data-edit-code="true" 
         data-copy-code="true"
         data-expand-code="false"
@@ -898,11 +898,8 @@ exports[`engine > CommonMark-128 1`] = `
         style="position:relative"
         class="cherry-code-expand"
       >
-      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span>
-<span class="code-line"></span>
-<span class="code-line">bbb</span>
-<span class="code-line"><span class="token operator">></span></span></code></pre>
-      </div></blockquote>
+      <pre class="language-javascript"><code class="language-javascript"><span class="code-line">aaa</span></code></pre>
+      </div></blockquote><p data-sign="ef43647e544cca9d2" data-type="p" data-lines="2">bbb</p>
 "
 `;
 
@@ -1712,7 +1709,7 @@ exports[`engine > CommonMark-236 1`] = `
 `;
 
 exports[`engine > CommonMark-237 1`] = `
-"<blockquote data-sign="8dfa70f4b8d054d2_4" data-lines="4"> <div
+"<blockquote data-sign="fd41d042581d66e6_3" data-lines="3"> <div
         data-sign="32cf42d3515a55b2"
         data-type="codeBlock"
         data-lines="3" 
