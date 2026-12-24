@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
 import Engine from '../../src/Engine';
+import NodeEngine from '../../src/Engine.node';
 import ParagraphBase from '../../src/core/ParagraphBase';
 import SyntaxBase from '../../src/core/SyntaxBase';
 import hooksConfig from '../../src/core/HooksConfig';
@@ -72,11 +73,11 @@ describe('core/Engine', () => {
     expect(urlProcessor).toHaveBeenCalledWith('https://example.com', 'link', callback);
   });
 
-  it('re-renders the current document once after a burst of URL updates', () => {
+  it.each(['', '- ', '> ', '> - '])('refreshes links and images after a burst of URL updates (prefix=%j)', (prefix) => {
     vi.useFakeTimers();
     const image = 'https://example.com/original.png';
     const link = 'https://example.com/original';
-    const markdownText = `![image](${image}) [link](${link})`;
+    const markdownText = `${prefix}![image](${image}) [link](${link})`;
     const callbacks = new Map<string, (url: string) => void>();
     const engine = createEngine({
       engine: {
@@ -111,6 +112,121 @@ describe('core/Engine', () => {
       markdownText,
       html,
     });
+  });
+
+  it('keeps the inline result across explicit clears but recomputes it on URL refresh', () => {
+    const engine = createEngine();
+    const render = vi.fn((source: string) => source);
+    const read = () => engine.$checkCache('item', render);
+    read();
+    engine.clearCache();
+    read();
+    expect(render).toHaveBeenCalledTimes(1);
+    engine.$clearRenderCache('url');
+    read();
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains URL-independent blocks only on URL refresh', () => {
+    const engine = createEngine();
+    engine.makeHtml('<svg width="12"><rect width="12"/></svg>\n\n- item');
+    const hooks = engine.hooks.paragraph as ParagraphBase[];
+    const svg = hooks.find((hook) => hook.getName() === 'svg')!;
+    const list = hooks.find((hook) => hook.getName() === 'list')!;
+    const cache = svg.cache;
+    const keys = cache.keys();
+    expect(keys.length).toBeGreaterThan(0);
+    expect(list.cache.keys().length).toBeGreaterThan(0);
+    engine.$clearRenderCache('url');
+    expect(list.cache.keys().length).toBeGreaterThan(0);
+    expect(cache.keys()).toEqual(keys);
+    engine.clearCache();
+    expect(list.cache.keys()).toEqual([]);
+    expect(svg.cache).toBe(cache);
+    expect(cache.keys()).toEqual([]);
+  });
+
+  it('preserves string values and empty inline results under their original keys', () => {
+    const engine = createEngine();
+    const render = vi.fn((text: string) => text);
+    for (const text of ['', 'plain', '<b>item</b>']) {
+      engine.$checkCache(text, render);
+      expect(engine.hashCache.get(engine.hash(text))).toBe(text);
+      expect(engine.$checkCache(text, render)).toEqual({ sign: engine.hash(text), html: text });
+    }
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it('reuses a plain list across URL refreshes and clears it explicitly', () => {
+    const engine = createEngine();
+    const list = (engine.hooks.paragraph as ParagraphBase[]).find((hook) => hook.getName() === 'list')!;
+    const write = vi.spyOn(list, 'pushCache');
+    const md = '- one\n- two\n\n[other](https://example.com/out)';
+    engine.makeHtml(md);
+    expect(write).toHaveBeenCalledTimes(1);
+    engine.$clearRenderCache('url');
+    engine.makeHtml(md);
+    expect(write).toHaveBeenCalledTimes(1);
+    engine.clearCache();
+    engine.makeHtml(md);
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidates ambiguous inline hits until a URL refresh starts a fresh cache', () => {
+    const engine = createEngine();
+    const list = (engine.hooks.paragraph as ParagraphBase[]).find((hook) => hook.getName() === 'list')!;
+    const write = vi.spyOn(list, 'pushCache');
+    engine.makeHtml('- one\n\n[other](https://example.com/out)');
+    const edited = '- one\n- two';
+    engine.makeHtml(edited);
+    write.mockClear();
+
+    // The edited list reused an inline entry from a cache that had processed a URL.
+    engine.$clearRenderCache('url');
+    engine.makeHtml(edited);
+    expect(write).toHaveBeenCalledOnce();
+
+    // A fresh cache containing only plain text can be reused again.
+    engine.$clearRenderCache('url');
+    engine.makeHtml(edited);
+    expect(write).toHaveBeenCalledOnce();
+  });
+
+  it('tracks cached inline URLs even after an explicit paragraph clear and a document switch', () => {
+    const engine = createEngine();
+    let resolve: ((url: string) => void) | undefined;
+    engine.$cherry.options.callback.urlProcessor = (url: string, _type: string, cb: (url: string) => void) => {
+      resolve = cb;
+      return url;
+    };
+    vi.spyOn(engine, 'reMakeHtml').mockImplementation(() => undefined);
+    const md = '- [item](https://example.com/raw)';
+    engine.makeHtml(md);
+    engine.clearCache();
+    engine.makeHtml(md);
+    engine.makeHtml('- plain');
+    resolve?.('https://example.com/done');
+    engine.$clearRenderCache('url');
+    expect(engine.makeHtml(md)).toContain('href="https://example.com/done"');
+  });
+
+  it('keeps in-flight placeholders when a Node URL callback resolves synchronously', () => {
+    const { markdownParams, $cherry } = createEngine({
+      engine: {
+        global: {
+          urlProcessor(url: string, _type: string, done: (url: string) => void) {
+            done('https://example.com/resolved');
+            return url;
+          },
+        },
+      },
+    });
+    const engine = new NodeEngine(markdownParams, $cherry);
+    const md = '<svg width="12"><rect width="12"/></svg>\n\n- [item](https://example.com/raw)';
+    expect(engine.makeHtml(md)).toContain('<svg');
+    const html = engine.makeHtml(md);
+    expect(html).toContain('<svg');
+    expect(html).toContain('href="https://example.com/resolved"');
   });
 
   it('validates legacy hook instances and rejects invalid inheritance', () => {
@@ -216,6 +332,99 @@ describe('core/Engine', () => {
       expect(container.querySelector('pre code')?.textContent).toBe('hello');
     }
     expect(container.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it.each(['```', '~~~', '````', '~~~~'])('keeps quoted %s stable while the cursor is active', (fence) => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    for (const [open, close] of [
+      ['>', '>'],
+      ['> ', '> '],
+      ['> > ', '>>'],
+    ]) {
+      const start = `${open}${fence}js\n${open}value\n${close}`;
+      root.innerHTML = engine.makeHtml(start + fence, 'string', true);
+      const expected = root.querySelector('pre code')?.textContent;
+      expect(expected).toContain('value');
+      for (const end of [fence[0], fence.slice(0, 2), fence, fence + fence[0], `${fence}\n`, `${fence}\n-`]) {
+        root.innerHTML = engine.makeHtml(start + end);
+        expect(root.querySelector('pre code')?.textContent).toBe(expected);
+      }
+    }
+  });
+
+  it('keeps quoted SVG source and the cursor on the last code line while the fence closes', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    const svg = '<svg width="70" height="42"><rect width="70" height="42" fill="orange"/></svg>';
+    const start = `> \`\`\`html\n> ${svg}\n> next\n> `;
+    for (const end of ['`', '``', '```']) {
+      root.innerHTML = engine.makeHtml(start + end);
+      const lines = root.querySelectorAll('blockquote pre code .code-line');
+      expect(Array.from(lines, (line) => line.textContent)).toEqual([svg, 'next']);
+      expect(lines[1].querySelector('.cursor')).not.toBeNull();
+      // 末行已有真实输入，补齐围栏时不能再扣掉这一行。
+      expect(root.querySelector('blockquote [data-type="codeBlock"]')?.getAttribute('data-lines')).toBe('4');
+      expect(root.querySelector('svg')).toBeNull();
+    }
+  });
+
+  it('keeps a closing fence intact when another block starts, and preserves quoted examples in ordinary code', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    for (const tail of ['`', '``', '```', '~~~']) {
+      root.innerHTML = engine.makeHtml(`> \`\`\`js\n> x\n> \`\`\`\n> ${tail}`);
+      expect(root.querySelector('pre code')?.textContent).toBe('x');
+    }
+    root.innerHTML = engine.makeHtml('```js\n> ```');
+    expect(root.querySelector('pre code')?.textContent).toBe('> ```');
+    root.innerHTML = engine.makeHtml('> ```js\r\n> x\r\n> ```\r\n');
+    expect(root.querySelector('pre code')?.textContent).toBe('x');
+    expect(root.querySelector('.cursor')).not.toBeNull();
+    root.innerHTML = engine.makeHtml('> ```js\n> x\n> ```');
+    expect(root.querySelector('pre code .cursor')).not.toBeNull();
+  });
+
+  it('保留引用内缩进四列的围栏正文，直到真实结束行', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    const start = '> ```js\n> x\n>\n>     ';
+    for (const [tail, expected] of [
+      ['`', '`'],
+      ['``', '``'],
+      ['```', '```'],
+      ['```\n> next\n> ```', '```\nnext'],
+    ]) {
+      root.innerHTML = engine.makeHtml(start + tail);
+      expect(root.querySelector('pre code')?.textContent?.trimEnd()).toBe(`x\n\n    ${expected}`);
+    }
+  });
+
+  it('restores literal quote content when the cursor moves or clears', () => {
+    const engine = createEngine({
+      engine: { global: { flowSessionContext: true, flowSessionCursor: '<i class="cursor"></i>' } },
+    });
+    const root = document.createElement('div');
+    const start = '>```js\n> const a = 1;\n>';
+    for (const [suffix, expected] of [
+      ['`text', '`text'],
+      ['~~', '~~'],
+      ['>``', '>``'],
+      ['`\n>next\n>```', '`\nnext'],
+    ]) {
+      root.innerHTML = engine.makeHtml(start + suffix);
+      expect(root.querySelector('pre code')?.textContent).toContain(expected);
+    }
+    root.innerHTML = engine.makeHtml(`${start}\`\``, 'string', true);
+    expect(root.querySelector('pre code')?.textContent).toContain('``');
   });
 
   it('restores and eventually clears configured flow cursor DOM', () => {
