@@ -17,8 +17,15 @@ import Engine from './Engine';
 
 export default class NodeEngine extends Engine {
   reMakeHtml() {
-    // The caller renders again with the updated URL. There is no editor to refresh.
-    this.hashCache.clear();
-    this.clearCache();
+    // 回调可能在解析中同步执行。等待调用方下次渲染，避免清掉正在使用的段落占位符。
+    this.pendingUrlRefresh = true;
+  }
+
+  $prepareMakeHtml(md) {
+    if (this.pendingUrlRefresh) {
+      this.pendingUrlRefresh = false;
+      this.$clearRenderCache('url');
+    }
+    super.$prepareMakeHtml(md);
   }
 }
