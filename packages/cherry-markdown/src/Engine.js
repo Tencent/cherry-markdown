@@ -57,6 +57,8 @@ export default class Engine {
     this.hashStrMap = new LRUCache(2000); // 缓存最多2000个哈希值
     this.cachedBigData = {};
     this.urlProcessorMap = {};
+    // 0 表示行内缓存自清空后尚未处理 URL。段落可对比解析前后的版本，判断是否可能依赖 URL。
+    this.urlDependencyVersion = 0;
 
     this.markdownParams = markdownParams;
     this.currentStrMd5 = [];
@@ -68,7 +70,7 @@ export default class Engine {
   /**
    * 重新生成html
    * 这是为urlProcessor支持异步回调函数而实现的重新生成html的方法
-   * 该方法会清空所有缓存，所以降低了该方法的执行频率，1s内最多执行一次
+   * 合并连续回调，等待 1s 后刷新行内缓存及可能依赖 URL 的段落缓存。
    */
   reMakeHtml() {
     if (this.timer) {
@@ -76,8 +78,7 @@ export default class Engine {
       this.timer = null;
     }
     this.timer = setTimeout(() => {
-      this.hashCache.clear();
-      this.clearCache();
+      this.$clearRenderCache('url');
       const markdownText =
         this.$cherry.editor?.editor?.view?.state?.doc?.toString() ?? this.$cherry.getMarkdown?.() ?? '';
       const html = this.makeHtml(markdownText);
@@ -90,6 +91,7 @@ export default class Engine {
   }
 
   urlProcessor(url, srcType) {
+    this.urlDependencyVersion++;
     const key = `${srcType}_${url}`;
     if (this.urlProcessorMap[key]) {
       return this.urlProcessorMap[key];
@@ -290,14 +292,18 @@ export default class Engine {
 
   $checkCache(str, func) {
     const sign = this.hash(str);
-    if (typeof this.hashCache.get(sign) === 'undefined') {
-      this.hashCache.set(sign, func(str));
-      if (BUILD_ENV !== 'production') {
-        // 生产环境屏蔽
-        Logger.log('markdown引擎渲染了：', str);
-      }
+    const cached = this.hashCache.get(sign);
+    if (cached !== undefined) {
+      // 缓存只存 HTML，无法区分哪条结果使用了 URL。已有 URL 时，命中也按可能依赖处理。
+      if (this.urlDependencyVersion > 0) this.urlDependencyVersion++;
+      return { sign, html: cached };
     }
-    return { sign, html: this.hashCache.get(sign) };
+    const html = func(str);
+    this.hashCache.set(sign, html);
+    if (BUILD_ENV !== 'production') {
+      Logger.log('markdown引擎渲染了：', str);
+    }
+    return { sign, html };
   }
 
   $dealParagraph(md) {
@@ -548,7 +554,17 @@ export default class Engine {
    * 清理engine的缓存
    */
   clearCache() {
+    this.$clearRenderCache('paragraph');
+  }
+
+  // 显式清理只作用于段落。URL 更新还需要重新执行行内语法。
+  $clearRenderCache(reason) {
+    if (reason === 'url') {
+      this.hashCache.clear();
+      this.urlDependencyVersion = 0;
+    }
     this.hooks.paragraph?.forEach((hook) => {
+      if (reason === 'url' && 'urlIndependent' in hook && hook.urlIndependent === true) return;
       // @ts-ignore
       hook.clearCache && hook.clearCache();
     });

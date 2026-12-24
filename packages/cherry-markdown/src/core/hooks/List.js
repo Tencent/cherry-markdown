@@ -109,6 +109,7 @@ export default class List extends ParagraphBase {
   constructor({ config }) {
     super({ needCache: true });
     this.config = config || {};
+    this.urlIndependent = true;
     this.tree = [];
     this.emptyLines = 0;
     this.indentSpace = Math.max(this.config.indentSpace, 2);
@@ -239,7 +240,13 @@ export default class List extends ParagraphBase {
     return ($str.match(/\n/g)?.length ?? 0) + beginLine;
   }
 
+  clearCache() {
+    super.clearCache();
+    this.urlIndependent = true;
+  }
+
   makeHtml(str, sentenceMakeFunc) {
+    const initialVersion = this.$engine.urlDependencyVersion;
     let $str = `${str}~0`;
     if (this.test($str)) {
       $str = $str.replace(this.RULE.reg, (wholeMatch) => {
@@ -249,6 +256,8 @@ export default class List extends ParagraphBase {
         );
       });
     }
+    // 同一引擎的所有列表共用一个 LRU。任一列表可能依赖 URL，就保持此标记直到清空缓存。
+    if (this.$engine.urlDependencyVersion !== initialVersion) this.urlIndependent = false;
     $str = $str.replace(/~0$/g, '');
     return $str;
   }
