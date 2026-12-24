@@ -34,6 +34,25 @@ describe('Cherry editor document value', () => {
     }
   });
 
+  it('counts blank lines in the document without treating them as paragraphs', () => {
+    const host = document.createElement('div');
+    host.id = 'word-count-lines';
+    document.body.appendChild(host);
+    const cherry = new Cherry({ id: host.id, value: 'one\n\ntwo' });
+
+    try {
+      expect(cherry.editor.wordCount(1)).toMatchObject({ words: 2, lines: 3 });
+      expect(cherry.editor.wordCount(2)).toMatchObject({ paragraphs: 2 });
+      cherry.setValue('\none\n   \n\n');
+      expect(cherry.editor.wordCount(1)).toMatchObject({ words: 1, lines: 5 });
+      cherry.setValue('');
+      expect(cherry.editor.wordCount(1)).toMatchObject({ words: 0, lines: 1 });
+    } finally {
+      cherry.destroy();
+      host.remove();
+    }
+  });
+
   it('returns the new content immediately after an update or clear', () => {
     const host = document.createElement('div');
     host.id = 'current-value-editor';
