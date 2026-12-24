@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 // @ts-nocheck
+import { rgbToHex } from './color';
+
+/** @typedef {'simple' | 'preview'} ConversionMode */
+
 /**
  * 将html内容转换成md内容的工具
  * 调用方式为：htmlParser.run(htmlStr)
@@ -26,9 +30,10 @@ const htmlParser = {
   /**
    * 入口函数，负责将传入的html字符串转成对应的markdown源码
    * @param {string} htmlStr
+   * @param {ConversionMode} [mode] 粘贴时精简样式，预览编辑时保留原有格式
    * @returns {string} 对应的markdown源码
    */
-  run(htmlStr) {
+  run(htmlStr, mode = 'simple') {
     let $htmlStr = `<div>${htmlStr}</div>`;
     // 挂载对应的格式化引擎，这里挂载的是markdown逆向引擎，后续可以扩展支持其他标记语言
     this.tagParser.formatEngine = this.mdFormatEngine;
@@ -36,10 +41,12 @@ const htmlParser = {
     $htmlStr = $htmlStr.replace(/<!--[\s\S]*?-->/g, '');
     // 将html字符串解析成html语法树
     let htmlparsedArrays = this.htmlParser.parseHtml($htmlStr);
-    // 预处理，去掉一些不需要的样式、属性
-    htmlparsedArrays = this.paragraphStyleClear(htmlparsedArrays);
+    // 整个列表项也可能只包含一段有颜色的文字。
+    if (mode !== 'preview') {
+      htmlparsedArrays = this.paragraphStyleClear(htmlparsedArrays);
+    }
     // 核心逻辑，遍历html语法树，生成对应的markdown源码
-    return this.$dealHtml(htmlparsedArrays)
+    return this.$dealHtml(htmlparsedArrays, mode)
       .replace(/\n{3,}/g, '\n\n\n')
       .replace(/&gt;/g, '>')
       .replace(/&lt;/g, '<')
@@ -49,13 +56,22 @@ const htmlParser = {
   /**
    * 解析html语法树
    * @param {Array} arr
+   * @param {ConversionMode} mode
    * @returns {string} 对应的markdown源码
    */
-  $dealHtml(arr) {
+  $dealHtml(arr, mode) {
     let ret = '';
     for (let i = 0; i < arr.length; i++) {
       const temObj = arr[i];
-      if (temObj.type === 'tag') ret = this.$handleTagObject(temObj, ret);
+      // 链接文字本身是网址时，浏览器会把嵌套的自动链接拆成两个相邻的 a。
+      if (mode === 'preview' && temObj.name === 'a' && temObj.attrs.href && !temObj.children.length) {
+        const next = arr[i + 1];
+        if (next?.name === 'a' && next.attrs.title === temObj.attrs.href && next.attrs.href === temObj.attrs.href) {
+          temObj.children = next.children;
+          i += 1;
+        }
+      }
+      if (temObj.type === 'tag') ret = this.$handleTagObject(temObj, ret, mode);
       else if (temObj.type === 'text' && temObj.content.length > 0) {
         ret += temObj.content
           .replace(/&nbsp;/g, ' ')
@@ -69,8 +85,9 @@ const htmlParser = {
    * 处理html标签内容
    * @param {object} temObj
    * @param {string} returnString
+   * @param {ConversionMode} mode
    */
-  $handleTagObject(temObj, returnString) {
+  $handleTagObject(temObj, returnString, mode) {
     let ret = returnString;
     if (temObj.attrs.class && /(ch-icon-square|ch-icon-check)/.test(temObj.attrs.class)) {
       // 针对checklist
@@ -84,21 +101,22 @@ const htmlParser = {
       ret += '';
     } else {
       // 如果是标签
-      ret += this.$dealTag(temObj);
+      ret += this.$dealTag(temObj, mode);
     }
     return ret;
   },
   /**
    * 解析具体的html标签
    * @param {HTMLElement} obj
+   * @param {ConversionMode} mode
    * @returns {string} 对应的markdown源码
    */
-  $dealTag(obj) {
+  $dealTag(obj, mode) {
     const self = this;
     let tmpText = '';
     if (obj.children) {
       // 递归每一个子元素
-      tmpText = self.$dealHtml(obj.children);
+      tmpText = self.$dealHtml(obj.children, mode);
     }
     if (/(style|meta|link|script)/.test(obj.name)) {
       return '';
@@ -110,7 +128,7 @@ const htmlParser = {
     }
     if (typeof self.tagParser[`${obj.name}Parser`] === 'function') {
       // 解析对应的具体标签
-      return self.tagParser[`${obj.name}Parser`](obj, tmpText);
+      return self.tagParser[`${obj.name}Parser`](obj, tmpText, mode);
     }
     return tmpText;
   },
@@ -312,21 +330,32 @@ const htmlParser = {
      * 解析span标签
      * @param {HTMLElement} obj
      * @param {string} str 需要回填的字符串
+     * @param {ConversionMode} mode
      * @returns {string} str
      */
-    spanParser(obj, str) {
-      const $str = str.replace(/\t/g, '').replace(/\n/g, ' '); // span标签里不应该有\n的，有的话就转化成空格
-      if (obj.attrs && obj.attrs.style) {
-        // 先屏蔽字体颜色、字体大小、字体背景色的转义逻辑
-        // let color = this.styleParser.colorAttrParser(obj.attrs.style);
-        // let size = this.styleParser.sizeAttrParser(obj.attrs.style);
-        // bgcolor = this.styleParser.bgColorAttrParser(obj.attrs.style);
-        // str  = this.formatEngine.convertColor(str, color);
-        // str  = this.formatEngine.convertSize(str, size);
-        // str  = this.formatEngine.convertBgColor(str, bgcolor);
-        // return str;
+    spanParser(obj, str, mode) {
+      let text = str.replace(/\t/g, '').replace(/\n/g, ' ');
+      if (mode !== 'preview' || !obj.attrs?.style || !text.trim()) {
+        return text;
       }
-      return $str;
+      const style = `${obj.attrs.style};`;
+      const color = this.styleParser.colorAttrParser(style);
+      const size = this.styleParser.sizeAttrParser(style);
+      const background = this.styleParser.bgColorAttrParser(style);
+      if (color) text = this.formatEngine.convertColor(text, color);
+      if (size) text = this.formatEngine.convertSize(text, size);
+      if (background) text = this.formatEngine.convertBgColor(text, background);
+      if (/(?:^|;)\s*text-decoration(?:-line)?:\s*underline\s*;/i.test(style)) {
+        // 行内下划线两侧的空格已包含在相邻文本里。
+        text = this.formatEngine.convertU(text).trim();
+      }
+      return text;
+    },
+    emParser(obj, str, mode) {
+      return mode === 'preview' ? this.iParser(obj, str) : str;
+    },
+    markParser(obj, str, mode) {
+      return mode === 'preview' && str.trim() ? `==${str}==` : str;
     },
     /**
      * 解析code标签
@@ -446,11 +475,12 @@ const htmlParser = {
      * 解析a标签
      * @param {HTMLElement} obj
      * @param {string} str 需要回填的字符串
+     * @param {ConversionMode} mode
      * @returns {string} str
      */
-    aParser(obj, str) {
+    aParser(obj, str, mode) {
       if (obj.attrs && obj.attrs.href) {
-        return this.formatEngine.convertA(str, obj.attrs.href);
+        return this.formatEngine.convertA(str, obj.attrs.href, mode === 'preview' ? obj.attrs : undefined);
       }
       return '';
     },
@@ -636,20 +666,24 @@ const htmlParser = {
     },
     // 样式解析器
     styleParser: {
-      // 识别字体颜色 color
-      colorAttrParser(style) {
-        const color = style.match(/color:\s*(#[a-zA-Z0-9]{3,6});/);
-        if (color && color[1]) {
-          return color[1];
+      // 浏览器会把十六进制颜色写成 rgb(r, g, b)。
+      parseColor(value = '') {
+        const rgb = value.match(/^rgb\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\s*\)$/i);
+        if (rgb) {
+          const channels = rgb.slice(1).map(Number);
+          return channels.every((channel) => channel <= 255) ? rgbToHex(...channels) : '';
         }
-        return '';
+        return /^(?:#[\da-f]{3}(?:[\da-f]{3})?|[a-z]{3,20})$/i.test(value) ? value : '';
+      },
+      colorAttrParser(style) {
+        return this.parseColor(style.match(/(?:^|;)\s*color:\s*([^;]+)/i)?.[1].trim());
       },
       // 识别字体大小 font-size
       sizeAttrParser(style) {
-        const fontSize = style.match(/font-size:\s*([a-zA-Z0-9-]+?);/);
+        const fontSize = style.match(/(?:^|;)\s*font-size:\s*([a-zA-Z0-9-]+?)\s*;/);
         if (fontSize && fontSize[1]) {
           let size = 0;
-          if (/[0-9]+px/.test(fontSize[1])) {
+          if (/^\d{1,2}px$/.test(fontSize[1])) {
             size = fontSize[1].replace(/px/, '').trim();
           } else {
             switch (fontSize[1]) {
@@ -681,23 +715,7 @@ const htmlParser = {
       },
       // 识别字体背景颜色 background-color
       bgColorAttrParser(style) {
-        const color = style.match(/background-color:\s*([^;]+?);/);
-        if (color && color[1]) {
-          let bgColor = '';
-          if (/rgb\([ 0-9]+,[ 0-9]+,[ 0-9]+\)/.test(color[1])) {
-            const values = color[1].match(/rgb\(([ 0-9]+),([ 0-9]+),([ 0-9]+)\)/);
-            if (values[1] && values[2] && values[3]) {
-              values[1] = parseInt(values[1].trim(), 10);
-              values[2] = parseInt(values[2].trim(), 10);
-              values[3] = parseInt(values[3].trim(), 10);
-              bgColor = `#${values[1].toString(16)}${values[2].toString(16)}${values[3].toString(16)}`;
-            }
-          } else {
-            [, bgColor] = color;
-          }
-          return bgColor;
-        }
-        return '';
+        return this.parseColor(style.match(/(?:^|;)\s*background-color:\s*([^;]+)/i)?.[1].trim());
       },
     },
   },
@@ -773,15 +791,18 @@ const htmlParser = {
       const $title = title && title.length > 0 ? title : 'video';
       return `!video[${$title}](${src}){poster=${poster}}`;
     },
-    convertA(str, attr) {
-      if (str === attr) {
-        return `${str} `;
+    convertA(str, attr, attrs) {
+      const target = /^(_blank|parent|self|top)$/.test(attrs?.target) ? `{target=${attrs.target}}` : '';
+      // 自动链接的 title 就是网址，写回时仍保留裸链接。
+      if (str === attr && !target && (!attrs?.title || attrs.title === attr)) {
+        return attrs ? str : `${str} `;
       }
+      const title = attrs?.title ? ` "${attrs.title}"` : '';
       const $str = str.trim();
       if (!$str) {
         return $str;
       }
-      return `[${$str}](${attr})`;
+      return `[${$str}](${attr}${title})${target}`;
     },
     convertSup(str) {
       return `^${str.trim().replace(/\^/g, '\\^')}^`;
