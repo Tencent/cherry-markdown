@@ -544,10 +544,11 @@ export default class Engine {
 
   /**
    * @param {string} html html字符串
+   * @param {'simple' | 'preview'} [mode] 预览编辑时还原 Cherry 渲染的行内格式
    * @returns {string} 获取markdown
    */
-  makeMarkdown(html) {
-    return htmlParser.run(html);
+  makeMarkdown(html, mode = 'simple') {
+    return htmlParser.run(html, mode);
   }
 
   /**

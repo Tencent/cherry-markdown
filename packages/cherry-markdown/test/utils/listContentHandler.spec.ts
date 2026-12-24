@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import CherryEngine from '../../src/index.engine.core';
 import ListHandler from '../../src/utils/listContentHandler';
-import { LIST_CONTENT } from '../../src/utils/regexp';
 
 const createEditor = (doc: string, cursor = 0) => {
   let state = EditorState.create({ doc, selection: { anchor: cursor } });
@@ -182,7 +182,7 @@ describe('utils/listContentHandler', () => {
 
     handler.handleEditablesUnfocus(event as never);
 
-    expect(context.makeMarkdown).toHaveBeenCalledWith('updated');
+    expect(context.makeMarkdown).toHaveBeenCalledWith('updated', 'preview');
     expect(context.dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ changes: { from: 0, to: 9, insert: '- [x] updated' } }),
     );
@@ -208,16 +208,69 @@ describe('utils/listContentHandler', () => {
     targets[0].dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText' }));
     targets[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true, cancelable: true }));
 
-    expect(context.makeMarkdown).toHaveBeenCalledWith('<strong>updated</strong>');
+    expect(context.makeMarkdown).toHaveBeenCalledWith('<strong>updated</strong>', 'preview');
     expect(context.getState().doc.toString()).toBe('- **updated**');
     expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    '- 买 *苹果* 和 /牛奶/ 回家',
+    '- !!#ff0000 苹果!! 和 !24 牛奶! 还有 !!!#000aff 背景!!!',
+    '- [文档](https://example.com/ "说明"){target=_blank} 和 [主页](/home)',
+    '- [https://example.com/](https://example.com/){target=_blank} 和 https://example.com/ 结束',
+    '- **粗体** 和 ~~删除线~~ 以及 `code`',
+    '- [x] 买 *苹果* 和 /牛奶/ 回家\n- [ ] 第二项',
+    '1. ==重点== 和 *斜体* 结束\n2. 第二项',
+    '1. 只有 *一项* 的列表',
+  ])('preserves the Markdown around a preview edit: %s', (doc) => {
+    const context = createEditor(doc);
+    const engine = new CherryEngine();
+    const preview = document.createElement('div');
+    preview.innerHTML = engine.makeHtml(doc);
+    const target = preview.querySelector<HTMLParagraphElement>('li.cherry-list-item p')!;
+    const editor = { ...context.editor, $cherry: { engine } };
+    new ListHandler('click', target, document.createElement('div'), preview, editor as never);
+
+    target.append('!');
+    target.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
+    target.dispatchEvent(new FocusEvent('focusout'));
+
+    const lines = doc.split('\n');
+    lines[0] += '!';
+    expect(context.getState().doc.toString()).toBe(lines.join('\n'));
+  });
+
+  it.each(['insertParagraph', 'insertLineBreak'])('keeps formatting on both sides of %s', (inputType) => {
+    const context = createEditor('- [x] *苹果牛奶*\n- next');
+    const {
+      preview,
+      targets: [target],
+    } = createPreview(['<span class="ch-icon ch-icon-check"></span> <em>苹果牛奶</em>']);
+    const editor = { ...context.editor, $cherry: { engine: new CherryEngine() } };
+    new ListHandler('click', target, document.createElement('div'), preview, editor as never);
+    document.body.append(preview);
+    try {
+      target.innerHTML =
+        inputType === 'insertParagraph'
+          ? '<span class="ch-icon ch-icon-check"></span> <em>苹果</em><div><em>牛奶</em></div>'
+          : '<span class="ch-icon ch-icon-check"></span> <em>苹果<br>牛奶</em>';
+      const right = target.querySelector('em:last-child')!.lastChild!;
+      document.getSelection()!.collapse(right, 0);
+      target.dispatchEvent(new InputEvent('input', { inputType }));
+
+      expect(context.getState().doc.toString()).toBe('- [x] *苹果*\n- [ ] *牛奶*\n- next');
+      expect(context.focus).toHaveBeenCalledOnce();
+    } finally {
+      document.getSelection()?.removeAllRanges();
+      preview.remove();
+    }
   });
 
   it('splits an edited list item and returns focus to the editor', () => {
     const context = createEditor('- item', 6);
     const handler = Object.create(ListHandler.prototype) as ListHandler;
     handler.editor = context.editor as never;
-    handler.regList = LIST_CONTENT;
+    handler.range = [2, 6];
     const remove = vi.spyOn(handler, 'remove').mockImplementation(() => {});
     const target = document.createElement('p');
     Object.defineProperty(target, 'innerText', { configurable: true, value: 'before\nafter' });
