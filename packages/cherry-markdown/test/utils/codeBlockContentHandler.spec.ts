@@ -85,7 +85,6 @@ const createHandler = (content = '') => {
       },
     },
   };
-  handler.$initReg();
 
   return handler;
 };
@@ -129,7 +128,7 @@ const setupCodeBlockTarget = (handler: ReturnType<typeof createHandler>, code = 
 };
 
 describe('utils/codeBlockContentHandler', () => {
-  it('initializes from constructor arguments and caches the code block regexp', () => {
+  it('initializes from constructor arguments', () => {
     const target = document.createElement('div');
     const container = document.createElement('div');
     const previewerDom = document.createElement('div');
@@ -153,8 +152,6 @@ describe('utils/codeBlockContentHandler', () => {
     };
 
     const handler = new CodeBlockHandler('hover', target, container, previewerDom, codeMirror, parent);
-    const cachedReg = handler.codeBlockReg;
-    handler.$initReg();
 
     expect(handler.trigger).toBe('hover');
     expect(handler.target).toBe(target);
@@ -163,7 +160,6 @@ describe('utils/codeBlockContentHandler', () => {
     expect(handler.codeMirror).toBe(codeMirror);
     expect(handler.$cherry).toBe(cherry);
     expect(handler.codeBlockEditor).toEqual({ info: {}, editorDom: {} });
-    expect(handler.codeBlockReg).toBe(cachedReg);
   });
 
   describe('emit', () => {
@@ -213,11 +209,21 @@ describe('utils/codeBlockContentHandler', () => {
 
   describe('预览区编辑代码块', () => {
     it.each([
+      ['列表围栏结束前空行', '- 项目\n    ```js', '    x\n\n', '    ```\n- 下一项'],
+      ['列表围栏内部空行', '- 项目\n    ```js', '    x\n\n    next\n', '    ```\n- 下一项'],
+      ['引用内深缩进反引号', '> ```js', '> x\n>\n>     ```\n> next\n', '> ```'],
+      ['引用内深缩进波浪线', '>> ~~~js', '>> x\n>>     ~~~\n>> next\n', '>> ~~~'],
+      ['结束前空行', '> ```js', '> x\n\n', '> ```'],
+      ['空行后短围栏', '> ````js', '> x\n\n> ```\n> y\n', '> ````'],
+      ['空行后异类围栏', '> ```js', '> x\n\n> ~~~\n> y\n', '> ```'],
+      ['空行后深层引用正文', '> ```js', '> x\n\n> > ```\n> y\n', '> ```'],
+      ['引用', '> ```js', '> const x = 1;\n> >\n', '> ```\n后文'],
+      ['多层引用', '> > ~~~js', '> > abc\n', '>>~~~~'],
       ['文首', '```js', 'const a = 1;\nconst b = 2;\n', '```'],
       ['段落后', 'intro\n~~~js', 'longline\n\n', '~~~~~  \nAFTERTEXT'],
       ['缩进', '  ```js', '  const x = 123;\n', '  ```\n后文'],
     ])('%s的代码块从下往上选中正文及末尾换行，排除首尾围栏', (_, opening, body, closing) => {
-      const handler = createHandler(opening + '\n' + body + closing);
+      const handler = createHandler(`${opening}\n${body}${closing}`);
       setupCodeBlockTarget(handler);
       handler.$findCodeInEditor();
       const { selection, doc } = handler.codeMirror.view.state;
@@ -226,10 +232,74 @@ describe('utils/codeBlockContentHandler', () => {
     });
 
     it.each([
+      '> ```js\n> a\n\n> ```js\n> b\n> ```',
+      '> ~~~js\n> a\n \t\n> ~~~ts\n> b\n> ~~~',
+      '> ```js\nplain\n```',
+      '>> ```js\n>> a\n> b\n>> ```',
+      '> ```js\n> a\n\noutside\n> ```',
+      '- A\n  ```js\n  x\n\n    ```\n- next',
+      '- A\n  - child\n\n  ```js\n  x\n\n    ```\n- next',
+      '- A\n  ```js\n  x\n\n    ```\n  - next\n  ```',
+      '- A\n  ```js\n  x\n\n    ```\n  keep\n  ```',
+    ])('引用或缩进边界不确定时禁止编辑正文和语言 %j', (source) => {
+      const handler = createHandler(source);
+      setupCodeBlockTarget(handler);
+      expect(handler.$findCodeInEditor()).toBe(false);
+      expect(handler.$findCodeInEditor(true)).toBe(false);
+      expect(handler.codeMirror.setSelection).not.toHaveBeenCalled();
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(source);
+    });
+
+    it('歧义围栏后疑似误开的未闭合块不能选中后文', () => {
+      const handler = createHandler('- A\n  ```js\n  x\n\n    ```\n  - next\n\n  ```\n  other\n  ```\n\nafter');
+      handler.$cherry.options.engine.syntax.codeBlock = { selfClosing: true };
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = '';
+      expect(handler.$findCodeInEditor()).toBe(false);
+      expect(handler.$findCodeInEditor(true)).toBe(false);
+      expect(handler.codeMirror.setSelection).not.toHaveBeenCalled();
+    });
+
+    it.each(['> ```js\nplain\n```', '- A\n  ```js\n  x\n\n    ```\n- next'])(
+      '同语言第一块存在歧义时仍能定位第二块 %j',
+      (first) => {
+        const handler = createHandler(`${first}\n\n\`\`\`js\nsecond\n\`\`\``);
+        setupCodeBlockTarget(handler);
+        handler.previewerDom.prepend(handler.target.cloneNode());
+        expect(handler.$findCodeInEditor()).toBe(true);
+        const { selection, doc } = handler.codeMirror.view.state;
+        expect(doc.sliceString(selection.main.from, selection.main.to)).toBe('second\n');
+      },
+    );
+
+    it.each(['', 'js'])('普通围栏缩进改变后，选中后一个 %j 围栏时排除中间标题', (lang) => {
+      const handler = createHandler(
+        ['  ```html', '  x', '', '    ```', '  <svg/>', '```', '', '# tail', '', `\`\`\`${lang}`, 'other', '```'].join(
+          '\n',
+        ),
+      );
+      setupCodeBlockTarget(handler);
+      handler.target.dataset.lang = lang;
+      expect(handler.$findCodeInEditor()).toBe(true);
+      const { selection, doc } = handler.codeMirror.view.state;
+      expect(doc.sliceString(selection.main.from, selection.main.to)).toBe('other\n');
+    });
+
+    it('同语言混排时只选中第二个引用块的正文', () => {
+      const body = '> > a\n> > >\n';
+      const handler = createHandler(`~~~js\nfirst\n~~~\n\n>>\`\`\`js\n${body}> > \`\`\`\`\n后文`);
+      setupCodeBlockTarget(handler);
+      handler.previewerDom.prepend(handler.target.cloneNode());
+      expect(handler.$findCodeInEditor()).toBe(true);
+      const { selection, doc } = handler.codeMirror.view.state;
+      expect(doc.sliceString(selection.main.from, selection.main.to)).toBe(body);
+    });
+
+    it.each([
       ['~~~#center c', 'c', '~~~#center python'],
       ['``` #300px #right r #auto', 'r', '``` #300px #right python #auto'],
     ])('切换 %s 的语言时跳过扩展标记中的同名字符', (opening, lang, expected) => {
-      const rest = '\nabc\n' + opening.slice(0, 3);
+      const rest = `\nabc\n${opening.slice(0, 3)}`;
       const handler = createHandler(opening + rest);
       setupCodeBlockTarget(handler);
       handler.target.dataset.lang = lang;
@@ -243,7 +313,7 @@ describe('utils/codeBlockContentHandler', () => {
       setupCodeBlockTarget(handler);
       handler.target.dataset.lang = '';
       handler.$changeLang('ts');
-      expect(handler.codeMirror.view.state.doc.toString()).toBe(content.replace(opening, opening + 'ts'));
+      expect(handler.codeMirror.view.state.doc.toString()).toBe(content.replace(opening, `${opening}ts`));
     });
 
     it.each([
@@ -563,8 +633,43 @@ describe('utils/codeBlockContentHandler', () => {
       expect(collapseButton.classList.contains('hidden')).toBe(false);
     });
 
-    it('预览框内全选替换和撤销时保留结束围栏及后文', () => {
-      const source = '~~~js\nselected\n\n~~~\n后文';
+    it.each([
+      ['> // ```\n> next', ''],
+      ['> > ```\n> next', ''],
+      ['> // ```\n> next\n', '\nafter'],
+      ['> > ```\n> next\n', 'after'],
+      ['> > ```\n> next\n', '\n```js\nother\n```'],
+    ])('未闭合引用围栏只替换原文并精确撤销 %j %j', (body, tail) => {
+      const open = '> ```js\n';
+      const source = open + body + tail;
+      const handler = createHandler(source);
+      handler.$cherry.options.engine.syntax.codeBlock = { selfClosing: true };
+      setupCodeBlockTarget(handler);
+      if (tail.includes('```js')) handler.previewerDom.append(handler.target.cloneNode());
+      expect(handler.$findCodeInEditor()).toBe(true);
+      const { view } = handler.codeMirror;
+      handler.codeMirror.state = view.state;
+      handler.codeMirror.dispatch = vi.fn((spec) => {
+        view.state = view.state.update(spec).state;
+      });
+      handler.codeBlockEditor.info.codeBlockNode = handler.target;
+      handler.$drawEditor();
+      const input = handler.codeBlockEditor.editorDom.inputDom as EditorView;
+      expect(input.state.doc.toString()).toBe(body);
+      input.dispatch({ changes: { from: 0, to: body.length, insert: '> edited' } });
+      expect(view.state.doc.toString()).toBe(`${open}> edited${tail ? '\n' : ''}${tail}`);
+      expect(undo(input)).toBe(true);
+      expect(view.state.doc.toString()).toBe(source);
+      handler.$remove();
+    });
+
+    it.each([
+      ['~~~js', 'selected\n\n', '~~~', 'changed'],
+      ['> ```js', '> selected\n> >\n', '>```', '> changed'],
+      ['>>~~~js', '>> selected\n', '> > ~~~~', '> > changed'],
+      ['>```js', '', '> ```', '> added'],
+    ])('预览框 %s 全选替换和撤销时保留结束围栏及后文', (open, body, close, replacement) => {
+      const source = `${open}\n${body}${close}\n后文`;
       const handler = createHandler(source);
       setupCodeBlockTarget(handler);
       handler.$findCodeInEditor();
@@ -577,8 +682,9 @@ describe('utils/codeBlockContentHandler', () => {
       handler.$drawEditor();
       const input = handler.codeBlockEditor.editorDom.inputDom as EditorView;
       expect(handler.container.contains(input.dom)).toBe(true);
-      input.dispatch({ changes: { from: 0, to: input.state.doc.length, insert: 'changed' } });
-      expect(view.state.doc.toString()).toBe('~~~js\nchanged\n~~~\n后文');
+      expect(input.state.doc.toString()).toBe(body);
+      input.dispatch({ changes: { from: 0, to: input.state.doc.length, insert: replacement } });
+      expect(view.state.doc.toString()).toBe(`${open}\n${replacement}\n${close}\n后文`);
       expect(undo(input)).toBe(true);
       expect(view.state.doc.toString()).toBe(source);
       handler.$remove();
