@@ -217,6 +217,12 @@ const EN_MESSAGES: Record<string, string> = {
   '固定宽度（px）': 'Fixed Width (px)',
   '建议范围 {min} – {max}，默认 {default}。仅在“固定宽度”模式下生效，100% 宽度不受影响。':
     'Recommended range {min} – {max}, default {default}. Applies only in "Fixed Width" mode; 100% width is unaffected.',
+  字体: 'Font',
+  '调整编辑区、预览区和所见即所得编辑区的正文字号，保存后立即生效。':
+    'Adjust the body text size for the editor, preview, and WYSIWYG editor. Changes take effect after saving.',
+  '正文字号（px）': 'Content Font Size (px)',
+  '建议范围 {min} – {max}，默认 {default}。仅影响正文内容，不改变工具栏与侧边栏字号。':
+    'Recommended range {min} – {max}, default {default}. Affects content only; toolbar and sidebar text sizes are unchanged.',
   '控制左侧资源管理器中文件和目录的展示方式。': 'Control how files and folders appear in the Explorer panel.',
   '是否展示隐藏文件/目录': 'Show hidden files/folders',
   是: 'Yes',
