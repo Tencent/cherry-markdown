@@ -111,29 +111,26 @@ export default class Footnote extends ParagraphBase {
       const LF = match.match(/\n/g) || [];
       return LF.join('');
     });
-    const unMatched = [];
-    // 替换实际引用
-    $str = $str.replace(/\[\^([^\]]+?)\](?!:)/g, (match, key) => {
+    const reference = /\[\^([^\]]+?)\](?!:)/g;
+    $str = $str.replace(reference, (match, key) => {
       const cache = this.getFootnoteCache(key);
-      if (cache) {
-        return this.pushFootNote(key, cache);
-      }
-      /**
-       * 自闭合模式下，未定义的角标也显示角标
-       */
-      if (this.config.selfClosing || this.$cherry.options.engine.global.flowSessionContext) {
+      return cache ? this.pushFootNote(key, cache) : match;
+    });
+    // 已定义脚注全部编号后，再为未定义的角标分配编号，避免链接指向其他脚注。
+    if (this.config.selfClosing || this.$cherry.options.engine.global.flowSessionContext) {
+      const unMatched = new Map();
+      $str = $str.replace(reference, (match, key) => {
         const $key = key.replace(/"/g, "'");
-        if (unMatched.indexOf($key) === -1) {
-          unMatched.push($key);
+        if (!unMatched.has($key)) {
+          unMatched.set($key, this.footnote.length + unMatched.size + 1);
         }
-        const num = this.footnote.length + unMatched.indexOf($key) + 1;
+        const num = unMatched.get($key);
         const refNumberClass = this.config.refNumber?.appendClass || '';
         const refNumberFinalClass = `footnote ${refNumberClass}`;
         const refNumberContent = this.config.refNumber.render(num, $key) || `[${num}]`;
         return `<sup class="cherry-footnote-number"><a href="#fn:${num}" id="fnref:${num}" class="${refNumberFinalClass}">${refNumberContent}</a></sup>`;
-      }
-      return match;
-    });
+      });
+    }
     $str += this.formatFootNote();
     return $str;
   }
