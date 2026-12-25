@@ -27,11 +27,32 @@ export function getTableRule(merge?: boolean): RegExp | {
         end: string;
     };
 };
+export function normalizeFenceQuote(prefix: any): any;
+export function isIndentedQuoteFence(prefix: any, opening: any): boolean;
+/**
+ * 渲染和预览编辑共用的围栏边界。所有偏移均相对传入的文本，不能包含虚拟结束行。
+ * visit(open, bodyTo, end) 的正文区间为 [open.bodyFrom, bodyTo)，end 为结束行末尾。
+ * 缩进保护与结束标记冲突时，优先使用后面的明确结束行。存在两种可能的选区时禁止预览写回。
+ * 未闭合时省略 end，引用可在文档中途结束。返回值仅供调用方判断末尾是否仍有开放围栏。
+ */
+export function scanCodeFences(source: any, visit: any, indentedCodeBlock?: boolean): {
+    start: number;
+    unit: string;
+    count: number;
+    blockQuote: string;
+    indent: string;
+    infoFrom: number;
+    lang: string;
+    depth: any;
+    bodyFrom: number;
+};
+export function getCodeBlockLanguage(info: any): any;
+export function getCodeBlockLanguageOffset(info: any, language: any): any;
 export function getCodeBlockRule(): {
+    reg: RegExp;
     begin: string;
     content: string;
     end: string;
-    reg: RegExp;
 };
 /**
  * 从selection里获取列表语法
@@ -149,6 +170,14 @@ export const URL_INLINE: RegExp;
 export const URL_NO_SLASH: RegExp;
 export const URL: RegExp;
 export const LIST_CONTENT: RegExp;
+/**
+ * 缩进代码块的匹配正则
+ * 源字符串拆分如下
+ *   begin  : (?:^|\n\s*\n)(?: {4}|\t)                          — 开头：行首或空行后，紧跟 4 个空格或 1 个 tab
+ *   content: ([\s\S]+?)                                        — 代码主体（非贪婪）
+ *   end    : (?=$|\n( {0,3}[^ \t\n]|\n[^ \t\n]))                — 结束：文末或遇到非缩进新段落
+ */
+export const INDENTED_CODE_REG: RegExp;
 export const imgBase64Reg: RegExp;
 export const base64Reg: RegExp;
 export const longTextReg: RegExp;

@@ -1,29 +1,34 @@
 export default htmlParser;
+export type ConversionMode = "simple" | "preview";
 declare namespace htmlParser {
     /**
      * 入口函数，负责将传入的html字符串转成对应的markdown源码
      * @param {string} htmlStr
+     * @param {ConversionMode} [mode] 粘贴时精简样式，预览编辑时保留原有格式
      * @returns {string} 对应的markdown源码
      */
-    function run(htmlStr: string): string;
+    function run(htmlStr: string, mode?: ConversionMode): string;
     /**
      * 解析html语法树
      * @param {Array} arr
+     * @param {ConversionMode} mode
      * @returns {string} 对应的markdown源码
      */
-    function $dealHtml(arr: any[]): string;
+    function $dealHtml(arr: any[], mode: ConversionMode): string;
     /**
      * 处理html标签内容
      * @param {object} temObj
      * @param {string} returnString
+     * @param {ConversionMode} mode
      */
-    function $handleTagObject(temObj: object, returnString: string): string;
+    function $handleTagObject(temObj: object, returnString: string, mode: ConversionMode): string;
     /**
      * 解析具体的html标签
      * @param {HTMLElement} obj
+     * @param {ConversionMode} mode
      * @returns {string} 对应的markdown源码
      */
-    function $dealTag(obj: HTMLElement): string;
+    function $dealTag(obj: HTMLElement, mode: ConversionMode): string;
     /**
      * 解析代码块
      * 本函数认为代码块是由text标签和li标签组成的
@@ -83,9 +88,12 @@ declare namespace htmlParser {
          * 解析span标签
          * @param {HTMLElement} obj
          * @param {string} str 需要回填的字符串
+         * @param {ConversionMode} mode
          * @returns {string} str
          */
-        function spanParser(obj: HTMLElement, str: string): string;
+        function spanParser(obj: HTMLElement, str: string, mode: ConversionMode): string;
+        function emParser(obj: any, str: any, mode: any): any;
+        function markParser(obj: any, str: any, mode: any): any;
         /**
          * 解析code标签
          * @param {HTMLElement} obj
@@ -154,9 +162,10 @@ declare namespace htmlParser {
          * 解析a标签
          * @param {HTMLElement} obj
          * @param {string} str 需要回填的字符串
+         * @param {ConversionMode} mode
          * @returns {string} str
          */
-        function aParser(obj: HTMLElement, str: string): string;
+        function aParser(obj: HTMLElement, str: string, mode: ConversionMode): string;
         /**
          * 解析sup标签
          * @param {HTMLElement} obj
@@ -298,7 +307,8 @@ declare namespace htmlParser {
          */
         function addressParser(obj: HTMLElement, str: string): string;
         namespace styleParser {
-            function colorAttrParser(style: any): any;
+            function parseColor(value?: string): string;
+            function colorAttrParser(style: any): string;
             function sizeAttrParser(style: any): number | "";
             function bgColorAttrParser(style: any): string;
         }
@@ -315,7 +325,7 @@ declare namespace htmlParser {
         function convertImg(alt: any, src: any): string;
         function convertGraph(str: any, attr: any, data: any, obj: any): string;
         function convertVideo(str: any, src: any, poster: any, title: any): string;
-        function convertA(str: any, attr: any): any;
+        function convertA(str: any, attr: any, attrs: any): any;
         function convertSup(str: any): string;
         function convertSub(str: any): string;
         function convertTd(str: any): string;

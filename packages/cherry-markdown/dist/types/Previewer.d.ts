@@ -22,6 +22,8 @@ export default class Previewer {
      * @type {number} 释放同步滚动锁定的定时器ID
      */
     private syncScrollLockTimer;
+    /** @private @type {Set<number>} 布局切换后待执行的编辑器测量 */
+    private editorMeasureTimers;
     /**
      * @property
      * @public
@@ -138,6 +140,8 @@ export default class Previewer {
      */
     refresh(html: any): void;
     update(html: any): void;
+    /** @private */
+    private $scheduleEditorMeasure;
     $dealEditAndPreviewOnly(isEditOnly?: boolean): void;
     previewOnly(): void;
     editOnly(): void;

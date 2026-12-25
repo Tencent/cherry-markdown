@@ -1279,6 +1279,9 @@
 .cherry-markdown div[data-type=codeBlock] > pre code[class*=language-] .code-line:last-child {
   margin-bottom: 0;
 }
+.cherry-markdown blockquote div[data-type=codeBlock] {
+  margin-bottom: 0;
+}
 .cherry-markdown {
   /* Inline code */
 }

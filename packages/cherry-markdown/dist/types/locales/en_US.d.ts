@@ -66,6 +66,8 @@ declare const _default: {
     settings: string;
     mobilePreview: string;
     copy: string;
+    file: string;
+    theme: string;
     export: string;
     underline: string;
     pinyin: string;

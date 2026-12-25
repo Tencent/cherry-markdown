@@ -12,7 +12,7 @@ export default class PlantUMLCodeEngine {
         useHex?: boolean;
     });
     baseUrl: string;
-    type: "svg" | "txt" | "png" | "uml";
+    type: "svg" | "png" | "txt" | "uml";
     useHex: boolean;
     /**
      * Compose the full image URL from the diagram source.

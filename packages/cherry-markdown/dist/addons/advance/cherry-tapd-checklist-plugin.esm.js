@@ -448,7 +448,8 @@ var m = class {
 		}), this.cacheData[e] = t(e), this.cacheDataMap.push(e)), this.cacheData[e];
 	}
 	clearCache() {
-		this.cacheData = {}, this.cacheDataMap = [];
+		var e;
+		(e = this.cache) == null || e.clear(), this.cacheData = {}, this.cacheDataMap = [];
 	}
 	initBrReg(e = !1) {
 		this.classicBr = c("classicBr") ? l() : e, this.removeBrAfterBlock = null, this.removeBrBeforeBlock = null, this.removeNewlinesBetweenTags = null;

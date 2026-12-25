@@ -4,6 +4,7 @@ export default class List extends ParagraphBase {
         config: any;
     });
     config: any;
+    urlIndependent: boolean;
     tree: any[];
     emptyLines: number;
     indentSpace: number;

@@ -41,8 +41,8 @@ export function parseFrontMatterContent(content: string): Record<string, any>;
 /**
  * 将对象序列化为 front-matter 内容字符串（不含 `---` 分隔符）
  * 规则：
- *  - 全部为简单键（value 是单行 string/number/boolean/null）→ 使用 k:v 多行格式，可读性更好
- *  - 键含冒号/换行、存在复杂值（数组/对象）或多行字符串→ 使用 JSON 格式，保证 round-trip 不丢数据
+ *  - 键和值可以用 k:v 无损表示时，使用可读的多行格式
+ *  - 其余情况使用 JSON，保留值的类型、首尾空白和复杂结构
  * @param {Record<string, any>} data
  * @returns {string}
  */

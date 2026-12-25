@@ -42,6 +42,10 @@ export default class ListHandler {
      * @param {FocusEvent} event
      */
     handleEditablesUnfocus(event: FocusEvent): void;
+    /** @param {string} html */
+    toMarkdown(html: string): string;
+    /** @param {HTMLParagraphElement} target */
+    splitItem(target: HTMLParagraphElement): string[];
     /**
      * @param {InputEvent} event
      */

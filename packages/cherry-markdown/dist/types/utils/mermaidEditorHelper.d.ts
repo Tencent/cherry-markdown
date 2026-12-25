@@ -94,13 +94,5 @@ export function buildMermaidEditContext(rawContent: string, previewIndex: number
     align: string;
     hasExtend: boolean;
 } | null;
-/**
- * mermaid 编辑器侧代码块解析
- *
- * 职责（维护入口集中在此文件）：
- * - 识别编辑器中的 mermaid 代码块
- * - 按源码正文锚定块（删邻居后 rebind）
- * - 解析语言行上的尺寸/对齐扩展参数
- */
 /** @type {RegExp} 与 PreviewerBubble 历史逻辑保持一致 */
 export const MERMAID_CODE_BLOCK_REG: RegExp;

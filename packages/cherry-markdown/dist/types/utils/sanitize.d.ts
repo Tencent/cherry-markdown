@@ -1,4 +1,5 @@
 export function escapeHTMLEntitiesWithoutSemicolon(content: any): string;
+export function isAutoLinkTag(tagMatch: any): boolean;
 export function escapeHTMLSpecialChar(content: any, enableQuote: any): string;
 /**
  * 属性上下文的最小转义：只转义会闭合属性或形成标签的字符，保留 `&` 及其字符实体语义。

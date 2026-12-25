@@ -13,6 +13,7 @@ export default class Engine {
     hashStrMap: LRUCache;
     cachedBigData: {};
     urlProcessorMap: {};
+    urlDependencyVersion: number;
     markdownParams: Partial<Partial<import("../../types/cherry.js").CherryOptionsBase<import("../../types/cherry.js").CherryCustomOptions>>>;
     currentStrMd5: any[];
     globalConfig: {
@@ -29,7 +30,7 @@ export default class Engine {
     /**
      * 重新生成html
      * 这是为urlProcessor支持异步回调函数而实现的重新生成html的方法
-     * 该方法会清空所有缓存，所以降低了该方法的执行频率，1s内最多执行一次
+     * 合并连续回调，等待 1s 后刷新行内缓存及可能依赖 URL 的段落缓存。
      */
     reMakeHtml(): void;
     timer: number;
@@ -39,6 +40,11 @@ export default class Engine {
     $prepareMakeHtml(md: any): void;
     $completeMakeHtml(md: any): void;
     $beforeMakeHtml(str: any): any;
+    svgFrame: {
+        tags: import("./utils/svgTag.js").SvgTag[];
+        source: string;
+        unclosed: boolean;
+    };
     dealAfterMakeHtml(str: any): any;
     $encodeReservedKeywords(str: any): any;
     $decodeReservedKeywords(str: any): any;
@@ -81,6 +87,12 @@ export default class Engine {
      */
     $deCacheBigData(md: string): string;
     /**
+     * 是否正在流式输入 <svg> 标签的内容（存在尚未闭合的 <svg 起始标签），支持嵌套 svg
+     * @param {string} md 内容
+     * @returns {boolean}
+     */
+    $isUnclosedSvgTag(md: string): boolean;
+    /**
      * 流式输出场景时，在最后增加一个光标占位
      * @param {string} md 内容
      * @returns {string}
@@ -107,13 +119,15 @@ export default class Engine {
     mounted(): void;
     /**
      * @param {string} html html字符串
+     * @param {'simple' | 'preview'} [mode] 预览编辑时还原 Cherry 渲染的行内格式
      * @returns {string} 获取markdown
      */
-    makeMarkdown(html: string): string;
+    makeMarkdown(html: string, mode?: "simple" | "preview"): string;
     /**
      * 清理engine的缓存
      */
     clearCache(): void;
+    $clearRenderCache(reason: any): void;
 }
 import HookCenter from './core/HookCenter.js';
 import SyntaxBase from './core/SyntaxBase.js';

@@ -39,12 +39,10 @@ export default class CodeBlock extends ParagraphBase {
      */
     isInternalCustomLangCovered(lang: string): boolean;
     /**
-     * 预处理代码块
-     * @param {string} match
-     * @param {string} leadingContent
-     * @param {string} code
+     * 用实际源码计算行数，用渲染内容和行数生成签名。
+     * 补全的结束围栏没有源码行，不能让后续块的同步滚动和高亮多偏移一行。
      */
-    computeLines(match: string, leadingContent: string, code: string): {
+    computeLines(match: any, leadingContent: any, source?: any): {
         sign: string;
         lines: number;
     };
@@ -86,14 +84,26 @@ export default class CodeBlock extends ParagraphBase {
     $getIndentCodeBlock(str: any): any;
     /**
      * 预处理缩进代码块，将缩进代码块里的高亮代码块和行内代码进行占位处理
+     * 占位符不能出现连续 3 个 `~`，否则会被识别成波浪线围栏
      */
     $replaceCodeInIndent(str: any): any;
     /**
      * 恢复预处理的内容
      */
     $recoverCodeInIndent(str: any): any;
-    $dealUnclosingCode(str: any): any;
-    beforeMakeHtml(str: any, sentenceMakeFunc: any, markdownParams: any): any;
+    $dealUnclosingCode(str: any, openFence?: {
+        start: number;
+        unit: string;
+        count: number;
+        blockQuote: string;
+        indent: string;
+        infoFrom: number;
+        lang: string;
+        depth: any;
+        bodyFrom: number;
+    }): any;
+    $renderFence(match: any, leadingContent: any, leadingContentBlockQuote: any, lang: any, code: any, source: any): string;
+    beforeMakeHtml(source: any, sentenceMakeFunc: any, markdownParams: any): string;
     /**
      * 格式化语言，如果配置了自定义语言“all”，则无脑替换成“all”
      * @param {string} lang 语言
@@ -103,10 +113,10 @@ export default class CodeBlock extends ParagraphBase {
     makeInlineCode(str: any, needAutoClose?: boolean): any;
     makeHtml(str: any): any;
     rule(): {
+        reg: RegExp;
         begin: string;
         content: string;
         end: string;
-        reg: RegExp;
     };
 }
 import ParagraphBase from '../ParagraphBase.js';
