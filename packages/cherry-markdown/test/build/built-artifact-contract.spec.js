@@ -141,6 +141,12 @@ describe('built Cherry Markdown artifact contract', () => {
       .forEach((file) => expect(readDistFile(file), file).not.toMatch(/window\.Cherry\s*=/));
   });
 
+  it('publishes ESM bundles without pure annotations that could drop registration side effects', () => {
+    bundleNames
+      .filter((file) => file.endsWith('.esm.js'))
+      .forEach((file) => expect(readDistFile(file), file).not.toMatch(/\/\*\s*[@#]\s*__PURE__\s*\*\//));
+  });
+
   it('isolates Babel helpers inside each UMD bundle wrapper', () => {
     bundleNames
       .filter((file) => !file.endsWith('.esm.js'))

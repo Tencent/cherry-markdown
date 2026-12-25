@@ -102,6 +102,6 @@
     "pako": "^2.2.0"
   },
   "optionalDependencies": {
-    "mermaid": "^12.3.0"
+    "mermaid": "^12.4.1"
   }
 }
