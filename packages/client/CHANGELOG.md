@@ -1,16 +1,14 @@
 # @cherry-markdown/client
 
-## 0.6.0
+## 0.5.6
 
-### Minor Changes
+### Patch Changes
 
 #### ✨ 新功能
 
-- feat(client): add a configurable content font size setting for the editor and preview areas. [@escaleraalcielo](https://github.com/escaleraalcielo)([#2048](https://github.com/Tencent/cherry-markdown/pull/2048))([`0b79a54`](https://github.com/Tencent/cherry-markdown/commit/0b79a54fb42a0a7319e1f6a56486cc971d4f6ee2))
+- feat(client): 支持在设置中调整编辑区和预览区的正文字号。 [@escaleraalcielo](https://github.com/escaleraalcielo)([#2048](https://github.com/Tencent/cherry-markdown/pull/2048))([`0b79a54`](https://github.com/Tencent/cherry-markdown/commit/0b79a54fb42a0a7319e1f6a56486cc971d4f6ee2))
 
-- feat(client): add English UI support with a language selector in Settings; restore missing `theme`/`file` keys in English and Russian locales. [@escaleraalcielo](https://github.com/escaleraalcielo)([#2049](https://github.com/Tencent/cherry-markdown/pull/2049))([`b55a11b`](https://github.com/Tencent/cherry-markdown/commit/b55a11be5ac284386e7dfd27bbbb593d1e71d1ac))
-
-### Patch Changes
+- feat(client): 新增英文界面，支持在设置中切换语言，并补齐英语和俄语语言包中缺失的 `theme` 和 `file` 翻译条目。 [@escaleraalcielo](https://github.com/escaleraalcielo)([#2049](https://github.com/Tencent/cherry-markdown/pull/2049))([`b55a11b`](https://github.com/Tencent/cherry-markdown/commit/b55a11be5ac284386e7dfd27bbbb593d1e71d1ac))
 
 #### 🐛 Bug 修复
 

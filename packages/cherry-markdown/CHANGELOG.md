@@ -8,7 +8,7 @@
 
 - feat: 新增日语（ja_JP）语言包，包含全部 214 个语言键，并在 locales 入口中注册。 [@yuk1-kondo](https://github.com/yuk1-kondo)([#2037](https://github.com/Tencent/cherry-markdown/pull/2037))([`9f5be14`](https://github.com/Tencent/cherry-markdown/commit/9f5be14128ab50a00f82d4637f78b51150f768f4))
 
-- feat(client): add English UI support with a language selector in Settings; restore missing `theme`/`file` keys in English and Russian locales. [@escaleraalcielo](https://github.com/escaleraalcielo)([#2049](https://github.com/Tencent/cherry-markdown/pull/2049))([`b55a11b`](https://github.com/Tencent/cherry-markdown/commit/b55a11be5ac284386e7dfd27bbbb593d1e71d1ac))
+- feat(client): 新增英文界面，支持在设置中切换语言，并补齐英语和俄语语言包中缺失的 `theme` 和 `file` 翻译条目。 [@escaleraalcielo](https://github.com/escaleraalcielo)([#2049](https://github.com/Tencent/cherry-markdown/pull/2049))([`b55a11b`](https://github.com/Tencent/cherry-markdown/commit/b55a11be5ac284386e7dfd27bbbb593d1e71d1ac))
 
 - feat: 支持svg标签的直接渲染，支持svg嵌套，流式输出兼容svg [@sunsonliu](https://github.com/sunsonliu)([#2029](https://github.com/Tencent/cherry-markdown/pull/2029))([`8a130ef`](https://github.com/Tencent/cherry-markdown/commit/8a130ef1e26c5c6b8d0b57aa6e6cf60cca9337a9))
 
