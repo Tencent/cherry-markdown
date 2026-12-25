@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 import ts from 'typescript';
+import { imagePatterns } from '../../cherry-markdown/src/utils/image.js';
 import { format } from 'prettier';
 import { isLookbehindSupported } from '../../cherry-markdown/src/utils/regexp.js';
 
@@ -51,24 +52,6 @@ for (const name of ['Color', 'BackgroundColor', 'Size', 'Sub', 'Sup', 'Ruby', 'U
     { timeout: 1000 },
   );
   rules[name] = { begin, content, end };
-}
-const imagePath = resolve(cherry, 'utils/image.js');
-const imagePatterns = {};
-for (const [key, method] of Object.entries({
-  size: 'processExtendAttributesInAlt',
-  decoration: '$addDecorationStyle',
-  alignment: '$getAlignment',
-})) {
-  const body = methodBody(imagePath, method);
-  const source = ts.createSourceFile('method.js', body, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  let pattern;
-  const visit = (node) => {
-    if (!pattern && ts.isRegularExpressionLiteral(node)) pattern = node.getText(source);
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  if (!pattern) throw new Error(`Missing Cherry image pattern: ${method}`);
-  imagePatterns[key] = pattern;
 }
 const banner = '// Generated from Tencent Cherry Markdown (Apache-2.0) by sync-cherry-helpers.mjs. Do not edit.\n';
 const outputs = {

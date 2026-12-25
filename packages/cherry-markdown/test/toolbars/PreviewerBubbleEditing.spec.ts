@@ -1,11 +1,12 @@
-import { EditorState, type TransactionSpec } from '@codemirror/state';
+import { history, undo } from '@codemirror/commands';
+import { EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createPreviewerBubble } from '../helpers/previewerBubble';
 
 function attachEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble'], markdown: string) {
-  let state = EditorState.create({ doc: markdown });
+  let state = EditorState.create({ doc: markdown, extensions: [history()] });
   const dispatch = vi.fn((spec: TransactionSpec) => {
-    state = state.update(spec).state;
+    state = spec instanceof Transaction ? spec.state : state.update(spec).state;
   });
   const view = {
     get state() {
@@ -99,45 +100,77 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     const editor = attachEditor(bubble, 'before\n![alt #100px #border #center](photo.png)\nafter');
     previewerDom.innerHTML = '<img src="photo.png" alt="alt">';
     const image = previewerDom.querySelector('img');
-    bubble.totalImgs = 1;
-    bubble.imgIndex = 0;
 
     expect(bubble.beginChangeImgValue(image)).toBe(true);
 
-    expect(bubble.imgSize.trim()).toBe('#100px');
-    expect(bubble.imgDeco).toBe('#border');
-    expect(bubble.imgAlign).toBe('#center');
-    expect(bubble.imgHasExtend).toBe(true);
-    expect(bubble.imgLeadingSpacePos).toBe(bubble.imgExtendFrom - 1);
-    expect(editor.view.state.selection.main.from).toBe(bubble.imgExtendFrom);
-    expect(editor.view.state.selection.main.to).toBe(bubble.imgExtendTo);
+    const { from, to } = editor.view.state.selection.main;
+    expect(editor.view.state.doc.sliceString(from, to)).toBe('#100px #border #center');
   });
 
   it('records an empty extension range and rejects a mismatched image', () => {
     const { bubble, previewerDom } = createPreviewerBubble();
-    attachEditor(bubble, '![alt](photo.png)');
-    previewerDom.innerHTML = '<img src="photo.png"><img src="other.png">';
-    bubble.totalImgs = 1;
-    bubble.imgIndex = 0;
+    const editor = attachEditor(bubble, '![alt](photo.png)');
+    previewerDom.innerHTML = '<img src="photo.png" alt="alt"><img src="other.png" alt="other">';
 
     expect(bubble.beginChangeImgValue(previewerDom.querySelector('img'))).toBe(true);
-    expect(bubble.imgHasExtend).toBe(false);
-    expect(bubble.imgLeadingSpacePos).toBe(-1);
+    expect(editor.view.state.selection.main.empty).toBe(true);
+    expect(editor.view.state.selection.main.from).toBe(5);
 
-    bubble.totalImgs = 2;
     expect(bubble.beginChangeImgValue(previewerDom.querySelectorAll('img')[1])).toBe(false);
   });
 
-  it('skips earlier image syntax while selecting a later image', () => {
+  it.each([
+    ['空格', 'one', ' ', 0],
+    ['制表符', 'one', '\t', 1],
+    ['软换行', 'one\n first', '', 0],
+    ['三行描述', 'one\n first\n end', '  ', 1],
+    ['完全相同的图片', 'two', '', 1],
+  ] as const)('只修改点击的同地址图片并可撤销：%s', (_, first, space, index) => {
     const { bubble, previewerDom } = createPreviewerBubble();
-    const editor = attachEditor(bubble, '![first](one.png)\n![second #80px](two.png)');
-    previewerDom.innerHTML = '<img src="one.png"><img src="two.png">';
-    bubble.totalImgs = 2;
-    bubble.imgIndex = 1;
+    const images = [`![${first}#80px]${space}(photo.png)`, '![two#80px](photo.png)'];
+    const editor = attachEditor(bubble, images.join(' '));
+    previewerDom.innerHTML = `<img src="photo.png" alt="${first.replace(/\n /g, ' ')}#80px"><img src="photo.png" alt="two#80px">`;
+    const image = previewerDom.querySelectorAll('img')[index];
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    const { from, to } = editor.view.state.selection.main;
+    expect(editor.view.state.sliceDoc(from, to)).toBe('#80px');
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(
+      images.map((md, i) => (i === index ? md.replace('#80px', '#80px #B') : md)).join(' '),
+    );
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(images.join(' '));
+  });
 
-    expect(bubble.beginChangeImgValue(previewerDom.querySelectorAll('img')[1])).toBe(true);
-    expect(bubble.imgSize.trim()).toBe('#80px');
-    expect(editor.view.state.selection.main.to).toBeGreaterThan(editor.view.state.selection.main.from);
+  it('混排时跳过代码、转义、引用和 HTML，保留外层链接、图片标题及扩展属性', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = [
+      '```md',
+      '![code](photo.png)',
+      '```',
+      '`![inline](photo.png)` \\![escaped](photo.png) ![ref][id]',
+      '<img src="photo.png" alt="html">',
+      '[![one\n  first] (photo.png "title #B"){width=50}](link) ![two](photo.png)',
+    ].join('\n');
+    const editor = attachEditor(bubble, markdown);
+    previewerDom.innerHTML = '<img alt="ref"><img alt="html"><img alt="one first"><img alt="two">';
+    const images = previewerDom.querySelectorAll('img');
+    expect(bubble.beginChangeImgValue(images[1])).toBe(false);
+    expect(bubble.beginChangeImgValue(images[2])).toBe(true);
+    bubble.changeImgSize(images[2], { width: 120, height: 70 });
+    expect(editor.getMarkdown()).toBe(markdown.replace('first]', 'first #120px #70px]'));
+  });
+
+  it('混排时无法区分相同描述和地址的图片就不写回', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = '<img src="photo.png" alt="same"> ![same](photo.png)';
+    const editor = attachEditor(bubble, markdown);
+    previewerDom.innerHTML = '<img src="photo.png" alt="same">'.repeat(2);
+    for (const image of Array.from(previewerDom.querySelectorAll('img'))) {
+      expect(bubble.beginChangeImgValue(image)).toBe(false);
+      bubble.changeImgStyle(image, 'border');
+    }
+    expect(editor.dispatch).not.toHaveBeenCalled();
   });
 
   it('selects draw.io payloads and requests special-word refresh', () => {
@@ -173,55 +206,62 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
     vi.restoreAllMocks();
   });
 
-  it('replaces and then clears an existing extension selection', () => {
-    const { bubble } = createPreviewerBubble();
-    const editor = attachEditor(bubble, '![alt #border](photo.png)');
-    bubble.imgExtendFrom = 6;
-    bubble.imgExtendTo = 13;
-    bubble.imgLeadingSpacePos = 5;
-    bubble.imgHasExtend = true;
-    bubble.imgChangeBaseState = editor.view.state;
-    bubble.imgSize = '#120px';
-    bubble.imgAlign = '#center';
+  function editImage(alt: string) {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = `![${alt}](photo.png#right "title #B"){loading=lazy}`;
+    const editor = attachEditor(bubble, markdown);
+    previewerDom.innerHTML = '<img src="photo.png">';
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    return { bubble, image, editor, markdown };
+  }
 
-    bubble.changeImgValue();
-    expect(editor.getMarkdown()).toBe('![alt #120px #center](photo.png)');
-    expect(bubble.imgExtendTo - bubble.imgExtendFrom).toBe('#120px #center'.length);
+  it.each(['dog#Blue', 'dog#100pxwide', 'dog#left中文', 'dog#right-aligned', '🐶 #Shadow #RIGHT'])(
+    '保留描述 %s 以及地址和标题中的标签',
+    (alt) => {
+      const { bubble, image, editor, markdown } = editImage(alt);
+      bubble.changeImgSize(image, { width: 150, height: 75 });
+      expect(editor.getMarkdown()).toBe(markdown.replace(alt, alt + ' #150px #75px'));
+      const spec = editor.dispatch.mock.calls[1][0];
+      expect(spec.annotations).toEqual(Transaction.userEvent.of('api'));
+    },
+  );
 
-    bubble.imgSize = '';
-    bubble.imgAlign = '';
-    bubble.changeImgValue();
-    expect(editor.getMarkdown()).toBe('![alt](photo.png)');
-    expect(bubble.imgHasExtend).toBe(false);
+  it('一次撤销恢复原始尺寸和描述，下一次操作使用恢复后的源码', () => {
+    const { bubble, image, editor, markdown } = editImage('dog#Blue#auto#100px#left');
+    bubble.changeImgSize(image, { width: 150, height: 75 });
+    expect(editor.getMarkdown()).toContain('[dog#Blue#150px #75px#left]');
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(markdown);
+    bubble.changeImgStyle(image, 'clear-align');
+    expect(editor.getMarkdown()).toBe(markdown.replace('#left', ''));
   });
 
-  it('inserts extension syntax when the image has no existing extension', () => {
-    const { bubble } = createPreviewerBubble();
-    const editor = attachEditor(bubble, '![alt](photo.png)');
-    bubble.imgExtendFrom = 5;
-    bubble.imgExtendTo = 5;
-    bubble.imgHasExtend = false;
-    bubble.imgSize = '#80px';
-    bubble.imgDeco = '#R';
-
-    bubble.changeImgValue();
-
-    expect(editor.getMarkdown()).toBe('![alt #80px #R](photo.png)');
-    expect(bubble.imgLeadingSpacePos).toBe(5);
-    expect(bubble.imgHasExtend).toBe(true);
+  it('连续修改只替换目标指令，保留中间描述和其他指令的原始写法', () => {
+    const { bubble, image, editor } = editImage('dog#centered#left#B#100px#200px 描述 #shadow');
+    bubble.changeImgSize(image, { width: 150, height: 75 });
+    expect(editor.getMarkdown()).toContain('[dog#centered#left#B#150px #75px 描述 #shadow]');
+    bubble.changeImgStyle(image, 'border');
+    bubble.changeImgStyle(image, 'right');
+    expect(editor.getMarkdown()).toContain('[dog#centered#right#150px #75px 描述 #shadow]');
+    bubble.changeImgStyle(image, 'clear-align');
+    bubble.changeImgStyle(image, 'shadow');
+    expect(editor.getMarkdown()).toContain('[dog#centered#150px #75px 描述]');
   });
 
-  it('clears an extension using its range when no leading-space position is recorded', () => {
-    const { bubble } = createPreviewerBubble();
-    const editor = attachEditor(bubble, '![alt #B](photo.png)');
-    bubble.imgExtendFrom = 6;
-    bubble.imgExtendTo = 8;
-    bubble.imgLeadingSpacePos = -1;
-    bubble.imgHasExtend = true;
+  it.each(['border', 'shadow', 'radius', 'float-left', 'center'])('添加再清除 %s 后恢复原文', (type) => {
+    const { bubble, image, editor, markdown } = editImage('dog#Blue');
+    bubble.changeImgStyle(image, type);
+    expect(editor.getMarkdown()).not.toBe(markdown);
+    bubble.changeImgStyle(image, ['center', 'float-left'].includes(type) ? 'clear-align' : type);
+    expect(editor.getMarkdown()).toBe(markdown);
+  });
 
-    bubble.changeImgValue();
-
-    expect(editor.getMarkdown()).toBe('![alt ](photo.png)');
-    expect(bubble.imgExtendFrom).toBe(6);
+  it('清除紧邻描述的指令不会删掉描述末字，文档变化后重新定位图片', () => {
+    const { bubble, image, editor, markdown } = editImage('原图#left');
+    const prefix = '前文\n```md\n![demo](example.png)\n```\n';
+    editor.view.dispatch({ changes: { from: 0, insert: prefix } });
+    bubble.changeImgStyle(image, 'clear-align');
+    expect(editor.getMarkdown()).toBe(prefix + markdown.replace('#left', ''));
   });
 });

@@ -46,6 +46,20 @@ describe('core/hooks/Image', () => {
     expect(urlProcessor).toHaveBeenCalledWith('https://example.com/a%20b.png', 'image');
   });
 
+  it('keeps descriptive hashtags separate from layout directives', () => {
+    const { hook } = createImage();
+    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide#right-aligned#left中文#B猫#100px宽';
+    expect(render(hook, `![${alt}](image.png)`)).not.toMatch(/cherry-img-(deco|align)|width:100px/);
+  });
+
+  it('recognizes adjacent layout directives after a descriptive hashtag', () => {
+    const { hook } = createImage();
+    const html = render(hook, '![dog#centered#left#B#100px#200px](image.png)');
+    expect(html).toContain('cherry-img-align-left');
+    expect(html).toContain('cherry-img-deco-border');
+    expect(html).toContain('width:100px;height:200px;');
+  });
+
   it('renders size, decoration, alignment, and explicit attributes', () => {
     const { hook } = createImage();
     const html = render(

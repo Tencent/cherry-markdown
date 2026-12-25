@@ -361,14 +361,9 @@ const imgSizeHandler = {
     // 左对齐 (left): 均不需要移动 left
 
     this.updateBubbleButs();
-    // mermaid figure 拖拽过程中实时更新元素尺寸，使缩放可见
-    if (this.isMermaid) {
-      this.img.style.width = `${this.buts.style.width}px`;
-      this.img.style.height = `${this.buts.style.height}px`;
-    }
-    if (!this.isMermaid) {
-      this.change();
-    }
+    // 拖动时只更新预览，松手后由 resizeStop 一次写回，保证一次撤销恢复原尺寸。
+    this.img.style.width = `${this.buts.style.width}px`;
+    this.img.style.height = `${this.buts.style.height}px`;
   },
   change() {
     this.emitChange(this.img, { width: this.buts.style.width, height: this.buts.style.height });

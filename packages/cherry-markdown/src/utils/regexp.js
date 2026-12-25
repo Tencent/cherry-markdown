@@ -587,6 +587,51 @@ export const createUrlReg = (minLength) => {
   return [new RegExp(protocolUrlPattern, 'g'), new RegExp(wwwUrlPattern, 'g')];
 };
 
+/**
+ * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
+ * 否则换行会留在 alt 属性里，之后被段落处理成 `<br>`
+ * @param {string} alt
+ * @returns {string}
+ */
+export function joinAltLines(alt) {
+  return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
+}
+
+// 图片渲染和源码定位共用捕获组：前导字符、原始描述、地址、标题、引用名、扩展属性。
+export function getImageRule(extendMedia) {
+  const ret = {
+    // lookbehind启用分组是为了和不兼容lookbehind的场景共用一个回调
+    begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
+    content: [
+      // ?<alt> 单行时保持原规则；跨行（软换行）时与链接文字相同：最多 3 行、不跨空行、alt 内不能再有 [ ]
+      '\\[([^\\n]*?|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]',
+      '[ \\t]*', // any spaces
+      `${
+        '(?:' +
+        '\\(' +
+        '((?:[^\\s()]*\\([^\\s()]*\\)[^\\s()]*)+|(?:[^"][^\\s]+?))' + // ?<link> url
+        '(?:[ \\t]((?:".*?")|(?:\'.*?\')))?' + // ?<title> optional
+        '\\)' +
+        '|' + // or
+        '\\[('
+      }${NOT_ALL_WHITE_SPACES_INLINE})\\]` + // ?<ref> global ref
+        ')',
+    ].join(''),
+    end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
+  };
+  if (extendMedia) {
+    const extend = { ...ret };
+    // TODO: 支持Lookbehind
+    extend.begin = isLookbehindSupported()
+      ? `((?<!\\\\))!(${extendMedia.tag.join('|')})`
+      : `(^|[^\\\\])!(${extendMedia.tag.join('|')})`;
+    extend.end = '({poster=(.*)})?';
+    ret.regExtend = compileRegExp(extend, 'g');
+  }
+  ret.reg = compileRegExp(ret, 'g');
+  return ret;
+}
+
 // 匹配图片{}里的data-xml属性
 export const imgDrawioXmlReg = /(!\[[^\n]*?\]\([^)]+\)\{[^}]* data-xml=)([^}]+)\}/g;
 

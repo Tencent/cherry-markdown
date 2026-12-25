@@ -14,7 +14,7 @@ export const cherryInlineRules = {
   HighLight: { begin: '(^| )==', content: '([^\\n]+?)', end: '==( |$|\\n)' },
 } as const;
 export const cherryImagePatterns = {
-  size: /#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)/g,
-  decoration: /#(border|shadow|radius|B|S|R)/g,
-  alignment: /#(center|right|left|float-right|float-left)/i,
+  size: /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto)(?![\p{L}\p{M}\p{N}_-])/gu,
+  decoration: /#(?:border|shadow|radius|B|S|R)(?![\p{L}\p{M}\p{N}_-])/gu,
+  alignment: /#(?:center|right|left|float-right|float-left)(?![\p{L}\p{M}\p{N}_-])/gu,
 };

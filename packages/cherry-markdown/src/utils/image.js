@@ -14,6 +14,13 @@
  * limitations under the License.
  */
 
+// 渲染和编辑共用指令边界。允许连续的 # 指令，不能截取普通标签的前缀。
+export const imagePatterns = {
+  size: /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto)(?![\p{L}\p{M}\p{N}_-])/gu,
+  decoration: /#(?:border|shadow|radius|B|S|R)(?![\p{L}\p{M}\p{N}_-])/gu,
+  alignment: /#(?:center|right|left|float-right|float-left)(?![\p{L}\p{M}\p{N}_-])/gu,
+};
+
 const imgAltHelper = {
   /**
    * 提取alt部分的扩展属性
@@ -21,8 +28,7 @@ const imgAltHelper = {
    * @returns
    */
   processExtendAttributesInAlt(alt) {
-    const attrRegex = /#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)/g;
-    const info = alt.match(attrRegex);
+    const info = alt.match(imagePatterns.size);
     if (!info) {
       return '';
     }
@@ -59,8 +65,7 @@ const imgAltHelper = {
    * @param alt
    */
   $addDecorationStyle(result, alt) {
-    // console.log('update deco');
-    const info = alt.match(/#(border|shadow|radius|B|S|R)/g);
+    const info = alt.match(imagePatterns.decoration);
     if (info) {
       for (let i = 0; i < info.length; i++) {
         switch (info[i]) {
@@ -90,9 +95,7 @@ const imgAltHelper = {
    * @returns {string}
    */
   $getAlignment(alt) {
-    const styleRegex = /#(center|right|left|float-right|float-left)/i;
-    const match = alt.match(styleRegex);
-    return match ? match[1] : '';
+    return alt.match(imagePatterns.alignment)?.[0].slice(1) ?? '';
   },
 
   /**
