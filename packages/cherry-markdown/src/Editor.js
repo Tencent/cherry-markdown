@@ -2779,7 +2779,7 @@ export default class Editor {
         const chineseWords = (markdown.match(pattern) || []).length;
         const englishWords = countEnglishWords(markdown);
         const words = chineseWords + englishWords;
-        const lines = markdown.split(/\n[\s\t\n]*/).length;
+        const lines = markdown.split(/\r\n?|\n/).length;
         return { characters, words, lines };
       }
       case 2: {
