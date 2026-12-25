@@ -16,6 +16,27 @@ const coreExternal = [...baseExternal, 'mermaid', '@replit/codemirror-vim', 'cod
 const engineExternal = [...baseExternal, 'mermaid'];
 const streamExternal = [...engineExternal, 'codemirror', /^codemirror\//];
 
+// Terser moves mermaid's `/* @__PURE__ */ __name(...)` annotation onto the
+// subsequent registration call when inlining, e.g. `/* @__PURE__ */ fn()()`.
+// Vite preserves annotations in ES library builds, so downstream bundlers treat
+// the side-effectful layout registration as dead code and drop it. Publish
+// bundles without these annotations so consumers always keep the side effects.
+function stripPureAnnotationsPlugin() {
+  return {
+    name: 'cherry-strip-pure-annotations',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      for (const output of Object.values(bundle)) {
+        // Source-mapped outputs (the full UMD bundle) keep their annotations so
+        // the published map stays accurate; UMD consumers do not tree-shake.
+        if (output.type === 'chunk' && !output.map && /\/\*\s*[@#]\s*__PURE__\s*\*\//.test(output.code)) {
+          output.code = output.code.replace(/\/\*\s*[@#]\s*__PURE__\s*\*\//g, '');
+        }
+      }
+    },
+  };
+}
+
 const builds = [
   {
     id: 'full-esm',
@@ -114,6 +135,7 @@ for (const current of selectBuilds(builds, buildArguments(import.meta.url))) {
       {
         plugins: [
           prismLanguagePlugin(),
+          stripPureAnnotationsPlugin(),
           ...(current.format === 'umd'
             ? [legacyUmdPlugin({ compact: current.id !== 'full-umd', sourceMaps: Boolean(current.sourcemap) })]
             : []),
