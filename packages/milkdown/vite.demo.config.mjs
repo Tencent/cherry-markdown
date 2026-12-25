@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { createReadStream, realpathSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { cp, mkdir, stat } from 'node:fs/promises';
 import { dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -27,6 +27,14 @@ const contentTypes = {
 function sharedDemoAssets() {
   return {
     name: 'cherry-milkdown-shared-demo-assets',
+    async writeBundle({ dir }) {
+      if (!dir) throw new Error('The demo requires a build output directory.');
+      await cp(resolve(sharedExamplesRoot, 'assets'), resolve(dir, 'assets'), { recursive: true });
+      await mkdir(resolve(dir, 'images'), { recursive: true });
+      await cp(resolve(sharedExamplesRoot, 'assets/images/demo-dog.png'), resolve(dir, 'images/demo-dog.png'));
+      await cp(resolve(sharedExamplesRoot, 'assets/images/demo.mp4'), resolve(dir, '视频链接地址'));
+      await cp(resolve(sharedExamplesRoot, 'drawio_demo.html'), resolve(dir, 'drawio_demo.html'));
+    },
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
@@ -64,29 +72,9 @@ function sharedDemoAssets() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: examplesRoot,
   base: './',
-  resolve: {
-    // The workspace package exports compiled files for consumers. During local
-    // development the demo must exercise the current source instead of a stale
-    // dist build, otherwise a successful Vite start can still show an old or
-    // completely blank application.
-    alias: [
-      {
-        find: /^@cherry-markdown\/milkdown\/style\.css$/,
-        replacement: resolve(packageRoot, 'styles.css'),
-      },
-      {
-        find: /^@cherry-markdown\/milkdown\/echarts$/,
-        replacement: resolve(packageRoot, 'src/renderers/echarts.ts'),
-      },
-      {
-        find: /^@cherry-markdown\/milkdown$/,
-        replacement: resolve(packageRoot, 'src/index.ts'),
-      },
-    ],
-  },
   server: {
     fs: {
       // The workspace demo links dependencies from the shared node_modules
@@ -101,7 +89,8 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         index: resolve(examplesRoot, 'index.html'),
+        ...(mode === 'test' ? { test: resolve(examplesRoot, 'test.html') } : {}),
       },
     },
   },
-});
+}));

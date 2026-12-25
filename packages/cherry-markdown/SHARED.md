@@ -1,0 +1,12 @@
+# Cherry 与 Milkdown 的共享边界
+
+Cherry 维护语法和高亮规则。Milkdown 负责可编辑节点、选区以及撤销。两个包共用源码中的规则，各自的发布入口保持独立。
+
+- `src/shared/inline-rules.js` 和 `image-patterns.js` 维护行内语法和图片规则。调用方各自创建正则，避免共享 `lastIndex`。
+- `src/utils/prism.js` 负责语法注册和别名解析。`src/utils/code-preview-language-setting.js` 区分输入提示与高亮菜单。新增语言时只调整 Cherry 的配置。
+- `src/shared/index.js` 是工作区内部的构建入口。它把 Engine Core、分词、菜单和编辑辅助函数放在同一张模块依赖图中。分词执行 Prism 的前后钩子，Milkdown 将结果映射为 ProseMirror 装饰。
+- Milkdown 构建时调用 `build/vite.milkdown.mjs` 生成包内的 `#engine`，不向 Cherry 根入口、Engine Core 或 Milkdown 根入口添加导出。消费者无需访问仓库源码。
+
+一个 Milkdown 运行时内的所有实例共用一份 Prism。页面同时加载独立的 Cherry 完整单文件时，两份产物各自包含 Prism。需要跨产物去重时必须调整分发方式，不能依赖页面上的全局变量。
+
+升级 Prism 后，检查菜单别名、分词与 HTML 高亮是否对应，并验证编辑、撤销和多个实例的独立性。调整私有入口时同步检查 Milkdown 的 `src/cherry/dist.d.ts` 和实际安装包。

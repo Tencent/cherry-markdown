@@ -5,6 +5,8 @@ import { PNG } from 'pngjs';
 const cases = [
   { name: 'heading', markdown: '# Heading', selector: 'h1', editSelector: 'h1' },
   { name: 'paragraph', markdown: 'Plain **bold** and `code`.', selector: 'p', editSelector: 'p' },
+  { name: 'inline emoji', markdown: 'Before :heart: after', selector: 'p', editSelector: 'p' },
+  { name: 'multiline paragraph', markdown: 'First line\n**Second line**\nThird line', selector: 'p', editSelector: 'p' },
   { name: 'quote', markdown: '> Quoted text', selector: 'blockquote', editSelector: 'blockquote p' },
   { name: 'list', markdown: '- First\n- Second', selector: 'ul', editSelector: 'li p' },
   { name: 'task', markdown: '- [ ] Task\n- [x] Done', selector: 'ul', editSelector: 'li p' },
@@ -28,7 +30,7 @@ const cases = [
 
 for (const item of cases) {
   test(`native layout and focus stability: ${item.name}`, async ({ page }, info) => {
-    await page.goto('/');
+    await page.goto('/test.html?native-preview');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     await page.evaluate(({ markdown }) => window.milkdownEditor!.setMarkdown(markdown), item);
     const actual = page
@@ -41,7 +43,9 @@ for (const item of cases) {
       // Match Cherry's real preview-only DOM contract. Comparing against a
       // bare `.cherry-markdown` would omit preview padding and use a false
       // full-viewport baseline.
-      const actualPreview = document.querySelector<HTMLElement>('#markdown > .cherry .ProseMirror')!;
+      const actualPreview = document
+        .querySelector('[data-cherry-milkdown]')!
+        .shadowRoot!.querySelector<HTMLElement>('.ProseMirror')!;
       oracle.className = actualPreview.className
         .replace(/\bcherry-milkdown\b/g, '')
         .replace(/\b(?:ProseMirror|cherry-milkdown__editor|editor)\b/g, '')
@@ -53,9 +57,9 @@ for (const item of cases) {
       // scrollable editor with a wider, non-scrollable fixture.
       oracle.style.boxSizing = 'border-box';
       oracle.style.width = `${actualPreview.getBoundingClientRect().width}px`;
-      oracle.innerHTML = window.milkdownEditor!.engine.makeHtml(markdown);
+      oracle.innerHTML = window.renderNativeMarkdown(markdown);
       const shell = document.createElement('div');
-      const actualShell = document.querySelector<HTMLElement>('#markdown > .cherry')!;
+      const actualShell = actualPreview.closest<HTMLElement>('.cherry')!;
       for (const attribute of actualShell.attributes) shell.setAttribute(attribute.name, attribute.value);
       shell.dataset.nativeShell = '';
       shell.append(oracle);
@@ -156,7 +160,7 @@ for (const item of cases) {
       await page.keyboard.type(' edited');
       expect(await page.evaluate(() => window.milkdownEditor!.getMarkdown())).toContain(' edited');
       await page.evaluate(() => {
-        document.querySelector('[data-native-oracle]')!.innerHTML = window.milkdownEditor!.engine.makeHtml(
+        document.querySelector('[data-native-oracle]')!.innerHTML = window.renderNativeMarkdown(
           window.milkdownEditor!.getMarkdown(),
         );
       });

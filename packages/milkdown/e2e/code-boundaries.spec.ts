@@ -1,7 +1,7 @@
 import { test, expect, markdown, setMarkdown } from './fixtures';
 
 test('reference links keep document context across native blocks and code examples', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/test.html');
   await page.waitForFunction(() => Boolean(window.milkdownEditor));
   await setMarkdown(
     page,
@@ -19,7 +19,7 @@ for (const [label, source] of [
   ['longer closer', '```text\n[[toc]]\n````'],
 ]) {
   test(`literal ${label} code survives native editing and reload`, async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/test.html');
     await page.waitForFunction(() => Boolean(window.milkdownEditor));
     await setMarkdown(page, source);
     const code = page.locator('.ProseMirror pre code').first();

@@ -2,7 +2,6 @@ import { createRendererCleanup } from './renderer-cleanup.js';
 import type { CherryVisualRendererResult } from './types.js';
 
 interface RenderResultOptions {
-  retain?: boolean | ((result: CherryVisualRendererResult) => boolean);
   prepare?(result: CherryVisualRendererResult): void;
   commit(): void;
   failure(error: unknown): void;
@@ -74,8 +73,7 @@ export function createRenderLifecycle(onError?: (error: unknown) => void) {
               if (typeof value === 'function') scope.cleanup.add(value);
               if (!current()) return;
               options.prepare?.(value);
-              const retain = typeof options.retain === 'function' ? options.retain(value) : options.retain;
-              revision.commit(options.commit, retain ?? true);
+              revision.commit(options.commit);
             })
             .catch((error: unknown) => {
               if (revision.fail()) options.failure(error);
