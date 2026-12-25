@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import Emoji from '../../../src/core/hooks/Emoji';
+import CherryEngine from '../../../src/index.engine.core';
 
 interface EmojiConfig {
   useUnicode?: boolean;
@@ -56,6 +57,47 @@ describe('core/hooks/Emoji', () => {
 
     expect(hook.makeHtml(':not_a_cherry_emoji:')).toBe(':not_a_cherry_emoji:');
     expect(hook.makeHtml(':-1: :+1: :bad-name:')).toContain(':bad-name:');
+  });
+
+  it('renders the emoji whose names contain a hyphen', () => {
+    const hook = createEmoji();
+
+    expect(hook.makeHtml(':+1: :-1: :e-mail: :t-rex: :non-potable_water:')).toBe('👍 👎 📧 🦖 🚱');
+  });
+
+  it.each([
+    ['Meet 10:30-11:smile:', 'Meet 10:30-11😄'],
+    [':unknown-name:smile:', ':unknown-name😄'],
+    ['10:30-11:-1:', '10:30-11👎'],
+  ])('keeps the emoji that follows an unknown name with a hyphen in %j', (markdown, expected) => {
+    expect(createEmoji().makeHtml(markdown)).toBe(expected);
+  });
+
+  it('does not pass a table delimiter or an unknown name with a hyphen to the custom renderer', () => {
+    const customRenderer = vi.fn((name: string) => `[${name}]`);
+    const hook = createEmoji({ customRenderer });
+
+    expect(hook.makeHtml('|:-:|:--:|')).toBe('|:-:|:--:|');
+    expect(hook.makeHtml('10:30-11:20')).toBe('10:30-11:20');
+    expect(customRenderer).not.toHaveBeenCalled();
+    expect(hook.makeHtml(':-1:')).toBe('[-1]');
+  });
+
+  it.each([
+    ['[a](/x?q=:-1:)', 'href="/x?q=:-1:"'],
+    ['[a](x:-1:)', 'href="x:-1:"'],
+    ['![a](/:e-mail:/x.png)', 'src="/:e-mail:/x.png"'],
+    ['<a href="x:-1:">a</a>', 'href="x:-1:"'],
+    ['https://e.org/:t-rex:/b', 'href="https://e.org/:t-rex:/b"'],
+  ])('keeps a name with a hyphen in the address of %j', (markdown, address) => {
+    for (const useUnicode of [true, false]) {
+      const engine = new CherryEngine({ engine: { syntax: { emoji: { useUnicode } } } });
+      expect(engine.makeHtml(markdown)).toContain(address);
+    }
+  });
+
+  it('renders a name with a hyphen in the text of a link and after a space', () => {
+    expect(new CherryEngine({}).makeHtml('[:-1:](/x) :-1:')).toContain('>👎</a> 👎');
   });
 
   it('renders lowercase image resources by default', () => {
