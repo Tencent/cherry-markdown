@@ -1,5 +1,66 @@
 # Change Log
 
+## 0.11.16
+
+### Patch Changes
+
+#### ✨ 新功能
+
+- feat: 新增日语（ja_JP）语言包，包含全部 214 个语言键，并在 locales 入口中注册。 [@yuk1-kondo](https://github.com/yuk1-kondo)([#2037](https://github.com/Tencent/cherry-markdown/pull/2037))([`9f5be14`](https://github.com/Tencent/cherry-markdown/commit/9f5be14128ab50a00f82d4637f78b51150f768f4))
+
+- feat(client): add English UI support with a language selector in Settings; restore missing `theme`/`file` keys in English and Russian locales. [@escaleraalcielo](https://github.com/escaleraalcielo)([#2049](https://github.com/Tencent/cherry-markdown/pull/2049))([`b55a11b`](https://github.com/Tencent/cherry-markdown/commit/b55a11be5ac284386e7dfd27bbbb593d1e71d1ac))
+
+- feat: 支持svg标签的直接渲染，支持svg嵌套，流式输出兼容svg [@sunsonliu](https://github.com/sunsonliu)([#2029](https://github.com/Tencent/cherry-markdown/pull/2029))([`8a130ef`](https://github.com/Tencent/cherry-markdown/commit/8a130ef1e26c5c6b8d0b57aa6e6cf60cca9337a9))
+
+- feat: 增加波浪线代码块语法 [@sunsonliu](https://github.com/sunsonliu)([#2035](https://github.com/Tencent/cherry-markdown/pull/2035))([`f243883`](https://github.com/Tencent/cherry-markdown/commit/f2438831ab0eaf3cd89f02e5e621b9e08193ef1b))
+
+#### 🐛 Bug 修复
+
+- fix(toolbar): 修复异步菜单未返回替换文本时可能覆盖新选区的问题 [@erfou11](https://github.com/erfou11)([#2069](https://github.com/Tencent/cherry-markdown/pull/2069))([`8f12086`](https://github.com/Tencent/cherry-markdown/commit/8f120867daf702a52aef0a326759dc30fe3c633e))
+
+- fix: 按需加载 MathJax 时预先加载已启用的公式扩展，修复首次粘贴彩色公式时显示为源码的问题。 [@Steven-267](https://github.com/Steven-267)([#2028](https://github.com/Tencent/cherry-markdown/pull/2028))([`1ada022`](https://github.com/Tencent/cherry-markdown/commit/1ada0228515a0b7ee355bd394fe9622888b254af))
+
+- fix(list): 修复在预览区编辑列表项后斜体、下划线、文字颜色和链接属性等格式丢失的问题 [@erfou11](https://github.com/erfou11)([#2070](https://github.com/Tencent/cherry-markdown/pull/2070))([`433c298`](https://github.com/Tencent/cherry-markdown/commit/433c298eb5a17d55b99f32bc3910a9b74e18e645))
+
+- fix(previewer): 切换编辑或预览模式后立即销毁实例时，取消待执行的编辑器测量，避免访问已释放的编辑器并输出警告。 [@cdzdd](https://github.com/cdzdd)([#2072](https://github.com/Tencent/cherry-markdown/pull/2072))([`70714b7`](https://github.com/Tencent/cherry-markdown/commit/70714b751dafee4a7ef8860aab49d1870183b3d0))
+
+- fix(editor): 修复列表标记、分隔线和表格对齐标记被计入英文单词数的问题。 [@cdzdd](https://github.com/cdzdd)([#2058](https://github.com/Tencent/cherry-markdown/pull/2058))([`f07444f`](https://github.com/Tencent/cherry-markdown/commit/f07444f09b722897e9cd60503efe48339c4e853c))
+
+- fix: 将文本转换为列表时保留句首带点的单词，并正确替换已有列表标记。 [@lanqing431](https://github.com/lanqing431)([#2024](https://github.com/Tencent/cherry-markdown/pull/2024))([`7af78d2`](https://github.com/Tencent/cherry-markdown/commit/7af78d275f4771d997909f50ac46899814509616))
+
+- fix(streaming): 修复较长流式 Markdown 自动闭合链接和媒体语法时的重复扫描，保留跨行未闭合 URL、媒体渲染回调和光标行为。 [@cowdedroyal](https://github.com/cowdedroyal)([#2022](https://github.com/Tencent/cherry-markdown/pull/2022))([`e5ea849`](https://github.com/Tencent/cherry-markdown/commit/e5ea849e1564edf7b88226b0d1231c3ced039d42))
+
+- fix(engine): 修复异步 urlProcessor 返回后列表和引用中的图片、链接仍使用旧地址的问题。显式清理段落缓存时同步清理段落 LRU，保留行内缓存。 [@RSS1102](https://github.com/RSS1102)([#2059](https://github.com/Tencent/cherry-markdown/pull/2059))([`e5655d0`](https://github.com/Tencent/cherry-markdown/commit/e5655d0a093c8190580208e39435570bdf49b1d1))
+
+- fix: 保留 Front Matter 元数据中的数字、布尔值、空值和首尾空白。 [@lanqing431](https://github.com/lanqing431)([#2032](https://github.com/Tencent/cherry-markdown/pull/2032))([`ac38202`](https://github.com/Tencent/cherry-markdown/commit/ac382022defc59d8e112ca2671e26247734ee778))
+
+- fix(code-block): 修复预览区代码块编辑和语言切换问题，统一语言菜单与语法高亮 [@RSS1102](https://github.com/RSS1102)([#2030](https://github.com/Tencent/cherry-markdown/pull/2030))([`21c9c0d`](https://github.com/Tencent/cherry-markdown/commit/21c9c0dcef2ef0e4a847b325b1b371088d22103f))
+
+  - **语言切换**：混排图表、公式和多个同语言代码块时，只修改选中的代码块，保留围栏、缩进、尺寸和对齐标记。
+  - **正文编辑**：修复结束围栏有缩进或正文末尾有空行时选区错位的问题。全选替换后，结束围栏仍独占一行。
+  - **撤销与重做**：在预览区编辑代码时，可直接使用快捷键撤销或重做。
+  - **语言菜单**：菜单和输入提示按名称排序。高亮 LaTeX 源码请选择 `tex`，渲染公式仍使用 `latex`。
+  - **语法高亮**：补齐 Kotlin、Elixir 和 Haskell 高亮，支持 `golang`、`c++` 和 `c#` 别名。
+  - **自定义样式**：原先回退到 JavaScript 高亮的代码块改用实际语言的 CSS 类名。例如，若用 `language-javascript` 设置 C++ 样式，请改用 `language-cpp`。
+
+- fix(editor): 字数统计的行数包含连续空行和仅含空白的行，段落数统计保持不变。 [@cdzdd](https://github.com/cdzdd)([#2071](https://github.com/Tencent/cherry-markdown/pull/2071))([`90c5485`](https://github.com/Tencent/cherry-markdown/commit/90c5485012a0f2c1ee10dac0046711ed7ee57907))
+
+- fix(table): 修复在预览区编辑文档开头的引用表格时可能改错行的问题 [@erfou11](https://github.com/erfou11)([#2066](https://github.com/Tencent/cherry-markdown/pull/2066))([`a7b396b`](https://github.com/Tencent/cherry-markdown/commit/a7b396b5efdf6740da137f54c73727188e544cb7))
+
+- fix(svg): 保留未闭合 SVG 后的正文、列表和表格，过滤完整图形及流式预览帧中的外部资源引用，保留图内引用。 [@RSS1102](https://github.com/RSS1102)([#2038](https://github.com/Tencent/cherry-markdown/pull/2038))([`c1ce075`](https://github.com/Tencent/cherry-markdown/commit/c1ce075331db3d433220b62a941dfdee5462efef))
+
+- fix: 光标位于中文列表标记中时，避免自动插入新的列表标记。 [@lanqing431](https://github.com/lanqing431)([#2033](https://github.com/Tencent/cherry-markdown/pull/2033))([`eb23829`](https://github.com/Tencent/cherry-markdown/commit/eb23829594dbd32193aad8c4d31f19ead2ddf3ad))
+
+- fix(stream): 修复列表中流式输入波浪线围栏时标记闪现，以及下一项的短横线使已闭合代码块重新展开的问题。 [@lhy-dcf](https://github.com/lhy-dcf)([#2050](https://github.com/Tencent/cherry-markdown/pull/2050))([`5795ea9`](https://github.com/Tencent/cherry-markdown/commit/5795ea97728ca90fee02bde7b4dd0c747495afc8))
+
+- fix(footnote): 修复自闭合和流式场景中未定义脚注与已定义脚注编号冲突、同一角标重复引用时编号变化的问题。 [@cdzdd](https://github.com/cdzdd)([#2061](https://github.com/Tencent/cherry-markdown/pull/2061))([`bbc3f04`](https://github.com/Tencent/cherry-markdown/commit/bbc3f04d88a95df4b6612be8e6f0e16cefcd26fb))
+
+- fix(svg): 保留超长图元属性和图内公式原文。 [@RSS1102](https://github.com/RSS1102)([#2039](https://github.com/Tencent/cherry-markdown/pull/2039))([`2578f04`](https://github.com/Tencent/cherry-markdown/commit/2578f0442ed9a24fa370ac2b2afdf108f7d3a474))
+
+- fix(types): 修复 TypeScript 中 `createSyntaxHook` 返回的类无法直接注册到 `engine.customSyntax` 的问题。 [@RSS1102](https://github.com/RSS1102)([#2036](https://github.com/Tencent/cherry-markdown/pull/2036))([`31662c8`](https://github.com/Tencent/cherry-markdown/commit/31662c8680b9de11be66b3fae307ce03bd2bc153))
+
+- fix: 修复引用代码块末尾残留 `>`、深缩进围栏提前截断正文及流式输入时结束围栏外显的问题。修复列表内代码块遇到空行后吞掉下一列表项的问题，并修正预览编辑的源码选区、同步滚动和行高亮偏移。 [@sunsonliu](https://github.com/sunsonliu)([#2060](https://github.com/Tencent/cherry-markdown/pull/2060))([`0f65b4c`](https://github.com/Tencent/cherry-markdown/commit/0f65b4c76fcc8b6d48b6b1978182159ece517561))
+
 ## 0.11.15
 
 ### Patch Changes
