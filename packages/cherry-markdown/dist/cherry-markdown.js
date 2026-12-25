@@ -107271,7 +107271,7 @@
   if (!isBrowser()) nodeIgnorePlugin.forEach(function (key) {
     delete plugins[key];
   });
-  var VERSION$2 = "".concat("0.11.15");
+  var VERSION$2 = "".concat("0.11.16");
   var CherryStatic = function () {
     function CherryStatic() {
       _classCallCheck$88(this, CherryStatic);
