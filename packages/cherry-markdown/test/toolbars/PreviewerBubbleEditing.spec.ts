@@ -105,7 +105,8 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
     ['items with the same text', '* [ ] task\n* [ ] task\n* [ ] task 10', [-1, -1, 2]],
     ['text that starts another text', '* [ ] task 1\n* [ ] task 10', [0, 1]],
     ['split item and a hidden copy', '$$\n* [ ] task\n$$\n\n* \n[ ] task', [-1]],
-    ['text with markup', '- [X] first\n- [ ] **bold** [link](https://example.com) `code`\n- [ ] last', [1, 2]],
+    ['text with markup', '- [X] first\n- [ ] **bold** `code`\n- [ ] [link](https://example.com)', [1, 2]],
+    ['text with a time and an exclamation mark', '- [X] first\n- [ ] call (at 10:30), now!\n- [ ] last', [1, 2]],
     ['text with an HTML tag', '- [X] first\n- [ ] <b>second</b>\n- [ ] last', [1, 2]],
     ['colored text and a hidden copy', '$$\n* [ ] red\n$$\n\n- [ ] !!#f00 red!!', [4]],
     ['emoji code and a hidden copy', '$$\n* [ ] 😄 task\n$$\n\n- [ ] :smile: task', [4]],
@@ -114,10 +115,24 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
     ['asterisk item with a link in angle brackets and a hidden copy', '$$\n* [ ] https://a.example\n$$\n\n* [ ] <https://a.example>', [-1]],
     ['link with an uppercase scheme and a hidden copy', '$$\n* [ ] https://a.example\n$$\n\n- [ ] HTTPS://a.example', [4]],
     ['text on the next line', '* [ ] first\n  more\n* [ ] second', [0, 2]],
+    ['image description that is not in the preview text', '- [ ] Pack ![red](red.svg) shirts\n- [ ] Pack ![shirts](shirts.svg)', [0, 1]],
+    ['indented code with the text of a colored task', 'text\n\n    * [ ] Send report\n\n- [ ] Send !!#f00 report!!', [4]],
+    ['indented code with the text of a task with a spaced link', 'text\n\n    * [ ] Send it now\n\n- [ ] Send [it] (https://a.example) now', [4]],
+    ['text with a color name and a hidden copy', '$$\n* [ ] Send report\n$$\n\n- [ ] Send !!red report!!', [4]],
+    ['reference link and a hidden copy', '$$\n* [ ] Send report now\n$$\n\n- [ ] Send [report][name] now\n\n[name]: https://a.example', [4]],
+    ['HTML attribute with > and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read <b title="x>y">the guide</b> now', [4]],
+    ['link address with brackets and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read [the guide](https://a.example/a_(b)c) now', [4]],
+    ['link title with a bracket and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read [the guide](https://a.example "a) b") now', [4]],
+    ['link with a target and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read [the guide](https://a.example){target=_blank} now', [4]],
+    ['link with a space before the address and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read [the guide] (https://a.example) now', [4]],
+    ['escaped bracket before the address and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read [the guide]\\(url) now', [4]],
+    ['escaped bracket in the address and a hidden copy', '$$\n* [ ] Read the guide now\n$$\n\n- [ ] Read [the guide](https://a.example/a\\)b) now', [4]],
+    ['link words that are also a reference name and a hidden copy', '$$\n* [ ] Read the guide(https://a.example) now\n$$\n\n- [ ] Read [the guide](https://a.example) now\n\n[the guide]: https://b.example', [4]],
+    ['short link and indented code with its text', 'text\n\n    * [ ] Read a.example now\n\n- [ ] Read https://a.example now', [4], { engine: { syntax: { autoLink: { enableShortLink: true } } } }],
     ['footnote', 'text[^1]\n\n[^1]: note\n* [ ] note task\n\n- [ ] next\n- [ ] last', [5, 6, 3]],
-  ])('changes only the source line of the clicked checkbox: %s', (_name, markdown, taskLines) => {
+  ])('changes only the source line of the clicked checkbox: %s', (_name, markdown, taskLines, options) => {
     const { bubble, previewerDom } = createPreviewerBubble();
-    previewerDom.innerHTML = new CherryEngine({}).makeHtml(markdown);
+    previewerDom.innerHTML = new CherryEngine(options ?? {}).makeHtml(markdown);
     const checkboxes = previewerDom.querySelectorAll('li .ch-icon-square, li .ch-icon-check');
 
     expect(checkboxes).toHaveLength(taskLines.length);

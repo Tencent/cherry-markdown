@@ -34,6 +34,9 @@ const getPlainText = (text) =>
     .replace(/[\s!-/:-@[-`{-~]/g, '')
     .toLowerCase();
 const getTaskText = (line) => getPlainText(line.slice(line.indexOf(']') + 1));
+// 只含文字、普通标点、加粗等简单标记和行内代码的任务项，渲染后的文本与源码一致，可以比较；链接的显示文本受配置和引用定义影响，不在此列
+const sameTextTaskReg =
+  /^[^[]*\[.\](?=\s|$)(?:[^!-/:-@[-`{-~]|[-"'()*+,./;=?^_]|!(?!\S)|:(?!\/\/|[\w+-]+:)|<\/?(?:b|i|u|em|strong)>|`[^!-/:-@[-`{-~]+`)*$/;
 
 // 只取 checkbox 所在的第一行文本，不包含续行
 const getCheckboxLabel = ({ parentElement }) => {
@@ -357,9 +360,10 @@ export default class PreviewerBubble {
     );
     const taskReg = /^[\s>]*[*+-]\s+\[[\sx]\]/;
     const isSameTask = rest.length === 0 && taskReg.test(contents[line]) && getTaskText(lines[line]) === label;
-    // 表情代码、HTML 实体、脚注和公式渲染后的字符与源码不同，无法比较，此时仍以序号为准；序号没有对应的行时检查所有任务项
-    const oldTask = lines[targetLine] ?? lines.filter((_, lineIdx) => taskReg.test(contents[lineIdx])).join('\n');
-    if (isSameTask && !/:[\w+-]+:|&#?\w+;|\[\^|\$/.test(oldTask)) {
+    // 其他写法（如链接、图片、颜色、公式）渲染后的文本可能与源码不同，无法比较，此时仍以序号为准；序号没有对应的行时检查所有任务项
+    const oldTasks =
+      targetLine === -1 ? lines.filter((_, lineIdx) => taskReg.test(contents[lineIdx])) : [lines[targetLine]];
+    if (isSameTask && oldTasks.every((text) => sameTextTaskReg.test(text))) {
       targetLine = line;
       targetCh = lines[line].indexOf('[') + 1;
     }
