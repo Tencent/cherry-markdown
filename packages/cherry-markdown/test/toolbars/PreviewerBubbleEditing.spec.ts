@@ -1,5 +1,6 @@
 import { EditorState, type TransactionSpec } from '@codemirror/state';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import CherryEngine from '../../src/index.engine.core';
 import { createPreviewerBubble } from '../helpers/previewerBubble';
 
 function attachEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble'], markdown: string) {
@@ -85,6 +86,52 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
     expect(editor.getMarkdown()).toBe(
       '说明：本单使用可勾选复选框（- [ ]）记录\n- [x] first\n- [ ] second',
     );
+  });
+
+  // taskLines: the source line (from 0) of each checkbox in the rendered preview, -1 if the click changes nothing
+  it.each([
+    ['uppercase X', '- [X] first\n- [x] second\n- [ ] third', [1, 2]],
+    ['asterisk list', '* [ ] first\n* [x] second', [0, 1]],
+    ['nested list', '- [ ] first\n    * [ ] child\n    + [x] done\n- [ ] second', [0, 1, 2, 3]],
+    ['two lists with a paragraph between them', '* [ ] first\n\ntext\n\n- [ ] second\n- [ ] third', [0, 4, 5]],
+    ['quoted task', '> - [ ] quote\n\n- [ ] next\n- [ ] last', [0, 2, 3]],
+    ['quoted uppercase X', '> - [X] quote\n\n- [ ] next\n- [ ] last', [2, 3]],
+    ['indented code', 'text\n\n    * [ ] code\n\n- [ ] next\n- [ ] last', [4, 5]],
+    ['formula and one-line details', '$$\n* [ ] hidden\n$$\n\n- [ ] live\n\n<details open><summary>More</summary>- [ ] inside</details>', [4, -1]],
+    ['formula and a task split over two lines', '$$\n* [ ] hidden\n$$\n\n- [ ] live\n\n* \n[ ] split', [4, -1]],
+    ['uppercase X and a formula', '- [X] first\n- [ ] second\n\n$$\n* [ ] hidden\n$$', [1]],
+    ['tab in the brackets', '- [\t] first\n- [ ] second', [0, 1]],
+    ['full-width space in the brackets', '- [\u3000] first\n- [ ] second', [0, 1]],
+    ['items with the same text', '* [ ] task\n* [ ] task\n* [ ] task 10', [-1, -1, 2]],
+    ['text that starts another text', '* [ ] task 1\n* [ ] task 10', [0, 1]],
+    ['split item and a hidden copy', '$$\n* [ ] task\n$$\n\n* \n[ ] task', [-1]],
+    ['text with markup', '- [X] first\n- [ ] **bold** [link](https://example.com) `code`\n- [ ] last', [1, 2]],
+    ['text with an HTML tag', '- [X] first\n- [ ] <b>second</b>\n- [ ] last', [1, 2]],
+    ['colored text and a hidden copy', '$$\n* [ ] red\n$$\n\n- [ ] !!#f00 red!!', [4]],
+    ['emoji code and a hidden copy', '$$\n* [ ] 😄 task\n$$\n\n- [ ] :smile: task', [4]],
+    ['asterisk item with an emoji code and a hidden copy', '$$\n* [ ] 😄 task\n$$\n\n* [ ] :smile: task', [-1]],
+    ['link in angle brackets and a hidden copy', '$$\n* [ ] https://a.example\n$$\n\n- [ ] <https://a.example>', [4]],
+    ['asterisk item with a link in angle brackets and a hidden copy', '$$\n* [ ] https://a.example\n$$\n\n* [ ] <https://a.example>', [-1]],
+    ['link with an uppercase scheme and a hidden copy', '$$\n* [ ] https://a.example\n$$\n\n- [ ] HTTPS://a.example', [4]],
+    ['text on the next line', '* [ ] first\n  more\n* [ ] second', [0, 2]],
+    ['footnote', 'text[^1]\n\n[^1]: note\n* [ ] note task\n\n- [ ] next\n- [ ] last', [5, 6, 3]],
+  ])('changes only the source line of the clicked checkbox: %s', (_name, markdown, taskLines) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    previewerDom.innerHTML = new CherryEngine({}).makeHtml(markdown);
+    const checkboxes = previewerDom.querySelectorAll('li .ch-icon-square, li .ch-icon-check');
+
+    expect(checkboxes).toHaveLength(taskLines.length);
+    taskLines.forEach((taskLine, index) => {
+      const editor = attachEditor(bubble, markdown);
+      const expected = markdown.split('\n');
+      if (taskLine !== -1) {
+        expected[taskLine] = expected[taskLine].replace(/\[(.)\]/, (_mark, state) => (/\s/.test(state) ? '[x]' : '[ ]'));
+      }
+
+      bubble.$dealCheckboxClick({ target: checkboxes[index] });
+
+      expect(editor.getMarkdown()).toBe(expected.join('\n'));
+    });
   });
 });
 
