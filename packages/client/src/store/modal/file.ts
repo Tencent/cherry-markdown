@@ -128,7 +128,7 @@ export const useFileStore = defineStore('file', {
       this.currentFilePath = null;
       this.untitledDraft = {
         path: UNTITLED_DRAFT_PATH,
-        name: t('未命名.md'),
+        name: t('file.untitled'),
         lastAccessed: now,
         lastOpened: now,
         lastSaved: null,

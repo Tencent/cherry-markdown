@@ -171,6 +171,10 @@ const customExport = Cherry.createMenuHook('export', {
   },
 });
 
+// CodeMirror keeps its placeholder extension for the lifetime of the editor.
+// Localize newly created widgets and update the mounted one without resetting undo history.
+const createPlaceholder = () => document.createTextNode(t('editor.placeholder'));
+
 const cherryConfig: CherryOptions<CustomConfig> = {
   id: 'markdown-editor',
   // 第三方包
@@ -311,7 +315,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
     codemirror: {
       // 是否自动focus 默认为true
       autofocus: false,
-      placeholder: t('输入文本或「/」开始编辑'),
+      placeholder: createPlaceholder,
     },
     writingStyle: 'normal', // 书写风格，normal 普通 | typewriter 打字机 | focus 专注，默认normal
     keepDocumentScrollAfterInit: false, // 在初始化后是否保持网页的滚动，true：保持滚动；false：网页自动滚动到cherry初始化的位置
@@ -517,23 +521,18 @@ const cherryConfig: CherryOptions<CustomConfig> = {
  * 搜索能力已内嵌至 cherry-markdown 主包，默认 toolbar 含 search，无需额外注册
  */
 export const buildThemeList = () => [
-  { className: 'default', label: t('明亮') }, // 曾用名：light 明亮
-  { className: 'dark', label: t('暗黑') },
-  { className: 'green', label: t('清新') },
-  { className: 'red', label: t('热情') },
-  { className: 'violet', label: t('淡雅') },
-  { className: 'blue', label: t('清幽') },
+  { className: 'default', label: t('editor.light') }, // 曾用名：light 明亮
+  { className: 'dark', label: t('editor.dark') },
+  { className: 'green', label: t('editor.green') },
+  { className: 'red', label: t('editor.red') },
+  { className: 'violet', label: t('editor.violet') },
+  { className: 'blue', label: t('editor.blue') },
 ];
 
 /** 把当前界面语言同步到 Cherry 配置（新建实例前调用） */
 export const syncCherryConfigForLocale = (): void => {
   cherryConfig.locale = getUILocale();
-  const editorOptions = cherryConfig.editor;
-  const codemirror = editorOptions?.codemirror as { placeholder?: string } | undefined;
-  if (codemirror) {
-    codemirror.placeholder = t('输入文本或「/」开始编辑');
-  }
-  const themeSettings = cherryConfig.themeSettings;
+  const { themeSettings } = cherryConfig;
   if (themeSettings) {
     themeSettings.themeList = buildThemeList();
   }
@@ -561,17 +560,15 @@ export const applyCherryLocale = (editorInstance: {
   setLocale?: (locale: string) => boolean;
 }): void => {
   syncCherryConfigForLocale();
-  const options = editorInstance.options;
+  const { options } = editorInstance;
   if (options) {
     options.locale = getUILocale();
-    const codemirror = options.editor?.codemirror;
-    if (codemirror) {
-      codemirror.placeholder = t('输入文本或「/」开始编辑');
-    }
-    const themeSettings = options.themeSettings;
+    const { themeSettings } = options;
     if (themeSettings) {
       themeSettings.themeList = buildThemeList();
     }
   }
   editorInstance.setLocale?.(currentLocale.value);
+  const placeholder = document.querySelector('#markdown-editor .cm-placeholder');
+  if (placeholder) placeholder.textContent = t('editor.placeholder');
 };

@@ -1,7 +1,8 @@
+import { Tooltip } from 'tdesign-vue-next/es/tooltip';
+import { Button } from 'tdesign-vue-next/es/button';
 import { openPath, revealItemInDir } from '@tauri-apps/plugin-opener';
 import { stat } from '@tauri-apps/plugin-fs';
-import { computed, defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue';
-import { MESSAGES } from '../constants/i18n';
+import { computed, defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { t } from '../i18n';
 import { useFileStore, usePreferencesStore } from '../store';
 import type { EditorMode } from '../store';
@@ -18,30 +19,45 @@ import './status-bar.css';
  */
 type ViewMode = 'editOnly' | 'edit&preview' | 'previewOnly' | 'wysiwyg';
 
-const getViewModeOptions = (): Array<{ value: ViewMode; label: string; title: string }> => [
-  { value: 'editOnly', label: t('源码'), title: t('仅显示源码编辑区（Cherry · editOnly）') },
-  { value: 'edit&preview', label: t('双栏'), title: t('源码与预览双栏（Cherry · edit&preview）') },
-  { value: 'previewOnly', label: t('预览'), title: t('仅显示预览（Cherry · previewOnly）') },
-  { value: 'wysiwyg', label: 'WYSIWYG', title: t('所见即所得编辑（Milkdown）') },
+const getViewModeOptions = (): Array<{
+  value: ViewMode;
+  label: string;
+  title: string;
+}> => [
+  {
+    value: 'editOnly',
+    label: t('status.source'),
+    title: t('status.sourceHint'),
+  },
+  {
+    value: 'edit&preview',
+    label: t('status.split'),
+    title: t('status.splitHint'),
+  },
+  {
+    value: 'previewOnly',
+    label: t('status.preview'),
+    title: t('status.previewHint'),
+  },
+  {
+    value: 'wysiwyg',
+    label: 'WYSIWYG',
+    title: t('status.wysiwygHint'),
+  },
 ];
-
 const pad2 = (n: number): string => String(n).padStart(2, '0');
-
 const formatChangeTime = (ts: number): string => {
   const d = new Date(ts);
   return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 };
-
 const formatFullTime = (ts: number): string => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 };
-
 const formatClockTime = (ts: number): string => {
   const d = new Date(ts);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 };
-
 export default defineComponent({
   name: 'StatusBar',
   props: {
@@ -97,7 +113,9 @@ export default defineComponent({
           autoSavedHideTimer = undefined;
         }, 3000);
       },
-      { immediate: true },
+      {
+        immediate: true,
+      },
     );
     // 当前编辑器引擎（cherry / milkdown），点击分段控件时写回持久化
     const engine = ref<'cherry' | 'milkdown'>(preferences.engine);
@@ -140,7 +158,6 @@ export default defineComponent({
      */
     const applyViewMode = (mode: ViewMode): void => {
       if (mode === activeViewMode.value) return;
-
       if (mode === 'wysiwyg') {
         // 切到 milkdown：不强制目标 model，watch(engine) 里读到 null 即维持现状
         pendingCherryModel = null;
@@ -175,7 +192,6 @@ export default defineComponent({
           // 切换失败仅忽略，不影响持久化偏好
         }
       };
-
       if (engine.value === 'milkdown') {
         // 从 milkdown 切回 cherry：先切引擎，Cherry 实例挂载完成后由 watch(engine) 走 switchToCherryModel
         pendingCherryModel = mode;
@@ -207,7 +223,6 @@ export default defineComponent({
     // 默认 fixed（限制正文宽度，阅读体验更好）
     const widthMode = ref<'fixed' | 'auto'>(preferences.widthMode);
     let waitTimer: number | undefined;
-
     const FOCUS_MODE_CLASS = 'cherry-focus-mode';
     const WIDTH_CLASSES = ['fixed-width', 'auto-width'] as const;
 
@@ -226,7 +241,6 @@ export default defineComponent({
 
     // 根据当前引擎返回激活的编辑器容器 id：cherry → #markdown-editor，milkdown → #milkdown-editor
     const getActiveContainerId = (): string => (engine.value === 'milkdown' ? 'milkdown-editor' : 'markdown-editor');
-
     const getActiveContainer = (): HTMLElement | null => document.getElementById(getActiveContainerId());
 
     // 若持久化的专注模式为 true，setup 阶段立即隐藏侧栏，避免首屏“侧栏闪现”
@@ -234,7 +248,6 @@ export default defineComponent({
     if (preferences.focusMode) {
       document.body.classList.add(FOCUS_MODE_CLASS);
     }
-
     const applyWidthModeToDom = (mode: 'fixed' | 'auto'): void => {
       // 同时清理两个容器上的宽度类，避免切换引擎后残留
       ['markdown-editor', 'milkdown-editor'].forEach((id) => {
@@ -245,14 +258,12 @@ export default defineComponent({
       if (!active) return;
       active.classList.add(mode === 'fixed' ? 'fixed-width' : 'auto-width');
     };
-
     const clearWidthModeOnDom = (): void => {
       ['markdown-editor', 'milkdown-editor'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.remove(...WIDTH_CLASSES);
       });
     };
-
     const toggleWidthMode = (): void => {
       widthMode.value = widthMode.value === 'fixed' ? 'auto' : 'fixed';
       applyWidthModeToDom(widthMode.value);
@@ -262,23 +273,19 @@ export default defineComponent({
         setTimeout(() => getEditorInstance()?.editor?.refresh?.(), 50);
       }
     };
-
     const fileName = computed(() => {
       const path = fileStore.currentFilePath;
-      if (!path) return t('未命名');
+      if (!path) return t('status.untitled');
       const parts = path.split(/[\\/]/);
       return parts[parts.length - 1] || path;
     });
-
     const filePath = computed(() => fileStore.currentFilePath ?? '');
-
     const withEditor = (callback: (editor: CherryEditorInstance) => void): void => {
       const editor = getEditorInstance();
       if (editor) {
         callback(editor);
       }
     };
-
     const refreshLastChangeTimeFromDisk = async (): Promise<void> => {
       const path = fileStore.currentFilePath;
       if (!path) {
@@ -293,7 +300,6 @@ export default defineComponent({
         lastChangeTime.value = null;
       }
     };
-
     watch(
       () => fileStore.currentFilePath,
       () => {
@@ -301,18 +307,15 @@ export default defineComponent({
         void refreshLastChangeTimeFromDisk();
       },
     );
-
     const currentFileLastSaved = computed(() => {
       const path = fileStore.currentFilePath;
       if (!path) return null;
       const record = fileStore.recentFiles.find((f) => f.path === path);
       return record?.lastSaved ?? null;
     });
-
     watch(currentFileLastSaved, () => {
       void refreshLastChangeTimeFromDisk();
     });
-
     const openFileInFolder = async (): Promise<void> => {
       const path = filePath.value;
       if (!path) return;
@@ -323,24 +326,20 @@ export default defineComponent({
         } catch {
           // fallback: open containing directory
         }
-
         const directoryPath = path.replace(/\\/g, '/').replace(/\/[^/]*$/, '');
         await openPath(directoryPath);
       } catch (error) {
-        notifyError(
-          `${MESSAGES.EXPLORER.OPEN_FAILED}: ${error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR}`,
-        );
+        notifyError(`${t('file.revealFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
         try {
           await navigator.clipboard.writeText(path);
-          notifyInfo(`${MESSAGES.CLIPBOARD.COPY_PATH_FALLBACK}: ${path}`);
+          notifyInfo(`${t('file.revealFallback')}: ${path}`);
         } catch (clipboardError) {
           notifyError(
-            `${MESSAGES.CLIPBOARD.COPY_PATH_FAILED}: ${clipboardError instanceof Error ? clipboardError.message : MESSAGES.UNKNOWN_ERROR}`,
+            `${t('file.copyFailed')}: ${clipboardError instanceof Error ? clipboardError.message : t('file.unknownError')}`,
           );
         }
       }
     };
-
     const updateStats = (): void => {
       withEditor((editor) => {
         const stats = editor.editor?.wordCount?.(1);
@@ -351,9 +350,7 @@ export default defineComponent({
         }
       });
     };
-
     const onAfterChange = (): void => updateStats();
-
     const waitForEditor = (): void => {
       // Milkdown 模式下不存在 Cherry 实例，直接走恢复分支
       if (engine.value === 'milkdown') {
@@ -378,7 +375,6 @@ export default defineComponent({
         waitTimer = window.setTimeout(waitForEditor, 100);
       }
     };
-
     onMounted(() => {
       waitForEditor();
       void refreshLastChangeTimeFromDisk();
@@ -432,7 +428,6 @@ export default defineComponent({
       focusMode.value = true;
       if (persist) preferences.setFocusMode(true);
     };
-
     const exitFocusMode = (persist = true): void => {
       if (!focusMode.value) return;
 
@@ -460,7 +455,6 @@ export default defineComponent({
       focusMode.value = false;
       if (persist) preferences.setFocusMode(false);
     };
-
     const toggleFocusMode = (): void => {
       if (focusMode.value) {
         exitFocusMode(true);
@@ -535,7 +529,6 @@ export default defineComponent({
         }
       },
     );
-
     onUnmounted(() => {
       if (waitTimer) window.clearTimeout(waitTimer);
       if (autoSavedHideTimer) {
@@ -548,127 +541,153 @@ export default defineComponent({
       // 同时清理宽度模式类，避免残留影响
       clearWidthModeOnDom();
     });
-
-    return () =>
-      h('footer', { class: 'status-bar' }, [
-        h('div', { class: 'status-left' }, [
-          h('span', {
-            class: ['save-dot', { dirty: props.unsaved }],
-            title: props.unsaved ? t('未保存') : t('已保存'),
-          }),
-          h(
-            'span',
-            {
-              class: ['file-name', { clickable: Boolean(filePath.value) }],
-              title: filePath.value
-                ? t('在资源管理器中打开所在文件夹\n{path}', { path: filePath.value })
-                : fileName.value,
-              onClick: openFileInFolder,
-            },
-            fileName.value,
-          ),
-          lastChangeTime.value
-            ? h(
-                'span',
-                {
-                  class: 'file-change-time',
-                  title: t('上次变更：{time}', { time: formatFullTime(lastChangeTime.value) }),
-                },
-                formatChangeTime(lastChangeTime.value),
-              )
-            : null,
-        ]),
-        h('div', { class: 'status-center' }, [
-          h(
-            'button',
-            {
-              type: 'button',
-              class: ['status-action', 'status-action-primary', { active: focusMode.value }],
-              'aria-pressed': focusMode.value,
-              onClick: toggleFocusMode,
-            },
-            [h(FocusIcon), h('span', { class: 'status-action-label' }, focusMode.value ? t('专注中') : t('专注'))],
-          ),
-          focusMode.value
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  class: ['status-action', 'status-action-width'],
-                  title:
-                    widthMode.value === 'fixed'
-                      ? t('当前：固定宽度，点击切换为 100% 宽度')
-                      : t('当前：100% 宽度，点击切换为固定宽度'),
-                  onClick: toggleWidthMode,
-                },
-                [
-                  widthMode.value === 'fixed' ? h(FixedWidthIcon) : h(AutoWidthIcon),
-                  h(
-                    'span',
-                    { class: 'status-action-label' },
-                    widthMode.value === 'fixed' ? t('固定宽度') : t('100% 宽度'),
-                  ),
-                ],
-              )
-            : null,
-          h(
-            'div',
-            {
-              class: 'status-view-segment',
-              role: 'group',
-              'aria-label': t('视图模式'),
-            },
-            getViewModeOptions().map((opt) =>
-              h(
-                'button',
-                {
-                  key: opt.value,
-                  type: 'button',
-                  class: ['status-view-segment-item', { active: activeViewMode.value === opt.value }],
-                  title: opt.title,
-                  'aria-pressed': activeViewMode.value === opt.value,
-                  onClick: () => applyViewMode(opt.value),
-                },
-                opt.label,
-              ),
-            ),
-          ),
-        ]),
-        h('div', { class: 'status-right' }, [
-          visibleAutoSavedAt.value
-            ? h(
-                'span',
-                {
-                  class: 'auto-saved-hint',
-                  title: t('已自动快照，可点击「查看历史版本」进行查看\n{time}', {
-                    time: formatFullTime(visibleAutoSavedAt.value),
-                  }),
-                },
-                [
-                  h('span', { class: 'auto-saved-dot' }),
-                  t('自动快照 {time}', { time: formatClockTime(visibleAutoSavedAt.value) }),
-                ],
-              )
-            : null,
-          visibleAutoSavedAt.value ? h('span', { class: 'status-sep' }) : null,
-          props.hasVersion
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  class: 'status-action status-action-history',
-                  title: t('查看当前文件的本地历史版本'),
-                  onClick: () => emit('openVersionHistory'),
-                },
-                [h('span', { class: 'status-action-label' }, t('查看历史版本'))],
-              )
-            : null,
-          h('span', { class: 'status-item' }, t('{count} 字', { count: wordCount.value })),
-          h('span', { class: 'status-sep' }),
-          h('span', { class: 'status-item' }, t('{count} 词', { count: wordWords.value })),
-          h('span', { class: 'status-sep' }),
-          h('span', { class: 'status-item' }, t('{count} 行', { count: wordLine.value })),
-        ]),
-      ]);
+    return () => (
+      <footer class="status-bar">
+        <div class="status-left">
+          <span
+            class={[
+              'save-dot',
+              {
+                dirty: props.unsaved,
+              },
+            ]}
+            title={props.unsaved ? t('sidebar.unsaved') : t('sidebar.saved')}
+          />
+          <span
+            class={[
+              'file-name',
+              {
+                clickable: Boolean(filePath.value),
+              },
+            ]}
+            title={
+              filePath.value
+                ? t('status.revealHint', {
+                    path: filePath.value,
+                  })
+                : fileName.value
+            }
+            onClick={() => void openFileInFolder()}
+          >
+            {fileName.value}
+          </span>
+          {lastChangeTime.value ? (
+            <span
+              class="file-change-time"
+              title={t('status.modified', {
+                time: formatFullTime(lastChangeTime.value),
+              })}
+            >
+              {formatChangeTime(lastChangeTime.value)}
+            </span>
+          ) : null}
+        </div>
+        <div class="status-center">
+          <Button
+            variant="text"
+            size="small"
+            type="button"
+            class={[
+              'status-action',
+              'status-action-primary',
+              {
+                active: focusMode.value,
+              },
+            ]}
+            aria-pressed={focusMode.value}
+            onClick={toggleFocusMode}
+          >
+            <FocusIcon />
+            <span class="status-action-label">{focusMode.value ? t('status.focusOn') : t('status.focus')}</span>
+          </Button>
+          {focusMode.value ? (
+            <Tooltip
+              placement="top"
+              content={widthMode.value === 'fixed' ? t('status.fixedHint') : t('status.fullHint')}
+            >
+              <Button
+                variant="text"
+                size="small"
+                type="button"
+                class={['status-action', 'status-action-width']}
+                onClick={toggleWidthMode}
+              >
+                {widthMode.value === 'fixed' ? <FixedWidthIcon /> : <AutoWidthIcon />}
+                <span class="status-action-label">
+                  {widthMode.value === 'fixed' ? t('status.fixed') : t('status.full')}
+                </span>
+              </Button>
+            </Tooltip>
+          ) : null}
+          <div class="status-view-segment" role="group" aria-label={t('status.viewMode')}>
+            {getViewModeOptions().map((opt) => (
+              <Tooltip placement="top" content={opt.title} key={opt.value}>
+                <Button
+                  variant="text"
+                  size="small"
+                  type="button"
+                  class={[
+                    'status-view-segment-item',
+                    {
+                      active: activeViewMode.value === opt.value,
+                    },
+                  ]}
+                  aria-pressed={activeViewMode.value === opt.value}
+                  onClick={() => applyViewMode(opt.value)}
+                >
+                  {opt.label}
+                </Button>
+              </Tooltip>
+            ))}
+          </div>
+        </div>
+        <div class="status-right">
+          {visibleAutoSavedAt.value ? (
+            <span
+              class="auto-saved-hint"
+              title={t('status.snapshotHint', {
+                time: formatFullTime(visibleAutoSavedAt.value),
+              })}
+            >
+              <span class="auto-saved-dot" />
+              {t('status.snapshot', {
+                time: formatClockTime(visibleAutoSavedAt.value),
+              })}
+            </span>
+          ) : null}
+          {visibleAutoSavedAt.value ? <span class="status-sep" /> : null}
+          {props.hasVersion ? (
+            <Tooltip placement="top" content={t('status.historyHint')}>
+              <Button
+                variant="text"
+                size="small"
+                type="button"
+                class="status-action status-action-history"
+                onClick={() => emit('openVersionHistory')}
+              >
+                <span class="status-action-label">{t('status.history')}</span>
+              </Button>
+            </Tooltip>
+          ) : null}
+          <span class="status-item">
+            {t('status.chars', {
+              count: wordCount.value,
+            })}
+          </span>
+          <span class="status-sep" />
+          <span class="status-item">
+            {t('status.words', {
+              count: wordWords.value,
+            })}
+          </span>
+          <span class="status-sep" />
+          <span class="status-item">
+            {t('status.lines', {
+              count: wordLine.value,
+            })}
+          </span>
+        </div>
+      </footer>
+    );
   },
 });

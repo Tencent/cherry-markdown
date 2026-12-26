@@ -1,5 +1,7 @@
-import { defineComponent, h, Teleport, Transition } from 'vue';
-import { DIALOGS } from '../../constants/i18n';
+import { Button } from 'tdesign-vue-next/es/button';
+import { Dialog } from 'tdesign-vue-next/es/dialog';
+import { defineComponent } from 'vue';
+import { t } from '../../i18n';
 import './ui.css';
 
 export type UnsavedDialogResult = 'save' | 'discard' | 'cancel';
@@ -18,49 +20,30 @@ export default defineComponent({
   setup(props, { emit }) {
     const handleAction = (result: UnsavedDialogResult): void => emit('close', result);
 
-    return () =>
-      h(Teleport, { to: 'body' }, [
-        h(
-          Transition,
-          { name: 'dialog-fade' },
-          {
-            default: () =>
-              props.visible
-                ? h(
-                    'div',
-                    {
-                      class: 'dialog-overlay',
-                      onClick: (event: MouseEvent) => {
-                        if (event.target === event.currentTarget) handleAction('cancel');
-                      },
-                    },
-                    [
-                      h('div', { class: 'dialog-content' }, [
-                        h('h3', { class: 'dialog-title' }, DIALOGS.UNSAVED_CHANGES.TITLE),
-                        h('p', { class: 'dialog-message' }, DIALOGS.UNSAVED_CHANGES.MESSAGE),
-                        h('div', { class: 'dialog-actions' }, [
-                          h(
-                            'button',
-                            { class: 'btn btn-primary', onClick: () => handleAction('save') },
-                            DIALOGS.UNSAVED_CHANGES.SAVE_AND_CONTINUE,
-                          ),
-                          h(
-                            'button',
-                            { class: 'btn btn-danger', onClick: () => handleAction('discard') },
-                            DIALOGS.UNSAVED_CHANGES.DISCARD,
-                          ),
-                          h(
-                            'button',
-                            { class: 'btn btn-secondary', onClick: () => handleAction('cancel') },
-                            DIALOGS.UNSAVED_CHANGES.CANCEL,
-                          ),
-                        ]),
-                      ]),
-                    ],
-                  )
-                : null,
-          },
-        ),
-      ]);
+    return () => (
+      <Dialog
+        placement="center"
+        destroyOnClose
+        visible={props.visible}
+        header={t('unsaved.title')}
+        closeBtn={false}
+        onClose={() => handleAction('cancel')}
+        footer={() => (
+          <div class="dialog-actions">
+            <Button theme="primary" onClick={() => handleAction('save')}>
+              {t('unsaved.save')}
+            </Button>
+            <Button theme="danger" onClick={() => handleAction('discard')}>
+              {t('unsaved.discard')}
+            </Button>
+            <Button variant="outline" onClick={() => handleAction('cancel')}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        )}
+      >
+        {t('unsaved.message')}
+      </Dialog>
+    );
   },
 });

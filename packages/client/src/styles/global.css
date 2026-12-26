@@ -253,3 +253,17 @@ body[data-cherry-theme='dark'] ::-webkit-scrollbar-thumb:hover {
 body[data-cherry-theme='dark'] * {
   scrollbar-color: #3a4152 transparent;
 }
+
+/* 弹窗挂在 body 下，沿用编辑器当前的主题色。 */
+body[data-cherry-theme] {
+  --td-brand-color: var(--color-accent);
+  --td-brand-color-hover: var(--color-accent-strong);
+  --td-brand-color-active: var(--color-accent-strong);
+  --td-brand-color-light: var(--color-accent-soft);
+}
+
+.status-bar .status-action .t-button__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

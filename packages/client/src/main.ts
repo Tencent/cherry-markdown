@@ -1,3 +1,4 @@
+import 'tdesign-vue-next/es/style/index.css';
 import { createApp } from 'vue';
 import App from './App';
 // IMPORTANT: CodeMirror 6 injects its styles at runtime via StyleModule when the

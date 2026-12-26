@@ -31,6 +31,7 @@ const isCherryTheme = (value: unknown): value is CherryThemeName =>
 const applyCherryTheme = (theme: string): void => {
   const name = isCherryTheme(theme) ? theme : DEFAULT_THEME;
   document.body.setAttribute(`data-${CHERRY_THEME_DATA_ATTR}`, name);
+  document.documentElement.setAttribute('theme-mode', name === 'dark' ? 'dark' : 'light');
 };
 
 /**
@@ -52,7 +53,7 @@ const readPersistedCherryTheme = (): CherryThemeName => {
 export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   const toolbarVisible = ref(true);
   let editor: CherryEditorInstance | null = null;
-  let skipNextChange = true;
+  let pendingMarkdown: string | undefined;
   let statusPollTimer: number | undefined;
   let lastKnownEditorMode: EditorMode | null = null;
 
@@ -66,18 +67,18 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   // 界面语言切换时，同步 Cherry 内部语言（工具栏、主题菜单、提示文案等）
   watch(currentLocale, () => {
     if (editor) {
-      applyCherryLocale(
-        editor as unknown as { options?: CherryEditorInstance['options']; setLocale?: (l: string) => boolean },
-      );
+      applyCherryLocale(editor);
     }
   });
 
   const handleAfterChange = (): void => {
     // 内容变更后同步刷新大图预览的图片列表
     getCurrentLightbox()?.refresh();
-    if (skipNextChange) {
-      skipNextChange = false;
-      return;
+    // 初始化和 setMarkdown 可能没有触发变更，不能无条件丢弃用户的第一次输入。
+    if (pendingMarkdown !== undefined) {
+      const expected = pendingMarkdown;
+      pendingMarkdown = undefined;
+      if (editor?.getMarkdown() === expected) return;
     }
     onContentChanged();
   };
@@ -136,9 +137,6 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   };
 
   const initEditor = (): void => {
-    // 每次 initEditor 都需要重置：切换引擎时会先 dispose 再 init，Cherry 首次挂载
-    // 会自发触发一次 afterChange，应当被忽略，避免误标记 unsaved。
-    skipNextChange = true;
     // 初始 toolbarVisible 先取持久化值，cherry 初始化后再以实际 DOM 为准校正
     let persistedToolbarVisible = true;
     let persistedEditorMode: EditorMode = 'edit&preview';
@@ -160,6 +158,7 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     editor = editorInstance;
     lastKnownEditorMode = persistedEditorMode;
     setEditorInstance(editorInstance);
+    pendingMarkdown = editorInstance.getMarkdown();
     instance.on('afterChange', handleAfterChange);
     // 订阅 cherry 主题切换事件（toolbar/sidebar 上的主题下拉触发），
     // 将短名（default/dark/green/red/violet/blue）同步到 <body data-cherry-theme>。
@@ -206,7 +205,7 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   };
 
   const setMarkdown = (markdown: string): void => {
-    skipNextChange = true;
+    pendingMarkdown = markdown;
     getEditor().setMarkdown(markdown);
   };
 
@@ -275,6 +274,7 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
       } | null
     )?.off?.('toolbarHide', handleToolbarHide);
     document.body.removeAttribute(`data-${CHERRY_THEME_DATA_ATTR}`);
+    document.documentElement.removeAttribute('theme-mode');
     getCurrentLightbox()?.destroy();
     setCurrentLightbox(null);
     setEditorInstance(null);

@@ -44,18 +44,15 @@ export function diffLines(currentText: string, versionText: string): DiffLine[] 
   // oldLines to produce a full line-by-line rendering.
   const result: DiffLine[] = [];
   let oldCursor = 0; // position in oldLines
-  let newCursor = 0; // position in newLines
 
   const emitEqualUntil = (targetOldIndex: number): void => {
     while (oldCursor < targetOldIndex && oldCursor < oldLines.length) {
       result.push({ type: 'equal', text: oldLines[oldCursor] });
       oldCursor += 1;
-      newCursor += 1;
     }
   };
 
-  for (let i = 0; i < changes.length; i++) {
-    const change = changes[i];
+  for (const change of changes) {
     // First fast-forward through unchanged lines up to this change point.
     emitEqualUntil(change.oldIndex);
 
@@ -69,14 +66,12 @@ export function diffLines(currentText: string, versionText: string): DiffLine[] 
       // "+" row (version has it, current file doesn't).
       const inserted = newLines[change.newIndex] ?? '';
       result.push({ type: 'insert', text: inserted });
-      newCursor += 1;
     } else if (change.type === 'update') {
       // Update = consecutive delete + insert. Render as a delete row followed
       // by an insert row so both sides are visible.
       result.push({ type: 'delete', text: oldLines[change.oldIndex] ?? '' });
       result.push({ type: 'insert', text: newLines[change.newIndex] ?? '' });
       oldCursor += 1;
-      newCursor += 1;
     }
   }
 
@@ -84,7 +79,6 @@ export function diffLines(currentText: string, versionText: string): DiffLine[] 
   while (oldCursor < oldLines.length) {
     result.push({ type: 'equal', text: oldLines[oldCursor] });
     oldCursor += 1;
-    newCursor += 1;
   }
 
   return result;

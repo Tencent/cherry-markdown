@@ -1,14 +1,16 @@
 .status-bar {
   height: 28px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  container-type: inline-size;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
   /* 主题联动：底色叠一层极淡的 accent-soft，让整条状态栏“呼吸”到当前主题 */
-  background:
-    linear-gradient(var(--color-accent-soft), var(--color-accent-soft)),
-    var(--color-surface-panel);
+  background: linear-gradient(var(--color-accent-soft), var(--color-accent-soft)), var(--color-surface-panel);
   color: var(--color-text-secondary);
   font-size: 12px;
   font-family: var(--font-sans);
@@ -25,6 +27,7 @@
 }
 
 .status-right {
+  min-width: max-content;
   justify-content: flex-end;
 }
 
@@ -74,6 +77,8 @@
 }
 
 .file-change-time {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-text-muted);
   font-size: 11px;
@@ -289,7 +294,8 @@ body[data-cherry-theme='dark'] .auto-saved-hint {
   gap: 2px;
 }
 
-.status-view-segment-item {
+.status-view-segment .status-view-segment-item {
+  height: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -344,4 +350,18 @@ body[data-cherry-theme='dark'] .status-view-segment-item:hover {
 body[data-cherry-theme='dark'] .status-view-segment-item.active {
   color: #ffffff;
   background: var(--color-accent);
+}
+
+/* 保留快照时间的悬浮提示，窄窗口只显示状态点。 */
+@container (max-width: 1020px) {
+  .auto-saved-hint {
+    font-size: 0;
+    gap: 0;
+  }
+  .status-right {
+    gap: 5px;
+  }
+  .status-center {
+    padding: 0 6px;
+  }
 }

@@ -1,4 +1,4 @@
-import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import SidePanelManager from './components/SidePanelManager';
 import SettingsDialog from './components/ui/SettingsDialog';
 import StatusBar from './components/StatusBar';
@@ -16,7 +16,6 @@ import { notifyInfo } from './utils/notifications';
 import { t } from './i18n';
 import { toast } from './components/composables/useToast';
 import './styles/app.css';
-
 export default defineComponent({
   name: 'App',
   setup() {
@@ -24,7 +23,6 @@ export default defineComponent({
     const preferences = usePreferencesStore();
     const unsavedGuard = useUnsavedGuard();
     const localVersioning = useLocalVersioning();
-
     const applyContentFontSize = (px: number): void => {
       document.body.style.setProperty('--client-content-font-size', `${px}px`);
     };
@@ -33,7 +31,6 @@ export default defineComponent({
       () => preferences.contentFontSize,
       (px) => applyContentFontSize(px),
     );
-
     let updateEditorTitle: (unsaved?: boolean) => void = () => undefined;
     let updateWindowTitle: (path: string | null, unsaved?: boolean) => Promise<void> = async () => undefined;
     const editor = useEditorAdapter({
@@ -45,7 +42,6 @@ export default defineComponent({
         localVersioning.onContentChanged(() => editor.getMarkdown());
       },
     });
-
     const fileOperations = useAppFileOperations({
       getMarkdown: editor.getMarkdown,
       setMarkdown: editor.setMarkdown,
@@ -55,16 +51,13 @@ export default defineComponent({
       confirmProceedWhenUnsaved: unsavedGuard.confirmProceedWhenUnsaved,
       updateTitle: (path, unsaved = false) => updateWindowTitle(path, unsaved),
     });
-
     const windowLifecycle = useAppWindowLifecycle({
       hasUnsavedChanges: unsavedGuard.hasUnsavedChanges,
       checkUnsavedChanges: unsavedGuard.checkUnsavedChanges,
       confirmProceedWhenUnsaved: () => unsavedGuard.confirmProceedWhenUnsaved(fileOperations.saveMarkdown),
       saveMarkdown: () => fileOperations.saveMarkdown(),
     });
-
     updateWindowTitle = windowLifecycle.updateTitle;
-
     updateEditorTitle = (unsaved = false): void => {
       if (fileStore.currentFilePath) {
         void windowLifecycle.updateTitle(fileStore.currentFilePath, unsaved);
@@ -110,7 +103,6 @@ export default defineComponent({
           // 读盘失败时降级为原行为（继续按 mtime 判定弹提示）
           console.warn('[App] read disk for diff-check failed:', readErr);
         }
-
         const diskMtime = info.mtime ? new Date(info.mtime).getTime() : 0;
         const localLabel = formatShort(newer.updatedAt);
         const diskLabel = diskMtime ? formatShort(diskMtime) : '-';
@@ -122,37 +114,41 @@ export default defineComponent({
           toast.remove(restoreToastId);
           restoreToastId = -1;
         }
-
         restoreToastId = toast.action(
-          t('发现更新的本地版本\n · 本地 {local}\n · 磁盘 {disk}', { local: localLabel, disk: diskLabel }),
+          t('recovery.newer', {
+            local: localLabel,
+            disk: diskLabel,
+          }),
           {
-            label: t('应用本地版本'),
+            label: t('recovery.apply'),
             onClick: () => {
               restoreToastId = -1;
               // 若切换到其他文件后再点，则不做覆盖，避免误伤
               if (fileStore.currentFilePath !== targetPath) {
-                toast.warning(t('当前文件已切换，忽略本次恢复'));
+                toast.warning(t('recovery.changed'));
                 return;
               }
               editor.setMarkdown(versionContent);
               unsavedGuard.setUnsavedChanges(true);
               updateEditorTitle(true);
-              notifyInfo(t('已应用本地版本'));
+              notifyInfo(t('recovery.applied'));
             },
           },
-          { type: 'warning', duration: 10000 },
+          {
+            type: 'warning',
+            duration: 10000,
+          },
         );
       } catch (err) {
         console.warn('[App] maybePromptRestore failed:', err);
       }
     };
-
     const handleVersionApply = (content: string): void => {
       editor.setMarkdown(content);
       unsavedGuard.setUnsavedChanges(true);
       updateEditorTitle(true);
       historyDialogVisible.value = false;
-      notifyInfo(t('已应用选中的历史版本'));
+      notifyInfo(t('recovery.historyApplied'));
     };
 
     // 切换文件时，立即关闭上一份文件残留的“发现更新的本地版本”提示。
@@ -166,7 +162,6 @@ export default defineComponent({
         }
       },
     );
-
     const appEvents = useAppEvents({
       onOpenFileFromSidebar: async (event) => {
         await fileOperations.handleOpenFileFromSidebar(event);
@@ -199,7 +194,6 @@ export default defineComponent({
         onToggleToolbar: editor.toggleToolbar,
       },
     });
-
     onMounted(async () => {
       editor.initEditor();
       appEvents.registerWindowEvents();
@@ -211,56 +205,55 @@ export default defineComponent({
         await maybePromptRestore(fileStore.currentFilePath);
       }
     });
-
     onUnmounted(async () => {
       windowLifecycle.cleanupWindowLifecycle();
       editor.disposeEditor();
       await appEvents.cleanupAll();
     });
-
-    return () =>
-      h('div', { class: 'app-container' }, [
-        h(SidePanelManager, {
-          onNewFile: async () => {
+    return () => (
+      <div class="app-container">
+        <SidePanelManager
+          onNewFile={async () => {
             await fileOperations.newFile();
-          },
-          onOpenSettings: () => {
+          }}
+          onOpenSettings={() => {
             settingsDialogVisible.value = true;
-          },
-        }),
-        h('div', { class: 'editor-container' }, [
-          h('div', { id: 'markdown-editor' }),
-          h('div', { id: 'milkdown-editor' }),
-          h(StatusBar, {
-            unsaved: unsavedGuard.hasUnsavedChanges.value,
-            toolbarVisible: editor.toolbarVisible.value,
-            lastAutoSavedAt: localVersioning.lastAutoSavedAt.value,
-            hasVersion: localVersioning.hasVersion.value,
-            onToggleToolbar: editor.toggleToolbar,
-            onOpenVersionHistory: () => {
+          }}
+        />
+        <div class="editor-container">
+          <div id="markdown-editor" />
+          <div id="milkdown-editor" />
+          <StatusBar
+            unsaved={unsavedGuard.hasUnsavedChanges.value}
+            toolbarVisible={editor.toolbarVisible.value}
+            lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
+            hasVersion={localVersioning.hasVersion.value}
+            onToggleToolbar={editor.toggleToolbar}
+            onOpenVersionHistory={() => {
               historyDialogVisible.value = true;
-            },
-          }),
-        ]),
-        h(ToastContainer),
-        h(SettingsDialog, {
-          visible: settingsDialogVisible.value,
-          onClose: () => {
+            }}
+          />
+        </div>
+        <ToastContainer />
+        <SettingsDialog
+          visible={settingsDialogVisible.value}
+          onClose={() => {
             settingsDialogVisible.value = false;
-          },
-        }),
-        h(UnsavedChangesDialog, {
-          visible: unsavedGuard.showUnsavedDialog.value,
-          onClose: unsavedGuard.handleUnsavedDialogClose,
-        }),
-        h(VersionHistoryDialog, {
-          visible: historyDialogVisible.value,
-          filePath: fileStore.currentFilePath,
-          onClose: () => {
+          }}
+        />
+        <UnsavedChangesDialog
+          visible={unsavedGuard.showUnsavedDialog.value}
+          onClose={unsavedGuard.handleUnsavedDialogClose}
+        />
+        <VersionHistoryDialog
+          visible={historyDialogVisible.value}
+          filePath={fileStore.currentFilePath}
+          onClose={() => {
             historyDialogVisible.value = false;
-          },
-          onApply: handleVersionApply,
-        }),
-      ]);
+          }}
+          onApply={handleVersionApply}
+        />
+      </div>
+    );
   },
 });

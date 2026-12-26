@@ -3,7 +3,7 @@ import { readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { DirectoryNode, FileOperationResult, DirectoryStructureResult } from './types';
 import { SUPPORTED_FILE_EXTENSIONS, MAX_DIRECTORY_DEPTH, getDefaultFileContent } from '../constants/files';
-import { t } from '../i18n';
+import { getUILocale, t } from '../i18n';
 
 /**
  * Detect whether the current runtime is on Windows.
@@ -165,7 +165,7 @@ export const loadDirectoryStructure = async (
     console.error('加载目录结构失败:', error);
     return {
       success: false,
-      error: t('加载目录结构失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.treeError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
 };
@@ -183,7 +183,7 @@ export const createNewFile = async (): Promise<FileOperationResult<string>> => {
     });
 
     if (!selected) {
-      return { success: false, error: t('用户取消操作') };
+      return { success: false, error: t('file.cancelled') };
     }
 
     const rawFilePath = Array.isArray(selected) ? selected[0] : selected;
@@ -197,7 +197,7 @@ export const createNewFile = async (): Promise<FileOperationResult<string>> => {
     console.error('创建新文件失败:', error);
     return {
       success: false,
-      error: t('创建新文件失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.createError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
 };
@@ -216,7 +216,7 @@ export const openExistingFile = async (): Promise<FileOperationResult<string>> =
     });
 
     if (!selected) {
-      return { success: false, error: t('用户取消操作') };
+      return { success: false, error: t('file.cancelled') };
     }
 
     const rawFilePath = Array.isArray(selected) ? selected[0] : selected;
@@ -226,7 +226,7 @@ export const openExistingFile = async (): Promise<FileOperationResult<string>> =
     console.error('打开文件失败:', error);
     return {
       success: false,
-      error: t('打开文件失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.openError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
 };
@@ -240,7 +240,7 @@ export const openDirectoryDialog = async (): Promise<FileOperationResult<string>
     });
 
     if (!selected) {
-      return { success: false, error: t('用户取消操作') };
+      return { success: false, error: t('file.cancelled') };
     }
 
     const rawDirPath = Array.isArray(selected) ? selected[0] : selected;
@@ -250,7 +250,7 @@ export const openDirectoryDialog = async (): Promise<FileOperationResult<string>
     console.error('打开目录失败:', error);
     return {
       success: false,
-      error: t('打开目录失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.folderError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
 };
@@ -264,7 +264,7 @@ export const readFileContent = async (filePath: string): Promise<FileOperationRe
     console.error('读取文件失败:', error);
     return {
       success: false,
-      error: t('读取文件失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.readError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
 };
@@ -295,22 +295,22 @@ export const formatTimestamp = (timestamp: number): string => {
   const WEEK = 7 * DAY;
 
   if (diff < MINUTE) {
-    return t('刚刚');
+    return t('file.now');
   }
 
   if (diff < HOUR) {
-    return t('{count}分钟前', { count: Math.floor(diff / MINUTE) });
+    return t('file.minutesAgo', { count: Math.floor(diff / MINUTE) });
   }
 
   if (diff < DAY) {
-    return t('{count}小时前', { count: Math.floor(diff / HOUR) });
+    return t('file.hoursAgo', { count: Math.floor(diff / HOUR) });
   }
 
   if (diff < WEEK) {
-    return t('{count}天前', { count: Math.floor(diff / DAY) });
+    return t('file.daysAgo', { count: Math.floor(diff / DAY) });
   }
 
-  return new Date(timestamp).toLocaleDateString();
+  return new Date(timestamp).toLocaleDateString(getUILocale().replace('_', '-'));
 };
 
 // 防抖函数

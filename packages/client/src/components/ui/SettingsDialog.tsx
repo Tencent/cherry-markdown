@@ -1,4 +1,9 @@
-import { defineComponent, h, Teleport, Transition, ref, computed, watch } from 'vue';
+import { Input } from 'tdesign-vue-next/es/input';
+import { InputNumber } from 'tdesign-vue-next/es/input-number';
+import { Radio, RadioGroup } from 'tdesign-vue-next/es/radio';
+import { Button } from 'tdesign-vue-next/es/button';
+import { Dialog } from 'tdesign-vue-next/es/dialog';
+import { defineComponent, ref, computed, watch } from 'vue';
 import {
   useImageBedStore,
   usePreferencesStore,
@@ -18,14 +23,31 @@ import {
 import { testImageBedConnection } from '../composables/useImageBedUploader';
 import './settings-dialog.css';
 
-const getProviderOptions = (): Array<{ value: ImageBedProvider; label: string; hint: string }> => [
-  { value: 'none', label: t('禁用（Base64 内联）'), hint: t('不使用图床，图片以 base64 内联到 markdown') },
-  { value: 'picgo', label: 'PicGo Server', hint: t('本地运行 PicGo，通过 HTTP 接口上传') },
-  { value: 'custom', label: t('自定义 HTTP 上传'), hint: t('任意支持 multipart/form-data 的上传接口') },
+const getProviderOptions = (): Array<{
+  value: ImageBedProvider;
+  label: string;
+  hint: string;
+}> => [
+  {
+    value: 'none',
+    label: t('settings.inline'),
+    hint: t('settings.inlineHint'),
+  },
+  {
+    value: 'picgo',
+    label: 'PicGo Server',
+    hint: t('settings.picgoHint'),
+  },
+  {
+    value: 'custom',
+    label: t('settings.custom'),
+    hint: t('settings.customHint'),
+  },
 ];
-
-type TestResult = { ok: boolean; message: string } | null;
-
+type TestResult = {
+  ok: boolean;
+  message: string;
+} | null;
 export default defineComponent({
   name: 'SettingsDialog',
   props: {
@@ -65,12 +87,9 @@ export default defineComponent({
         }
       },
     );
-
     const testing = ref(false);
     const testResult = ref<TestResult>(null);
-
     const canTest = computed(() => draft.value.provider === 'picgo' || draft.value.provider === 'custom');
-
     const handleTest = async (): Promise<void> => {
       if (!canTest.value) return;
       testing.value = true;
@@ -81,7 +100,6 @@ export default defineComponent({
         testing.value = false;
       }
     };
-
     const handleSave = (): void => {
       store.replaceAll(cloneState(draft.value));
       // 固定宽度：写回前需限制到合法范围内，store 内部也会再做一次 clamp
@@ -99,7 +117,6 @@ export default defineComponent({
       }
       emit('close');
     };
-
     const handleCancel = (): void => {
       if (preferences.locale !== localeBeforeOpen) {
         preferences.setLocale(localeBeforeOpen);
@@ -107,390 +124,229 @@ export default defineComponent({
       }
       emit('close');
     };
-
     const addHeader = (): void => {
-      draft.value.custom.headers = [...draft.value.custom.headers, { key: '', value: '' }];
+      draft.value.custom.headers = [
+        ...draft.value.custom.headers,
+        {
+          key: '',
+          value: '',
+        },
+      ];
     };
-
     const removeHeader = (index: number): void => {
       draft.value.custom.headers = draft.value.custom.headers.filter((_, i) => i !== index);
     };
+    const renderSize = (
+      field: 'width' | 'size',
 
-    return () =>
-      h(Teleport, { to: 'body' }, [
-        h(
-          Transition,
-          { name: 'dialog-fade' },
-          {
-            default: () =>
-              props.visible
-                ? h(
-                    'div',
-                    {
-                      class: 'dialog-overlay',
-                      onClick: (event: MouseEvent) => {
-                        if (event.target === event.currentTarget) handleCancel();
-                      },
-                    },
-                    [
-                      h('div', { class: 'dialog-content settings-dialog' }, [
-                        h('h3', { class: 'dialog-title' }, t('设置')),
-
-                        // ==== 语言分节 ====
-                        h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, t('语言')),
-                          h('p', { class: 'settings-section-desc' }, t('界面显示语言。切换后立即生效。')),
-                          h('div', { class: 'settings-form' }, [
-                            h('div', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, t('语言')),
-                              h(
-                                'div',
-                                { class: 'settings-radio-row' },
-                                LOCALE_OPTIONS.map((opt) =>
-                                  h('label', { class: 'settings-radio-item', key: opt.value }, [
-                                    h('input', {
-                                      type: 'radio',
-                                      name: 'ui-locale',
-                                      checked: localeDraft.value === opt.value,
-                                      onChange: () => {
-                                        localeDraft.value = opt.value;
-                                        preferences.setLocale(opt.value);
-                                      },
-                                    }),
-                                    h('span', opt.label),
-                                  ]),
-                                ),
-                              ),
-                            ]),
-                          ]),
-                        ]),
-
-                        // ==== 专注模式分节 ====
-                        h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, t('专注模式')),
-                          h(
-                            'p',
-                            { class: 'settings-section-desc' },
-                            t('专注模式下，正文采用居中固定宽度布局，便于阅读。可在下方自定义宽度，修改后立即生效。'),
-                          ),
-                          h('div', { class: 'settings-form' }, [
-                            h('label', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, t('固定宽度（px）')),
-                              h('input', {
-                                class: 'settings-input',
-                                type: 'number',
-                                min: FIXED_WIDTH_MIN,
-                                max: FIXED_WIDTH_MAX,
-                                step: 20,
-                                value: fixedWidthDraft.value,
-                                placeholder: String(FIXED_WIDTH_DEFAULT),
-                                onInput: (e: Event) => {
-                                  const v = Number((e.target as HTMLInputElement).value);
-                                  fixedWidthDraft.value = Number.isFinite(v) ? v : FIXED_WIDTH_DEFAULT;
-                                },
-                              }),
-                              h(
-                                'span',
-                                { class: 'settings-field-hint' },
-                                t(
-                                  '建议范围 {min} – {max}，默认 {default}。仅在“固定宽度”模式下生效，100% 宽度不受影响。',
-                                  {
-                                    min: FIXED_WIDTH_MIN,
-                                    max: FIXED_WIDTH_MAX,
-                                    default: FIXED_WIDTH_DEFAULT,
-                                  },
-                                ),
-                              ),
-                            ]),
-                          ]),
-                        ]),
-
-                        // ==== 字体分节 ====
-                        h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, t('字体')),
-                          h(
-                            'p',
-                            { class: 'settings-section-desc' },
-                            t('调整编辑区、预览区和所见即所得编辑区的正文字号，保存后立即生效。'),
-                          ),
-                          h('div', { class: 'settings-form' }, [
-                            h('label', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, t('正文字号（px）')),
-                              h('input', {
-                                class: 'settings-input',
-                                type: 'number',
-                                min: CONTENT_FONT_SIZE_MIN,
-                                max: CONTENT_FONT_SIZE_MAX,
-                                step: 1,
-                                value: contentFontSizeDraft.value,
-                                placeholder: String(CONTENT_FONT_SIZE_DEFAULT),
-                                onInput: (e: Event) => {
-                                  const v = Number((e.target as HTMLInputElement).value);
-                                  contentFontSizeDraft.value = Number.isFinite(v) ? v : CONTENT_FONT_SIZE_DEFAULT;
-                                },
-                              }),
-                              h(
-                                'span',
-                                { class: 'settings-field-hint' },
-                                t(
-                                  '建议范围 {min} – {max}，默认 {default}。仅影响正文内容，不改变工具栏与侧边栏字号。',
-                                  {
-                                    min: CONTENT_FONT_SIZE_MIN,
-                                    max: CONTENT_FONT_SIZE_MAX,
-                                    default: CONTENT_FONT_SIZE_DEFAULT,
-                                  },
-                                ),
-                              ),
-                            ]),
-                          ]),
-                        ]),
-
-                        // ==== 资源管理器分节 ====
-                        h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, t('资源管理器')),
-                          h('p', { class: 'settings-section-desc' }, t('控制左侧资源管理器中文件和目录的展示方式。')),
-                          h('div', { class: 'settings-form' }, [
-                            h('div', { class: 'settings-field' }, [
-                              h('span', { class: 'settings-field-label' }, t('是否展示隐藏文件/目录')),
-                              h('div', { class: 'settings-radio-row' }, [
-                                h('label', { class: 'settings-radio-item' }, [
-                                  h('input', {
-                                    type: 'radio',
-                                    name: 'explorer-show-hidden-items',
-                                    checked: explorerShowHiddenItemsDraft.value,
-                                    onChange: () => {
-                                      explorerShowHiddenItemsDraft.value = true;
-                                    },
-                                  }),
-                                  h('span', t('是')),
-                                ]),
-                                h('label', { class: 'settings-radio-item' }, [
-                                  h('input', {
-                                    type: 'radio',
-                                    name: 'explorer-show-hidden-items',
-                                    checked: !explorerShowHiddenItemsDraft.value,
-                                    onChange: () => {
-                                      explorerShowHiddenItemsDraft.value = false;
-                                    },
-                                  }),
-                                  h('span', t('否')),
-                                ]),
-                              ]),
-                            ]),
-                          ]),
-                        ]),
-
-                        // ==== 图床设置分节 ====
-                        h('section', { class: 'settings-section' }, [
-                          h('h4', { class: 'settings-section-title' }, t('图床')),
-                          h(
-                            'p',
-                            { class: 'settings-section-desc' },
-                            t('选择上传图片时使用的图床。修改后立即生效，无需重启。'),
-                          ),
-
-                          // Provider radio group
-                          h(
-                            'div',
-                            { class: 'settings-provider-list' },
-                            getProviderOptions().map((opt) =>
-                              h(
-                                'label',
-                                {
-                                  class: ['settings-provider-item', { active: draft.value.provider === opt.value }],
-                                },
-                                [
-                                  h('input', {
-                                    type: 'radio',
-                                    name: 'image-bed-provider',
-                                    value: opt.value,
-                                    checked: draft.value.provider === opt.value,
-                                    onChange: () => {
-                                      draft.value.provider = opt.value;
-                                      testResult.value = null;
-                                    },
-                                  }),
-                                  h('div', { class: 'settings-provider-text' }, [
-                                    h('div', { class: 'settings-provider-label' }, opt.label),
-                                    h('div', { class: 'settings-provider-hint' }, opt.hint),
-                                  ]),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          // PicGo config
-                          draft.value.provider === 'picgo'
-                            ? h('div', { class: 'settings-form' }, [
-                                h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, t('PicGo Server 上传地址')),
-                                  h('input', {
-                                    class: 'settings-input',
-                                    type: 'text',
-                                    value: draft.value.picgo.url,
-                                    placeholder: 'http://127.0.0.1:36677/upload',
-                                    onInput: (e: Event) => {
-                                      draft.value.picgo.url = (e.target as HTMLInputElement).value;
-                                    },
-                                  }),
-                                  h(
-                                    'span',
-                                    { class: 'settings-field-hint' },
-                                    t('本地需先启动 PicGo 桌面客户端并在 "PicGo Server" 设置中打开监听。'),
-                                  ),
-                                ]),
-                              ])
-                            : null,
-
-                          // Custom uploader config
-                          draft.value.provider === 'custom'
-                            ? h('div', { class: 'settings-form' }, [
-                                h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, t('上传 URL')),
-                                  h('input', {
-                                    class: 'settings-input',
-                                    type: 'text',
-                                    value: draft.value.custom.url,
-                                    placeholder: 'https://your-server.com/upload',
-                                    onInput: (e: Event) => {
-                                      draft.value.custom.url = (e.target as HTMLInputElement).value;
-                                    },
-                                  }),
-                                ]),
-                                h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, t('表单字段名')),
-                                  h('input', {
-                                    class: 'settings-input',
-                                    type: 'text',
-                                    value: draft.value.custom.fieldName,
-                                    placeholder: 'file',
-                                    onInput: (e: Event) => {
-                                      draft.value.custom.fieldName = (e.target as HTMLInputElement).value;
-                                    },
-                                  }),
-                                  h(
-                                    'span',
-                                    { class: 'settings-field-hint' },
-                                    t('multipart/form-data 中承载文件的字段名，多数服务为 file / image。'),
-                                  ),
-                                ]),
-                                h('label', { class: 'settings-field' }, [
-                                  h('span', { class: 'settings-field-label' }, t('响应 URL 字段路径')),
-                                  h('input', {
-                                    class: 'settings-input',
-                                    type: 'text',
-                                    value: draft.value.custom.responseUrlPath,
-                                    placeholder: 'data.url',
-                                    onInput: (e: Event) => {
-                                      draft.value.custom.responseUrlPath = (e.target as HTMLInputElement).value;
-                                    },
-                                  }),
-                                  h(
-                                    'span',
-                                    { class: 'settings-field-hint' },
-                                    t('响应为 JSON 时，用点号路径提取最终图片 URL，例如 data.url、result.0.url。'),
-                                  ),
-                                ]),
-                                h('div', { class: 'settings-field' }, [
-                                  h('div', { class: 'settings-headers-header' }, [
-                                    h('span', { class: 'settings-field-label' }, t('自定义请求头')),
-                                    h(
-                                      'button',
-                                      {
-                                        class: 'settings-btn-mini',
-                                        type: 'button',
-                                        onClick: addHeader,
-                                      },
-                                      t('+ 添加'),
-                                    ),
-                                  ]),
-                                  ...draft.value.custom.headers.map((header, index) =>
-                                    h('div', { class: 'settings-header-row', key: index }, [
-                                      h('input', {
-                                        class: 'settings-input',
-                                        type: 'text',
-                                        value: header.key,
-                                        placeholder: t('Header 名，如 Authorization'),
-                                        onInput: (e: Event) => {
-                                          draft.value.custom.headers[index].key = (e.target as HTMLInputElement).value;
-                                        },
-                                      }),
-                                      h('input', {
-                                        class: 'settings-input',
-                                        type: 'text',
-                                        value: header.value,
-                                        placeholder: t('Header 值'),
-                                        onInput: (e: Event) => {
-                                          draft.value.custom.headers[index].value = (
-                                            e.target as HTMLInputElement
-                                          ).value;
-                                        },
-                                      }),
-                                      h(
-                                        'button',
-                                        {
-                                          class: 'settings-btn-mini danger',
-                                          type: 'button',
-                                          onClick: () => removeHeader(index),
-                                        },
-                                        t('删除'),
-                                      ),
-                                    ]),
-                                  ),
-                                ]),
-                              ])
-                            : null,
-
-                          // Test connection block
-                          canTest.value
-                            ? h('div', { class: 'settings-test-row' }, [
-                                h(
-                                  'button',
-                                  {
-                                    class: 'btn btn-secondary',
-                                    type: 'button',
-                                    disabled: testing.value,
-                                    onClick: handleTest,
-                                  },
-                                  testing.value ? t('测试中…') : t('测试连接'),
-                                ),
-                                testResult.value
-                                  ? h(
-                                      'span',
-                                      {
-                                        class: ['settings-test-result', testResult.value.ok ? 'ok' : 'err'],
-                                      },
-                                      testResult.value.message,
-                                    )
-                                  : null,
-                              ])
-                            : null,
-                        ]),
-
-                        // ==== 底部操作按钮 ====
-                        h('div', { class: 'dialog-actions' }, [
-                          h('button', { class: 'btn btn-primary', onClick: handleSave }, t('保存')),
-                          h('button', { class: 'btn btn-secondary', onClick: handleCancel }, t('取消')),
-                        ]),
-                      ]),
-                    ],
-                  )
-                : null,
-          },
-        ),
-      ]);
+      min: number,
+      max: number,
+      initial: number,
+    ) => (
+      <section class="settings-section">
+        <h4>{field === 'width' ? t('settings.focus') : t('settings.font')}</h4>
+        <p>{field === 'width' ? t('settings.focusHint') : t('settings.fontHint')}</p>
+        <label class="settings-field">
+          {field === 'width' ? t('settings.width') : t('settings.size')}
+          <InputNumber
+            min={min}
+            max={max}
+            step={1}
+            value={field === 'width' ? fixedWidthDraft.value : contentFontSizeDraft.value}
+            placeholder={String(initial)}
+            onChange={(next) => {
+              if (field === 'width') fixedWidthDraft.value = Number(next);
+              else contentFontSizeDraft.value = Number(next);
+            }}
+          />
+          <small>
+            {t(field === 'width' ? 'settings.widthHint' : 'settings.sizeHint', { min, max, default: initial })}
+          </small>
+        </label>
+      </section>
+    );
+    const renderCustomFields = () => {
+      const { custom } = draft.value;
+      return (
+        <div class="settings-form">
+          <label class="settings-field">
+            {t('settings.url')}
+            <Input
+              value={custom.url}
+              placeholder="https://your-server.com/upload"
+              onChange={(value) => {
+                custom.url = String(value);
+              }}
+            />
+          </label>
+          <label class="settings-field">
+            {t('settings.field')}
+            <Input
+              value={custom.fieldName}
+              placeholder="file"
+              onChange={(value) => {
+                custom.fieldName = String(value);
+              }}
+            />
+            <small>{t('settings.fieldHint')}</small>
+          </label>
+          <label class="settings-field">
+            {t('settings.responsePath')}
+            <Input
+              value={custom.responseUrlPath}
+              placeholder="data.url"
+              onChange={(value) => {
+                custom.responseUrlPath = String(value);
+              }}
+            />
+            <small>{t('settings.responseHint')}</small>
+          </label>
+          <div class="settings-headers-header">
+            {t('settings.headers')}
+            <Button size="small" variant="outline" onClick={addHeader}>
+              {t('settings.add')}
+            </Button>
+          </div>
+          {custom.headers.map((header, index) => (
+            <div class="settings-header-row" key={index}>
+              <Input
+                value={header.key}
+                placeholder={t('settings.headerName')}
+                onChange={(value) => {
+                  custom.headers[index].key = String(value);
+                }}
+              />
+              <Input
+                value={header.value}
+                placeholder={t('settings.headerValue')}
+                onChange={(value) => {
+                  custom.headers[index].value = String(value);
+                }}
+              />
+              <Button theme="danger" variant="text" onClick={() => removeHeader(index)}>
+                {t('settings.delete')}
+              </Button>
+            </div>
+          ))}
+        </div>
+      );
+    };
+    return () => (
+      <Dialog
+        placement="center"
+        visible={props.visible}
+        destroyOnClose
+        width="min(560px, 94vw)"
+        header={t('common.settings')}
+        closeBtn={false}
+        onClose={handleCancel}
+        confirmBtn={t('settings.save')}
+        cancelBtn={t('common.cancel')}
+        onConfirm={handleSave}
+      >
+        <div class="settings-dialog">
+          <section class="settings-section">
+            <h4>{t('settings.language')}</h4>
+            <p>{t('settings.languageHint')}</p>
+            <RadioGroup
+              value={localeDraft.value}
+              name="ui-locale"
+              options={LOCALE_OPTIONS}
+              onChange={(next) => {
+                const locale = LOCALE_OPTIONS.find((opt) => opt.value === next)?.value;
+                if (locale) {
+                  localeDraft.value = locale;
+                  preferences.setLocale(locale);
+                }
+              }}
+            />
+          </section>
+          {renderSize('width', FIXED_WIDTH_MIN, FIXED_WIDTH_MAX, FIXED_WIDTH_DEFAULT)}
+          {renderSize('size', CONTENT_FONT_SIZE_MIN, CONTENT_FONT_SIZE_MAX, CONTENT_FONT_SIZE_DEFAULT)}
+          <section class="settings-section">
+            <h4>{t('sidebar.explorer')}</h4>
+            <p>{t('settings.explorerHint')}</p>
+            <div class="settings-field">
+              {t('settings.showHidden')}
+              <RadioGroup
+                value={explorerShowHiddenItemsDraft.value}
+                onChange={(next) => {
+                  explorerShowHiddenItemsDraft.value = next === true;
+                }}
+              >
+                <Radio value={true}>{t('settings.yes')}</Radio>
+                <Radio value={false}>{t('settings.no')}</Radio>
+              </RadioGroup>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h4>{t('settings.hosting')}</h4>
+            <p>{t('settings.hostingHint')}</p>
+            <RadioGroup
+              class="settings-provider-list"
+              name="image-bed-provider"
+              value={draft.value.provider}
+              onChange={(next) => {
+                if (next === 'none' || next === 'picgo' || next === 'custom') {
+                  draft.value.provider = next;
+                  testResult.value = null;
+                }
+              }}
+            >
+              {getProviderOptions().map((opt) => (
+                <Radio key={opt.value} value={opt.value}>
+                  <span class="settings-field">
+                    {opt.label}
+                    <small>{opt.hint}</small>
+                  </span>
+                </Radio>
+              ))}
+            </RadioGroup>
+            {draft.value.provider === 'picgo' && (
+              <label class="settings-field">
+                {t('settings.picgoUrl')}
+                <Input
+                  value={draft.value.picgo.url}
+                  placeholder="http://127.0.0.1:36677/upload"
+                  onChange={(value) => {
+                    draft.value.picgo.url = String(value);
+                  }}
+                />
+                <small>{t('settings.picgoUrlHint')}</small>
+              </label>
+            )}
+            {draft.value.provider === 'custom' && renderCustomFields()}
+            {canTest.value && (
+              <div class="settings-test-row">
+                <Button variant="outline" loading={testing.value} onClick={() => void handleTest()}>
+                  {testing.value ? t('settings.testing') : t('settings.test')}
+                </Button>
+                {testResult.value && (
+                  <span class={['settings-test-result', testResult.value.ok ? 'ok' : 'err']}>
+                    {testResult.value.message}
+                  </span>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      </Dialog>
+    );
   },
 });
-
 function cloneState(state: ImageBedState): ImageBedState {
   return {
     provider: state.provider,
-    picgo: { ...state.picgo },
+    picgo: {
+      ...state.picgo,
+    },
     custom: {
       url: state.custom.url,
       fieldName: state.custom.fieldName,
       responseUrlPath: state.custom.responseUrlPath,
-      headers: state.custom.headers.map((h) => ({ ...h })),
+      headers: state.custom.headers.map((h) => ({
+        ...h,
+      })),
     },
   };
 }

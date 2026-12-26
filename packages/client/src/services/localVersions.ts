@@ -75,9 +75,9 @@ const openDB = (): Promise<IDBDatabase> => {
 
 const promisifyTransaction = (tx: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.addEventListener('complete', () => resolve(), { once: true });
+    tx.addEventListener('error', () => reject(tx.error), { once: true });
+    tx.addEventListener('abort', () => reject(tx.error), { once: true });
   });
 
 const startOfDay = (ts: number): number => {

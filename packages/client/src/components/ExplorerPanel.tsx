@@ -1,4 +1,5 @@
-import { defineComponent, h, nextTick, ref, watch } from 'vue';
+import { Button } from 'tdesign-vue-next/es/button';
+import { defineComponent, nextTick, ref, watch } from 'vue';
 import { useDirectoryStore, useFileStore, usePreferencesStore } from '../store';
 import { notifyInfo } from '../utils/notifications';
 import { t } from '../i18n';
@@ -15,7 +16,6 @@ const cssEscape = (value: string): string => {
   }
   return value.replace(/"/g, '\\"');
 };
-
 export default defineComponent({
   name: 'ExplorerPanel',
   setup(_, { expose }) {
@@ -25,7 +25,6 @@ export default defineComponent({
     const nodes = ref<DirectoryNode[]>([]);
     const currentDirPath = ref<string | null>(null);
     const loading = ref(false);
-
     const {
       currentFilePath,
       contextMenu,
@@ -35,7 +34,6 @@ export default defineComponent({
       hideContextMenu,
       openFile: openFileFromManager,
     } = useFileManager(fileStore, ref(null));
-
     const applyExpandedState = (items: DirectoryNode[]): DirectoryNode[] =>
       items.map((item) => {
         if (item.type !== 'directory') return item;
@@ -46,7 +44,6 @@ export default defineComponent({
           children: item.children ? applyExpandedState(item.children) : [],
         };
       });
-
     const filterHiddenNodes = (items: DirectoryNode[]): DirectoryNode[] =>
       items
         .filter((item) => preferences.explorerShowHiddenItems || !item.hidden)
@@ -54,7 +51,6 @@ export default defineComponent({
           ...item,
           children: item.children ? filterHiddenNodes(item.children) : item.children,
         }));
-
     const loadTree = async (dirPath: string): Promise<void> => {
       loading.value = true;
       try {
@@ -69,34 +65,35 @@ export default defineComponent({
         loading.value = false;
       }
     };
-
     const openDirectory = async (): Promise<void> => {
       const result = await openDirectoryDialog();
       if (!result.success || !result.data) return;
       await loadTree(result.data);
     };
-
     const updateDirectoryNode = (items: DirectoryNode[], dirPath: string, expanded: boolean): DirectoryNode[] =>
       items.map((item) => {
         if (item.path === dirPath && item.type === 'directory') {
-          return { ...item, expanded };
+          return {
+            ...item,
+            expanded,
+          };
         }
         if (item.type === 'directory' && item.children) {
-          return { ...item, children: updateDirectoryNode(item.children, dirPath, expanded) };
+          return {
+            ...item,
+            children: updateDirectoryNode(item.children, dirPath, expanded),
+          };
         }
         return item;
       });
-
     const toggleDirectory = (_dirPath: string, node: DirectoryNode): void => {
       const expanded = !(node.expanded ?? false);
       nodes.value = updateDirectoryNode(nodes.value, node.path, expanded);
       directoryStore.setExpanded(node.path, expanded);
     };
-
     const openFile = async (filePath: string): Promise<void> => {
       await openFileFromManager(filePath, true);
     };
-
     const refreshDirectory = async (): Promise<void> => {
       if (!currentDirPath.value) {
         await openDirectory();
@@ -104,7 +101,6 @@ export default defineComponent({
       }
       await loadTree(currentDirPath.value);
     };
-
     const findNodePath = (items: DirectoryNode[], targetPath: string, parents: string[] = []): string[] | null => {
       for (const item of items) {
         if (item.path === targetPath) return [...parents, item.path];
@@ -115,121 +111,131 @@ export default defineComponent({
       }
       return null;
     };
-
     const expandAncestors = (paths: string[]): void => {
       for (const path of paths) {
         nodes.value = updateDirectoryNode(nodes.value, path, true);
         directoryStore.setExpanded(path, true);
       }
     };
-
     const revealCurrentFile = async (): Promise<void> => {
       const currentPath = currentFilePath.value;
       if (!currentPath) {
-        notifyInfo(t('当前没有打开的文件'));
+        notifyInfo(t('sidebar.noOpenFile'));
         return;
       }
-
       const target = findNodePath(nodes.value, currentPath);
       if (!target) {
-        notifyInfo(t('当前文件不在已打开目录中'));
+        notifyInfo(t('sidebar.outsideFolder'));
         return;
       }
-
       expandAncestors(target.slice(0, -1));
       await nextTick();
       const targetElement = document.querySelector<HTMLElement>(
         `.explorer-panel [data-path="${cssEscape(currentPath)}"]`,
       );
-      targetElement?.scrollIntoView({ block: 'center' });
+      targetElement?.scrollIntoView({
+        block: 'center',
+      });
     };
-
     const restore = async (): Promise<void> => {
       if (directoryStore.currentPath) {
         await loadTree(directoryStore.currentPath);
       }
     };
-
     const renderDraftFile = () => {
       const draft = fileStore.untitledDraft;
       if (!draft) return null;
-
-      return h('section', { class: 'draft-section' }, [
-        h('div', { class: 'recent-group-title' }, [h('span', t('临时文件')), h('span', t('未保存'))]),
-        h('ul', { class: 'draft-list' }, [
-          h(
-            'li',
-            {
-              class: ['draft-file', { active: !currentFilePath.value }],
-              title: t('未保存的新建文件，保存后会写入磁盘'),
-            },
-            [
-              h('div', { class: 'file-row' }, [
-                h('span', { class: 'file-name' }, draft.name),
-                h('span', { class: 'file-time' }, t('未保存')),
-              ]),
-              h('div', { class: 'file-path' }, t('临时文档 - 保存后写入磁盘')),
-            ],
-          ),
-        ]),
-      ]);
+      return (
+        <section class="draft-section">
+          <div class="recent-group-title">
+            <span>{t('sidebar.temporary')}</span>
+            <span>{t('sidebar.unsaved')}</span>
+          </div>
+          <ul class="draft-list">
+            <li
+              class={[
+                'draft-file',
+                {
+                  active: !currentFilePath.value,
+                },
+              ]}
+              title={t('sidebar.newFileHint')}
+            >
+              <div class="file-row">
+                <span class="file-name">{draft.name}</span>
+                <span class="file-time">{t('sidebar.unsaved')}</span>
+              </div>
+              <div class="file-path">{t('sidebar.temporaryHint')}</div>
+            </li>
+          </ul>
+        </section>
+      );
     };
-
-    expose({ openDirectory, refreshDirectory, revealCurrentFile });
+    expose({
+      openDirectory,
+      refreshDirectory,
+      revealCurrentFile,
+    });
     void restore();
-
     watch(
       () => preferences.explorerShowHiddenItems,
       () => {
         if (currentDirPath.value) void loadTree(currentDirPath.value);
       },
     );
-
     const renderBody = () => {
       if (loading.value) {
-        return h('div', { class: 'empty-state' }, t('加载中...'));
+        return <div class="empty-state">{t('sidebar.loading')}</div>;
       }
-
       if (!nodes.value.length && !fileStore.untitledDraft) {
-        return h('div', { class: 'empty-state actionable' }, [
-          h('p', currentDirPath.value ? t('当前目录没有可编辑文件') : t('请选择一个工作目录')),
-          h('button', { type: 'button', onClick: openDirectory }, t('打开目录')),
-        ]);
+        return (
+          <div class="empty-state actionable">
+            <p>{currentDirPath.value ? t('sidebar.emptyFolder') : t('sidebar.chooseFolder')}</p>
+            <Button theme="primary" type="button" onClick={() => void openDirectory()}>
+              {t('sidebar.openFolder')}
+            </Button>
+          </div>
+        );
       }
-
-      return h('div', { class: 'tree-wrapper' }, [
-        renderDraftFile(),
-        nodes.value.length
-          ? h(DirectoryTree, {
-              nodes: nodes.value,
-              currentFilePath: currentFilePath.value,
-              onToggleDirectory: toggleDirectory,
-              onOpenFile: openFile,
-              onContextMenu: showContextMenu,
-            })
-          : null,
-      ]);
+      return (
+        <div class="tree-wrapper">
+          {renderDraftFile()}
+          {nodes.value.length ? (
+            <DirectoryTree
+              nodes={nodes.value}
+              currentFilePath={currentFilePath.value}
+              onToggleDirectory={toggleDirectory}
+              onOpenFile={openFile}
+              onContextMenu={showContextMenu}
+            />
+          ) : null}
+        </div>
+      );
     };
-
-    return () =>
-      h('div', { class: 'explorer-panel' }, [
-        h('div', { class: 'path-bar' }, [
-          currentDirPath.value
-            ? h('span', { class: 'path-text', title: currentDirPath.value }, currentDirPath.value)
-            : h('span', { class: 'path-placeholder' }, t('未选择目录')),
-        ]),
-        renderBody(),
-        contextMenu.value.visible
-          ? h(ContextMenu, {
-              x: contextMenu.value.x,
-              y: contextMenu.value.y,
-              file: contextMenu.value.file,
-              menuType: 'directory',
-              onCopyPath: copyFilePath,
-              onOpenInExplorer: openInExplorer,
-              onClose: hideContextMenu,
-            })
-          : null,
-      ]);
+    return () => (
+      <div class="explorer-panel">
+        <div class="path-bar">
+          {currentDirPath.value ? (
+            <span class="path-text" title={currentDirPath.value}>
+              {currentDirPath.value}
+            </span>
+          ) : (
+            <span class="path-placeholder">{t('sidebar.noFolder')}</span>
+          )}
+        </div>
+        {renderBody()}
+        {contextMenu.value.visible ? (
+          <ContextMenu
+            x={contextMenu.value.x}
+            y={contextMenu.value.y}
+            file={contextMenu.value.file}
+            menuType="directory"
+            onCopyPath={copyFilePath}
+            onOpenInExplorer={openInExplorer}
+            onClose={hideContextMenu}
+          />
+        ) : null}
+      </div>
+    );
   },
 });
