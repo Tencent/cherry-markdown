@@ -2,90 +2,93 @@
 
 本目录中的 SVG 是图标字体的源文件。文件名中的十六进制码位和图标名分别决定 Unicode 与 `ch-icon-<名称>` 类名。点击表中名称可查看实际 SVG。
 
-本轮基于 Cherry `af12b973` 和 [tdesign-icons-svg 0.4.8](https://www.npmjs.com/package/tdesign-icons-svg/v/0.4.8)，共审查 121 项。72 项已替换，25 项有候选，24 项保留。后两组仍使用 Cherry 原图。搜索面板的内联 SVG 不在本表内。
+本轮以 Cherry `af12b973` 为基准，共审查 121 项。72 项已替换，25 项有候选，24 项保留。后两组仍使用 Cherry 原图。搜索面板的内联 SVG 不在本表内。
+
+已替换项直接取自 [tdesign-icons-web-components 0.3.10](https://www.npmjs.com/package/tdesign-icons-web-components/v/0.3.10) 的 [`esm/iconfont/t.svg`](https://unpkg.com/tdesign-icons-web-components@0.3.10/esm/iconfont/t.svg)。72 个 Cherry 图标复用 66 个 TD 字形。表中两列码位分别属于 Cherry 和该版本 TD 字体，按 `glyph-name` 匹配，升级时重新核对 TD 码位。
 
 ## 后续替换
 
 1. 按功能、方向、状态和相邻按钮的辨识度选择图标。复用同一字形的入口需逐一核对。以 16、20、24 px 检查可读性。
-2. 保留原文件名和码位。将 TD 的可见描边转成填充轮廓，去除透明辅助面，合并重叠区域并按非零环绕规则处理镂空。按可见边界居中，每侧留长边的 5%。保留 [TD 授权声明](./tdesign-icons-LICENSE.txt)。
-3. 在 `packages/cherry-markdown` 下运行 `yarn iconfont`，核对实际字体及未替换的图标。将通过审查的条目移入已替换组，同步更新版本、计数及说明。升级 TD 版本时，记录各批次的来源版本。
+2. 以 TD 字体的 `glyph-name` 查找 `<glyph>`，将其 `d` 原样复制到对应 SVG 的 `<path>`，保留 Cherry 文件名和码位。该版本字体的上升高度为 1024，用 `transform="matrix(1 0 0 -1 0 1024)"` 将向上的字体 Y 轴转为向下的 SVG Y 轴。保留 [TD 授权声明](./tdesign-icons-LICENSE.txt)。
+3. 在 `packages/cherry-markdown` 下运行 `node build/normalize-icons.js --only=uEA04-check.svg,uEA09-square.svg`（将示例替换为本次修改的完整文件名），按可见边界居中并在每侧留长边的 5%。核对 `d` 与官方字形完全相同。
+4. 在 `packages/cherry-markdown` 下运行 `yarn iconfont`，核对实际字体及未替换的图标。将通过审查的条目移入已替换组，同步更新版本、计数及说明。升级 TD 版本时，记录各批次的来源版本。
 
 ## 已替换（72）
 
-| Cherry | 码位 | TD 图标 | 用途 |
-| --- | --- | --- | --- |
-| [check](./uEA04-check.svg) | EA04 | `check-rectangle` | 已勾选任务，保留方框 |
-| [square](./uEA09-square.svg) | EA09 | `rectangle` | 未勾选任务，与已选成对 |
-| [bold](./uEA0A-bold.svg) | EA0A | `textformat-bold` | 加粗 |
-| [code](./uEA0B-code.svg) | EA0B | `code` | 行内代码 |
-| [color](./uEA0C-color.svg) | EA0C | `textformat-color` | 文字颜色 |
-| [header](./uEA0D-header.svg) | EA0D | `letters-h` | 标题入口，保留大写 H |
-| [image](./uEA0E-image.svg) | EA0E | `image` | 图片 |
-| [italic](./uEA0F-italic.svg) | EA0F | `textformat-italic` | 斜体 |
-| [link](./uEA10-link.svg) | EA10 | `link-1` | 超链接 |
-| [ol](./uEA11-ol.svg) | EA11 | `list-numbered` | 有序列表 |
-| [size](./uEA12-size.svg) | EA12 | `text` | 字号，保留大小两种 T |
-| [strike](./uEA13-strike.svg) | EA13 | `textformat-strikethrough` | 删除线 |
-| [table](./uEA14-table.svg) | EA14 | `table` | 表格 |
-| [ul](./uEA15-ul.svg) | EA15 | `bulletpoint` | 无序列表 |
-| [underline](./uEA16-underline.svg) | EA16 | `textformat-underline` | 下划线 |
-| [word](./uEA17-word.svg) | EA17 | `file-word` | Word 文件 |
-| [blockquote](./uEA18-blockquote.svg) | EA18 | `quote` | 引用 |
-| [insertFormula](./uEA21-insertFormula.svg) | EA21 | `formula` | 数学公式 |
-| [insertPie](./uEA24-insertPie.svg) | EA24 | `chart-pie` | Mermaid 饼图 |
-| [preview](./uEA28-preview.svg) | EA28 | `browse` | 显示预览 |
-| [previewClose](./uEA29-previewClose.svg) | EA29 | `browse-off` | 隐藏预览 |
-| [toc](./uEA2A-toc.svg) | EA2A | `catalog` | 目录 |
-| [sub](./uEA2D-sub.svg) | EA2D | `subscript` | 下标 |
-| [sup](./uEA2E-sup.svg) | EA2E | `superscript` | 上标 |
-| [video](./uEA35-video.svg) | EA35 | `video` | 视频 |
-| [pdf](./uEA38-pdf.svg) | EA38 | `file-pdf` | PDF 文件 |
-| [close](./uEA40-close.svg) | EA40 | `close` | 关闭 |
-| [fullscreen](./uEA41-fullscreen.svg) | EA41 | `fullscreen` | 全屏 |
-| [minscreen](./uEA42-minscreen.svg) | EA42 | `fullscreen-exit` | 退出全屏 |
-| [question](./uEA44-question.svg) | EA44 | `help-circle` | 问号帮助 |
-| [settings](./uEA45-settings.svg) | EA45 | `setting-1` | 设置 |
-| [ok](./uEA46-ok.svg) | EA46 | `check-1` | 确认或复制完成 |
-| [undo](./uEA49-undo.svg) | EA49 | `rollback` | 撤销 |
-| [redo](./uEA50-redo.svg) | EA50 | `rollfront` | 重做 |
-| [copy](./uEA51-copy.svg) | EA51 | `copy` | 复制 |
-| [cherry-table-delete](./uEA53-cherry-table-delete.svg) | EA53 | `delete` | 删除，保留表格操作上下文 |
-| [create](./uEA5A-create.svg) | EA5A | `file-add` | 新建文件 |
-| [download](./uEA5B-download.svg) | EA5B | `download` | 下载 |
-| [export](./uEA5D-export.svg) | EA5D | `export` | 导出 |
-| [folder-open](./uEA5E-folder-open.svg) | EA5E | `folder-open` | 打开文件夹 |
-| [folder](./uEA5F-folder.svg) | EA5F | `folder` | 文件夹 |
-| [help](./uEA60-help.svg) | EA60 | `help-circle` | 帮助 |
-| [pen-fill](./uEA61-pen-fill.svg) | EA61 | `edit-filled` | 实心铅笔 |
-| [pen](./uEA62-pen.svg) | EA62 | `edit` | 线框铅笔 |
-| [warn](./uEA65-warn.svg) | EA65 | `error-triangle` | 警告 |
-| [mistake](./uEA66-mistake.svg) | EA66 | `close-circle` | 错误 |
-| [success](./uEA67-success.svg) | EA67 | `check-circle` | 成功 |
-| [danger](./uEA68-danger.svg) | EA68 | `close-circle` | 危险，保留圆圈叉号 |
-| [warning](./uEA6B-warning.svg) | EA6B | `error-triangle` | 警告 |
-| [justifyCenter](./uEA6D-justifyCenter.svg) | EA6D | `format-vertical-align-center` | 居中 |
-| [justifyLeft](./uEA6E-justifyLeft.svg) | EA6E | `format-vertical-align-left` | 左对齐 |
-| [justifyRight](./uEA6F-justifyRight.svg) | EA6F | `format-vertical-align-right` | 右对齐 |
-| [chevronsLeft](./uEA70-chevronsLeft.svg) | EA70 | `chevron-left-double` | 双左箭头 |
-| [chevronsRight](./uEA71-chevronsRight.svg) | EA71 | `chevron-right-double` | 双右箭头 |
-| [trendingUp](./uEA72-trendingUp.svg) | EA72 | `trending-up` | 上升趋势 |
-| [expand](./uEA75-expand.svg) | EA75 | `chevron-down` | 展开代码 |
-| [unExpand](./uEA76-unExpand.svg) | EA76 | `chevron-up` | 收起代码 |
-| [swap-vert](./uEA77-swap-vert.svg) | EA77 | `arrow-up-down-1` | 上下交换 |
-| [swap](./uEA78-swap.svg) | EA78 | `arrow-left-right-1` | 左右交换 |
-| [keyboard](./uEA79-keyboard.svg) | EA79 | `keyboard` | 键盘 |
-| [command](./uEA7A-command.svg) | EA7A | `command` | Command 键 |
-| [search](./uEA7B-search.svg) | EA7B | `search` | 搜索 |
-| [alignCenter](./uEA7C-alignCenter.svg) | EA7C | `format-vertical-align-center` | 居中 |
-| [alignLeft](./uEA7E-alignLeft.svg) | EA7E | `format-vertical-align-left` | 左对齐 |
-| [alignRight](./uEA7F-alignRight.svg) | EA7F | `format-vertical-align-right` | 右对齐 |
-| [insertLineChart](./uEA8A-insertLineChart.svg) | EA8A | `chart-line` | 折线图 |
-| [insertBarChart](./uEA8B-insertBarChart.svg) | EA8B | `chart-bar` | 柱状图，TD 该图为竖柱 |
-| [insertRadarChart](./uEA8C-insertRadarChart.svg) | EA8C | `chart-radar` | 雷达图 |
-| [insertMapChart](./uEA8D-insertMapChart.svg) | EA8D | `map-bubble` | 带数据点的地图 |
-| [insertPieChart](./uEA8F-insertPieChart.svg) | EA8F | `chart-pie-filled` | 饼图，保留实心风格 |
-| [insertScatterChart](./uEA90-insertScatterChart.svg) | EA90 | `chart-scatter` | 散点图 |
-| [menu](./uEA92-menu.svg) | EA92 | `ellipsis` | 横向更多菜单 |
+| Cherry | Cherry 码位 | TD glyph-name | TD 码位 | 用途 |
+| --- | --- | --- | --- | --- |
+| [check](./uEA04-check.svg) | EA04 | `check-rectangle` | E1BC | 已勾选任务，保留方框 |
+| [square](./uEA09-square.svg) | EA09 | `rectangle` | E6D6 | 未勾选任务，与已选成对 |
+| [bold](./uEA0A-bold.svg) | EA0A | `textformat-bold` | E81B | 加粗 |
+| [code](./uEA0B-code.svg) | EA0B | `code` | E236 | 行内代码 |
+| [color](./uEA0C-color.svg) | EA0C | `textformat-color` | E81C | 文字颜色 |
+| [header](./uEA0D-header.svg) | EA0D | `letters-h` | E4D4 | 标题入口，保留大写 H |
+| [image](./uEA0E-image.svg) | EA0E | `image` | E499 | 图片 |
+| [italic](./uEA0F-italic.svg) | EA0F | `textformat-italic` | E81D | 斜体 |
+| [link](./uEA10-link.svg) | EA10 | `link-1` | E4F4 | 超链接 |
+| [ol](./uEA11-ol.svg) | EA11 | `list-numbered` | E4FD | 有序列表 |
+| [size](./uEA12-size.svg) | EA12 | `text` | E818 | 字号，保留大小两种 T |
+| [strike](./uEA13-strike.svg) | EA13 | `textformat-strikethrough` | E820 | 删除线 |
+| [table](./uEA14-table.svg) | EA14 | `table` | E7E3 | 表格 |
+| [ul](./uEA15-ul.svg) | EA15 | `bulletpoint` | E103 | 无序列表 |
+| [underline](./uEA16-underline.svg) | EA16 | `textformat-underline` | E821 | 下划线 |
+| [word](./uEA17-word.svg) | EA17 | `file-word` | E37A | Word 文件 |
+| [blockquote](./uEA18-blockquote.svg) | EA18 | `quote` | E6C8 | 引用 |
+| [insertFormula](./uEA21-insertFormula.svg) | EA21 | `formula` | E3F2 | 数学公式 |
+| [insertPie](./uEA24-insertPie.svg) | EA24 | `chart-pie` | E185 | Mermaid 饼图 |
+| [preview](./uEA28-preview.svg) | EA28 | `browse` | E0F0 | 显示预览 |
+| [previewClose](./uEA29-previewClose.svg) | EA29 | `browse-off` | E0EF | 隐藏预览 |
+| [toc](./uEA2A-toc.svg) | EA2A | `catalog` | E15C | 目录 |
+| [sub](./uEA2D-sub.svg) | EA2D | `subscript` | E797 | 下标 |
+| [sup](./uEA2E-sup.svg) | EA2E | `superscript` | E7A4 | 上标 |
+| [video](./uEA35-video.svg) | EA35 | `video` | E8F5 | 视频 |
+| [pdf](./uEA38-pdf.svg) | EA38 | `file-pdf` | E362 | PDF 文件 |
+| [close](./uEA40-close.svg) | EA40 | `close` | E225 | 关闭 |
+| [fullscreen](./uEA41-fullscreen.svg) | EA41 | `fullscreen` | E401 | 全屏 |
+| [minscreen](./uEA42-minscreen.svg) | EA42 | `fullscreen-exit` | E400 | 退出全屏 |
+| [question](./uEA44-question.svg) | EA44 | `help-circle` | E463 | 问号帮助 |
+| [settings](./uEA45-settings.svg) | EA45 | `setting-1` | E735 | 设置 |
+| [ok](./uEA46-ok.svg) | EA46 | `check-1` | E1B7 | 确认或复制完成 |
+| [undo](./uEA49-undo.svg) | EA49 | `rollback` | E6F1 | 撤销 |
+| [redo](./uEA50-redo.svg) | EA50 | `rollfront` | E6F2 | 重做 |
+| [copy](./uEA51-copy.svg) | EA51 | `copy` | E274 | 复制 |
+| [cherry-table-delete](./uEA53-cherry-table-delete.svg) | EA53 | `delete` | E2C0 | 删除，保留表格操作上下文 |
+| [create](./uEA5A-create.svg) | EA5A | `file-add` | E335 | 新建文件 |
+| [download](./uEA5B-download.svg) | EA5B | `download` | E2E6 | 下载 |
+| [export](./uEA5D-export.svg) | EA5D | `export` | E31E | 导出 |
+| [folder-open](./uEA5E-folder-open.svg) | EA5E | `folder-open` | E3D6 | 打开文件夹 |
+| [folder](./uEA5F-folder.svg) | EA5F | `folder` | E3E1 | 文件夹 |
+| [help](./uEA60-help.svg) | EA60 | `help-circle` | E463 | 帮助 |
+| [pen-fill](./uEA61-pen-fill.svg) | EA61 | `edit-filled` | E2FC | 实心铅笔 |
+| [pen](./uEA62-pen.svg) | EA62 | `edit` | E2FF | 线框铅笔 |
+| [warn](./uEA65-warn.svg) | EA65 | `error-triangle` | E30E | 警告 |
+| [mistake](./uEA66-mistake.svg) | EA66 | `close-circle` | E220 | 错误 |
+| [success](./uEA67-success.svg) | EA67 | `check-circle` | E1B9 | 成功 |
+| [danger](./uEA68-danger.svg) | EA68 | `close-circle` | E220 | 危险，保留圆圈叉号 |
+| [warning](./uEA6B-warning.svg) | EA6B | `error-triangle` | E30E | 警告 |
+| [justifyCenter](./uEA6D-justifyCenter.svg) | EA6D | `format-vertical-align-center` | E3EF | 居中 |
+| [justifyLeft](./uEA6E-justifyLeft.svg) | EA6E | `format-vertical-align-left` | E3F0 | 左对齐 |
+| [justifyRight](./uEA6F-justifyRight.svg) | EA6F | `format-vertical-align-right` | E3F1 | 右对齐 |
+| [chevronsLeft](./uEA70-chevronsLeft.svg) | EA70 | `chevron-left-double` | E1CD | 双左箭头 |
+| [chevronsRight](./uEA71-chevronsRight.svg) | EA71 | `chevron-right-double` | E1D5 | 双右箭头 |
+| [trendingUp](./uEA72-trendingUp.svg) | EA72 | `trending-up` | E86A | 上升趋势 |
+| [expand](./uEA75-expand.svg) | EA75 | `chevron-down` | E1C9 | 展开代码 |
+| [unExpand](./uEA76-unExpand.svg) | EA76 | `chevron-up` | E1E1 | 收起代码 |
+| [swap-vert](./uEA77-swap-vert.svg) | EA77 | `arrow-up-down-1` | E080 | 上下交换 |
+| [swap](./uEA78-swap.svg) | EA78 | `arrow-left-right-1` | E068 | 左右交换 |
+| [keyboard](./uEA79-keyboard.svg) | EA79 | `keyboard` | E4BC | 键盘 |
+| [command](./uEA7A-command.svg) | EA7A | `command` | E246 | Command 键 |
+| [search](./uEA7B-search.svg) | EA7B | `search` | E71F | 搜索 |
+| [alignCenter](./uEA7C-alignCenter.svg) | EA7C | `format-vertical-align-center` | E3EF | 居中 |
+| [alignLeft](./uEA7E-alignLeft.svg) | EA7E | `format-vertical-align-left` | E3F0 | 左对齐 |
+| [alignRight](./uEA7F-alignRight.svg) | EA7F | `format-vertical-align-right` | E3F1 | 右对齐 |
+| [insertLineChart](./uEA8A-insertLineChart.svg) | EA8A | `chart-line` | E180 | 折线图 |
+| [insertBarChart](./uEA8B-insertBarChart.svg) | EA8B | `chart-bar` | E171 | 柱状图，TD 该图为竖柱 |
+| [insertRadarChart](./uEA8C-insertRadarChart.svg) | EA8C | `chart-radar` | E187 | 雷达图 |
+| [insertMapChart](./uEA8D-insertMapChart.svg) | EA8D | `map-bubble` | E573 | 带数据点的地图 |
+| [insertPieChart](./uEA8F-insertPieChart.svg) | EA8F | `chart-pie-filled` | E184 | 饼图，保留实心风格 |
+| [insertScatterChart](./uEA90-insertScatterChart.svg) | EA90 | `chart-scatter` | E18D | 散点图 |
+| [menu](./uEA92-menu.svg) | EA92 | `ellipsis` | E304 | 横向更多菜单 |
 
 ## 待确认，仍用原图（25）
 
