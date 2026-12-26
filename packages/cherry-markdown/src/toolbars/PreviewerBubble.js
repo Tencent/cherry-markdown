@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { encodeURIOnce, unescapeHTMLSpecialChar } from '@/utils/sanitize';
+import { filterRenderedRanges } from '@/core/hooks/Paragraph';
+import { unescapeHTMLSpecialChar } from '@/utils/sanitize';
 import { imagePatterns } from '@/shared/image-patterns';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
@@ -24,10 +25,19 @@ import TableHandler from '@/utils/tableContentHandler';
 import FootnoteHoverHandler from '@/utils/footnoteHoverHandler';
 import CodeHandler from '@/utils/codeBlockContentHandler';
 import { drawioDialog } from '@/utils/dialog';
-import { getImageRule, getValueWithoutCode, imgDrawioReg, joinAltLines } from '@/utils/regexp';
+import {
+  getImageRule,
+  getImageSource,
+  getValueWithoutCode,
+  imgDrawioReg,
+  joinAltLines,
+  PUNCTUATION,
+} from '@/utils/regexp';
 import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
+
+const escapedPunctuation = new RegExp('\\\\(' + PUNCTUATION + ')', 'g');
 
 // 连续操作时预览可能还没刷新，尺寸、装饰和对齐不能作为图片身份的一部分。
 function imageDescription(alt) {
@@ -35,17 +45,21 @@ function imageDescription(alt) {
   return alt.replace(/\s+/g, ' ').trim();
 }
 
-// 使用当前文档重新定位，避免撤销或其他编辑后沿用旧的属性区间。
-function imageAltRange({ editor, previewerDom }, image) {
-  const { doc } = editor.editor.view.state;
-  // 注释不生成预览节点，屏蔽时保留行列位置。
-  const source = doc.toString();
-  const content = getValueWithoutCode(source, true).replace(/<!--[\s\S]*?-->/g, (text) => text.replace(/[^\n]/g, ' '));
+const markdownImages = (dom) => Array.from(dom.querySelectorAll('img[data-cherryimg="1"]'));
+
+// 只在同一描述的 Markdown 图片间按出现顺序定位，展示地址不参与源码匹配。
+function imageAltRange({ editor, previewerDom, $cherry }, image) {
   const description = imageDescription(image.alt);
-  let nodes = Array.from(previewerDom.querySelectorAll('img')).filter(
-    (node) => imageDescription(node.alt) === description,
-  );
-  let matches = [];
+  const images = markdownImages(previewerDom);
+  const nodes = images.filter((node) => imageDescription(node.alt) === description);
+  const index = nodes.indexOf(image);
+  if (index < 0) return;
+  const { doc } = editor.editor.view.state;
+  const source = doc.toString();
+  // 编辑器变更到预览更新之间有延迟，不能用旧节点的顺序定位新文档。
+  if (source !== $cherry.lastMarkdownText) return;
+  const content = getImageSource(source, $cherry.options?.engine);
+  const matches = [];
   for (const match of content.matchAll(getImageRule().reg)) {
     const [, prefix, maskedAlt, url] = match;
     if (url === undefined) continue;
@@ -53,23 +67,13 @@ function imageAltRange({ editor, previewerDom }, image) {
     const to = from + maskedAlt.length;
     const alt = source.slice(from, to);
     const text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n')).replace(/(`+)(.+?)\1/g, '<code>$2</code>');
-    if (imageDescription(unescapeHTMLSpecialChar(text)) === description) matches.push({ from, to, alt, url });
+    if (imageDescription(unescapeHTMLSpecialChar(text.replace(escapedPunctuation, '$1'))) === description)
+      matches.push({ from, to });
   }
-
-  // 唯一描述不依赖 URL 回调。重名时再核对地址，只有同组一一对应才允许按顺序写回。
-  if (nodes.length > 1 || matches.length > 1) {
-    const src = image.getAttribute('src');
-    // 同名混排时，挂载回调可能只改写 Markdown 图片，原地址反而指向 HTML 图片。
-    if (nodes.length > matches.length) {
-      for (const tag of content.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
-        if (unescapeHTMLSpecialChar(tag[1] ?? tag[2] ?? tag[3]) === src) return;
-      }
-    }
-    nodes = nodes.filter((node) => node.getAttribute('src') === src);
-    matches = matches.filter(({ url }) => encodeURIOnce(unescapeHTMLSpecialChar(url)) === src);
-  }
-  if (nodes.length !== matches.length) return;
-  return matches[nodes.indexOf(image)];
+  if (matches.length < nodes.length) return;
+  const ranges = matches.length === nodes.length ? matches : filterRenderedRanges(content, matches, nodes);
+  if (ranges.length !== nodes.length) return;
+  return { ...ranges[index], doc, image, description, index: images.indexOf(image) };
 }
 
 /**
@@ -86,6 +90,8 @@ export default class PreviewerBubble {
      * @type {import('../Previewer').default}
      */
     this.previewer = previewer;
+    /** @private 仅在图片工具栏打开期间保留目标范围。 */
+    this.imageRange = null;
     /**
      * @property
      * @type {import('../Editor').default|null}
@@ -156,6 +162,10 @@ export default class PreviewerBubble {
     this.previewer.options.afterUpdateCallBack.push(() => {
       // 检查表格处理器是否需要重新创建
       this.$checkAndRecreateTableHandlers();
+      // 撤销和外部编辑不经过图片工具栏的范围映射，预览更新时关闭旧工具栏。
+      if (this.imageRange && this.imageRange.doc !== this.editor.editor.view.state.doc) {
+        this.$removeImgPreviewerBubbles();
+      }
 
       if (this.mermaidSession.isActive()) {
         this.mermaidSession.onPreviewUpdate();
@@ -168,10 +178,27 @@ export default class PreviewerBubble {
       this.$checkAndRemoveInvalidImgHandlers();
       this.mermaidSession.clearSelfEditingIfReady();
     });
-    // 预览隐藏时 afterUpdate 不会刷新 DOM，仅在此时做兜底校验
+    // 异步 URL 刷新会整体替换预览 DOM，跳过常规的 afterUpdate。
     this.$bindedOnAfterChange = () => {
       if (this.previewer?.isPreviewerHidden?.()) {
         this.$checkAndRemoveInvalidImgHandlers();
+      } else if (
+        this.bubbleHandler.click === imgSizeHandler &&
+        !imgSizeHandler.isMermaid &&
+        !imgSizeHandler.img?.isConnected
+      ) {
+        imgSizeHandler.refreshTarget();
+        imgToolHandler.refreshTarget();
+        const target = imgSizeHandler.img;
+        if (!this.previewerDom.contains(target)) return this.$removeImgPreviewerBubbles();
+        // 新地址加载前尺寸可能为零，等解码完成再检查位置。旧请求不能影响后续选区。
+        const update = () => {
+          if (this.bubbleHandler.click !== imgSizeHandler || imgSizeHandler.img !== target) return;
+          imgSizeHandler.emit('previewUpdate');
+          this.bubbleHandler.imgTool?.emit('previewUpdate');
+        };
+        if (target.complete) update();
+        else target.decode().then(update, update);
       }
     };
     this.$cherry.$event.on('afterChange', this.$bindedOnAfterChange);
@@ -862,27 +889,42 @@ export default class PreviewerBubble {
     if (!this.$hasEditor()) {
       return;
     }
-    this.$createPreviewerBubbles('click', 'img-handler');
     if (!this.beginChangeImgValue(htmlElement)) {
       return { emit: () => {} };
     }
+    this.$createPreviewerBubbles('click', 'img-handler');
 
-    const onInvalidTarget = () => this.$removeImgPreviewerBubbles();
-    const validateTarget = () => this.$isImgHandlerValid();
+    const view = this.editor.editor.view;
+    const options = {
+      onInvalidTarget: () => this.$removeImgPreviewerBubbles(),
+      validateTarget: () => this.$isImgHandlerValid(),
+      resolveTarget: () => {
+        const range = this.imageRange;
+        if (!range || range.doc !== view.state.doc) return;
+        const next = markdownImages(this.previewerDom)[range.index];
+        if (!next || imageDescription(next.alt) !== range.description) return;
+        range.image = next;
+        return next;
+      },
+    };
 
     const imgSizeDiv = document.createElement('div');
     imgSizeDiv.className = 'cherry-previewer-img-size-handler';
     this.bubble.click.appendChild(imgSizeDiv);
-    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, { onInvalidTarget, validateTarget });
+    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, options);
     imgSizeHandler.bindChange(this.changeImgSize.bind(this));
 
     const imgToolDiv = document.createElement('div');
     imgToolDiv.className = 'cherry-previewer-img-tool-handler';
     this.bubble.click.appendChild(imgToolDiv);
-    imgToolHandler.showBubble(htmlElement, imgToolDiv, this.previewerDom, event, this.previewer.$cherry.getLocales(), {
-      onInvalidTarget,
-      validateTarget,
-    });
+    imgToolHandler.showBubble(
+      htmlElement,
+      imgToolDiv,
+      this.previewerDom,
+      event,
+      this.previewer.$cherry.getLocales(),
+      options,
+    );
     imgToolHandler.bindChange(this.changeImgStyle.bind(this));
 
     // 订阅编辑器大小变化事件
@@ -891,6 +933,7 @@ export default class PreviewerBubble {
     // 工具实例会被下一个预览器复用，移除时恢复原方法。
     const originalRemove = imgSizeHandler.remove;
     imgSizeHandler.remove = () => {
+      this.imageRange = null;
       imgSizeHandler.remove = originalRemove;
       this.$cherry.$event.off('editor.size.change', updateHandler);
       // 调用原始的remove方法
@@ -984,9 +1027,10 @@ export default class PreviewerBubble {
   }
 
   beginChangeImgValue(image) {
-    const range = imageAltRange(this, image);
-    if (!range) return false;
-    const { from, to, alt } = range;
+    this.imageRange = imageAltRange(this, image);
+    if (!this.imageRange) return false;
+    const { doc, from, to } = this.imageRange;
+    const alt = doc.sliceString(from, to);
     const indices = Object.values(imagePatterns).map((pattern) => alt.search(pattern));
     const start = Math.min(alt.length, ...indices.filter((index) => index >= 0));
     this.editor.editor.view.dispatch({
@@ -1010,9 +1054,13 @@ export default class PreviewerBubble {
   }
 
   changeImgValue(image, kind, value, longName) {
-    const range = imageAltRange(this, image);
-    if (!range) return;
-    const { alt, from, to } = range;
+    const { view } = this.editor.editor;
+    const range = this.imageRange;
+    if (!range || range.image !== image) return;
+    // 只映射本次工具栏的修改。撤销、外部改文后必须重新选中，不能沿用旧位置。
+    if (range.doc !== view.state.doc) return this.$removeImgPreviewerBubbles();
+    const { from, to } = range;
+    const alt = view.state.sliceDoc(from, to);
     // 只改本次操作命中的指令，保留穿插的描述、其他指令和图片地址。
     const matches = Array.from(alt.matchAll(imagePatterns[kind])).filter(
       ([token]) => !longName || token === longName || token === value,
@@ -1029,11 +1077,16 @@ export default class PreviewerBubble {
     const separator = alt ? ' ' : '';
     if (!matches.length) changes.push({ from: to, to, insert: separator + value });
     const anchor = matches.length ? changes[0].from : to + separator.length;
-    this.editor.editor.view.dispatch({
+    const transaction = view.state.update({
       changes,
       selection: { anchor, head: anchor + value.length },
       annotations: Transaction.userEvent.of('api'),
     });
+    view.dispatch(transaction);
+    // 边界处插入的指令也属于描述，包括空描述首次插入。
+    range.from = transaction.changes.mapPos(from, -1);
+    range.to = transaction.changes.mapPos(to, 1);
+    range.doc = transaction.newDoc;
   }
 
   /**

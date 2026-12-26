@@ -294,32 +294,7 @@ export default class ParagraphBase extends SyntaxBase {
    * @return {number} 行数
    */
   getLineCount(md, preSpace = '') {
-    let content = md;
-    /**
-     * 前置换行个数，【注意】：前置换行个数不包括上文的最后一个\n
-     *    例：
-     *      - aa\n
-     *      - bb\n
-     *      \n
-     *      cc\n
-     *
-     *    cc的前置换行个数为 1，bb后的\n不计算在内
-     *    cc的正则为：/(?:^|\n)(\n*)xxxxxx/
-     */
-    let preLineCount = preSpace.match(/^\n+/g)?.[0]?.length ?? 0;
-    preLineCount = preLineCount === 1 ? 1 : 0; // 前置换行超过2个就交给BR进行渲染
-    content = content.replace(/^\n+/g, '');
-
-    const regex = new RegExp(
-      `\n*~~C\\d+I(?:${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+?_L(\\d+)\\$`,
-      'g',
-    );
-    let cacheLineCount = 0;
-    content = content.replace(regex, (match, lineCount) => {
-      cacheLineCount += parseInt(lineCount, 10);
-      return match.replace(/^\n+/g, '');
-    });
-    return preLineCount + cacheLineCount + (content.match(/\n/g) || []).length + 1; // 实际内容所占行数，至少为1行
+    return getLineCount(md, preSpace);
   }
 
   /**
@@ -392,4 +367,30 @@ export default class ParagraphBase extends SyntaxBase {
   signWithCache(html) {
     return false;
   }
+}
+
+export function getLineCount(md, preSpace = '') {
+  let content = md;
+  /**
+   * 前置换行个数，【注意】：前置换行个数不包括上文的最后一个\n
+   *    例：
+   *      - aa\n
+   *      - bb\n
+   *      \n
+   *      cc\n
+   *
+   *    cc的前置换行个数为 1，bb后的\n不计算在内
+   *    cc的正则为：/(?:^|\n)(\n*)xxxxxx/
+   */
+  let preLineCount = preSpace.match(/^\n+/g)?.[0]?.length ?? 0;
+  preLineCount = preLineCount === 1 ? 1 : 0; // 前置换行超过2个就交给BR进行渲染
+  content = content.replace(/^\n+/g, '');
+
+  const regex = new RegExp(`\n*~~C\\d+I(?:${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+?_L(\\d+)\\$`, 'g');
+  let cacheLineCount = 0;
+  content = content.replace(regex, (match, lineCount) => {
+    cacheLineCount += parseInt(lineCount, 10);
+    return match.replace(/^\n+/g, '');
+  });
+  return preLineCount + cacheLineCount + (content.match(/\n/g) || []).length + 1; // 实际内容所占行数，至少为1行
 }

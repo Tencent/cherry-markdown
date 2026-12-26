@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import ParagraphBase from '@/core/ParagraphBase';
+import ParagraphBase, { getLineCount } from '@/core/ParagraphBase';
+import { hashHex } from '@/utils/hash';
 import { CONTAIN_BLOCK_TEST_REG } from '@/utils/sanitize';
 
 /**
@@ -65,7 +66,7 @@ export default class Paragraph extends ParagraphBase {
         }
         // 计算行号
         const lines = this.getLineCount(p, p);
-        return `<${domName} data-sign="${sign}${lines}" data-type="${domName}" data-lines="${lines}">${this.$cleanParagraph(
+        return `<${domName} data-sign="${paragraphSign(sign, lines)}" data-type="${domName}" data-lines="${lines}">${this.$cleanParagraph(
           html,
         )}</${domName}>`;
       };
@@ -77,8 +78,38 @@ export default class Paragraph extends ParagraphBase {
   }
 
   rule() {
-    const ret = { begin: '(?:^|\\n)(\\n*)', end: '(?=\\s*$|\\n\\n)', content: '([\\s\\S]+?)' };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
+    return getParagraphRule();
   }
+}
+
+function getParagraphRule() {
+  const ret = { begin: '(?:^|\\n)(\\n*)', end: '(?=\\s*$|\\n\\n)', content: '([\\s\\S]+?)' };
+  ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
+  return ret;
+}
+
+function paragraphSign(sign, lines) {
+  return `${sign}${lines}`;
+}
+
+// 仅在源码候选多于预览节点时校验。缓存块可能消耗前导换行，两种情况都按渲染规则生成完整签名。
+export function filterRenderedRanges(source, ranges, nodes) {
+  const signs = new Set(nodes.map((node) => node.closest('p[data-sign]')?.dataset.sign));
+  if (signs.has(undefined)) return [];
+  const rendered = (text) => signs.has(paragraphSign(hashHex(text), getLineCount(text, text)));
+  const result = [];
+  let index = 0;
+  for (const part of source.matchAll(getParagraphRule().reg)) {
+    if (index === ranges.length) break;
+    const [, leading, content] = part;
+    const end = part.index + part[0].length;
+    if (ranges[index].from >= end) continue;
+    const start = end - content.length;
+    const visible = rendered(content) || (leading && rendered(leading + content));
+    while (index < ranges.length && ranges[index].from < end) {
+      const range = ranges[index++];
+      if (visible && range.from >= start && range.to <= end) result.push(range);
+    }
+  }
+  return result;
 }

@@ -597,25 +597,23 @@ export function joinAltLines(alt) {
   return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
 }
 
+// 优先在第一个右括号闭合。嵌套描述可以继续匹配，但不能跨过下一张图片。
+const singleLineAlt = /[^\]\n]*(?:\](?:[^!\n]|!(?!\[))*?)??/.source;
+// 引用展开和图片渲染共用完整的地址及可选标题。
+const imageDestination = /\(((?:[^\s()]*\([^\s()]*\)[^\s()]*)+|(?:[^"][^\s]+?))(?:[ \t]((?:".*?")|(?:'.*?')))?\)/
+  .source;
+export const imageDestinationAfterAlt = new RegExp('^[ \\t]*' + imageDestination);
+
 // 图片渲染和源码定位共用捕获组：前导字符、原始描述、地址、标题、引用名、扩展属性。
 export function getImageRule(extendMedia) {
   const ret = {
     // lookbehind启用分组是为了和不兼容lookbehind的场景共用一个回调
     begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
+    // 软换行最多三行，不跨空行。
     content: [
-      // ?<alt> 单行时保持原规则；跨行（软换行）时与链接文字相同：最多 3 行、不跨空行、alt 内不能再有 [ ]
-      '\\[([^\\n]*?|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]',
-      '[ \\t]*', // any spaces
-      `${
-        '(?:' +
-        '\\(' +
-        '((?:[^\\s()]*\\([^\\s()]*\\)[^\\s()]*)+|(?:[^"][^\\s]+?))' + // ?<link> url
-        '(?:[ \\t]((?:".*?")|(?:\'.*?\')))?' + // ?<title> optional
-        '\\)' +
-        '|' + // or
-        '\\[('
-      }${NOT_ALL_WHITE_SPACES_INLINE})\\]` + // ?<ref> global ref
-        ')',
+      '\\[(' + singleLineAlt + '|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]',
+      '[ \\t]*',
+      '(?:' + imageDestination + '|\\[([^\\]\\n]*)\\])',
     ].join(''),
     end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
   };
@@ -645,19 +643,39 @@ export const imgDrawioReg =
 /**
  * 从编辑器里的内容中获取没有代码块的内容
  * @param {string} value
- * @param {boolean} preserveOffsets 保留源码偏移，列表定位仍使用原有的行标记。
  * @returns {string}
  */
-export const getValueWithoutCode = (value = '', preserveOffsets = false) =>
-  value
-    .replace(getCodeBlockRule().reg, (whole) => {
-      // 把代码块里的内容干掉
-      return preserveOffsets ? whole.replace(/[^\n]/g, ' ') : whole.replace(/^.*$/gm, '/n');
-    })
-    .replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
-      // 把行内代码的符号去掉
-      return whole.replace(/[![\]()]/g, '.');
-    });
+export const getValueWithoutCode = (value = '') =>
+  maskInlineCode(value.replace(getCodeBlockRule().reg, (whole) => whole.replace(/^.*$/gm, '/n')));
+
+const maskInlineCode = (value) =>
+  value.replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
+    // 把行内代码的符号去掉
+    return whole.replace(/[![\]()]/g, '.');
+  });
+
+// 图片定位复用渲染器的围栏及缩进规则，保留 CodeMirror 的 UTF-16 偏移。
+export function getImageSource(source, engine) {
+  const code = engine?.syntax?.codeBlock;
+  const mask = (text) => text.replace(/[^\n]/g, '.');
+  const comments = /<!--[\s\S]*?-->/g;
+  if (code === false) return source.replace(comments, mask);
+  const indent = code?.indentedCodeBlock !== false;
+  let offset = 0;
+  let content = '';
+  scanCodeFences(
+    source,
+    ({ start }, bodyTo, end) => {
+      if (end === undefined && code?.selfClosing === false && !engine?.global?.flowSessionContext) return;
+      content += source.slice(offset, start) + mask(source.slice(start, end ?? bodyTo));
+      offset = end ?? bodyTo;
+    },
+    indent,
+  );
+  content += source.slice(offset);
+  if (indent) content = content.replace(INDENTED_CODE_REG, mask);
+  return maskInlineCode(content.replace(comments, mask));
+}
 
 /**
  * 超长行熔断工具：防止 getLinkRule() 等正则对单行过长的异常输入触发 ReDoS 回溯放大。

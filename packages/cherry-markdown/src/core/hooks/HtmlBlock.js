@@ -119,6 +119,10 @@ export default class HtmlBlock extends ParagraphBase {
         wholeStr = wholeStr.replace(/ src="[^"]+"/, ` src="${processedURL}"`);
       });
 
+      // 保留 HTML 属性里的图片文本，避免后续图片或链接 Hook 把属性改写为嵌套标签。
+      if (wholeStr.includes('![') && !this.isHtmlComment(whole) && !this.isAutoLinkTag(whole)) {
+        wholeStr = wholeStr.replace(/!\[/g, '!&#91;');
+      }
       wholeStr = wholeStr.replace(/([^\s]+)="([^"\n]+)"/g, (all, attrName, attrValue) => {
         attrValue = attrValue.replace(/\*/g, '&#42;').replace(/_/g, '&#95;');
         return `${attrName}="${attrValue}"`;

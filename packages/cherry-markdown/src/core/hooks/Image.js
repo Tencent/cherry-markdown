@@ -98,9 +98,11 @@ export default class Image extends SyntaxBase {
             .replace(/[{}]/g, '')
             .replace(/([^=\s]+)=([^\s]+)/g, (match, key, value) => `${key}="${$e(value)}"`)
         : '';
+      // CommentReference 用内部链接展开引用。只为源码直接写入地址的图片开启编辑。
+      const marker = this.$engine.$cherry.editor && !UrlCache.isInnerLink(link) ? ' data-cherryimg="1"' : '';
       return `${leadingChar}<img ${srcProp}="${UrlCache.set(
         encodeURIOnce(this.$engine.urlProcessor(srcValue, 'image')),
-      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs} ${extendAttrStr}/>`;
+      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs}${marker} ${extendAttrStr}/>`;
     }
     // should never happen
     return match;

@@ -266,6 +266,8 @@ export default class Previewer {
     } else {
       html = this.getDomContainer().innerHTML;
     }
+    // 图片编辑标记只属于预览，不随 HTML 导出。
+    html = html.replace(/(<img\b[^>]*?) data-cherryimg="1"/gi, '$1');
     // 需要未加载的图片替换成原始图片
     html = this.lazyLoadImg.changeDataSrc2Src(html);
     if (!wrapTheme || !this.$cherry.wrapperDom) {
