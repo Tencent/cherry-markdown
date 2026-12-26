@@ -12,6 +12,12 @@
 
 Cherry 专属的 Prism 语言清单与兼容转换仍由 [`packages/cherry-markdown/build/`](../packages/cherry-markdown/build/README.md) 维护，Milkdown 仅复用这些转换，不使用库构建工厂。
 
+## 工作区构建
+
+根目录运行 `pnpm build`，pnpm 按工作区依赖顺序执行各包的 `build`，最多同时构建三个包。新增工作区时在消费方声明包依赖，无需再维护根目录的命令顺序。单独构建某个包及其依赖可用 `pnpm --filter cherry-markdown-vscode-plugin... run build`。
+
+主包每次完整构建先清理 `dist`，再由 Vite+ 恢复命中缓存的任务产物。按目标构建使用独立的 `build:js` 命令，不清理或覆盖未选中的文件。详见[主包构建说明](../packages/cherry-markdown/build/README.md)。
+
 ## 工具链版本与升级
 
 根 `package.json` 中的精确 `vite-plus` 版本是工具链版本来源。`vite` 通过 npm alias 指向同版本的 `@voidzero-dev/vite-plus-core`，pnpm `overrides` 统一工作区中的 Vite 与 Vitest；coverage provider 与 Vite+ 内置 Vitest 保持同版本。`vp run check:toolchain` 会检查清单、已安装的实现及测试 runner 是否一致。

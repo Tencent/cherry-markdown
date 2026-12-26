@@ -36,7 +36,9 @@ vp run -F cherry-markdown build:fast --targets=stream-esm
 
 - 在 `entries.js` 声明入口、依赖边界、文件名和 UMD 全局变量。Node 入口单独替换 Engine 和 Sanitizer。
 - 在 `library-config.js` 维护插件和压缩策略。主包和插件均使用 Oxc，Full UMD 继续关闭压缩并生成 source map。主包显式开启紧凑代码生成，保留 ESM 的副作用注解。快速构建与发布构建共用同一套 ESM 配置。
-- `run-build.js` 统一调度。独立文件仍逐个调用 Vite，避免多入口产生额外共享 chunk。包内旧的 `build:full`、`build:core`、`build:engine` 和 `build:stream` 仍构建全部 11 个主包 JS。
+- `run-build.js` 统一调度。独立文件仍逐个调用 Vite，避免多入口产生额外共享 chunk。UMD 在一次构建内按模块 ID 和源码复用 Babel 转换结果，每个产物分别处理包装和 source map。
+- 包内原先的 `build:full`、`build:core`、`build:engine`、`build:stream` 均可用 `node build/run-build.js main` 替代。插件单独构建使用 `node build/run-build.js addons`。根目录的 `pnpm build:core` 保持不变。
+- `vite.config.ts` 的 Vite+ 任务并行处理 JS、声明和样式。样式依赖字体，声明路径在最后修正。字体缓存区分 `SOURCE_DATE_EPOCH`。只重新生成字体时，在包内运行 `vp run iconfont`。
 
 ## 比对发布产物
 

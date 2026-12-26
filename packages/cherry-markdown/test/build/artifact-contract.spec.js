@@ -27,10 +27,11 @@ beforeAll(async () => {
   vi.stubEnv('NODE_ENV', 'production');
   try {
     build.mockClear();
-    await import('../../build/vite.build.js');
+    const { runBuild } = await import('../../build/run-build.js');
+    await runBuild('main');
     mainBuilds = build.mock.calls.map(([config]) => config);
     build.mockClear();
-    await import('../../build/addons.build.js');
+    await runBuild('addons');
     addonBuilds = build.mock.calls.map(([config]) => config);
     build.mockClear();
     await import('../../../miniProgram/build/vite.build.js');

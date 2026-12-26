@@ -12,6 +12,13 @@ const core = [...engine, '@replit/codemirror-vim', 'codemirror', /^codemirror\//
 function browser(id, external, name, umdEntry, formats = ['es', 'umd']) {
   const suffix = id === 'full' ? '' : '.' + id.replaceAll('-', '.');
   const entry = 'index' + suffix + '.js';
+  const hooks = ['MenuHookBase', 'SyntaxHookBase'];
+  const declaration = {
+    entry: entry.slice(0, -3),
+    defaultName: name,
+    namedExports: id === 'stream' ? ['SyntaxHookBase'] : hooks,
+  };
+  if (id === 'full' || id === 'core') declaration.namedExports = [...hooks, 'MermaidCodeEngine', 'MermaidPlugin'];
   return formats.map((format) => {
     const umd = format === 'umd';
     return {
@@ -21,6 +28,7 @@ function browser(id, external, name, umdEntry, formats = ['es', 'umd']) {
       format,
       name: umd ? name : undefined,
       external,
+      declaration,
       sourcemap: umd && id === 'full',
     };
   });

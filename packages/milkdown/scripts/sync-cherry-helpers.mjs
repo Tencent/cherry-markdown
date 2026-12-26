@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
@@ -94,10 +94,4 @@ for (const [name, text] of Object.entries(outputs)) {
   if (process.argv.includes('--check')) {
     if (!existsSync(path) || readFileSync(path, 'utf8') !== content) throw new Error(`Regenerate ${name}`);
   } else if (!existsSync(path) || readFileSync(path, 'utf8') !== content) writeFileSync(path, content);
-}
-if (process.argv.includes('--dist')) {
-  const destination = resolve(root, 'dist/generated');
-  mkdirSync(destination, { recursive: true });
-  for (const file of ['cherry-helpers.js', 'cherry-helpers.d.ts'])
-    copyFileSync(resolve(generated, file), resolve(destination, file));
 }

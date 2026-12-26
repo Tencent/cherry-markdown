@@ -12,13 +12,13 @@ function common(target) {
   };
 }
 
-export function addonConfig(target) {
+export function addonConfig(target, { transforms } = {}) {
   const { format, name, file, outDir } = target;
   return createLibraryBuild(
     { root, ...target },
     {
       ...common(target),
-      plugins: format === 'umd' ? [legacyUmdPlugin()] : [],
+      plugins: format === 'umd' ? [legacyUmdPlugin({ transforms })] : [],
       build: {
         outDir,
         rolldownOptions: { output: { format, name, entryFileNames: file } },
@@ -27,7 +27,7 @@ export function addonConfig(target) {
   );
 }
 
-export function mainConfig(target, fast = false) {
+export function mainConfig(target, { fast = false, transforms } = {}) {
   const { external, format, sourcemap } = target;
   const umd = format === 'umd';
   const fullUmd = target.id === 'full-umd';
@@ -35,7 +35,7 @@ export function mainConfig(target, fast = false) {
   return createLibraryBuild(
     { root, ...target },
     {
-      plugins: [prismLanguagePlugin(), ...(umd ? [legacyUmdPlugin({ compact: !fullUmd, sourceMaps: sourcemap })] : [])],
+      plugins: [prismLanguagePlugin(), ...(umd ? [legacyUmdPlugin({ transforms, compact: !fullUmd, sourceMaps: sourcemap })] : [])],
       define: {
         ...define,
         'process.env.BUILD_VERSION': JSON.stringify(getBuildVersion(process.env.NODE_ENV)),

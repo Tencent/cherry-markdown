@@ -1,11 +1,4 @@
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-
-// Only the invoked entrypoint consumes CLI arguments; imports keep the default build.
-export function buildArguments(moduleUrl) {
-  return process.argv[1] && resolve(process.argv[1]) === fileURLToPath(moduleUrl) ? process.argv.slice(2) : [];
-}
 
 /**
  * Validate the complete selection before writing any output. Filtering preserves
