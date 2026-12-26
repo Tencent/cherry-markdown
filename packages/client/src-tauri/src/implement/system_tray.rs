@@ -6,6 +6,16 @@ use tauri::{
 
 use crate::utils::base::restore_and_focus_window;
 
+struct TrayQuit(MenuItem<tauri::Wry>);
+
+#[tauri::command]
+pub fn set_tray_quit_label(app: tauri::AppHandle, label: String) -> Result<(), String> {
+    if let Some(quit) = app.try_state::<TrayQuit>() {
+        quit.0.set_text(label).map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn system_tray_menu(app: &mut App) -> Result<(), tauri::Error> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
 
@@ -17,6 +27,7 @@ pub fn system_tray_menu(app: &mut App) -> Result<(), tauri::Error> {
         .icon(app.default_window_icon().unwrap().clone())
         .build(app)?;
 
+    app.manage(TrayQuit(quit));
     system_tray.on_tray_icon_event(|tray, event| {
         if let TrayIconEvent::Click {
             button: MouseButton::Left,

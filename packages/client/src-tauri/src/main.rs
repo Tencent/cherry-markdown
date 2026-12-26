@@ -40,6 +40,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_launch_file_path,
+            implement::system_tray::set_tray_quit_label,
             utils::fs_attrs::check_hidden_attrs,
         ])
         .build(tauri::generate_context!())

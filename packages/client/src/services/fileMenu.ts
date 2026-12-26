@@ -1,4 +1,4 @@
-import { isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
 import { watch } from 'vue';
 import { TAURI_EVENTS } from '../constants/events';
@@ -49,10 +49,27 @@ async function installNativeMenu(dispatch: Dispatch) {
   };
 }
 
+export function watchTrayLocale() {
+  return watch(
+    currentLocale,
+    () => {
+      void invoke('set_tray_quit_label', { label: t('menu.quit') }).catch((error) =>
+        console.warn('[menu] Tray label unavailable', error),
+      );
+    },
+    { immediate: true },
+  );
+}
+
 export async function installFileMenu(dispatch: Dispatch) {
-  if (isTauri()) {
+  const stopTray = isTauri() ? watchTrayLocale() : undefined;
+  if (stopTray) {
     try {
-      return await installNativeMenu(dispatch);
+      const remove = await installNativeMenu(dispatch);
+      return () => {
+        stopTray();
+        return remove();
+      };
     } catch (error) {
       console.warn('[menu] Native file menu unavailable', error);
     }
@@ -68,5 +85,8 @@ export async function installFileMenu(dispatch: Dispatch) {
     if (!event.repeat) dispatch(command.id);
   };
   window.addEventListener('keydown', onKey, { capture: true });
-  return () => window.removeEventListener('keydown', onKey, { capture: true });
+  return () => {
+    stopTray?.();
+    window.removeEventListener('keydown', onKey, { capture: true });
+  };
 }

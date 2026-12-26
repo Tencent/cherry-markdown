@@ -1,4 +1,5 @@
 export default {
+  'menu.quit': '退出',
   'menu.file': '文件',
   'menu.new': '新建',
   'menu.open': '打开…',

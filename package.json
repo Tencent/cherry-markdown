@@ -17,7 +17,7 @@
     "postinstall": "vp run -F cherry-markdown iconfont",
     "prepare": "husky",
     "changeset": "npx @changesets/cli",
-    "changeset-version": "npx @changesets/cli version",
+    "changeset-version": "npx @changesets/cli version && node packages/client/scripts/sync-version.js",
     "dev": "vp run dev:core",
     "dev:core": "vp dev --config packages/cherry-markdown/vite.config.ts",
     "build": "vp run -F cherry-markdown build && vp run -F @cherry-markdown/miniprogram build && vp run -F @cherry-markdown/milkdown build && vp run -F @cherry-markdown/mini-program-demo build && vp run -F @cherry-markdown/react_demo build && vp run -F @cherry-markdown/client build && vp run -F cherry-markdown-vscode-plugin build",

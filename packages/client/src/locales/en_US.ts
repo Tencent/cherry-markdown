@@ -9,6 +9,7 @@ export const singular: Partial<Record<keyof typeof zh, string>> = {
 };
 
 export default {
+  'menu.quit': 'Quit',
   'menu.file': 'File',
   'menu.new': 'New',
   'menu.open': 'Open…',
