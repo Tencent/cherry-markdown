@@ -1,4 +1,6 @@
-import { defineComponent, h, type PropType, type VNode } from 'vue';
+import { t } from '../i18n';
+import { LoadingIcon } from 'tdesign-icons-vue-next';
+import { defineComponent, type PropType, type VNode } from 'vue';
 import { ArrowIcon, FileIcon, FolderIcon } from './icons';
 import type { DirectoryNode as DirectoryNodeType } from './types';
 import './directory.css';
@@ -25,52 +27,78 @@ export default defineComponent({
     contextMenu: (_event: MouseEvent, _file: DirectoryNodeType) => true,
   },
   setup(props, { emit }) {
-    const renderDirectory = (node: DirectoryNodeType, depth: number): VNode =>
-      h('div', { class: ['directory-item', { expanded: node.expanded, hidden: node.hidden }] }, [
-        h(
-          'div',
+    const renderDirectory = (node: DirectoryNodeType, depth: number): VNode => (
+      <div
+        class={[
+          'directory-item',
           {
-            class: 'directory-header',
-            'data-path': node.path,
-            onClick: () => emit('toggleDirectory', node.path, node),
+            expanded: node.expanded,
+            hidden: node.hidden,
           },
-          [
-            h('div', { class: 'directory-icon' }, [h(FolderIcon, { size: 14 })]),
-            h('div', { class: 'directory-name' }, node.name),
-            h('div', { class: 'directory-arrow' }, [
-              h(ArrowIcon, { size: 12, direction: node.expanded ? 'down' : 'right' }),
-            ]),
-          ],
-        ),
-        node.expanded
-          ? h(
-              'div',
-              { class: 'directory-children' },
-              node.children?.map((child) => renderNode(child, depth + 1)),
-            )
-          : null,
-      ]);
-
-    const renderFile = (node: DirectoryNodeType): VNode =>
-      h(
-        'div',
-        {
-          class: ['file-item', { active: node.path === props.currentFilePath, hidden: node.hidden }],
-          'data-path': node.path,
-          onClick: () => emit('openFile', node.path),
-          onContextmenu: (event: MouseEvent) => {
-            event.preventDefault();
-            emit('contextMenu', event, node);
+        ]}
+      >
+        <button
+          type="button"
+          class="directory-header"
+          aria-expanded={node.expanded}
+          aria-busy={node.loading}
+          title={node.name}
+          data-path={node.path}
+          onClick={() => emit('toggleDirectory', node.path, node)}
+        >
+          <span class="directory-arrow">
+            {node.loading ? (
+              <LoadingIcon size="14px" aria-label={t('sidebar.loading')} />
+            ) : (
+              <ArrowIcon size={12} direction={node.expanded ? 'down' : 'right'} />
+            )}
+          </span>
+          <span class="directory-icon">
+            <FolderIcon size={14} />
+          </span>
+          <span class="directory-name">{node.name}</span>
+        </button>
+        {node.expanded ? (
+          <div class="directory-children">
+            {!node.loading && !node.children?.length ? (
+              <span class="directory-empty">{t('sidebar.emptyFolder')}</span>
+            ) : (
+              node.children?.map((child) => renderNode(child, depth + 1))
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+    const renderFile = (node: DirectoryNodeType): VNode => (
+      <button
+        type="button"
+        title={node.name}
+        aria-current={node.path === props.currentFilePath ? 'true' : undefined}
+        class={[
+          'file-item',
+          {
+            active: node.path === props.currentFilePath,
+            hidden: node.hidden,
           },
-        },
-        [h('div', { class: 'file-icon' }, [h(FileIcon, { size: 14 })]), h('div', { class: 'file-name' }, node.name)],
-      );
-
-    const renderNode = (node: DirectoryNodeType, depth: number): VNode =>
-      h('div', { key: node.path, class: ['directory-node', `depth-${depth}`] }, [
-        node.type === 'directory' ? renderDirectory(node, depth) : renderFile(node),
-      ]);
-
+        ]}
+        data-path={node.path}
+        onClick={() => emit('openFile', node.path)}
+        onContextmenu={(event: MouseEvent) => {
+          event.preventDefault();
+          emit('contextMenu', event, node);
+        }}
+      >
+        <span class="file-icon">
+          <FileIcon size={14} />
+        </span>
+        <span class="file-name">{node.name}</span>
+      </button>
+    );
+    const renderNode = (node: DirectoryNodeType, depth: number): VNode => (
+      <div key={node.path} class={['directory-node', `depth-${depth}`]}>
+        {node.type === 'directory' ? renderDirectory(node, depth) : renderFile(node)}
+      </div>
+    );
     return () => renderNode(props.node, props.depth);
   },
 });

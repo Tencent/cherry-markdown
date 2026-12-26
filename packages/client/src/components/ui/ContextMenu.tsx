@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, type PropType } from 'vue';
+import { computed, defineComponent, type PropType } from 'vue';
 import type { FileInfo } from '../types';
 import ContextMenuList from './ContextMenuList';
 import './ui.css';
@@ -36,30 +36,21 @@ export default defineComponent({
       const estimatedHeight = props.menuType === 'recent' ? 116 : 82;
       const maxLeft = Math.max(padding, window.innerWidth - estimatedWidth - padding);
       const maxTop = Math.max(padding, window.innerHeight - estimatedHeight - padding);
-
       return {
         left: `${Math.min(Math.max(props.x, padding), maxLeft)}px`,
         top: `${Math.min(Math.max(props.y, padding), maxTop)}px`,
       };
     });
-
-    return () =>
-      h(
-        'div',
-        {
-          class: 'context-menu',
-          style: menuPosition.value,
-          onClick: (event: MouseEvent) => event.stopPropagation(),
-        },
-        [
-          h(ContextMenuList, {
-            file: props.file,
-            menuType: props.menuType,
-            onRemove: (filePath: string) => emit('remove', filePath),
-            onCopyPath: (filePath: string) => emit('copyPath', filePath),
-            onOpenInExplorer: (filePath: string) => emit('openInExplorer', filePath),
-          }),
-        ],
-      );
+    return () => (
+      <div class="context-menu" style={menuPosition.value} onClick={(event: MouseEvent) => event.stopPropagation()}>
+        <ContextMenuList
+          file={props.file}
+          menuType={props.menuType}
+          onRemove={(filePath: string) => emit('remove', filePath)}
+          onCopyPath={(filePath: string) => emit('copyPath', filePath)}
+          onOpenInExplorer={(filePath: string) => emit('openInExplorer', filePath)}
+        />
+      </div>
+    );
   },
 });

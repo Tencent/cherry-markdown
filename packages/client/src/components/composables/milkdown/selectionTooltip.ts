@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { commandsCtx, editorViewCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { EditorState } from '@milkdown/kit/prose/state';
@@ -11,7 +12,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { toggleStrikethroughCommand } from '@milkdown/kit/preset/gfm';
 import { tooltipFactory, TooltipProvider } from '@milkdown/kit/plugin/tooltip';
-import { t } from '../../../i18n';
+import { currentLocale, t, type MessageKey } from '../../../i18n';
 
 /**
  * 选区工具栏（Selection Tooltip）
@@ -31,7 +32,8 @@ export const selectionTooltip = tooltipFactory('milkdown-selection');
 interface TooltipButtonSpec {
   key: string;
   label: string;
-  title: string;
+  tag: 'b' | 'i' | 's' | 'code' | 'span';
+  title: Extract<MessageKey, `editor.${string}`>;
   markName: string; // schema.marks 里的 name，用于计算 active
   onClick: (ctx: Ctx) => void;
 }
@@ -66,8 +68,10 @@ function createButton(ctx: Ctx, spec: TooltipButtonSpec, refreshState: () => voi
   btn.type = 'button';
   btn.dataset.mark = spec.markName;
   btn.dataset.key = spec.key;
-  btn.title = spec.title;
-  btn.innerHTML = spec.label;
+  btn.title = t(spec.title);
+  const label = document.createElement(spec.tag);
+  label.textContent = spec.label;
+  btn.appendChild(label);
   // 阻止 mousedown 让编辑器失焦（否则命令拿到的 selection 已经无效）
   btn.addEventListener('mousedown', (e) => e.preventDefault());
   btn.addEventListener('click', () => {
@@ -102,40 +106,45 @@ function buildContent(ctx: Ctx): { dom: HTMLElement; refresh: () => void } {
   const buttons: TooltipButtonSpec[] = [
     {
       key: 'bold',
-      label: '<b>B</b>',
-      title: t('加粗 (Ctrl+B)'),
+      label: 'B',
+      tag: 'b',
+      title: 'editor.bold',
       markName: 'strong',
       onClick: (c) => callCommand(c, toggleStrongCommand.key),
     },
     {
       key: 'italic',
-      label: '<i>I</i>',
-      title: t('斜体 (Ctrl+I)'),
+      label: 'I',
+      tag: 'i',
+      title: 'editor.italic',
       markName: 'emphasis',
       onClick: (c) => callCommand(c, toggleEmphasisCommand.key),
     },
     {
       key: 'strike',
-      label: '<span style="text-decoration:line-through">S</span>',
-      title: t('删除线'),
+      label: 'S',
+      tag: 's',
+      title: 'editor.strike',
       markName: 'strike_through',
       onClick: (c) => callCommand(c, toggleStrikethroughCommand.key),
     },
     {
       key: 'code',
-      label: '<code style="font-family:monospace;font-size:12px">&lt;/&gt;</code>',
-      title: t('行内代码'),
+      label: '</>',
+      tag: 'code',
+      title: 'editor.inlineCode',
       markName: 'code_inline',
       onClick: (c) => callCommand(c, toggleInlineCodeCommand.key),
     },
     {
       key: 'link',
-      label: '<span style="font-size:13px">🔗</span>',
-      title: t('链接'),
+      label: '🔗',
+      tag: 'span',
+      title: 'editor.link',
       markName: 'link',
       onClick: (c) => {
         // toggleLinkCommand 要求 href；简单起见，弹一次原生 prompt
-        const href = window.prompt(t('输入链接地址'), 'https://');
+        const href = window.prompt(t('editor.linkPrompt'), 'https://');
         if (!href) return;
         try {
           const commands = c.get(commandsCtx) as unknown as {
@@ -167,6 +176,7 @@ function buildContent(ctx: Ctx): { dom: HTMLElement; refresh: () => void } {
       const { state } = view;
       for (const ref of refs) {
         const target = ref.el;
+        target.title = t(ref.spec.title);
         target.dataset.active = isMarkActive(state, ref.spec.markName) ? 'true' : 'false';
       }
     } catch {
@@ -191,6 +201,7 @@ export function configureSelectionTooltip(ctx: Ctx): {
 
   return {
     view: (_view) => {
+      const stopLocale = watch(currentLocale, refresh);
       const provider = new TooltipProvider({
         content: dom,
         debounce: 60,
@@ -213,6 +224,7 @@ export function configureSelectionTooltip(ctx: Ctx): {
           if (dom.dataset.show === 'true') refresh();
         },
         destroy: () => {
+          stopLocale();
           provider.destroy();
           dom.remove();
         },

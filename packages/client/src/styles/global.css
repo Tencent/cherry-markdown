@@ -5,37 +5,9 @@
 
 :root {
   /* Brand / accent */
-  --color-accent: #3b82f6;
-  --color-accent-strong: #2563eb;
-  --color-accent-soft: #eff4ff;
   --color-accent-contrast: #ffffff;
 
-  /* Surfaces */
-  --color-bg: #ffffff;
-  --color-surface: #fafbfc;
-  --color-surface-hover: #f1f3f6;
-  --color-surface-panel: #fbfcfe;
-
-  /* Activity bar (dark) */
-  --color-bar-bg: #20232e;
-  --color-bar-bg-hover: #2b2f3d;
-  --color-bar-bg-active: #2f3445;
-  --color-bar-fg: #aeb6c6;
   --color-bar-fg-active: #ffffff;
-
-  /* Borders & lines */
-  --color-border: #e8eaed;
-  --color-border-strong: #dfe3ea;
-
-  /* Text */
-  --color-text: #1f2430;
-  --color-text-secondary: #4b5563;
-  --color-text-muted: #8a92a3;
-
-  /* Status */
-  --color-success: #16a34a;
-  --color-danger: #ef4444;
-  --color-warning: #f59e0b;
 
   /* Radii & shadows */
   --radius-sm: 6px;
@@ -80,7 +52,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c7cddb;
+  background: var(--color-border-strong);
   border: 3px solid transparent;
   border-radius: 8px;
   background-clip: padding-box;
@@ -88,7 +60,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #aab3c5;
+  background: var(--color-text-muted);
   border: 3px solid transparent;
   background-clip: padding-box;
 }
@@ -100,7 +72,7 @@ body {
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c7cddb transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
 /* Reusable scroll container */
@@ -118,9 +90,72 @@ body {
   border-radius: 8px;
 }
 
+#markdown-editor .cherry {
+  --drag-border-color: var(--color-border-strong);
+}
+
+#markdown-editor .cherry-editor,
+#markdown-editor .cherry-previewer {
+  --height-toolbar: var(--client-toolbar-height, 48px);
+}
+#markdown-editor .cherry-flex-toc {
+  --outline-start: calc(var(--client-toolbar-height, 48px) + 144px + 8px);
+  --outline-top: clamp(var(--outline-start), var(--outline-y, 32%), calc(100% - 112px));
+  top: var(--outline-top);
+  height: auto;
+  max-height: min(46%, calc(100% - var(--outline-top) - 12px));
+  display: flex;
+  flex-direction: column;
+  transition: background-color 150ms, box-shadow 150ms;
+}
+#markdown-editor .cherry-flex-toc:not(:has(.cherry-toc-one-a)) {
+  display: none;
+}
+#markdown-editor .cherry-flex-toc .cherry-toc-head {
+  flex: none;
+  cursor: ns-resize;
+  touch-action: none;
+}
+#markdown-editor .cherry-flex-toc .cherry-toc-head i:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+#markdown-editor .cherry-flex-toc.cherry-flex-toc__full {
+  width: min(204px, 46%);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+}
+#markdown-editor .cherry-flex-toc.cherry-flex-toc__pure {
+  width: 30px;
+  opacity: 0.75;
+}
+#markdown-editor .cherry-flex-toc.cherry-flex-toc__pure:is(:hover, :focus-within) {
+  opacity: 1;
+}
+#markdown-editor .cherry-flex-toc:not(.cherry-flex-toc__pure) {
+  background: var(--color-surface-panel);
+  color: var(--color-text);
+}
+
+#markdown-editor .cherry-flex-toc:not(.cherry-flex-toc__pure) .cherry-toc-head {
+  border-bottom-color: var(--color-border-strong);
+}
+
+#markdown-editor .cherry-flex-toc .cherry-toc-one-a {
+  color: var(--color-text-secondary);
+  border-left-color: var(--color-border-strong);
+}
+
+#markdown-editor .cherry-flex-toc .cherry-toc-one-a:is(.current, :hover),
+#markdown-editor .cherry-flex-toc .cherry-toc-head i:hover {
+  color: var(--color-accent-strong);
+  border-left-color: var(--color-accent);
+}
+
 #markdown-editor .cherry-flex-toc .cherry-toc-list {
-  height: calc(100% - 70px);
-  margin-top: 15px;
+  min-height: 0;
+  height: auto;
+  padding-block: 6px;
 }
 
 #markdown-editor .cm-editor .cm-scroller {
@@ -141,15 +176,9 @@ body {
   font-family: var(--font-mono) !important;
 }
 
-#markdown-editor.fixed-width .cherry-previewer--full, #markdown-editor.fixed-width .cherry-editor--full .cm-editor .cm-scroller {
-  padding-left: max(20px, calc((100% - var(--fixed-content-width, 800px)) / 2));
-  padding-right: max(45px, calc((100% - var(--fixed-content-width, 800px)) / 2));
-  border-left: none;
-}
-
-#markdown-editor.auto-width .cherry-previewer--full, #markdown-editor.auto-width .cherry-editor--full .cm-editor .cm-scroller {
-  padding-left: max(20px, 10%);
-  padding-right: max(45px, 10%);
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-previewer--full,
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-editor--full .cm-editor .cm-scroller {
+  padding-inline: var(--reading-gutter);
   border-left: none;
 }
 
@@ -157,99 +186,77 @@ body {
   padding: 15px 2px 15px 5px;
 }
 
-#markdown-editor .cherry-dropdown {
-  &[name="theme"], &[name="codeTheme"], &[name="customExport"] {
-    margin-top: -45px;
-  }
-}
-
 #markdown-editor .cherry-previewer .cherry-echarts-wrapper {
   box-sizing: content-box;
 }
 
-/* ------------------------------------------------------------------ */
-/* Cherry 主题联动                                                     */
-/* body[data-cherry-theme] 由 useCherryEditor 订阅 changeMainTheme     */
-/* 事件后写入，取值：default / dark / green / red / violet / blue。     */
-/*                                                                     */
-/* 策略：                                                              */
-/*  - 彩色主题（green/red/violet/blue）：只重定义 accent 三兄弟，       */
-/*    让侧栏激活项、hover 高亮、状态栏按钮边框都随之变化，但布局与     */
-/*    活动栏（左侧深色栏）保持原样，避免视觉太吵。                     */
-/*  - 暗色主题：整站深色，含活动栏、面板、状态栏。                     */
-/*  - default（明亮）：不覆盖，保持全局默认蓝。                        */
-/* ------------------------------------------------------------------ */
-
-/* 清新（绿） */
-body[data-cherry-theme='green'] {
-  --color-accent: #34a874;
-  --color-accent-strong: #2f9e6b;
-  --color-accent-soft: #e6f4ec;
-}
-
-/* 热情（红）—— 对齐 cherry red 主题：玫粉系（open-color pink-7） */
-body[data-cherry-theme='red'] {
-  --color-accent: #d6336c;
-  --color-accent-strong: #c2255c;
-  --color-accent-soft: #ffdeeb;
-}
-
-/* 淡雅（Bear 风）—— 对齐 cherry violet 主题：暖砖红 + 暖米色系 */
-body[data-cherry-theme='violet'] {
-  --color-accent: #c05040;
-  --color-accent-strong: #a03828;
-  --color-accent-soft: #f5efe7;
-}
-
-/* 清幽（蓝） */
-body[data-cherry-theme='blue'] {
-  --color-accent: #3d8bea;
-  --color-accent-strong: #2b7bd6;
-  --color-accent-soft: #e7f0fb;
-}
-
-/* 暗黑：整站深色 —— 对齐 cherry dark 主题：暖橘 accent（open-color orange-5） */
-body[data-cherry-theme='dark'] {
-  --color-accent: #ff922b;
-  --color-accent-strong: #ffa94d;
-  --color-accent-soft: rgba(255, 146, 43, 0.16);
-
-  /* 对齐 cherry dark 三级冷灰（open-color gray-9 / gray-8 / gray-7）：
-     - editor-bg (最深) = #212529 → --color-bg
-     - previewer-bg (中) = #343a40 → --color-surface
-     - toolbar-bg (最浅) = #495057 → --color-surface-panel（状态栏底色）
-     这样客户端与 cherry 预览区/工具栏色阶完全一致，无冷暖冲突 */
-  --color-bg: #212529;
-  --color-surface: #343a40;
-  --color-surface-hover: rgba(255, 255, 255, 0.08);
-  --color-surface-panel: #2a2f36;
-
-  /* 活动栏（左侧深色栏）：比编辑区再深一点，营造层次 */
-  --color-bar-bg: #191c20;
-  --color-bar-bg-hover: #2a2f36;
-  --color-bar-bg-active: #343a40;
-  --color-bar-fg: #adb5bd;
-  --color-bar-fg-active: #ffffff;
-
-  --color-border: #343a40;
-  --color-border-strong: #495057;
-
-  --color-text: #e9ecef;
-  --color-text-secondary: #adb5bd;
-  --color-text-muted: #6c757d;
-
+/* 编辑器、应用外壳及挂载到 body 的浮层共用当前 Cherry 主题。 */
+body[data-cherry-theme] {
+  color-scheme: light;
+  --color-bg: var(--client-base-editor-bg, #fff);
+  --color-surface-panel: var(--client-toolbar-bg, #fafbfc);
+  --color-text: var(--client-base-font-color, #343a40);
+  --color-accent: var(--client-primary-color, #c05040);
+  --color-accent-strong: color-mix(in srgb, var(--color-accent) 82%, black);
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 11%, var(--color-bg));
+  --color-surface: color-mix(in srgb, var(--color-text) 5%, var(--color-bg));
+  --color-surface-hover: color-mix(in srgb, var(--color-text) 9%, var(--color-bg));
+  --color-text-secondary: color-mix(in srgb, var(--color-text) 82%, var(--color-bg));
+  --color-text-muted: color-mix(in srgb, var(--color-text) 70%, var(--color-bg));
+  --color-border: color-mix(in srgb, var(--color-text) 14%, var(--color-bg));
+  --color-border-strong: color-mix(in srgb, var(--color-text) 24%, var(--color-bg));
+  --color-bar-bg: color-mix(in srgb, var(--color-text) 42%, #181b20);
+  --color-bar-bg-hover: color-mix(in srgb, white 7%, var(--color-bar-bg));
+  --color-bar-bg-active: color-mix(in srgb, var(--color-accent) 28%, var(--color-bar-bg));
+  --color-bar-fg: color-mix(in srgb, white 68%, var(--color-bar-bg));
+  --color-success: var(--td-success-color);
+  --color-danger: var(--td-error-color);
+  --color-warning: var(--td-warning-color);
   background: var(--color-bg);
+  color: var(--color-text);
+
+  --td-brand-color: var(--color-accent);
+  --td-brand-color-hover: var(--color-accent-strong);
+  --td-brand-color-active: var(--color-accent-strong);
+  --td-brand-color-light: var(--color-accent-soft);
+  --td-brand-color-focus: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  --td-brand-color-disabled: color-mix(in srgb, var(--color-accent) 45%, var(--color-bg));
+  --td-bg-color-container: var(--color-bg);
+  --td-bg-color-container-hover: var(--color-surface-hover);
+  --td-bg-color-container-active: var(--color-accent-soft);
+  --td-bg-color-container-select: var(--color-accent-soft);
+  --td-bg-color-secondarycontainer: var(--color-surface);
+  --td-bg-color-secondarycontainer-hover: var(--color-surface-hover);
+  --td-bg-color-secondarycontainer-active: var(--color-border);
+  --td-bg-color-component: var(--color-border-strong);
+  --td-text-color-primary: var(--color-text);
+  --td-text-color-secondary: var(--color-text-secondary);
+  --td-text-color-placeholder: var(--color-text-muted);
+  --td-component-stroke: var(--color-border);
+  --td-component-border: var(--color-border-strong);
+  --td-border-level-1-color: var(--color-border);
+  --td-border-level-2-color: var(--color-border-strong);
 }
 
-/* 暗色下：滚动条压深 */
-body[data-cherry-theme='dark'] ::-webkit-scrollbar-thumb {
-  background: #3a4152;
-  background-clip: padding-box;
+body[data-cherry-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: var(--client-base-editor-bg, #212529);
+  --color-text: var(--client-base-font-color, #dee2e6);
+  --color-accent: var(--client-primary-color, #ff922b);
+  --color-accent-strong: color-mix(in srgb, var(--color-accent) 82%, white);
+  --color-accent-contrast: var(--color-bg);
+  --color-surface-panel: color-mix(in srgb, var(--client-toolbar-bg, #495057) 30%, var(--color-bg));
+  --color-bar-bg: color-mix(in srgb, var(--color-bg) 76%, black);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
-body[data-cherry-theme='dark'] ::-webkit-scrollbar-thumb:hover {
-  background: #4a5265;
-  background-clip: padding-box;
+
+/* 仅主色实底按钮需要主题反色，保留其他语义按钮的文字颜色。 */
+.t-button--theme-primary.t-button--variant-base {
+  --td-text-color-anti: var(--color-accent-contrast);
 }
-body[data-cherry-theme='dark'] * {
-  scrollbar-color: #3a4152 transparent;
+
+.status-bar .status-action .t-button__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }

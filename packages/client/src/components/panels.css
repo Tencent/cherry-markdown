@@ -53,28 +53,7 @@
 .explorer-panel .empty-state p,
 .recent-panel .empty p {
   margin: 0;
-}
-
-.explorer-panel .empty-state button,
-.recent-panel .empty button {
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-bg);
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-sm);
-  padding: 7px 12px;
-  font-size: 12px;
-  cursor: pointer;
-  transition:
-    background 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease;
-}
-
-.explorer-panel .empty-state button:hover,
-.recent-panel .empty button:hover {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-accent-strong);
+  overflow-wrap: anywhere;
 }
 
 .recent-panel .recent-list {

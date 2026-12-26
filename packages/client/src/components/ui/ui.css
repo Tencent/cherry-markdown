@@ -12,6 +12,7 @@
 }
 
 .context-menu .menu-item {
+  justify-content: flex-start;
   padding: 8px 12px;
   font-size: 13px;
   cursor: pointer;
@@ -45,48 +46,34 @@
   justify-content: space-between;
   padding: 12px 16px;
   border-radius: 6px;
-  background: var(--toast-bg, #333);
-  color: var(--toast-color, #fff);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--toast-accent);
   font-size: 14px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
   pointer-events: auto;
-  cursor: pointer;
-  transition: all 0.3s ease;
+  cursor: default;
 }
 
-.toast-item:hover {
-  transform: translateX(-4px);
+.toast-dismissible {
+  cursor: pointer;
 }
 
 .toast-info {
-  --toast-bg: #1890ff;
-  --toast-color: #fff;
+  --toast-accent: var(--color-accent);
 }
 
 .toast-success {
-  --toast-bg: #52c41a;
-  --toast-color: #fff;
+  --toast-accent: var(--color-success);
 }
 
 .toast-warning {
-  --toast-bg: #fdf6e3;
-  --toast-color: #8a6d3b;
-  border: 1px solid rgba(138, 109, 59, 0.18);
-}
-
-.toast-warning .toast-action {
-  background: rgba(138, 109, 59, 0.08);
-  border-color: rgba(138, 109, 59, 0.28);
-}
-
-.toast-warning .toast-action:hover {
-  background: rgba(138, 109, 59, 0.16);
-  border-color: rgba(138, 109, 59, 0.45);
+  --toast-accent: var(--color-warning);
 }
 
 .toast-error {
-  --toast-bg: #ff4d4f;
-  --toast-color: #fff;
+  --toast-accent: var(--color-danger);
 }
 
 .toast-message {
@@ -99,8 +86,8 @@
 }
 
 .toast-action {
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   color: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -115,8 +102,8 @@
 }
 
 .toast-action:hover {
-  background: rgba(255, 255, 255, 0.32);
-  border-color: rgba(255, 255, 255, 0.55);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
 }
 
 .toast-close {
@@ -149,107 +136,9 @@
   transition: transform 0.3s ease;
 }
 
-.dialog-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10001;
-}
-
-.dialog-content {
-  background: var(--dialog-bg, #fff);
-  color: var(--dialog-color, #333);
-  border-radius: 8px;
-  padding: 24px;
-  min-width: 320px;
-  max-width: 480px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-}
-
-.dialog-title {
-  margin: 0 0 12px;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.dialog-message {
-  margin: 0 0 20px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--dialog-message-color, #666);
-}
-
 .dialog-actions {
   display: flex;
-  gap: 8px;
   justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-top: 20px;
-}
-
-.btn {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn:hover {
-  filter: brightness(1.1);
-}
-
-.btn-primary {
-  background: #1890ff;
-  color: #fff;
-}
-
-.btn-danger {
-  background: #ff4d4f;
-  color: #fff;
-}
-
-.btn-secondary {
-  background: #f0f0f0;
-  color: #333;
-}
-
-.dialog-fade-enter-active,
-.dialog-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.dialog-fade-enter-active .dialog-content,
-.dialog-fade-leave-active .dialog-content {
-  transition: transform 0.2s ease;
-}
-
-.dialog-fade-enter-from,
-.dialog-fade-leave-to {
-  opacity: 0;
-}
-
-.dialog-fade-enter-from .dialog-content,
-.dialog-fade-leave-to .dialog-content {
-  transform: scale(0.9);
-}
-
-@media (prefers-color-scheme: dark) {
-  .dialog-content {
-    --dialog-bg: #2d2d2d;
-    --dialog-color: #e0e0e0;
-    --dialog-message-color: #aaa;
-  }
-
-  .btn-secondary {
-    background: #404040;
-    color: #e0e0e0;
-  }
 }

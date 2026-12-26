@@ -6,6 +6,16 @@ use tauri::{
 
 use crate::utils::base::restore_and_focus_window;
 
+struct TrayQuit(MenuItem<tauri::Wry>);
+
+#[tauri::command]
+pub fn set_tray_quit_label(app: tauri::AppHandle, label: String) -> Result<(), String> {
+    if let Some(quit) = app.try_state::<TrayQuit>() {
+        quit.0.set_text(label).map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn system_tray_menu(app: &mut App) -> Result<(), tauri::Error> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
 
@@ -17,6 +27,7 @@ pub fn system_tray_menu(app: &mut App) -> Result<(), tauri::Error> {
         .icon(app.default_window_icon().unwrap().clone())
         .build(app)?;
 
+    app.manage(TrayQuit(quit));
     system_tray.on_tray_icon_event(|tray, event| {
         if let TrayIconEvent::Click {
             button: MouseButton::Left,
@@ -39,7 +50,13 @@ pub fn system_tray_menu(app: &mut App) -> Result<(), tauri::Error> {
 
     system_tray.on_menu_event(move |app_handle, event| match event.id.as_ref() {
         "quit" => {
-            app_handle.exit(0);
+            if let Some(window) = app_handle.get_webview_window("main") {
+                // Route tray quit through the same snapshot guard as the window close button.
+                restore_and_focus_window(app_handle, "main");
+                let _ = window.close();
+            } else {
+                app_handle.exit(0);
+            }
         }
         _ => {}
     });

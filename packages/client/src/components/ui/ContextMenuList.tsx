@@ -1,4 +1,5 @@
-import { computed, defineComponent, h, type PropType } from 'vue';
+import { Button } from 'tdesign-vue-next/es/button';
+import { computed, defineComponent, type PropType } from 'vue';
 import type { FileInfo } from '../types';
 import { t } from '../../i18n';
 
@@ -21,18 +22,20 @@ export default defineComponent({
   },
   setup(props, { emit }) {
     const filePath = computed(() => props.file?.path ?? '');
-
-    return () =>
-      h('div', [
-        props.menuType === 'recent'
-          ? h('div', { class: 'menu-item', onClick: () => emit('remove', filePath.value) }, t('从列表中移除'))
-          : null,
-        h('div', { class: 'menu-item', onClick: () => emit('copyPath', filePath.value) }, t('复制文件路径')),
-        h(
-          'div',
-          { class: 'menu-item', onClick: () => emit('openInExplorer', filePath.value) },
-          t('在资源管理器中打开'),
-        ),
-      ]);
+    return () => (
+      <div>
+        {props.menuType === 'recent' ? (
+          <Button block variant="text" class="menu-item" onClick={() => emit('remove', filePath.value)}>
+            {t('sidebar.remove')}
+          </Button>
+        ) : null}
+        <Button block variant="text" class="menu-item" onClick={() => emit('copyPath', filePath.value)}>
+          {t('sidebar.copyPath')}
+        </Button>
+        <Button block variant="text" class="menu-item" onClick={() => emit('openInExplorer', filePath.value)}>
+          {t('sidebar.reveal')}
+        </Button>
+      </div>
+    );
   },
 });

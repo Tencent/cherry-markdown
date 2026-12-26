@@ -1,10 +1,11 @@
+import { watchEffect } from 'vue';
 import { commandsCtx, editorViewCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { block, BlockProvider } from '@milkdown/kit/plugin/block';
 import { turnIntoTextCommand, wrapInBlockquoteCommand } from '@milkdown/kit/preset/commonmark';
-import { t } from '../../../i18n';
+import { t, type MessageKey } from '../../../i18n';
 
 /**
  * 段落把手（Block Handle）
@@ -51,7 +52,7 @@ function callCommand(ctx: Ctx, key: unknown, payload?: unknown): void {
 }
 
 interface BlockMenuItem {
-  label: string;
+  label: Extract<MessageKey, `editor.${string}`> | '__DIVIDER__';
   danger?: boolean;
   onSelect: (ctx: Ctx, view: EditorView, provider: BlockProvider) => void;
 }
@@ -72,28 +73,28 @@ function buildMenu(
 
   const items: BlockMenuItem[] = [
     {
-      label: t('转为段落'),
+      label: 'editor.paragraph',
       onSelect: (c, view) => {
         selectBlock(view, providerRef.current);
         callCommand(c, turnIntoTextCommand.key);
       },
     },
     {
-      label: t('转为引用'),
+      label: 'editor.toQuote',
       onSelect: (c, view) => {
         selectBlock(view, providerRef.current);
         callCommand(c, wrapInBlockquoteCommand.key);
       },
     },
     {
-      label: t('复制段落'),
+      label: 'editor.copy',
       onSelect: (_c, view) => {
         copyBlock(view, providerRef.current);
       },
     },
     { label: '__DIVIDER__', onSelect: () => undefined },
     {
-      label: t('删除段落'),
+      label: 'editor.delete',
       danger: true,
       onSelect: (_c, view) => {
         deleteBlock(view, providerRef.current);
@@ -110,7 +111,7 @@ function buildMenu(
     }
     const el = document.createElement('div');
     el.className = 'milkdown-block-menu-item';
-    el.textContent = item.label;
+    el.textContent = t(item.label);
     if (item.danger) el.dataset.danger = 'true';
     el.addEventListener('mousedown', (e) => e.preventDefault());
     el.addEventListener('click', () => {
@@ -123,6 +124,9 @@ function buildMenu(
   });
 
   const showAt = (rect: DOMRect): void => {
+    items.forEach(({ label }, i) => {
+      if (label !== '__DIVIDER__') dom.children[i].textContent = t(label);
+    });
     document.body.appendChild(dom);
     dom.dataset.show = 'true';
     // 简单定位在把手右侧，避免遮挡内容
@@ -191,7 +195,7 @@ function buildHandle(onMenu: (rect: DOMRect) => void): HTMLElement {
   const el = document.createElement('div');
   el.className = 'milkdown-block-handle';
   el.dataset.show = 'false';
-  el.title = t('拖动此处移动段落，或点击展开操作');
+
   const dots = document.createElement('div');
   dots.className = 'milkdown-block-handle-dots';
   for (let i = 0; i < 6; i += 1) dots.appendChild(document.createElement('span'));
@@ -219,6 +223,9 @@ export function attachBlockHandle(ctx: Ctx): () => void {
     menu.showAt(rect);
   });
 
+  const stopLocale = watchEffect(() => {
+    handle.title = t('editor.handleHint');
+  });
   menu = buildMenu(ctx, () => menu?.hide());
 
   const provider = new BlockProvider({
@@ -242,6 +249,7 @@ export function attachBlockHandle(ctx: Ctx): () => void {
   // block-plugin 是 prose plugin，会自动在 editor state 变化时刷新，无需手动 update
 
   return () => {
+    stopLocale();
     document.removeEventListener('click', onDocClick);
     menu?.hide();
     try {

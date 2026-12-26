@@ -1,4 +1,5 @@
-import { commandsCtx, editorViewCtx } from '@milkdown/kit/core';
+import { render as renderVue, watch } from 'vue';
+import { commandsCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { EditorState } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
@@ -12,7 +13,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { insertTableCommand } from '@milkdown/kit/preset/gfm';
 import { slashFactory, SlashProvider } from '@milkdown/kit/plugin/slash';
-import { t } from '../../../i18n';
+import { currentLocale, t, type MessageKey } from '../../../i18n';
 
 /**
  * 斜杠菜单（Slash Menu）
@@ -30,7 +31,7 @@ export const slashMenu = slashFactory('milkdown-slash');
 interface SlashItem {
   id: string;
   title: string;
-  desc: string;
+  desc: Extract<MessageKey, `slash.${string}`>;
   icon: string;
   keywords: string[];
   run: (ctx: Ctx) => void;
@@ -51,9 +52,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'h1',
     get title() {
-      return t('一级标题');
+      return t('editor.heading1');
     },
-    desc: 'Heading 1 · #',
+    desc: 'slash.heading1',
     icon: 'H1',
     keywords: ['h1', 'heading1', 'title', '标题', 'yijibiaoti'],
     run: (ctx) => callCommand(ctx, wrapInHeadingCommand.key, 1),
@@ -61,9 +62,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'h2',
     get title() {
-      return t('二级标题');
+      return t('editor.heading2');
     },
-    desc: 'Heading 2 · ##',
+    desc: 'slash.heading2',
     icon: 'H2',
     keywords: ['h2', 'heading2', 'ejibiaoti'],
     run: (ctx) => callCommand(ctx, wrapInHeadingCommand.key, 2),
@@ -71,9 +72,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'h3',
     get title() {
-      return t('三级标题');
+      return t('editor.heading3');
     },
-    desc: 'Heading 3 · ###',
+    desc: 'slash.heading3',
     icon: 'H3',
     keywords: ['h3', 'heading3', 'sanjibiaoti'],
     run: (ctx) => callCommand(ctx, wrapInHeadingCommand.key, 3),
@@ -81,9 +82,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'ul',
     get title() {
-      return t('无序列表');
+      return t('editor.bullets');
     },
-    desc: 'Bulleted list',
+    desc: 'slash.bullets',
     icon: '•',
     keywords: ['ul', 'list', 'bullet', 'liebiao', 'wuxuliebiao'],
     run: (ctx) => callCommand(ctx, wrapInBulletListCommand.key),
@@ -91,9 +92,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'ol',
     get title() {
-      return t('有序列表');
+      return t('editor.ordered');
     },
-    desc: 'Numbered list',
+    desc: 'slash.ordered',
     icon: '1.',
     keywords: ['ol', 'ordered', 'number', 'youxuliebiao'],
     run: (ctx) => callCommand(ctx, wrapInOrderedListCommand.key),
@@ -101,9 +102,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'quote',
     get title() {
-      return t('引用');
+      return t('editor.quote');
     },
-    desc: 'Blockquote',
+    desc: 'slash.quote',
     icon: '❞',
     keywords: ['quote', 'blockquote', 'yinyong'],
     run: (ctx) => callCommand(ctx, wrapInBlockquoteCommand.key),
@@ -111,9 +112,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'code',
     get title() {
-      return t('代码块');
+      return t('editor.codeBlock');
     },
-    desc: 'Code block',
+    desc: 'slash.codeBlock',
     icon: '</>',
     keywords: ['code', 'codeblock', 'daimakuai'],
     run: (ctx) => callCommand(ctx, createCodeBlockCommand.key),
@@ -121,9 +122,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'hr',
     get title() {
-      return t('分割线');
+      return t('editor.divider');
     },
-    desc: 'Horizontal rule',
+    desc: 'slash.divider',
     icon: '—',
     keywords: ['hr', 'divider', 'fengexian'],
     run: (ctx) => callCommand(ctx, insertHrCommand.key),
@@ -131,9 +132,9 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'table',
     get title() {
-      return t('表格');
+      return t('editor.table');
     },
-    desc: 'Insert table (3x3)',
+    desc: 'slash.table',
     icon: '⊞',
     keywords: ['table', 'biaoge'],
     run: (ctx) => callCommand(ctx, insertTableCommand.key),
@@ -144,7 +145,7 @@ function filterItems(query: string): SlashItem[] {
   const q = query.trim().toLowerCase();
   if (!q) return SLASH_ITEMS;
   return SLASH_ITEMS.filter((it) => {
-    if (it.title.includes(q)) return true;
+    if (it.title.toLowerCase().includes(q)) return true;
     return it.keywords.some((k) => k.includes(q));
   });
 }
@@ -190,46 +191,40 @@ export function configureSlashMenu(ctx: Ctx): {
   let currentView: EditorView | null = null;
 
   const render = (): void => {
-    dom.innerHTML = '';
-    if (filtered.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'milkdown-slash-menu-empty';
-      empty.textContent = t('未匹配到命令');
-      dom.appendChild(empty);
-      return;
-    }
-    filtered.forEach((item, idx) => {
-      const el = document.createElement('div');
-      el.className = 'milkdown-slash-item';
-      el.dataset.active = idx === activeIndex ? 'true' : 'false';
-      el.dataset.id = item.id;
-      el.innerHTML = `
-        <span class="milkdown-slash-item-icon">${item.icon}</span>
-        <span class="milkdown-slash-item-body">
-          <span class="milkdown-slash-item-title"></span>
-          <span class="milkdown-slash-item-desc"></span>
-        </span>
-      `;
-      (el.querySelector('.milkdown-slash-item-title') as HTMLElement).textContent = item.title;
-      (el.querySelector('.milkdown-slash-item-desc') as HTMLElement).textContent = item.desc;
-      // 使用 mousedown 直接触发命令：
-      // 1) preventDefault 阻止 editor 失焦 —— 保证 SlashProvider.getContent
-      //    在下一个 update 周期里仍然把菜单视作 focus 内元素；
-      // 2) 直接在 mousedown 里执行 pickCurrent，避免等到 click（其间可能被
-      //    SlashProvider 的 30ms debounce hide 掉、pointer-events 变 none 而
-      //    导致 click 完全打不上）。
-      el.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        activeIndex = idx;
-        pickCurrent();
-      });
-      el.addEventListener('mouseenter', () => {
-        activeIndex = idx;
-        render();
-      });
-      dom.appendChild(el);
-    });
+    // mousedown 先于编辑器失焦触发，避免浮层隐藏后收不到 click。
+    renderVue(
+      filtered.length ? (
+        <>
+          {filtered.map((item, index) => (
+            <div
+              key={item.id}
+              class="milkdown-slash-item"
+              data-active={String(index === activeIndex)}
+              data-id={item.id}
+              onMousedown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                activeIndex = index;
+                pickCurrent();
+              }}
+              onMouseenter={() => {
+                activeIndex = index;
+                render();
+              }}
+            >
+              <span class="milkdown-slash-item-icon">{item.icon}</span>
+              <span class="milkdown-slash-item-body">
+                <span class="milkdown-slash-item-title">{item.title}</span>
+                <span class="milkdown-slash-item-desc">{t(item.desc)}</span>
+              </span>
+            </div>
+          ))}
+        </>
+      ) : (
+        <div class="milkdown-slash-menu-empty">{t('editor.noMatch')}</div>
+      ),
+      dom,
+    );
   };
 
   const pickCurrent = (): void => {
@@ -296,6 +291,7 @@ export function configureSlashMenu(ctx: Ctx): {
 
   return {
     view: (view) => {
+      const stopLocale = watch(currentLocale, render);
       currentView = view;
       view.dom.addEventListener('keydown', onKeyDown, true);
       return {
@@ -305,6 +301,8 @@ export function configureSlashMenu(ctx: Ctx): {
         },
         destroy: () => {
           view.dom.removeEventListener('keydown', onKeyDown, true);
+          stopLocale();
+          renderVue(null, dom);
           provider.destroy();
           dom.remove();
           currentView = null;
@@ -313,6 +311,3 @@ export function configureSlashMenu(ctx: Ctx): {
     },
   };
 }
-
-// editorViewCtx 保留 import 以便未来扩展命令内部读取 view，此处并未直接使用
-void editorViewCtx;

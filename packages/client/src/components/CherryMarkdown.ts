@@ -1,3 +1,4 @@
+import { buildThemeList, DEFAULT_THEME } from '../services/theme';
 import Cherry from 'cherry-markdown';
 import { CherryOptions } from 'cherry-markdown/types/cherry';
 import katex from 'katex';
@@ -17,8 +18,7 @@ import * as echarts from 'echarts';
 import type { CherryEditorInstance } from './editorTypes';
 import { getCurrentLightbox } from './composables/useImageLightbox';
 import { createImageBedFileUpload, createImageBedOnPaste } from './composables/useImageBedUploader';
-import { runCherryExport, type ExportType } from './composables/useCherryExport';
-import { usePreferencesStore, type EditorMode } from '../store';
+import { usePreferencesStore } from '../store';
 import { t, getUILocale, currentLocale } from '../i18n';
 
 /**
@@ -38,9 +38,7 @@ type CherryMenuHook = ReturnType<typeof Cherry.createMenuHook>;
 type ToolbarRightConfig = NonNullable<CherryOptions<CustomConfig>['toolbars']>['toolbarRight'];
 
 interface ToolbarMenuHookContext {
-  $cherry: Pick<CherryEditorInstance, 'getMarkdown' | 'switchModel' | 'focusMode' | 'wrapperDom'> & {
-    getStatus(): { editor: string };
-  };
+  $cherry: Pick<CherryEditorInstance, 'getMarkdown'>;
   updateMarkdown: boolean;
 }
 
@@ -48,9 +46,7 @@ type CustomConfig = {
   CustomToolbar: {
     CustomMenuType: {
       customMenu_fileUpload?: CherryMenuHook;
-      customMenuChangeModule: CherryMenuHook;
       customSave: CherryMenuHook;
-      customExport: CherryMenuHook;
     };
   };
 };
@@ -58,38 +54,6 @@ type CustomConfig = {
 // Cherry upstream types do not include custom menu ids in toolbarRight,
 // but runtime supports them through customMenu registration.
 const toolbarRight = [] as unknown as ToolbarRightConfig;
-
-const customMenuChangeModule = Cherry.createMenuHook('edit', {
-  iconName: 'pen' as const,
-  onClick(this: ToolbarMenuHookContext) {
-    const { editor } = this.$cherry.getStatus();
-    let nextMode: EditorMode;
-    if (editor === 'show') {
-      nextMode = 'previewOnly';
-      this.$cherry.wrapperDom
-        ?.querySelector('.cherry-sidebar .cherry-toolbar-button.cherry-toolbar-pen i')
-        ?.setAttribute('class', 'ch-icon ch-icon-pen');
-      this.$cherry.switchModel('previewOnly');
-    } else if (this.$cherry.focusMode) {
-      nextMode = 'editOnly';
-      this.$cherry.wrapperDom
-        ?.querySelector('.cherry-sidebar .cherry-toolbar-button.cherry-toolbar-pen i')
-        ?.setAttribute('class', 'ch-icon ch-icon-preview');
-      this.$cherry.switchModel('editOnly', false);
-    } else {
-      nextMode = 'edit&preview';
-      this.$cherry.wrapperDom
-        ?.querySelector('.cherry-sidebar .cherry-toolbar-button.cherry-toolbar-pen i')
-        ?.setAttribute('class', 'ch-icon ch-icon-preview');
-      this.$cherry.switchModel('edit&preview');
-    }
-    try {
-      usePreferencesStore().setEditorMode(nextMode);
-    } catch {
-      // pinia 未就绪时忽略，避免影响功能
-    }
-  },
-});
 
 const customSave = Cherry.createMenuHook('save', {
   icon: {
@@ -107,69 +71,9 @@ const customSave = Cherry.createMenuHook('save', {
   },
 });
 
-/**
- * 导出菜单：Tauri 环境下不能复用主包 utils/export.js（<a download> 在 WebView2/WKWebView 里
- * 不会触发系统下载器），因此客户端自实现 runCherryExport，走 dialog.save + fs.writeTextFile / writeFile。
- *
- * 五种导出：
- * - pdf：受限于 WebView 打印能力，降级为导出为 HTML 并提示用户"浏览器打开 → 另存为 PDF"
- * - screenShot：html2canvas 出 PNG，二进制通过 fs.writeFile 落盘
- * - markdown：cherry.getMarkdown() → fs.writeTextFile
- * - html：previewer.getValue() 拼装 HTML5 文档 → fs.writeTextFile
- * - word：写 text/html 到剪贴板，用户 Ctrl+V 粘贴到 Word（与主包一致）
- *
- * 菜单点击流：subMenuConfig → afterInit 里 bindSubClick(type) → onClick(_selection, type) → runCherryExport
- */
-interface ExportMenuInstance {
-  $cherry: {
-    previewer: {
-      options: { previewerCache: { html: string } };
-      lazyLoadImg: { changeDataSrc2Src(html: string): string };
-      isPreviewerHidden(): boolean;
-      getDomContainer(): HTMLElement;
-      refresh(html: string): void;
-      getValue(): string;
-    };
-    getMarkdown(): string;
-    getFirstLineText?(fallback?: string): string;
-  };
-  subMenuConfig: Array<{ noIcon?: boolean; name: string; onclick?: unknown }>;
-  updateMarkdown: boolean;
-  bindSubClick(shortcut: string, selection?: string): unknown;
-}
-
-const customExport = Cherry.createMenuHook('export', {
-  iconName: 'download' as const,
-  // 先占位（name 走主包 i18n），具体 onclick 在 afterInit 里用菜单实例重新绑定
-  subMenuConfig: [
-    { noIcon: true, name: 'exportToPdf' },
-    { noIcon: true, name: 'exportScreenshot' },
-    { noIcon: true, name: 'exportMarkdownFile' },
-    { noIcon: true, name: 'exportHTMLFile' },
-    { noIcon: true, name: 'exportWordFile' },
-  ],
-  afterInit(this: ExportMenuInstance) {
-    const typeMap: Record<string, ExportType> = {
-      exportToPdf: 'pdf',
-      exportScreenshot: 'screenShot',
-      exportMarkdownFile: 'markdown',
-      exportHTMLFile: 'html',
-      exportWordFile: 'word',
-    };
-    this.subMenuConfig.forEach((item) => {
-      const type = typeMap[item.name];
-      if (type) {
-        // eslint-disable-next-line no-param-reassign
-        item.onclick = this.bindSubClick.bind(this, type);
-      }
-    });
-  },
-  onClick(this: ExportMenuInstance, _selection: string, type: ExportType) {
-    this.updateMarkdown = false;
-    if (!type) return;
-    void runCherryExport(this.$cherry, type);
-  },
-});
+// CodeMirror keeps its placeholder extension for the lifetime of the editor.
+// Localize newly created widgets and update the mounted one without resetting undo history.
+const createPlaceholder = () => document.createTextNode(t('editor.placeholder'));
 
 const cherryConfig: CherryOptions<CustomConfig> = {
   id: 'markdown-editor',
@@ -311,7 +215,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
     codemirror: {
       // 是否自动focus 默认为true
       autofocus: false,
-      placeholder: t('输入文本或「/」开始编辑'),
+      placeholder: createPlaceholder,
     },
     writingStyle: 'normal', // 书写风格，normal 普通 | typewriter 打字机 | focus 专注，默认normal
     keepDocumentScrollAfterInit: false, // 在初始化后是否保持网页的滚动，true：保持滚动；false：网页自动滚动到cherry初始化的位置
@@ -364,18 +268,14 @@ const cherryConfig: CherryOptions<CustomConfig> = {
     ],
     toolbarRight,
     bubble: ['bold', 'italic', 'underline', 'strikethrough', 'sub', 'sup', 'quote', 'ruby', '|', 'size', 'color'], // array or false
-    sidebar: ['customMenuChangeModule', 'customExport', 'mobilePreview', 'theme', 'codeTheme'],
+    sidebar: false,
     float: false,
-    // hiddenToolbar: [''],
-    // sidebar: ['customMenuChangeModule', 'mobilePreview', 'copy', 'theme', 'codeTheme'],
     toc: {
       updateLocationHash: false, // 要不要更新URL的hash
-      defaultModel: 'full', // pure: 精简模式/缩略模式，只有一排小点； full: 完整模式，会展示所有标题
+      defaultModel: 'pure', // pure: 精简模式/缩略模式，只有一排小点； full: 完整模式，会展示所有标题
     },
     customMenu: {
-      customMenuChangeModule,
       customSave,
-      customExport,
     },
     config: {
       // 地图表格配置 - 支持自定义地图数据源URL
@@ -494,7 +394,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
   themeSettings: {
     // 主题列表，用于切换主题
     themeList: [],
-    mainTheme: 'violet',
+    mainTheme: DEFAULT_THEME,
     codeBlockTheme: 'twilight',
     inlineCodeTheme: 'red', // red or black
   },
@@ -512,28 +412,10 @@ const cherryConfig: CherryOptions<CustomConfig> = {
   autoScrollByHashAfterInit: false,
 };
 
-/**
- * @description cherryInstance
- * 搜索能力已内嵌至 cherry-markdown 主包，默认 toolbar 含 search，无需额外注册
- */
-export const buildThemeList = () => [
-  { className: 'default', label: t('明亮') }, // 曾用名：light 明亮
-  { className: 'dark', label: t('暗黑') },
-  { className: 'green', label: t('清新') },
-  { className: 'red', label: t('热情') },
-  { className: 'violet', label: t('淡雅') },
-  { className: 'blue', label: t('清幽') },
-];
-
 /** 把当前界面语言同步到 Cherry 配置（新建实例前调用） */
 export const syncCherryConfigForLocale = (): void => {
   cherryConfig.locale = getUILocale();
-  const editorOptions = cherryConfig.editor;
-  const codemirror = editorOptions?.codemirror as { placeholder?: string } | undefined;
-  if (codemirror) {
-    codemirror.placeholder = t('输入文本或「/」开始编辑');
-  }
-  const themeSettings = cherryConfig.themeSettings;
+  const { themeSettings } = cherryConfig;
   if (themeSettings) {
     themeSettings.themeList = buildThemeList();
   }
@@ -561,17 +443,15 @@ export const applyCherryLocale = (editorInstance: {
   setLocale?: (locale: string) => boolean;
 }): void => {
   syncCherryConfigForLocale();
-  const options = editorInstance.options;
+  const { options } = editorInstance;
   if (options) {
     options.locale = getUILocale();
-    const codemirror = options.editor?.codemirror;
-    if (codemirror) {
-      codemirror.placeholder = t('输入文本或「/」开始编辑');
-    }
-    const themeSettings = options.themeSettings;
+    const { themeSettings } = options;
     if (themeSettings) {
       themeSettings.themeList = buildThemeList();
     }
   }
   editorInstance.setLocale?.(currentLocale.value);
+  const placeholder = document.querySelector('#markdown-editor .cm-placeholder');
+  if (placeholder) placeholder.textContent = t('editor.placeholder');
 };

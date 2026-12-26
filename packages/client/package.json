@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "test": "vp test run test",
     "tauri:dev": "npm run version:sync && tauri dev",
     "build": "vue-tsc --noEmit && vp build",
     "tauri:build": "npm run version:sync && tauri build",
@@ -33,11 +34,14 @@
     "katex": "^0.16.27",
     "pinia": "^3.0.4",
     "pinyin": "^4.0.0",
+    "tdesign-icons-vue-next": "^0.4.12",
+    "tdesign-vue-next": "^1.15.0",
     "viewerjs": "^1.11.7",
     "vue": "^3.5.13"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.2.5",
-    "@vitejs/plugin-vue": "^6.0.8"
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vitejs/plugin-vue-jsx": "^5.1.0"
   }
 }

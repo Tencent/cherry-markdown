@@ -40,11 +40,25 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_launch_file_path,
+            implement::system_tray::set_tray_quit_label,
             utils::fs_attrs::check_hidden_attrs,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            // macOS Cmd+Q can bypass a window close request. Let the WebView flush
+            // pending edits first. Once the main window is gone, allow the exit.
+            if let tauri::RunEvent::ExitRequested {
+                api, code: None, ..
+            } = &event
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    api.prevent_exit();
+                    utils::base::restore_and_focus_window(app, "main");
+                    let _ = window.close();
+                    return;
+                }
+            }
             handle_opened_event(app, event);
         });
 }

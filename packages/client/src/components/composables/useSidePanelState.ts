@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue';
+import { computed, ref, onScopeDispose, type Ref } from 'vue';
 import { useFileStore } from '../../store';
 
 const ACTIVE_PANEL_KEY = 'cherry-sidebar-active-panel';
@@ -16,13 +16,24 @@ interface UseSidePanelStateOptions {
 const clampPanelWidth = (width: number): number => Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, width));
 
 const loadPanelWidth = (): number => {
-  const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+  const value = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+  if (!value?.trim()) return DEFAULT_PANEL_WIDTH;
+  const saved = Number(value);
   return Number.isFinite(saved) ? clampPanelWidth(saved) : DEFAULT_PANEL_WIDTH;
 };
 
 export function useSidePanelState({ panelIds }: UseSidePanelStateOptions) {
   const fileStore = useFileStore();
-  const panelWidth = ref(loadPanelWidth());
+  const preferredWidth = ref(loadPanelWidth());
+  const viewport = ref(window.innerWidth);
+  // 缩小窗口时给正文留出空间，不覆盖用户拖拽保存的宽度。
+  const maxWidth = computed(() => clampPanelWidth(viewport.value - ACTIVITY_BAR_WIDTH - 416));
+  const panelWidth = computed(() => Math.min(preferredWidth.value, maxWidth.value));
+  const onResize = () => {
+    viewport.value = window.innerWidth;
+  };
+  window.addEventListener('resize', onResize);
+  onScopeDispose(() => window.removeEventListener('resize', onResize));
   const isResizing = ref(false);
 
   const loadActivePanel = (): string => {
@@ -57,26 +68,39 @@ export function useSidePanelState({ panelIds }: UseSidePanelStateOptions) {
     fileStore.toggleSidebar();
   };
 
-  const startResize = (event: MouseEvent): void => {
-    if (isCollapsed.value) return;
+  const resizeTo = (width: number) => {
+    preferredWidth.value = Math.min(clampPanelWidth(width), maxWidth.value);
+  };
+  const rememberWidth = () => localStorage.setItem(SIDEBAR_WIDTH_KEY, String(preferredWidth.value));
+  const resizeWithKeys = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = panelWidth.value;
+    resizeTo(panelWidth.value + (event.key === 'ArrowLeft' ? -16 : 16));
+    rememberWidth();
+  };
+  let startX = 0;
+  let startWidth = 0;
+  const handleMove = (event: MouseEvent) => resizeTo(startWidth + event.clientX - startX);
+  const stopResize = () => {
+    isResizing.value = false;
+    window.removeEventListener('mousemove', handleMove);
+    window.removeEventListener('mouseup', finishResize);
+    window.removeEventListener('blur', finishResize);
+  };
+  function finishResize() {
+    stopResize();
+    rememberWidth();
+  }
+  onScopeDispose(stopResize);
+  const startResize = (event: MouseEvent): void => {
+    if (isCollapsed.value || event.button !== 0) return;
+    event.preventDefault();
+    startX = event.clientX;
+    startWidth = panelWidth.value;
     isResizing.value = true;
-
-    const handleMove = (moveEvent: MouseEvent): void => {
-      panelWidth.value = clampPanelWidth(startWidth + moveEvent.clientX - startX);
-    };
-
-    const handleUp = (): void => {
-      isResizing.value = false;
-      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(panelWidth.value));
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
-    };
-
     window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('mouseup', finishResize);
+    window.addEventListener('blur', finishResize);
   };
 
   return {
@@ -88,5 +112,8 @@ export function useSidePanelState({ panelIds }: UseSidePanelStateOptions) {
     selectPanel,
     toggleCollapse,
     startResize,
+    resizeWithKeys,
+    minWidth: MIN_PANEL_WIDTH,
+    maxWidth,
   };
 }

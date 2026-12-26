@@ -3,6 +3,7 @@
   "compilerOptions": {
     "useDefineForClassFields": true,
     "jsx": "preserve",
+    "jsxImportSource": "vue",
     "noEmit": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

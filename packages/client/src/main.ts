@@ -1,3 +1,5 @@
+import { initTheme } from './services/theme';
+import 'tdesign-vue-next/es/style/index.css';
 import { createApp } from 'vue';
 import App from './App';
 // IMPORTANT: CodeMirror 6 injects its styles at runtime via StyleModule when the
@@ -15,12 +17,6 @@ import cherryMarkdownCss from 'cherry-markdown/dist/cherry-markdown.css?inline';
 import globalCss from './styles/global.css?inline';
 import { createPinia } from 'pinia';
 
-// Side-effect: register Milkdown adapter so switching engine via StatusBar
-// can boot a real Milkdown editor. Placed after the CSS injection so that
-// Milkdown's own theme stylesheet (imported inside the adapter) applies
-// on top of the cherry/global cascade.
-import './components/composables/milkdownAdapter';
-
 function injectStyle(css: string, id: string) {
   const style = document.createElement('style');
   style.setAttribute('data-inject-id', id);
@@ -31,6 +27,8 @@ function injectStyle(css: string, id: string) {
 // Order matters: cherry first, then global (global overrides cherry).
 injectStyle(cherryMarkdownCss, 'cherry-markdown');
 injectStyle(globalCss, 'client-global');
+
+initTheme();
 
 const pinia = createPinia();
 

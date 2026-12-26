@@ -1,25 +1,16 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { Ref } from 'vue';
 import { useFileStore } from '../../store';
-import type { FileOperationResult } from '../types';
 
 type ClientWindow = Window & {
   checkUnsavedChanges?: () => boolean;
 };
 
 interface UseAppWindowLifecycleOptions {
-  hasUnsavedChanges: Ref<boolean>;
   checkUnsavedChanges: () => boolean;
-  confirmProceedWhenUnsaved: () => Promise<boolean>;
-  saveMarkdown: () => Promise<FileOperationResult>;
+  prepareClose: () => Promise<boolean>;
 }
 
-export function useAppWindowLifecycle({
-  hasUnsavedChanges,
-  checkUnsavedChanges,
-  confirmProceedWhenUnsaved,
-  saveMarkdown,
-}: UseAppWindowLifecycleOptions) {
+export function useAppWindowLifecycle({ checkUnsavedChanges, prepareClose }: UseAppWindowLifecycleOptions) {
   const fileStore = useFileStore();
   const appWindow = getCurrentWindow();
   let unlistenCloseRequested: (() => void) | undefined;
@@ -41,35 +32,29 @@ export function useAppWindowLifecycle({
     await appWindow.setTitle(title);
   };
 
-  const handleSaveShortcut = (event: KeyboardEvent): void => {
-    const isSaveShortcut =
-      (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's';
-    if (!isSaveShortcut) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (fileStore.currentFilePath || hasUnsavedChanges.value) {
-      void saveMarkdown();
-    }
-  };
-
+  let closing = false;
   const mountWindowLifecycle = async (): Promise<void> => {
     (window as ClientWindow).checkUnsavedChanges = checkUnsavedChanges;
     document.addEventListener('contextmenu', preventNativeContextMenu);
-    window.addEventListener('keydown', handleSaveShortcut, true);
 
     unlistenCloseRequested = await appWindow.onCloseRequested(async (event) => {
-      const canClose = await confirmProceedWhenUnsaved();
-      if (!canClose) {
+      if (closing) {
         event.preventDefault();
+        return;
       }
+      closing = true;
+      try {
+        if (await prepareClose()) return;
+      } catch (error) {
+        console.error('[window] close cancelled', error);
+      }
+      event.preventDefault();
+      closing = false;
     });
   };
 
   const cleanupWindowLifecycle = (): void => {
     document.removeEventListener('contextmenu', preventNativeContextMenu);
-    window.removeEventListener('keydown', handleSaveShortcut, true);
     delete (window as ClientWindow).checkUnsavedChanges;
     unlistenCloseRequested?.();
   };

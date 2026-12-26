@@ -20,7 +20,7 @@ import { useFileStore } from '../../store/modal/file';
 
 export type ExportType = 'pdf' | 'screenShot' | 'markdown' | 'html' | 'word';
 
-interface CherryLikePreviewer {
+export interface CherryLikePreviewer {
   options: { previewerCache: { html: string } };
   lazyLoadImg: { changeDataSrc2Src(html: string): string };
   isPreviewerHidden(): boolean;
@@ -57,7 +57,7 @@ const basenameWithoutExt = (fullPath: string): string => {
  * 3. Markdown 首行去掉 `#` 后的内容
  * 4. 兜底 `cherry-export`
  */
-const inferFileName = (cherry: CherryLikeInstance): string => {
+const inferFileName = (cherry: Pick<CherryLikeInstance, 'getMarkdown' | 'getFirstLineText'>): string => {
   // 1) 已打开文件：直接用文件名
   try {
     const fileStore = useFileStore();
@@ -196,11 +196,11 @@ ${bodyHtml}
 </html>`;
 };
 
-const exportMarkdown = async (cherry: CherryLikeInstance, fileName: string): Promise<void> => {
+const exportMarkdown = async (markdown: string, fileName: string): Promise<void> => {
   const path = await askSavePath(fileName, 'md', 'Markdown');
   if (!path) return;
-  await writeTextFile(path, cherry.getMarkdown());
-  notifySuccess(t('已导出 Markdown：{path}', { path }));
+  await writeTextFile(path, markdown);
+  notifySuccess(t('export.markdown', { path }));
 };
 
 const exportHtml = async (cherry: CherryLikeInstance, fileName: string): Promise<void> => {
@@ -208,12 +208,12 @@ const exportHtml = async (cherry: CherryLikeInstance, fileName: string): Promise
   if (!path) return;
   // collectDocumentStyles 会遍历所有 styleSheet.cssRules，大文档 + 主题较多时可能耗时 100~500ms，
   // 加 loading 避免用户以为按钮没响应；快时 toast 一闪而过也不影响体验。
-  const loadingId = notifyLoading(t('正在生成 HTML…'));
+  const loadingId = notifyLoading(t('export.generatingHtml'));
   try {
     const previewDom = cherry.previewer.getDomContainer();
     const fullHtml = buildFullHtmlDocument(cherry.previewer.getValue(), fileName, previewDom);
     await writeTextFile(path, fullHtml);
-    notifySuccess(t('已导出 HTML：{path}', { path }));
+    notifySuccess(t('export.html', { path }));
   } finally {
     dismissNotify(loadingId);
   }
@@ -227,7 +227,7 @@ const exportHtml = async (cherry: CherryLikeInstance, fileName: string): Promise
 const exportPdf = (cherry: CherryLikeInstance, fileName: string): void => {
   const previewDom = cherry.previewer.getDomContainer();
   if (!previewDom) {
-    notifyError(t('未找到预览区域，无法打印'));
+    notifyError(t('export.printUnavailable'));
     return;
   }
 
@@ -303,7 +303,7 @@ const canvasToUint8Array = (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
   new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {
-        reject(new Error(t('canvas.toBlob 返回空')));
+        reject(new Error(t('export.emptyBlob')));
         return;
       }
       blob
@@ -320,7 +320,7 @@ const blobToDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(reader.error ?? new Error(t('FileReader 读取失败')));
+    reader.onerror = () => reject(reader.error ?? new Error(t('export.readFailed')));
     reader.readAsDataURL(blob);
   });
 
@@ -342,7 +342,7 @@ const imgToDataUrlViaCanvas = (src: string): Promise<string> =>
         canvas.height = img.naturalHeight || img.height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error(t('2d ctx 创建失败')));
+          reject(new Error(t('export.contextFailed')));
           return;
         }
         ctx.drawImage(img, 0, 0);
@@ -352,7 +352,7 @@ const imgToDataUrlViaCanvas = (src: string): Promise<string> =>
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     };
-    img.onerror = () => reject(new Error(t('<img> 加载失败: {src}', { src })));
+    img.onerror = () => reject(new Error(t('export.imageFailed', { src })));
     img.src = src;
   });
 
@@ -438,7 +438,7 @@ const inlineImagesAsDataURL = async (root: HTMLElement): Promise<void> => {
 const exportScreenShot = async (cherry: CherryLikeInstance, fileName: string): Promise<void> => {
   const previewDom = cherry.previewer.getDomContainer();
   if (!previewDom) {
-    notifyError(t('未找到预览区域，无法截图'));
+    notifyError(t('export.captureUnavailable'));
     return;
   }
 
@@ -447,7 +447,7 @@ const exportScreenShot = async (cherry: CherryLikeInstance, fileName: string): P
 
   // 长图导出主要慢在：图片跨域抓取（inlineImagesAsDataURL）+ 分片 html2canvas 渲染；
   // 长文档可能 5~30s。用持久 toast 提示，finally 里主动关闭。
-  const loadingId = notifyLoading(t('正在生成长图，请稍候…'));
+  const loadingId = notifyLoading(t('export.generatingImage'));
 
   // 克隆一份预览区到 body，避免影响原始 DOM 布局
   const clone = previewDom.cloneNode(true) as HTMLElement;
@@ -586,7 +586,7 @@ const exportScreenShot = async (cherry: CherryLikeInstance, fileName: string): P
     mainCanvas.width = Math.round(fullWidth * scale);
     mainCanvas.height = Math.round(fullHeight * scale);
     const ctx = mainCanvas.getContext('2d');
-    if (!ctx) throw new Error(t('无法创建 2d 上下文'));
+    if (!ctx) throw new Error(t('export.noContext'));
 
     const commonOptions = {
       allowTaint: false,
@@ -618,7 +618,7 @@ const exportScreenShot = async (cherry: CherryLikeInstance, fileName: string): P
 
     const bytes = await canvasToUint8Array(mainCanvas);
     await writeFile(path, bytes);
-    notifySuccess(t('已导出长图：{path}', { path }));
+    notifySuccess(t('export.image', { path }));
   } finally {
     wrapper.remove();
     document.body.style.overflow = bodyOverflow;
@@ -728,7 +728,7 @@ const docxResultToUint8Array = async (result: unknown): Promise<Uint8Array> => {
     const b = result as { buffer: ArrayBufferLike; byteOffset?: number; byteLength?: number };
     return new Uint8Array(b.buffer, b.byteOffset ?? 0, b.byteLength);
   }
-  throw new Error(t('asBlob 返回了无法识别的类型'));
+  throw new Error(t('export.invalidBlob'));
 };
 
 /**
@@ -764,7 +764,7 @@ const exportWord = async (cherry: CherryLikeInstance, fileName: string): Promise
 
   // asBlob 内部要把整份 HTML 打包成 MHT + zip，大文档 1~5s；
   // 首次调用还需动态 import jszip（~100KB），加 loading 提示。
-  const loadingId = notifyLoading(t('正在生成 Word 文档…'));
+  const loadingId = notifyLoading(t('export.generatingWord'));
   try {
     // 动态 import 减小首屏体积；html-docx-js-typescript 纯浏览器实现，Vite 直接可用
     const { asBlob } = await import('html-docx-js-typescript');
@@ -774,38 +774,42 @@ const exportWord = async (cherry: CherryLikeInstance, fileName: string): Promise
     });
     const bytes = await docxResultToUint8Array(result);
     await writeFile(path, bytes);
-    notifySuccess(t('已导出 Word：{path}', { path }));
+    notifySuccess(t('export.word', { path }));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.warn('[exportWord] asBlob failed, fallback to clipboard', error);
     const ok = await copyWordHtmlToClipboard(rawHtml);
     if (ok) {
-      notifyInfo(t('生成 .docx 失败（{message}），已改为复制富文本到剪贴板，请在 Word 中按 Ctrl+V 粘贴', { message }));
+      notifyInfo(t('export.clipboardFallback', { message }));
     } else {
-      notifyError(t('生成 .docx 失败：{message}', { message }));
+      notifyError(t('export.wordFailed', { message }));
     }
   } finally {
     dismissNotify(loadingId);
   }
 };
 
+export async function exportMilkdown(markdown: string, html?: string) {
+  const name = inferFileName({ getMarkdown: () => markdown });
+  if (html === undefined) return exportMarkdown(markdown, name);
+  const path = await askSavePath(name, 'html', 'HTML');
+  if (!path) return;
+  await writeTextFile(path, buildFullHtmlDocument(html, name));
+  notifySuccess(t('export.html', { path }));
+}
+
 export const runCherryExport = async (cherry: CherryLikeInstance, type: ExportType): Promise<void> => {
   if (!cherry?.previewer) {
-    notifyError(t('Cherry 实例未就绪，无法导出'));
+    notifyError(t('export.notReady'));
     return;
   }
 
-  // 关闭下拉，避免遮挡后续对话框
-  const dropdown = document.querySelector<HTMLElement>('.cherry-dropdown[name=customExport]');
-  if (dropdown) dropdown.style.display = 'none';
-
-  preparePreviewer(cherry.previewer);
-  const fileName = inferFileName(cherry);
-
   try {
+    if (type !== 'markdown') preparePreviewer(cherry.previewer);
+    const fileName = inferFileName(cherry);
     switch (type) {
       case 'markdown':
-        await exportMarkdown(cherry, fileName);
+        await exportMarkdown(cherry.getMarkdown(), fileName);
         break;
       case 'html':
         await exportHtml(cherry, fileName);
@@ -820,13 +824,13 @@ export const runCherryExport = async (cherry: CherryLikeInstance, type: ExportTy
         await exportWord(cherry, fileName);
         break;
       default:
-        notifyError(t('未知导出类型：{type}', { type }));
+        notifyError(t('export.unknownType', { type }));
         return;
     }
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new CustomEvent('cherry:export:done', { detail: { type } }));
     }
   } catch (error) {
-    notifyError(t('导出失败：{error}', { error: error instanceof Error ? error.message : String(error) }));
+    notifyError(t('export.failed', { error: error instanceof Error ? error.message : String(error) }));
   }
 };

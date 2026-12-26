@@ -2,278 +2,272 @@ import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { ref } from 'vue';
-import { DIALOGS, MESSAGES } from '../../constants/i18n';
 import { SUPPORTED_FILE_EXTENSIONS } from '../../constants/files';
-import { usePreferencesStore, useFileStore } from '../../store';
+import { useFileStore } from '../../store';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
 import { t } from '../../i18n';
-import { normalizePath } from '../fileUtils';
+import { classifyPathError, extractFileName } from '../fileUtils';
+import { normalizePath } from '../../utils/normalizePath';
 import type { FileOperationResult } from '../types';
-import type { OpenFileFromSidebarEvent } from './useAppEvents';
+import { clearFile, deleteVersion, type VersionRecord } from '../../services/localVersions';
+import type { ClientEditor } from './useEditorAdapter';
+import type { useLocalVersioning } from './useLocalVersioning';
 
-/** 当前适合 Milkdown 引擎的最大字节数（近似 200KB）
- * 超过阈值时自动切回 Cherry 引擎，避免 Milkdown 将大文件全量重建 AST 导致卡顶。
- */
 const MILKDOWN_MAX_BYTES = 200 * 1024;
 
-interface UseAppFileOperationsOptions {
-  getMarkdown: () => string;
-  setMarkdown: (markdown: string) => void;
-  /**
-   * 清空编辑器 undo/redo 历史栈。切换文件（新建 / 打开 / 侧边栏切换 / 启动恢复）
-   * 时在 setMarkdown 之后调用，避免用户误按 Ctrl+Z 撤销回上一个文件的内容。
-   */
-  clearUndoRedo: () => void;
-  scrollPreviewToTop: () => void;
-  setUnsavedChanges: (value: boolean) => void;
-  confirmProceedWhenUnsaved: (saveMarkdown: () => Promise<FileOperationResult>) => Promise<boolean>;
-  updateTitle: (path: string | null, unsaved?: boolean) => Promise<void>;
+interface Options {
+  editor: Pick<
+    ClientEditor,
+    'getMarkdown' | 'setMarkdown' | 'activeEngine' | 'switchEngine' | 'scrollPreviewToTop' | 'run'
+  >;
+  versions: Pick<
+    ReturnType<typeof useLocalVersioning>,
+    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion'
+  >;
+  updateTitle: (path: string | null, unsaved: boolean) => Promise<void>;
 }
 
-export function useAppFileOperations({
-  getMarkdown,
-  setMarkdown,
-  clearUndoRedo,
-  scrollPreviewToTop,
-  setUnsavedChanges,
-  confirmProceedWhenUnsaved,
-  updateTitle,
-}: UseAppFileOperationsOptions) {
-  const fileStore = useFileStore();
-  const preferences = usePreferencesStore();
-  const isLoading = ref(false);
+export function useAppFileOperations({ editor, versions, updateTitle }: Options) {
+  const files = useFileStore();
+  const dirty = ref(false);
+  const closing = ref(false);
+  const revision = ref(0);
+  // 同一文档的编辑不会使排队中的保存失效，切换文档（包括新草稿）才会。
+  let documentId = 0;
+  let changingPath = false;
 
-  /** 大文件保护：若当前引擎为 milkdown 且内容体积超过阈值，自动切回 Cherry。 */
-  const guardLargeFileForMilkdown = (markdown: string): void => {
-    if (preferences.engine !== 'milkdown') return;
-    const { size } = new Blob([markdown]);
-    if (size <= MILKDOWN_MAX_BYTES) return;
-    preferences.setEngine('cherry');
-    notifyInfo(
-      t('文件大小 {size}KB 超过 Milkdown 推荐阈值（{threshold}KB），已自动切换到 Cherry 引擎。', {
-        size: (size / 1024).toFixed(1),
-        threshold: MILKDOWN_MAX_BYTES / 1024,
-      }),
-    );
+  const setDirty = (value: boolean) => {
+    dirty.value = value;
+    void updateTitle(files.currentFilePath, value).catch((error) => console.warn('[title]', error));
+  };
+  const edited = (content: string) => {
+    revision.value += 1;
+    files.touchUntitledDraft();
+    if (!dirty.value) setDirty(true);
+    // 另存为结果确定前，后续编辑暂留在编辑器里，不能写进旧文件的历史。
+    if (!changingPath) versions.onContentChanged(content);
   };
 
-  const markClean = async (path: string | null): Promise<void> => {
-    setUnsavedChanges(false);
-    await updateTitle(path, false);
+  // 编辑器事件可能仍在防抖中，离开前直接读取正文，等待写入后再次核对。
+  const checkpoint = async (before = editor.getMarkdown()) => {
+    if (!(await versions.flushNow())) return false;
+    if (editor.getMarkdown() !== before) {
+      notifyError(t('file.changed'));
+      return false;
+    }
+    return true;
   };
 
-  const saveAsNewMarkdown = async (): Promise<FileOperationResult> => {
-    if (isLoading.value) return { success: false, error: MESSAGES.FILE.USER_CANCELLED };
-    isLoading.value = true;
-    try {
-      const path = await save({
-        filters: [
-          {
-            name: 'Cherry Markdown',
-            extensions: SUPPORTED_FILE_EXTENSIONS,
-          },
-        ],
-      });
-
-      if (!path) {
-        return { success: false, error: MESSAGES.FILE.USER_CANCELLED_SAVE };
+  const prepareClose = () =>
+    editor.run(async () => {
+      closing.value = true;
+      let ready = false;
+      try {
+        ready = await checkpoint();
+        return ready;
+      } finally {
+        if (!ready) closing.value = false;
       }
+    });
 
-      const normalizedPath = normalizePath(path);
-      await writeTextFile(normalizedPath, getMarkdown());
-      fileStore.setCurrentFilePath(normalizedPath);
-      fileStore.clearUntitledDraft();
-      fileStore.addRecentFile(normalizedPath);
-      fileStore.markSaved(normalizedPath);
-      await markClean(normalizedPath);
-      notifySuccess(MESSAGES.FILE.SAVE_AS_SUCCESS);
-
-      return { success: true, path: normalizedPath };
-    } catch (error) {
-      const message = `${MESSAGES.FILE.SAVE_AS_FAILED}: ${error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR}`;
-      notifyError(message);
-      return { success: false, error: error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR };
-    } finally {
-      isLoading.value = false;
-    }
-  };
-
-  const saveMarkdown = async (): Promise<FileOperationResult> => {
-    try {
-      if (!fileStore.currentFilePath) {
-        return await saveAsNewMarkdown();
+  const saveDocument = (saveAs: boolean) => {
+    const requestedId = documentId;
+    return editor.run(async (): Promise<FileOperationResult> => {
+      if (closing.value) return { success: false };
+      if (requestedId !== documentId) {
+        const error = t('file.saveTargetChanged');
+        notifyError(error);
+        return { success: false, error };
       }
+      const previous = files.currentFilePath;
+      const choosePath = saveAs || !previous;
+      try {
+        const path = choosePath
+          ? await save({ filters: [{ name: 'Cherry Markdown', extensions: SUPPORTED_FILE_EXTENSIONS }] })
+          : previous;
+        if (!path) return { success: false, error: t('file.saveCancelled') };
+        const target = normalizePath(path);
+        const content = editor.getMarkdown();
+        changingPath = target !== previous;
+        let live: string;
+        try {
+          await writeTextFile(target, content);
+          await versions.savedToDisk(previous, content);
+          live = editor.getMarkdown();
+        } catch (error) {
+          if (changingPath) {
+            const latest = editor.getMarkdown();
+            if (latest !== content) versions.onContentChanged(latest);
+          }
+          throw error;
+        } finally {
+          changingPath = false;
+        }
+        if (choosePath) {
+          if (target !== previous) {
+            documentId += 1;
+            revision.value += 1;
+          }
+          files.setCurrentFilePath(target);
+          files.addRecentFile(target);
+        }
+        files.markSaved(target);
 
-      const normalizedPath = normalizePath(fileStore.currentFilePath);
-      await writeTextFile(normalizedPath, getMarkdown());
-      fileStore.markSaved(normalizedPath);
-      await markClean(normalizedPath);
-      notifySuccess(MESSAGES.FILE.SAVE_SUCCESS);
-      return { success: true, path: normalizedPath };
-    } catch (error) {
-      const message = `${MESSAGES.FILE.SAVE_FAILED}: ${error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR}`;
-      notifyError(message);
-      return { success: false, error: error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR };
-    }
-  };
-
-  const canLeaveCurrentFile = (): Promise<boolean> => confirmProceedWhenUnsaved(saveMarkdown);
-
-  const newFile = async (): Promise<void> => {
-    if (!(await canLeaveCurrentFile())) return;
-    setMarkdown('');
-    // 切换到新文件后清空 undo/redo，避免撤销回上一个文件的内容
-    clearUndoRedo();
-    fileStore.startUntitledDraft();
-    setUnsavedChanges(true);
-    await updateTitle(null, true);
-  };
-
-  const openFile = async (): Promise<FileOperationResult> => {
-    if (isLoading.value) return { success: false, error: DIALOGS.CANCELLED_UNSAVED };
-    if (!(await canLeaveCurrentFile())) {
-      return { success: false, error: DIALOGS.CANCELLED_UNSAVED };
-    }
-
-    isLoading.value = true;
-    try {
-      const path = await open({
-        multiple: false,
-        directory: false,
-        filters: [
-          {
-            name: 'markdown',
-            extensions: SUPPORTED_FILE_EXTENSIONS,
-          },
-        ],
-      });
-
-      if (path === null) {
-        return { success: false, error: MESSAGES.FILE.USER_CANCELLED_SELECT };
+        if (live === content) setDirty(false);
+        else {
+          setDirty(true);
+          versions.onContentChanged(live);
+        }
+        notifySuccess(t(choosePath ? 'file.savedAs' : 'file.saved'));
+        return { success: true, path: target };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : t('file.unknownError');
+        notifyError(`${t(choosePath ? 'file.saveAsFailed' : 'file.saveFailed')}: ${message}`);
+        return { success: false, error: message };
       }
+    });
+  };
 
-      const normalizedPath = normalizePath(path);
-      const markdown = await readTextFile(normalizedPath);
-      guardLargeFileForMilkdown(markdown);
-      setMarkdown(markdown);
-      // 切换文件后清空 undo/redo，避免撤销回上一个文件的内容
-      clearUndoRedo();
-      fileStore.clearUntitledDraft();
-      fileStore.setCurrentFilePath(normalizedPath);
-      fileStore.addRecentFile(normalizedPath);
-      await markClean(normalizedPath);
+  const activateDocument = (target: string | null, bumpRecent = true) => {
+    documentId += 1;
+    revision.value += 1;
+    if (target) {
+      files.setCurrentFilePath(target);
+      if (bumpRecent) files.addRecentFile(target);
+    } else {
+      versions.beginDraft();
+      files.startUntitledDraft();
+    }
+    setDirty(!target);
+  };
 
-      return { success: true, path: normalizedPath };
+  const replaceContent = (content: string, previous: string) => {
+    try {
+      editor.setMarkdown(content, true);
+      return true;
     } catch (error) {
-      const message = `${MESSAGES.FILE.OPEN_FAILED}: ${error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR}`;
-      notifyError(message);
-      return { success: false, error: error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR };
-    } finally {
-      isLoading.value = false;
+      // 编辑器可能已替换正文才在重置历史时抛错，先恢复正文再允许保存。
+      try {
+        editor.setMarkdown(previous, true);
+      } catch {
+        // 无法确认当前正文归属，切到独立草稿并使排队中的保存失效。
+        activateDocument(null);
+        notifyError(t('file.rollbackFailed'));
+        return false;
+      }
+      throw error;
     }
   };
 
-  const openFilePath = async (filePath: string): Promise<FileOperationResult> => {
-    if (isLoading.value) return { success: false, error: DIALOGS.CANCELLED_UNSAVED };
-    if (!(await canLeaveCurrentFile())) {
-      return { success: false, error: DIALOGS.CANCELLED_UNSAVED };
-    }
-
-    isLoading.value = true;
+  const load = async (path: string | null, bumpRecent = true, restore = false): Promise<boolean> => {
+    if (closing.value) return false;
+    const target = path === null ? null : normalizePath(path);
+    if (target && target === files.currentFilePath) return false;
+    const beforeRead = editor.getMarkdown();
+    let content: string;
     try {
-      const normalizedPath = normalizePath(filePath);
-      const markdown = await readTextFile(normalizedPath);
-      guardLargeFileForMilkdown(markdown);
-      setMarkdown(markdown);
-      // 切换文件后清空 undo/redo，避免撤销回上一个文件的内容
-      clearUndoRedo();
-      fileStore.clearUntitledDraft();
-      fileStore.setCurrentFilePath(normalizedPath);
-      fileStore.addRecentFile(normalizedPath);
-      await markClean(normalizedPath);
-
-      return { success: true, path: normalizedPath };
+      content = target ? await readTextFile(target) : '';
     } catch (error) {
-      const message = `${MESSAGES.FILE.OPEN_FAILED}: ${error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR}`;
-      notifyError(message);
-      return { success: false, error: error instanceof Error ? error.message : MESSAGES.UNKNOWN_ERROR };
-    } finally {
-      isLoading.value = false;
+      const failure = classifyPathError(error);
+      if (restore && target && failure === 'missing') files.removeRecentFile(target);
+      const message = t(`file.path.${failure}`, { name: extractFileName(target ?? '') });
+      if (restore && failure === 'missing') notifyInfo(message);
+      else notifyError(message);
+      return false;
     }
-  };
-
-  const tryLoadLaunchFile = async (): Promise<boolean> => {
     try {
-      const rawPath = await invoke<string | null>('get_launch_file_path');
-      if (!rawPath) return false;
-
-      const result = await openFilePath(rawPath);
-      return result.success;
+      if (editor.activeEngine.value === 'milkdown') {
+        const { size } = new Blob([content]);
+        if (size > MILKDOWN_MAX_BYTES) {
+          if (!(await editor.switchEngine('cherry'))) return false;
+          notifyInfo(t('recovery.largeFile', { size: (size / 1024).toFixed(1), threshold: MILKDOWN_MAX_BYTES / 1024 }));
+        }
+      }
+      if (!(await checkpoint(beforeRead))) return false;
+      if (!replaceContent(content, beforeRead)) return false;
+      activateDocument(target, bumpRecent);
+      editor.scrollPreviewToTop();
+      return true;
     } catch (error) {
-      console.warn('加载启动文件失败:', error);
+      notifyError(t('file.openError', { error: error instanceof Error ? error.message : String(error) }));
       return false;
     }
   };
 
-  const restoreLastOpenedFile = async (): Promise<void> => {
-    if (!fileStore.currentFilePath) return;
-
-    try {
-      const normalizedPath = normalizePath(fileStore.currentFilePath);
-      const markdown = await readTextFile(normalizedPath);
-      guardLargeFileForMilkdown(markdown);
-      setMarkdown(markdown);
-      // 启动恢复上次打开的文件后清空 undo/redo，避免出现无意义的历史栈
-      clearUndoRedo();
-      if (normalizedPath !== fileStore.currentFilePath) {
-        fileStore.setCurrentFilePath(normalizedPath);
+  const openFile = (path?: string, bumpRecent = true) =>
+    editor.run(async () => {
+      if (closing.value) return false;
+      try {
+        const target =
+          path ??
+          (await open({
+            multiple: false,
+            directory: false,
+            filters: [{ name: 'markdown', extensions: SUPPORTED_FILE_EXTENSIONS }],
+          }));
+        return target ? load(target, bumpRecent) : false;
+      } catch (error) {
+        notifyError(t('file.openError', { error: String(error) }));
+        return false;
       }
-      await markClean(normalizedPath);
-    } catch (error) {
-      console.warn('恢复上次打开的文件失败:', error);
-      fileStore.removeRecentFile(fileStore.currentFilePath);
-      fileStore.setCurrentFilePath(null);
-      await markClean(null);
-    }
-  };
+    });
+  const restoreInitialFile = () =>
+    editor.run(async () => {
+      const previous = files.startupFilePath;
+      files.startupFilePath = null;
+      const launch = await invoke<string | null>('get_launch_file_path').catch(() => null);
+      const sameFile = !!launch && normalizePath(launch) === previous;
+      if (launch && (await load(launch, true, sameFile))) return;
+      if (previous && !sameFile && (await load(previous, false, true))) return;
+      if (previous) files.setCurrentFilePath(null);
+    });
+  // 与关闭和切换文档串行，避免删除完成前就放行离开操作。
+  const removeHistory = (version: Pick<VersionRecord, 'id' | 'content'> | null, expectedRevision: number) =>
+    editor.run(async () => {
+      if (closing.value) return false;
+      const content = editor.getMarkdown();
+      if (expectedRevision !== revision.value) {
+        notifyError(t('file.changed'));
+        return false;
+      }
+      if (version) await deleteVersion(version.id);
+      else if (files.currentFilePath) await clearFile(files.currentFilePath);
+      else return false;
 
-  const handleOpenFileFromSidebar = async (event: OpenFileFromSidebarEvent): Promise<void> => {
-    const { filePath, content } = event.detail;
-    if (!(await canLeaveCurrentFile())) return;
+      // 删除可能移除了未保存正文的唯一副本。沿用快照队列，写入失败时仍能阻止离开。
+      // 删除期间的新编辑已单独入队，不能被旧正文覆盖。
+      if (dirty.value && revision.value === expectedRevision && (!version || version.content === content)) {
+        versions.onContentChanged(content);
+      }
+      void versions.refreshHasVersion();
+      return true;
+    });
 
-    const normalizedPath = normalizePath(filePath);
-    guardLargeFileForMilkdown(content);
-    setMarkdown(content);
-    // 侧边栏切换文件后清空 undo/redo，避免撤销回上一个文件的内容
-    clearUndoRedo();
-    scrollPreviewToTop();
-    fileStore.clearUntitledDraft();
-    fileStore.setCurrentFilePath(normalizedPath);
-    await markClean(normalizedPath);
-  };
-
-  const handleSaveFromToolbar = async (): Promise<void> => {
-    const result = await saveMarkdown();
-    if (!result.success && result.error) {
-      notifyError(`${MESSAGES.FILE.SAVE_FAILED}: ${result.error}`);
-    }
-  };
-
-  const restoreInitialFile = async (): Promise<void> => {
-    const loadedFromLaunch = await tryLoadLaunchFile();
-    if (!loadedFromLaunch) {
-      await restoreLastOpenedFile();
-    }
-  };
+  const applyVersion = (content: string, expectedRevision: number) =>
+    editor.run(async () => {
+      if (closing.value) return false;
+      editor.getMarkdown();
+      if (expectedRevision !== revision.value || !(await checkpoint())) {
+        if (expectedRevision !== revision.value) notifyError(t('file.changed'));
+        return false;
+      }
+      editor.setMarkdown(content);
+      edited(content);
+      return true;
+    });
 
   return {
-    newFile,
-    openFile,
-    openFilePath,
-    saveMarkdown,
-    saveAsNewMarkdown,
-    handleOpenFileFromSidebar,
-    handleSaveFromToolbar,
+    edited,
+    dirty,
+    closing,
+    revision,
+    prepareClose,
+    applyVersion,
+    removeHistory,
     restoreInitialFile,
+    openFile,
+    newFile: () => editor.run(() => load(null)),
+    saveMarkdown: () => saveDocument(false),
+    saveAsNewMarkdown: () => saveDocument(true),
   };
 }

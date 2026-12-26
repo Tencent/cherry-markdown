@@ -20,11 +20,6 @@
   min-height: 0;
 }
 
-#markdown-editor .cherry.cherry--no-toolbar .cherry-sidebar {
-  display: block;
-  height: auto;
-}
-
 /* Milkdown 容器：与 #markdown-editor 共享 flex 布局 */
 #milkdown-editor {
   height: 100%;
@@ -38,6 +33,24 @@
 }
 
 /* Milkdown 编辑区内边距与阅读宽度（MVP 阶段与 Cherry 的 fixed-width 视觉近似） */
+/* Nord 的代码块和表格默认跟随系统外观，统一使用应用主题。 */
+#milkdown-editor .milkdown-theme-nord {
+  --color-nord8: var(--color-accent);
+  --color-nord10: var(--color-accent-strong);
+  --color-gray-50: var(--color-surface);
+  --color-gray-900: var(--color-surface);
+  --color-gray-100: var(--color-surface);
+  --color-gray-800: var(--color-surface);
+  --color-gray-200: var(--color-border);
+  --color-gray-600: var(--color-border);
+  --color-gray-700: var(--color-border);
+  color: var(--color-text);
+}
+
+#milkdown-editor .milkdown-theme-nord a {
+  color: var(--color-accent-strong);
+}
+
 #milkdown-editor .milkdown {
   min-height: 100%;
 }
@@ -69,15 +82,44 @@ body.engine-milkdown #markdown-editor {
   display: none;
 }
 
-/* 专注模式下 Milkdown 的宽度模式：与 Cherry 的 fixed-width / auto-width 保持视觉一致 */
-#milkdown-editor.fixed-width .milkdown-editor-root {
-  max-width: var(--fixed-content-width, 800px);
-  padding-left: max(20px, 32px);
-  padding-right: max(45px, 48px);
+/* 宽度按正文计算，左右留白不计入设置值。 */
+.cherry-focus-mode .editor-container {
+  --reading-gutter: max(40px, calc((100% - var(--fixed-content-width, 960px)) / 2));
+}
+.cherry-focus-mode .editor-container .auto-width {
+  --reading-gutter: max(40px, 5%);
+}
+#milkdown-editor:is(.fixed-width, .auto-width) .milkdown-editor-root {
+  max-width: none;
+  padding-inline: var(--reading-gutter);
+}
+.cherry-focus-mode #markdown-editor .cherry-toolbar {
+  display: none;
 }
 
-#milkdown-editor.auto-width .milkdown-editor-root {
-  max-width: none;
-  padding-left: 10%;
-  padding-right: 10%;
+/* 不在文档模型里插入占位文字，避免参与统计、复制和导出。 */
+#milkdown-editor .milkdown-editor-root.is-empty > p:first-child::before {
+  content: var(--empty-editor-hint);
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+#milkdown-editor .milkdown-editor-root.is-empty > p:first-child::before,
+#markdown-editor .cm-placeholder {
+  color: var(--color-text-muted);
+  font-style: normal;
+}
+.empty-preview {
+  position: absolute;
+  inset: 0 0 34px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+.empty-preview .t-button {
+  pointer-events: auto;
 }

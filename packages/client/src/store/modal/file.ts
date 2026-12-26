@@ -1,11 +1,14 @@
 import { defineStore } from 'pinia';
 import { t } from '../../i18n';
+import { normalizePath } from '../../utils/normalizePath';
 
 import type { FileInfo } from '../../components/types';
 
 type RecentFile = FileInfo;
 
 interface FileState {
+  // 启动时只记录待恢复的路径，编辑器载入成功前不允许直接覆盖该文件。
+  startupFilePath: string | null;
   currentFilePath: string | null;
   recentFiles: RecentFile[];
   untitledDraft: RecentFile | null;
@@ -19,12 +22,6 @@ const STORAGE_KEYS = {
   FILE_STATE: 'cherry_markdown_file_state',
   LAST_OPENED_FILE: 'cherry_markdown_last_opened_file',
 };
-
-// 统一路径分隔符：将所有反斜杠规范化为正斜杠。
-// 这是 store 内部用于路径精确匹配的唯一形态，调用方传入的任何形式（含 `\` 或 `/`）
-// 都会先经过本函数归一化，确保 addRecentFile/markSaved/removeRecentFile 等 path
-// 比对始终一致，避免历史路径分隔符不统一导致 lastSaved 不更新等问题。
-const normalizeStorePath = (p: string): string => (p ? p.replace(/\\/g, '/') : p);
 
 // 从持久化存储加载数据
 const loadFromStorage = (): Partial<FileState> => {
@@ -53,6 +50,8 @@ const saveToStorage = (state: FileState) => {
     // 单独保存最后打开的文件路径
     if (state.currentFilePath) {
       localStorage.setItem(STORAGE_KEYS.LAST_OPENED_FILE, state.currentFilePath);
+    } else if (!state.untitledDraft && !state.startupFilePath) {
+      localStorage.removeItem(STORAGE_KEYS.LAST_OPENED_FILE);
     }
   } catch (error) {
     console.warn('保存文件状态失败:', error);
@@ -67,7 +66,7 @@ export const useFileStore = defineStore('file', {
     // 1) 字段补齐 + 路径归一化
     const rawList = (savedState.recentFiles || []).map((file) => ({
       ...file,
-      path: normalizeStorePath(file.path),
+      path: normalizePath(file.path),
       lastAccessed: file.lastAccessed ?? file.lastSaved ?? file.lastOpened ?? Date.now(),
     }));
 
@@ -91,7 +90,8 @@ export const useFileStore = defineStore('file', {
     const recentFiles = Array.from(mergedMap.values());
 
     return {
-      currentFilePath: normalizeStorePath(lastOpenedFile || savedState.currentFilePath || '') || null,
+      currentFilePath: null,
+      startupFilePath: normalizePath(lastOpenedFile || savedState.currentFilePath || '') || null,
       recentFiles,
       untitledDraft: null,
       sidebarCollapsed: savedState.sidebarCollapsed || false,
@@ -106,17 +106,11 @@ export const useFileStore = defineStore('file', {
         return timeB - timeA;
       });
     },
-
-    // 获取最后打开的文件（按时间排序的第一个文件）
-    lastOpenedFile: (state) => {
-      if (state.recentFiles.length === 0) return null;
-      return state.recentFiles.slice().sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
-    },
   },
 
   actions: {
     setCurrentFilePath(filePath: string | null) {
-      this.currentFilePath = filePath ? normalizeStorePath(filePath) : filePath;
+      this.currentFilePath = filePath ? normalizePath(filePath) : filePath;
       if (this.currentFilePath) {
         this.untitledDraft = null;
       }
@@ -128,7 +122,7 @@ export const useFileStore = defineStore('file', {
       this.currentFilePath = null;
       this.untitledDraft = {
         path: UNTITLED_DRAFT_PATH,
-        name: t('未命名.md'),
+        name: t('file.untitled'),
         lastAccessed: now,
         lastOpened: now,
         lastSaved: null,
@@ -144,12 +138,8 @@ export const useFileStore = defineStore('file', {
       this.untitledDraft.unsaved = true;
     },
 
-    clearUntitledDraft() {
-      this.untitledDraft = null;
-    },
-
     addRecentFile(filePath: string) {
-      const normalized = normalizeStorePath(filePath);
+      const normalized = normalizePath(filePath);
       const fileName = normalized.split('/').pop() || normalized;
       const now = Date.now();
 
@@ -175,7 +165,7 @@ export const useFileStore = defineStore('file', {
     },
 
     markSaved(filePath: string) {
-      const normalized = normalizeStorePath(filePath);
+      const normalized = normalizePath(filePath);
       const existingIndex = this.recentFiles.findIndex((file) => file.path === normalized);
       if (existingIndex >= 0) {
         const now = Date.now();
@@ -198,7 +188,7 @@ export const useFileStore = defineStore('file', {
     },
 
     removeRecentFile(filePath: string) {
-      const normalized = normalizeStorePath(filePath);
+      const normalized = normalizePath(filePath);
       this.recentFiles = this.recentFiles.filter((file) => file.path !== normalized);
       this.saveState();
     },
@@ -211,15 +201,6 @@ export const useFileStore = defineStore('file', {
     // 保存状态到持久化存储
     saveState() {
       saveToStorage(this.$state);
-    },
-
-    // 清空所有文件记忆
-    clearAllFileMemory() {
-      this.currentFilePath = null;
-      this.recentFiles = [];
-      this.untitledDraft = null;
-      localStorage.removeItem(STORAGE_KEYS.FILE_STATE);
-      localStorage.removeItem(STORAGE_KEYS.LAST_OPENED_FILE);
     },
   },
 });

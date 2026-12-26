@@ -1,30 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
-import { readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { open, save } from '@tauri-apps/plugin-dialog';
-import type { DirectoryNode, FileOperationResult, DirectoryStructureResult } from './types';
-import { SUPPORTED_FILE_EXTENSIONS, MAX_DIRECTORY_DEPTH, getDefaultFileContent } from '../constants/files';
+import { readDir } from '@tauri-apps/plugin-fs';
+import { open } from '@tauri-apps/plugin-dialog';
+import type { DirectoryNode, FileOperationResult, DirectoryStructureResult, PathFailure } from './types';
+import { SUPPORTED_FILE_EXTENSIONS } from '../constants/files';
 import { t } from '../i18n';
-
-/**
- * Detect whether the current runtime is on Windows.
- * On Linux / macOS the backslash `\` is a legal character in file names,
- * so we MUST NOT convert it. We only do the conversion on Windows.
- */
-const isWindowsPlatform = (): boolean => {
-  if (typeof navigator === 'undefined') return false;
-  const navigatorWithUAData = navigator as Navigator & {
-    userAgentData?: { platform?: string };
-  };
-  const platform = (
-    navigatorWithUAData.userAgentData?.platform ||
-    navigator.platform ||
-    navigator.userAgent ||
-    ''
-  ).toLowerCase();
-  return platform.includes('win');
-};
-
-const IS_WINDOWS = isWindowsPlatform();
+import { normalizePath } from '../utils/normalizePath';
 
 /**
  * The path separator used to join paths.
@@ -36,22 +16,6 @@ const IS_WINDOWS = isWindowsPlatform();
  *   separator on these systems.
  */
 const PATH_SEPARATOR = '/';
-
-/**
- * Normalize a filesystem path.
- *
- * - On Windows: unify all path separators to forward slashes, because the Tauri 2
- *   `fs` plugin scope glob matching fails on mixed-slash paths
- *   (e.g. "D:\foo\bar/baz.txt"). Forward slashes are also accepted by the
- *   Windows kernel, so this is safe.
- * - On Linux / macOS: keep the path untouched, because `\` is a valid character
- *   in file names on POSIX systems and must NOT be replaced.
- */
-export const normalizePath = (p: string): string => {
-  if (!p) return p;
-  if (!IS_WINDOWS) return p;
-  return p.replace(/\\/g, '/');
-};
 
 /**
  * Join a base directory with a child name using the platform-aware separator.
@@ -74,15 +38,23 @@ const joinPath = (base: string, name: string): string => {
   return `${trimmed}${PATH_SEPARATOR}${name}`;
 };
 
-// 检查路径是否存在
-export const checkPathExists = async (path: string): Promise<boolean> => {
-  try {
-    await readDir(normalizePath(path));
-    return true;
-  } catch {
-    return false;
-  }
-};
+// Tauri fs 在不同系统上可能返回错误码、Error 或带操作系统错误码的字符串。
+export function classifyPathError(error: unknown): PathFailure {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  const message = String(error).split('with error:').pop() ?? '';
+  if (
+    code === 'ENOENT' ||
+    /\bENOENT\b|no such file or directory|os error 2\)|cannot find the (file|path) specified/i.test(message)
+  )
+    return 'missing';
+  if (
+    code === 'EACCES' ||
+    code === 'EPERM' ||
+    /permission denied|access is denied|operation not permitted|forbidden path|not allowed|os error 13\)/i.test(message)
+  )
+    return 'denied';
+  return 'unavailable';
+}
 
 // 检查文件扩展名是否支持
 export const isSupportedFile = (fileName: string): boolean => {
@@ -101,16 +73,8 @@ const getHiddenFlags = async (paths: string[]): Promise<boolean[]> => {
   }
 };
 
-// 递归加载目录结构（可配置最大深度，包含所有子目录与文件）
-export const loadDirectoryStructure = async (
-  dirPath: string,
-  depth = 0,
-  maxDepth: number = MAX_DIRECTORY_DEPTH,
-): Promise<DirectoryStructureResult> => {
-  if (depth > maxDepth) {
-    return { success: true, data: [] };
-  }
-
+// 仅扫描当前层，子目录由资源管理器展开时加载。
+export const loadDirectoryStructure = async (dirPath: string): Promise<DirectoryStructureResult> => {
   const normalizedDir = normalizePath(dirPath);
 
   try {
@@ -130,15 +94,7 @@ export const loadDirectoryStructure = async (
           name: entry.name || '',
           type: 'directory',
           hidden,
-          expanded: false,
-          children: [],
         };
-
-        // 递归预取子节点
-        const nested = await loadDirectoryStructure(fullPath, depth + 1, maxDepth);
-        if (nested.success && nested.data) {
-          node.children = nested.data;
-        }
         children.push(node);
       } else {
         if (isSupportedFile(entry.name || '')) {
@@ -162,71 +118,10 @@ export const loadDirectoryStructure = async (
 
     return { success: true, data: children };
   } catch (error) {
-    console.error('加载目录结构失败:', error);
     return {
+      failure: classifyPathError(error),
       success: false,
-      error: t('加载目录结构失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
-    };
-  }
-};
-
-// 创建新文件
-export const createNewFile = async (): Promise<FileOperationResult<string>> => {
-  try {
-    const selected = await save({
-      filters: [
-        {
-          name: 'Markdown',
-          extensions: SUPPORTED_FILE_EXTENSIONS,
-        },
-      ],
-    });
-
-    if (!selected) {
-      return { success: false, error: t('用户取消操作') };
-    }
-
-    const rawFilePath = Array.isArray(selected) ? selected[0] : selected;
-    const filePath = normalizePath(rawFilePath);
-
-    // 创建空文件
-    await writeTextFile(filePath, getDefaultFileContent());
-
-    return { success: true, data: filePath };
-  } catch (error) {
-    console.error('创建新文件失败:', error);
-    return {
-      success: false,
-      error: t('创建新文件失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
-    };
-  }
-};
-
-// 打开现有文件
-export const openExistingFile = async (): Promise<FileOperationResult<string>> => {
-  try {
-    const selected = await open({
-      filters: [
-        {
-          name: 'Markdown',
-          extensions: SUPPORTED_FILE_EXTENSIONS,
-        },
-      ],
-      multiple: false,
-    });
-
-    if (!selected) {
-      return { success: false, error: t('用户取消操作') };
-    }
-
-    const rawFilePath = Array.isArray(selected) ? selected[0] : selected;
-    const filePath = normalizePath(rawFilePath);
-    return { success: true, data: filePath };
-  } catch (error) {
-    console.error('打开文件失败:', error);
-    return {
-      success: false,
-      error: t('打开文件失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.treeError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
 };
@@ -240,7 +135,7 @@ export const openDirectoryDialog = async (): Promise<FileOperationResult<string>
     });
 
     if (!selected) {
-      return { success: false, error: t('用户取消操作') };
+      return { success: false, error: t('file.cancelled') };
     }
 
     const rawDirPath = Array.isArray(selected) ? selected[0] : selected;
@@ -250,78 +145,13 @@ export const openDirectoryDialog = async (): Promise<FileOperationResult<string>
     console.error('打开目录失败:', error);
     return {
       success: false,
-      error: t('打开目录失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.folderError', { error: error instanceof Error ? error.message : String(error) }),
     };
   }
-};
-
-// 读取文件内容
-export const readFileContent = async (filePath: string): Promise<FileOperationResult<string>> => {
-  try {
-    const content = await readTextFile(normalizePath(filePath));
-    return { success: true, data: content };
-  } catch (error) {
-    console.error('读取文件失败:', error);
-    return {
-      success: false,
-      error: t('读取文件失败: {error}', { error: error instanceof Error ? error.message : String(error) }),
-    };
-  }
-};
-
-// 从文件路径中提取目录路径
-export const extractDirectoryPath = (filePath: string): string => {
-  const lastSlashIndex = filePath.lastIndexOf('/');
-  return lastSlashIndex !== -1 ? filePath.substring(0, lastSlashIndex) : '';
 };
 
 // 从文件路径中提取文件名
 export const extractFileName = (filePath: string): string => {
   const lastSlashIndex = filePath.lastIndexOf('/');
   return lastSlashIndex !== -1 ? filePath.substring(lastSlashIndex + 1) : filePath;
-};
-
-/**
- * 格式化时间戳为相对时间或绝对日期
- */
-export const formatTimestamp = (timestamp: number): string => {
-  const now = Date.now();
-  const diff = now - timestamp;
-
-  // 时间常量（毫秒）
-  const MINUTE = 60 * 1000;
-  const HOUR = 60 * MINUTE;
-  const DAY = 24 * HOUR;
-  const WEEK = 7 * DAY;
-
-  if (diff < MINUTE) {
-    return t('刚刚');
-  }
-
-  if (diff < HOUR) {
-    return t('{count}分钟前', { count: Math.floor(diff / MINUTE) });
-  }
-
-  if (diff < DAY) {
-    return t('{count}小时前', { count: Math.floor(diff / HOUR) });
-  }
-
-  if (diff < WEEK) {
-    return t('{count}天前', { count: Math.floor(diff / DAY) });
-  }
-
-  return new Date(timestamp).toLocaleDateString();
-};
-
-// 防抖函数
-export const debounce = <TArgs extends unknown[], TResult>(
-  func: (...args: TArgs) => TResult,
-  wait: number,
-): ((...args: TArgs) => void) => {
-  let timeout: ReturnType<typeof setTimeout>;
-
-  return (...args: TArgs) => {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
 };
