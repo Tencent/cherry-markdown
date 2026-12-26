@@ -146,6 +146,27 @@ describe('utils/htmlparser markdown conversion', () => {
     expect(htmlParser.run(html, 'preview')).toBe('[https://example.com/](https://example.com/){target=_blank}');
     expect(htmlParser.run('<a href="/docs" target="other">docs</a>', 'preview')).toBe('[docs](/docs)');
   });
+
+  it('preserves attributes after boolean attributes and quoted apostrophes or double quotes', () => {
+    expect(htmlParser.run('<p><a download href="https://example.com/report.pdf">Download Report</a></p>')).toBe(
+      '[Download Report](https://example.com/report.pdf)',
+    );
+    expect(htmlParser.run('<p><video controls src="/demo.mp4" poster="/p.jpg" title="Demo"></video></p>')).toBe(
+      '!video[Demo](/demo.mp4){poster=/p.jpg}',
+    );
+    expect(htmlParser.run('<p><img ismap src="/map.png" alt="Map"></p>')).toBe('![Map](/map.png)');
+    expect(htmlParser.run('<ol reversed start="5"><li>Five</li><li>Four</li></ol>')).toBe('5. Five\n6. Four');
+    expect(htmlParser.run('<p><img alt="Bob\'s photo" src="/bob.png"></p>')).toBe("![Bob's photo](/bob.png)");
+    expect(htmlParser.run("<p><img alt='Say \"hi\"' src='/hi.png'></p>")).toBe('![Say "hi"](/hi.png)');
+    expect(htmlParser.run('<p><a title="It\'s great" href="https://example.com">Docs</a></p>', 'preview')).toBe(
+      '[Docs](https://example.com "It\'s great")',
+    );
+  });
+
+  it('omits img and video tags without src instead of emitting undefined', () => {
+    expect(htmlParser.run('<p>before <img alt="placeholder"> after</p>')).toBe('before  after');
+    expect(htmlParser.run('<p><video controls></video></p>')).toBe('');
+  });
 });
 
 describe('utils/htmlparser parser internals', () => {
@@ -184,6 +205,70 @@ describe('utils/htmlparser parser internals', () => {
     ]);
 
     expect(htmlParser.htmlParser.parseHtml('<p>kept\n</p>')[0].children).toEqual([{ type: 'text', content: 'kept\n' }]);
+  });
+
+  it('parses boolean, unquoted, spaced, multiline, self-closing, and mixed-quote attributes', () => {
+    expect(htmlParser.htmlParser.parseTags('<a download href="https://example.com/a.pdf">')).toEqual({
+      type: 'tag',
+      name: 'a',
+      voidElement: false,
+      attrs: { download: '', href: 'https://example.com/a.pdf' },
+      children: [],
+    });
+
+    expect(htmlParser.htmlParser.parseTags('<video autoplay muted controls src="/v.mp4">')).toEqual({
+      type: 'tag',
+      name: 'video',
+      voidElement: true,
+      attrs: { autoplay: '', muted: '', controls: '', src: '/v.mp4' },
+      children: [],
+    });
+
+    expect(htmlParser.htmlParser.parseTags('<img alt="Bob\'s photo" data-note=\'Say "hi"\' src="/bob.png" />')).toEqual(
+      {
+        type: 'tag',
+        name: 'img',
+        voidElement: true,
+        attrs: { alt: "Bob's photo", 'data-note': 'Say "hi"', src: '/bob.png' },
+        children: [],
+      },
+    );
+
+    expect(
+      htmlParser.htmlParser.parseTags(
+        '<a\n  href = https://example.com/search?q=1&p=2\n  data-empty=""\n  download\n>',
+      ),
+    ).toEqual({
+      type: 'tag',
+      name: 'a',
+      voidElement: false,
+      attrs: { href: 'https://example.com/search?q=1&p=2', 'data-empty': '', download: '' },
+      children: [],
+    });
+
+    expect(htmlParser.htmlParser.parseTags('<img ismap src=/a.png/>')).toEqual({
+      type: 'tag',
+      name: 'img',
+      voidElement: true,
+      attrs: { ismap: '', src: '/a.png' },
+      children: [],
+    });
+
+    expect(htmlParser.htmlParser.parseTags('<svg:use xlink:href="#icon" />')).toEqual({
+      type: 'tag',
+      name: 'svg:use',
+      voidElement: true,
+      attrs: { 'xlink:href': '#icon' },
+      children: [],
+    });
+
+    expect(htmlParser.htmlParser.parseTags('<ol reversed start=5>')).toEqual({
+      type: 'tag',
+      name: 'ol',
+      voidElement: false,
+      attrs: { reversed: '', start: '5' },
+      children: [],
+    });
   });
 
   it('clears paragraph-level color styles without dropping unrelated styles', () => {
