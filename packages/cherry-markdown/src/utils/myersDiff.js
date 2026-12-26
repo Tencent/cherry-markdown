@@ -32,10 +32,11 @@ export default class MyersDiff {
 
   /**
    * 执行diff操作
+   * @param {(oldItem: any, newItem: any) => boolean} [shouldUpdate] 已匹配元素的内容是否仍需更新
    */
-  doDiff() {
+  doDiff(shouldUpdate) {
     const snakes = this.findSnakes(this.options.newObj, this.options.oldObj);
-    const result = this.assembleResult(snakes, this.options.newObj, this.options.oldObj);
+    const result = this.assembleResult(snakes, this.options.newObj, this.options.oldObj, shouldUpdate);
     return result;
   }
 
@@ -132,7 +133,7 @@ export default class MyersDiff {
   /**
    * 组装出返回值
    */
-  assembleResult(snakes, newObj, oldObj) {
+  assembleResult(snakes, newObj, oldObj, shouldUpdate) {
     // const grayColor = 'color: gray';
     // const redColor = 'color: red';
     // const greenColor = 'color: green';
@@ -144,17 +145,17 @@ export default class MyersDiff {
     let change = {}; // 本次操作
     let lastChange = {}; // 缓存上一次操作
     let firstDeleteChange = {}; // 连续删除时用来缓存最初的删除
-    snakes.forEach((snake, index) => {
-      let currentPos = snake.xStart;
-
-      if (index === 0 && snake.xStart !== 0) {
-        for (let j = 0; j < snake.xStart; j++) {
-          // consoleStr += `%c${this.getElement(oldObj, j)}, `;
-          // args.push(grayColor);
-          yOffset += 1;
-        }
+    // Myers 只记录编辑步骤，首个步骤之前（含零编辑）也是已匹配区间。
+    const match = (oldIndex) => {
+      if (shouldUpdate?.(oldObj[oldIndex], newObj[yOffset])) {
+        result.push({ type: 'update', oldIndex, newIndex: yOffset });
       }
-
+      yOffset += 1;
+    };
+    const prefix = snakes.length ? snakes[0].xStart : oldObj.length || 0;
+    for (let i = 0; i < prefix; i++) match(i);
+    snakes.forEach((snake) => {
+      let currentPos = snake.xStart;
       if (snake.xMid - snake.xStart === 1) {
         // 删除
         change = {
@@ -198,12 +199,7 @@ export default class MyersDiff {
         yOffset += 1;
       }
 
-      // 不变
-      for (let i = 0; i < snake.xEnd - currentPos; i++) {
-        // consoleStr += `%c${this.getElement(oldObj, currentPos + i)}, `;
-        // args.push(grayColor);
-        yOffset += 1;
-      }
+      for (let i = currentPos; i < snake.xEnd; i++) match(i);
     });
     // Logger.log(consoleStr, ...args);
     return result;

@@ -18,12 +18,66 @@ import vDDiff from 'virtual-dom/diff';
 import vDPatch from 'virtual-dom/patch';
 import MyersDiff from './utils/myersDiff';
 import { getBlockTopAndHeightWithMargin } from './utils/dom';
-import Logger from './Logger';
 // import locale from './utils/locale';
 import { addEvent, removeEvent } from './utils/event';
 import { exportPDF, exportScreenShot, exportMarkdownFile, exportHTMLFile, exportWordFile } from './utils/export';
 import PreviewerBubble from './toolbars/PreviewerBubble';
 import LazyLoadImg from '@/utils/lazyLoadImg';
+
+// DOM 顺序即前序顺序。只记录有签名的祖先，原子节点内的内容由插件维护。
+function collectNestedSigns(root) {
+  if (!root.dom.firstElementChild || root.dom.getAttribute('data-cm-atomic') === 'true') return;
+  const parents = [];
+  let atomicHost;
+  for (const child of root.dom.querySelectorAll('[data-sign], [data-cm-atomic]')) {
+    if (atomicHost?.contains(child)) continue;
+    const atomic = child.getAttribute('data-cm-atomic') === 'true';
+    atomicHost = atomic ? child : undefined;
+    const sign = child.getAttribute('data-sign');
+    if (!sign) continue;
+    while (parents.length && !parents[parents.length - 1].contains(child)) parents.pop();
+    const part = `|${parents.length + 1}:${sign.length}:${sign}`;
+    root.diffKey ||= `${root.sign.length}:${root.sign}`;
+    root.diffKey += part;
+    if (atomic) {
+      root.atomicKey += part;
+    } else if (child.firstElementChild) {
+      parents.push(child);
+    }
+  }
+}
+
+// 匹配时插件只在同父签名下参与定位。更新时只比较插件本身，父签名变化不应重置同一插件。
+function pluginMatchKey(block) {
+  return block.atomicKey && `@${block.sign.length}:${block.sign}${block.atomicKey}`;
+}
+
+// 只给新旧两侧都有的键分配数字，和原始父签名（字符串）区分。
+function getBlockMatcher(oldList, newList) {
+  const keys = new Map();
+  for (const block of oldList) {
+    if (block.diffKey) keys.set(block.diffKey, null);
+    if (block.atomicKey) keys.set(pluginMatchKey(block), null);
+  }
+  if (!keys.size) return (list, index) => list[index].sign;
+
+  let id = 0;
+  const markShared = (key) => {
+    if (keys.get(key) === null) {
+      keys.set(key, id);
+      id += 1;
+    }
+  };
+  for (const block of newList) {
+    if (block.diffKey) markShared(block.diffKey);
+    if (block.atomicKey) markShared(pluginMatchKey(block));
+  }
+  // 优先匹配完整内容，其次匹配原子节点，最后沿用父签名。
+  return (list, index) => {
+    const block = list[index];
+    return keys.get(block.diffKey) ?? keys.get(pluginMatchKey(block)) ?? block.sign;
+  };
+}
 
 /**
  * 作用：
@@ -686,21 +740,13 @@ export default class Previewer {
     }
     return false;
   }
-  $getSignData(list) {
-    // const list = dom.querySelectorAll('[data-sign]');
-    const ret = { list: [], signs: {} };
-    for (let i = 0; i < list.length; i++) {
-      if (!list[i].getAttribute('data-sign')) {
-        continue;
-      }
-      const sign = list[i].getAttribute('data-sign');
-      ret.list.push({ sign, dom: list[i] });
-      if (!ret.signs[sign]) {
-        ret.signs[sign] = [];
-      }
-      ret.signs[sign].push(i);
+  $getSignData(container) {
+    const list = [];
+    for (let dom = container.firstElementChild; dom; dom = dom.nextElementSibling) {
+      const sign = dom.getAttribute('data-sign');
+      if (sign) list.push({ sign, dom, diffKey: '', atomicKey: '' });
     }
-    return ret;
+    return list;
   }
 
   hasNewSign(list, sign, signIndex) {
@@ -720,7 +766,7 @@ export default class Previewer {
     return false;
   }
 
-  $dealWithMyersDiffResult(result, oldContent, newContent, domContainer) {
+  $dealWithMyersDiffResult(result, oldContent, newContent, domContainer, anchor = null) {
     result.forEach((change) => {
       if (newContent[change.newIndex].dom) {
         newContent[change.newIndex].dom.innerHTML = this.lazyLoadImg.changeLoadedDataSrc2Src(
@@ -732,13 +778,16 @@ export default class Previewer {
           domContainer.removeChild(oldContent[change.oldIndex].dom);
           break;
         case 'insert':
-          if (oldContent[change.oldIndex]) {
-            domContainer.insertBefore(newContent[change.newIndex].dom, oldContent[change.oldIndex].dom);
-          } else {
-            domContainer.appendChild(newContent[change.newIndex].dom);
-          }
+          domContainer.insertBefore(newContent[change.newIndex].dom, oldContent[change.oldIndex]?.dom ?? anchor);
           break;
-        case 'update':
+        case 'update': {
+          const prev = oldContent[change.oldIndex];
+          const next = newContent[change.newIndex];
+          // 原子节点身份或顺序变化时，按位置 patch 会把插件状态交给其他节点。
+          if (prev.atomicKey !== next.atomicKey) {
+            domContainer.replaceChild(next.dom, prev.dom);
+            break;
+          }
           try {
             let hasUpdate = false;
             // 处理表格包含图表的特殊场景
@@ -783,31 +832,38 @@ export default class Previewer {
             domContainer.insertBefore(newContent[change.newIndex].dom, oldContent[change.oldIndex].dom);
             domContainer.removeChild(oldContent[change.oldIndex].dom);
           }
+        }
       }
     });
   }
 
-  $dealUpdate(domContainer, oldHtmlList, newHtmlList) {
-    if (newHtmlList.list !== oldHtmlList.list) {
-      if (newHtmlList.list.length && oldHtmlList.list.length) {
-        const myersDiff = new MyersDiff(newHtmlList.list, oldHtmlList.list, (obj, index) => obj[index].sign);
-        const res = myersDiff.doDiff();
-        // Logger.log(res);
-        this.$dealWithMyersDiffResult(res, oldHtmlList.list, newHtmlList.list, domContainer);
-      } else if (newHtmlList.list.length && !oldHtmlList.list.length) {
-        // 全新增
-        Logger.log('add all');
-        newHtmlList.list.forEach((piece) => {
-          domContainer.appendChild(piece.dom);
-        });
-      } else if (!newHtmlList.list.length && oldHtmlList.list.length) {
-        // 全删除
-        Logger.log('delete all');
-        oldHtmlList.list.forEach((piece) => {
-          domContainer.removeChild(piece.dom);
-        });
-      }
+  $dealUpdate(domContainer, oldList, newList) {
+    // 仅排除结构完全相同的首尾块，签名相同仍可能有子块变化。
+    let start = 0;
+    let oldEnd = oldList.length;
+    let newEnd = newList.length;
+    while (start < oldEnd && start < newEnd && oldList[start].dom.isEqualNode(newList[start].dom)) start++;
+    while (oldEnd > start && newEnd > start && oldList[oldEnd - 1].dom.isEqualNode(newList[newEnd - 1].dom)) {
+      oldEnd--;
+      newEnd--;
     }
+    // 保留后缀首节点作为末尾插入位置。
+    const anchor = oldList[oldEnd]?.dom ?? null;
+    const before = oldList.slice(start, oldEnd);
+    const after = newList.slice(start, newEnd);
+    if (!before.length) {
+      after.forEach(({ dom }) => domContainer.insertBefore(dom, anchor));
+      return;
+    }
+    if (!after.length) {
+      before.forEach(({ dom }) => domContainer.removeChild(dom));
+      return;
+    }
+    before.forEach(collectNestedSigns);
+    after.forEach(collectNestedSigns);
+    const diff = new MyersDiff(after, before, getBlockMatcher(before, after));
+    const changes = diff.doDiff((prev, next) => prev.diffKey !== next.diffKey || prev.atomicKey !== next.atomicKey);
+    this.$dealWithMyersDiffResult(changes, before, after, domContainer, anchor);
   }
 
   /**
@@ -845,8 +901,8 @@ export default class Previewer {
         tmpDiv = document.createElement('div');
         tmpDiv.innerHTML = newHtml;
       }
-      const newHtmlList = this.$getSignData(tmpDiv.children);
-      const oldHtmlList = this.$getSignData(domContainer.children);
+      const newHtmlList = this.$getSignData(tmpDiv);
+      const oldHtmlList = this.$getSignData(domContainer);
 
       try {
         this.$dealUpdate(domContainer, oldHtmlList, newHtmlList);
