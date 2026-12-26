@@ -41,6 +41,7 @@ export interface CherryEditorInstance {
   getMarkdown(): string;
   setMarkdown(markdown: string): void;
   switchModel(mode: CherryEditorMode, needSyncToolbar?: boolean): void;
+  setTheme(theme: string): void;
   setLocale?(locale: string): boolean;
   /**
    * 清空底层 CodeMirror 的 undo/redo 历史栈。

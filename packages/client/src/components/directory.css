@@ -1,7 +1,7 @@
 .directory-tree {
-  height: 100%;
+  min-width: 100%;
   padding: 6px 8px;
-  overflow-y: auto;
+
 }
 
 .directory-node {
@@ -12,6 +12,24 @@
   margin-bottom: 2px;
 }
 
+.directory-node :is(.directory-header, .file-item) {
+  width: 100%;
+  min-width: 130px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  font: inherit;
+}
+.directory-node :is(.directory-header, .file-item):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.directory-empty {
+  display: block;
+  padding: 6px 10px 6px 30px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
 .directory-node .directory-header {
   display: flex;
   align-items: center;
@@ -36,7 +54,7 @@
 
 .directory-node .directory-icon {
   flex-shrink: 0;
-  color: #ffb74d;
+  color: var(--color-accent-strong);
   display: flex;
   align-items: center;
 }
@@ -54,7 +72,8 @@
 .directory-node .directory-arrow {
   flex-shrink: 0;
   color: var(--color-text-muted);
-  transition: transform 0.18s ease;
+  display: flex;
+  width: 12px;
 }
 
 .directory-node .directory-item.expanded .directory-arrow {
@@ -62,16 +81,16 @@
 }
 
 .directory-node .directory-children {
-  margin-left: 18px;
+  margin-left: 12px;
   border-left: 1px solid var(--color-border);
-  padding-left: 6px;
+  padding-left: 3px;
 }
 
 .directory-node .file-item {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 6px 10px;
+  padding: 7px 10px 7px 30px;
   cursor: pointer;
   transition:
     background 0.18s ease,
@@ -124,7 +143,7 @@
 
 .directory-node .file-name {
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

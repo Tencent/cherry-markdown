@@ -215,6 +215,7 @@ export default defineComponent({
         <ToastContainer />
         <SettingsDialog
           visible={settingsDialogVisible.value}
+          onPreviewFontSize={applyContentFontSize}
           onClose={() => {
             settingsDialogVisible.value = false;
           }}

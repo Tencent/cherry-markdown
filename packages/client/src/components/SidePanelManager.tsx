@@ -1,4 +1,4 @@
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent, shallowRef, watchEffect } from 'vue';
 import { t } from '../i18n';
 import ExplorerPanel from './ExplorerPanel';
 import RecentPanel from './RecentPanel';
@@ -55,7 +55,10 @@ export default defineComponent({
       },
     ]);
     const panelIds = computed(() => panels.value.map((panel) => panel.id));
-    const panelRef = ref<PanelExposeApi | null>(null);
+    const panelRefs = {
+      explorer: shallowRef<PanelExposeApi | null>(null),
+      recent: shallowRef<PanelExposeApi | null>(null),
+    };
     const {
       activePanelId,
       isCollapsed,
@@ -65,6 +68,9 @@ export default defineComponent({
       selectPanel,
       toggleCollapse,
       startResize,
+      resizeWithKeys,
+      minWidth,
+      maxWidth,
     } = useSidePanelState({
       panelIds,
     });
@@ -116,13 +122,18 @@ export default defineComponent({
         emit('newFile');
         return;
       }
-      const panel = panelRef.value;
+      const panel = panelRefs[activePanel.value.id].value;
       if (!panel) return;
       const method = actionMap[actionId];
       if (method && panel[method]) {
         void panel[method]?.();
       }
     };
+    // 首次打开时才挂载，之后保留各面板的滚动容器与目录缓存。
+    const visited = new Set<PanelId>();
+    watchEffect(() => {
+      if (!isCollapsed.value) visited.add(activePanel.value.id);
+    });
     return () => {
       const panel = activePanel.value;
       return (
@@ -147,7 +158,7 @@ export default defineComponent({
             onToggleCollapse={toggleCollapse}
             onOpenSettings={() => emit('openSettings')}
           />
-          {!isCollapsed.value ? (
+          <div class="panel-clip" inert={isCollapsed.value}>
             <section
               class="panel-surface"
               style={{
@@ -160,11 +171,31 @@ export default defineComponent({
                 actions={activePanelActions.value}
                 onAction={handlePanelAction}
               />
-              {panel ? <panel.component ref={panelRef} class="panel-content" /> : null}
+              {panels.value.map(({ id, component: Panel }) =>
+                visited.has(id) ? (
+                  <Panel
+                    key={id}
+                    ref={panelRefs[id]}
+                    class="panel-content"
+                    style={{ display: id === panel.id ? undefined : 'none' }}
+                  />
+                ) : null,
+              )}
             </section>
-          ) : null}
+          </div>
           {!isCollapsed.value ? (
-            <div class="resize-handle" role="separator" aria-orientation="vertical" onMousedown={startResize} />
+            <div
+              class="resize-handle"
+              role="separator"
+              aria-orientation="vertical"
+              tabindex={0}
+              aria-label={t('sidebar.resize')}
+              aria-valuenow={panelWidth.value}
+              aria-valuemin={minWidth}
+              aria-valuemax={maxWidth.value}
+              onKeydown={resizeWithKeys}
+              onMousedown={startResize}
+            />
           ) : null}
         </div>
       );

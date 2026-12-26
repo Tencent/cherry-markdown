@@ -1,3 +1,4 @@
+import { buildThemeList, DEFAULT_THEME } from '../services/theme';
 import Cherry from 'cherry-markdown';
 import { CherryOptions } from 'cherry-markdown/types/cherry';
 import katex from 'katex';
@@ -374,7 +375,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
     // sidebar: ['customMenuChangeModule', 'mobilePreview', 'copy', 'theme', 'codeTheme'],
     toc: {
       updateLocationHash: false, // 要不要更新URL的hash
-      defaultModel: 'full', // pure: 精简模式/缩略模式，只有一排小点； full: 完整模式，会展示所有标题
+      defaultModel: 'pure', // pure: 精简模式/缩略模式，只有一排小点； full: 完整模式，会展示所有标题
     },
     customMenu: {
       customMenuChangeModule,
@@ -498,7 +499,7 @@ const cherryConfig: CherryOptions<CustomConfig> = {
   themeSettings: {
     // 主题列表，用于切换主题
     themeList: [],
-    mainTheme: 'violet',
+    mainTheme: DEFAULT_THEME,
     codeBlockTheme: 'twilight',
     inlineCodeTheme: 'red', // red or black
   },
@@ -515,19 +516,6 @@ const cherryConfig: CherryOptions<CustomConfig> = {
   // cherry初始化后是否检查 location.hash 尝试滚动到对应位置
   autoScrollByHashAfterInit: false,
 };
-
-/**
- * @description cherryInstance
- * 搜索能力已内嵌至 cherry-markdown 主包，默认 toolbar 含 search，无需额外注册
- */
-export const buildThemeList = () => [
-  { className: 'default', label: t('editor.light') }, // 曾用名：light 明亮
-  { className: 'dark', label: t('editor.dark') },
-  { className: 'green', label: t('editor.green') },
-  { className: 'red', label: t('editor.red') },
-  { className: 'violet', label: t('editor.violet') },
-  { className: 'blue', label: t('editor.blue') },
-];
 
 /** 把当前界面语言同步到 Cherry 配置（新建实例前调用） */
 export const syncCherryConfigForLocale = (): void => {

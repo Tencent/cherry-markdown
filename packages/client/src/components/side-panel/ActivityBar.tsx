@@ -1,11 +1,11 @@
 import { Tooltip } from 'tdesign-vue-next/es/tooltip';
 import { Button } from 'tdesign-vue-next/es/button';
 import { defineComponent, type PropType } from 'vue';
-import { ArrowIcon, SettingsIcon } from '../icons';
+import { SettingIcon, MenuFoldIcon, MenuUnfoldIcon } from 'tdesign-icons-vue-next';
 import type { ActivityPanelDefinition } from './types';
 import { t } from '../../i18n';
 
-// Left-side activity bar: top panel switcher + bottom collapse/settings/version.
+// Left-side activity bar: collapse control and panels at the top, settings and version at the bottom.
 export default defineComponent({
   name: 'ActivityBar',
   props: {
@@ -35,6 +35,18 @@ export default defineComponent({
     return () => (
       <nav class="activity-bar" aria-label={t('sidebar.label')}>
         <div class="activity-buttons">
+          <Tooltip placement="right" content={props.isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}>
+            <Button
+              variant="text"
+              size="small"
+              class="activity-btn sidebar-toggle"
+              aria-expanded={!props.isCollapsed}
+              aria-label={props.isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+              onClick={() => emit('toggleCollapse')}
+            >
+              {props.isCollapsed ? <MenuUnfoldIcon size="20px" /> : <MenuFoldIcon size="20px" />}
+            </Button>
+          </Tooltip>
           {props.panels.map((panel) => (
             <Tooltip placement="right" content={panel.label} key={panel.id}>
               <Button
@@ -43,10 +55,11 @@ export default defineComponent({
                 class={[
                   'activity-btn',
                   {
-                    active: panel.id === props.activePanelId,
+                    active: !props.isCollapsed && panel.id === props.activePanelId,
                   },
                 ]}
                 aria-label={panel.label}
+                aria-pressed={!props.isCollapsed && panel.id === props.activePanelId}
                 onClick={() => emit('selectPanel', panel.id)}
               >
                 <panel.icon size={18} />
@@ -55,17 +68,6 @@ export default defineComponent({
           ))}
         </div>
         <div class="activity-footer">
-          <Tooltip placement="right" content={props.isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}>
-            <Button
-              variant="text"
-              size="small"
-              class="activity-btn compact"
-              aria-label={props.isCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
-              onClick={() => emit('toggleCollapse')}
-            >
-              <ArrowIcon size={14} direction={props.isCollapsed ? 'right' : 'left'} />
-            </Button>
-          </Tooltip>
           <Tooltip placement="right" content={t('common.settings')}>
             <Button
               variant="text"
@@ -74,7 +76,7 @@ export default defineComponent({
               aria-label={t('common.settings')}
               onClick={() => emit('openSettings')}
             >
-              <SettingsIcon size={16} />
+              <SettingIcon size="21px" />
             </Button>
           </Tooltip>
           <span class="version-text" title={t('sidebar.version')}>{`v${props.version}`}</span>

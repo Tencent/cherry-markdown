@@ -38,6 +38,24 @@
 }
 
 /* Milkdown 编辑区内边距与阅读宽度（MVP 阶段与 Cherry 的 fixed-width 视觉近似） */
+/* Nord 的代码块和表格默认跟随系统外观，统一使用应用主题。 */
+#milkdown-editor .milkdown-theme-nord {
+  --color-nord8: var(--color-accent);
+  --color-nord10: var(--color-accent-strong);
+  --color-gray-50: var(--color-surface);
+  --color-gray-900: var(--color-surface);
+  --color-gray-100: var(--color-surface);
+  --color-gray-800: var(--color-surface);
+  --color-gray-200: var(--color-border);
+  --color-gray-600: var(--color-border);
+  --color-gray-700: var(--color-border);
+  color: var(--color-text);
+}
+
+#milkdown-editor .milkdown-theme-nord a {
+  color: var(--color-accent-strong);
+}
+
 #milkdown-editor .milkdown {
   min-height: 100%;
 }

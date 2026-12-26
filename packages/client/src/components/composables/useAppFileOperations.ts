@@ -6,7 +6,7 @@ import { SUPPORTED_FILE_EXTENSIONS } from '../../constants/files';
 import { useFileStore } from '../../store';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
 import { t } from '../../i18n';
-import { normalizePath } from '../fileUtils';
+import { classifyPathError, extractFileName, normalizePath } from '../fileUtils';
 import type { FileOperationResult } from '../types';
 import type { ClientEditor } from './useEditorAdapter';
 import type { useLocalVersioning } from './useLocalVersioning';
@@ -101,8 +101,23 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
   const load = async (path: string | null, bumpRecent = true, restore = false): Promise<boolean> => {
     if (closing.value) return false;
     const target = path === null ? null : normalizePath(path);
+    let content: string;
     try {
-      const content = target ? await readTextFile(target) : '';
+      content = target ? await readTextFile(target) : '';
+    } catch (error) {
+      const failure = classifyPathError(error);
+      if (restore && target && !dirty.value) {
+        // 无法恢复的文件不能成为空白编辑器的保存目标。权限或挂载问题保留最近记录。
+        if (failure === 'missing') files.removeRecentFile(target);
+        files.setCurrentFilePath(null);
+        setDirty(false);
+      }
+      const message = t(`file.path.${failure}`, { name: extractFileName(target ?? '') });
+      if (restore && failure === 'missing') notifyInfo(message);
+      else notifyError(message);
+      return false;
+    }
+    try {
       if (editor.activeEngine.value === 'milkdown') {
         const { size } = new Blob([content]);
         if (size > MILKDOWN_MAX_BYTES) {
@@ -124,11 +139,6 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
       editor.scrollPreviewToTop();
       return true;
     } catch (error) {
-      if (restore && target && !dirty.value) {
-        files.removeRecentFile(target);
-        files.setCurrentFilePath(null);
-        setDirty(false);
-      }
       notifyError(t('file.openError', { error: error instanceof Error ? error.message : String(error) }));
       return false;
     }
@@ -154,7 +164,10 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
   const restoreInitialFile = () =>
     editor.run(async () => {
       const launch = await invoke<string | null>('get_launch_file_path').catch(() => null);
-      if (launch && (await load(launch))) return;
+      if (launch) {
+        const sameFile = normalizePath(launch) === files.currentFilePath;
+        if ((await load(launch, true, sameFile)) || sameFile) return;
+      }
       if (files.currentFilePath) await load(files.currentFilePath, false, true);
     });
   const applyVersion = (content: string, expectedRevision: number) =>

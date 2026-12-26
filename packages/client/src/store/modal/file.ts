@@ -53,6 +53,8 @@ const saveToStorage = (state: FileState) => {
     // 单独保存最后打开的文件路径
     if (state.currentFilePath) {
       localStorage.setItem(STORAGE_KEYS.LAST_OPENED_FILE, state.currentFilePath);
+    } else if (!state.untitledDraft) {
+      localStorage.removeItem(STORAGE_KEYS.LAST_OPENED_FILE);
     }
   } catch (error) {
     console.warn('保存文件状态失败:', error);

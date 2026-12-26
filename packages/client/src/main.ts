@@ -1,3 +1,4 @@
+import { initTheme } from './services/theme';
 import 'tdesign-vue-next/es/style/index.css';
 import { createApp } from 'vue';
 import App from './App';
@@ -26,6 +27,8 @@ function injectStyle(css: string, id: string) {
 // Order matters: cherry first, then global (global overrides cherry).
 injectStyle(cherryMarkdownCss, 'cherry-markdown');
 injectStyle(globalCss, 'client-global');
+
+initTheme();
 
 const pinia = createPinia();
 

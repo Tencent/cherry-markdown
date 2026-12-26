@@ -9,7 +9,6 @@ export { default as RefreshIcon } from './RefreshIcon';
 export { default as NewFileIcon } from './NewFileIcon';
 export { default as OpenFileIcon } from './OpenFileIcon';
 export { default as OpenFolderIcon } from './OpenFolderIcon';
-export { default as SettingsIcon } from './SettingsIcon';
 export { default as FocusIcon } from './FocusIcon';
 export { default as FixedWidthIcon } from './FixedWidthIcon';
 export { default as AutoWidthIcon } from './AutoWidthIcon';

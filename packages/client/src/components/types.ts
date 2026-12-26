@@ -18,6 +18,7 @@ export interface DirectoryNode {
   type: 'file' | 'directory';
   hidden?: boolean;
   expanded?: boolean;
+  loading?: boolean;
   children?: DirectoryNode[];
   lastModified?: number;
   size?: number;
@@ -117,16 +118,13 @@ export interface FileStore {
 }
 
 // 工具函数返回类型
+export type PathFailure = 'missing' | 'denied' | 'unavailable';
 export interface DirectoryStructureResult<T = DirectoryNode[]> {
+  failure?: PathFailure;
   success: boolean;
   error?: string;
   data?: T;
 }
 
 // 常量定义统一从 constants 中导出
-export {
-  SUPPORTED_FILE_EXTENSIONS,
-  MAX_RECENT_FILES,
-  MAX_DIRECTORY_DEPTH,
-  getDefaultFileContent,
-} from '../constants/files';
+export { SUPPORTED_FILE_EXTENSIONS, MAX_RECENT_FILES, getDefaultFileContent } from '../constants/files';

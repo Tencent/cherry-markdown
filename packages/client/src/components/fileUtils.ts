@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import type { DirectoryNode, FileOperationResult, DirectoryStructureResult } from './types';
-import { SUPPORTED_FILE_EXTENSIONS, MAX_DIRECTORY_DEPTH, getDefaultFileContent } from '../constants/files';
+import type { DirectoryNode, FileOperationResult, DirectoryStructureResult, PathFailure } from './types';
+import { SUPPORTED_FILE_EXTENSIONS, getDefaultFileContent } from '../constants/files';
 import { getUILocale, t } from '../i18n';
 
 /**
@@ -74,6 +74,24 @@ const joinPath = (base: string, name: string): string => {
   return `${trimmed}${PATH_SEPARATOR}${name}`;
 };
 
+// Tauri fs 在不同系统上可能返回错误码、Error 或带操作系统错误码的字符串。
+export function classifyPathError(error: unknown): PathFailure {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  const message = String(error).split('with error:').pop() ?? '';
+  if (
+    code === 'ENOENT' ||
+    /\bENOENT\b|no such file or directory|os error 2\)|cannot find the (file|path) specified/i.test(message)
+  )
+    return 'missing';
+  if (
+    code === 'EACCES' ||
+    code === 'EPERM' ||
+    /permission denied|access is denied|operation not permitted|forbidden path|not allowed|os error 13\)/i.test(message)
+  )
+    return 'denied';
+  return 'unavailable';
+}
+
 // 检查路径是否存在
 export const checkPathExists = async (path: string): Promise<boolean> => {
   try {
@@ -101,16 +119,8 @@ const getHiddenFlags = async (paths: string[]): Promise<boolean[]> => {
   }
 };
 
-// 递归加载目录结构（可配置最大深度，包含所有子目录与文件）
-export const loadDirectoryStructure = async (
-  dirPath: string,
-  depth = 0,
-  maxDepth: number = MAX_DIRECTORY_DEPTH,
-): Promise<DirectoryStructureResult> => {
-  if (depth > maxDepth) {
-    return { success: true, data: [] };
-  }
-
+// 仅扫描当前层，子目录由资源管理器展开时加载。
+export const loadDirectoryStructure = async (dirPath: string): Promise<DirectoryStructureResult> => {
   const normalizedDir = normalizePath(dirPath);
 
   try {
@@ -130,15 +140,7 @@ export const loadDirectoryStructure = async (
           name: entry.name || '',
           type: 'directory',
           hidden,
-          expanded: false,
-          children: [],
         };
-
-        // 递归预取子节点
-        const nested = await loadDirectoryStructure(fullPath, depth + 1, maxDepth);
-        if (nested.success && nested.data) {
-          node.children = nested.data;
-        }
         children.push(node);
       } else {
         if (isSupportedFile(entry.name || '')) {
@@ -162,8 +164,8 @@ export const loadDirectoryStructure = async (
 
     return { success: true, data: children };
   } catch (error) {
-    console.error('加载目录结构失败:', error);
     return {
+      failure: classifyPathError(error),
       success: false,
       error: t('file.treeError', { error: error instanceof Error ? error.message : String(error) }),
     };

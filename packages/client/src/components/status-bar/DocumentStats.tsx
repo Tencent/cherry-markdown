@@ -19,14 +19,21 @@ export default defineComponent({
         lines: text.split(/\r\n?|\n/).length,
       };
     });
-    return () => (
-      <>
-        <span class="status-item">{t('status.chars', { count: stats.value.characters ?? 0 })}</span>
-        <span class="status-sep" />
-        <span class="status-item">{t('status.words', { count: stats.value.words ?? 0 })}</span>
-        <span class="status-sep" />
-        <span class="status-item">{t('status.lines', { count: stats.value.lines ?? 0 })}</span>
-      </>
-    );
+    return () => {
+      const labels = [
+        t('status.chars', { count: stats.value.characters ?? 0 }),
+        t('status.words', { count: stats.value.words ?? 0 }),
+        t('status.lines', { count: stats.value.lines ?? 0 }),
+      ];
+      return (
+        <span class="document-stats" title={labels.join(' · ')}>
+          {labels.map((label, index) => (
+            <span key={index} class="status-item">
+              {label}
+            </span>
+          ))}
+        </span>
+      );
+    };
   },
 });

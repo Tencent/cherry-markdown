@@ -1,27 +1,15 @@
-﻿/* Milkdown 交互增强插件的公共样式 —— 与 Cherry 主题变量（--fg / --bg / --primary 等）对齐。*/
-
-:root {
-  --mkd-panel-bg: #ffffff;
-  --mkd-panel-fg: #1f2328;
-  --mkd-panel-fg-muted: #6b7280;
-  --mkd-panel-border: rgba(0, 0, 0, 0.08);
-  --mkd-panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-  --mkd-panel-hover-bg: rgba(99, 102, 241, 0.08);
-  --mkd-panel-active-bg: rgba(99, 102, 241, 0.16);
-  --mkd-panel-accent: #6366f1;
-  --mkd-panel-radius: 8px;
-  --mkd-panel-icon-radius: 6px;
-}
-
-body[data-cherry-theme='dark'] {
-  --mkd-panel-bg: #22252d;
-  --mkd-panel-fg: #e5e7eb;
-  --mkd-panel-fg-muted: #9ca3af;
-  --mkd-panel-border: rgba(255, 255, 255, 0.08);
-  --mkd-panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-  --mkd-panel-hover-bg: rgba(129, 140, 248, 0.16);
-  --mkd-panel-active-bg: rgba(129, 140, 248, 0.28);
-  --mkd-panel-accent: #a5b4fc;
+/* 与客户端浮层共享主题变量。 */
+body[data-cherry-theme] {
+  --mkd-panel-bg: var(--color-bg);
+  --mkd-panel-fg: var(--color-text);
+  --mkd-panel-fg-muted: var(--color-text-secondary);
+  --mkd-panel-border: var(--color-border);
+  --mkd-panel-shadow: var(--shadow-md);
+  --mkd-panel-hover-bg: var(--color-surface-hover);
+  --mkd-panel-active-bg: var(--color-accent-soft);
+  --mkd-panel-accent: var(--color-accent);
+  --mkd-panel-radius: var(--radius-md);
+  --mkd-panel-icon-radius: var(--radius-sm);
 }
 
 /* ------------------------------------------------------------------ */
@@ -261,8 +249,8 @@ body[data-cherry-theme='dark'] {
 }
 
 .milkdown-block-menu-item[data-danger='true']:hover {
-  background: rgba(239, 68, 68, 0.14);
-  color: #ef4444;
+  background: var(--td-error-color-1);
+  color: var(--color-danger);
 }
 
 .milkdown-block-menu-divider {
@@ -593,7 +581,7 @@ body[data-cherry-theme='dark'] {
 
 .milkdown .milkdown-table-block .handle.line-handle .add-button:hover {
   background: var(--mkd-panel-accent);
-  color: #fff;
+  color: var(--color-accent-contrast);
   border-color: var(--mkd-panel-accent);
 }
 

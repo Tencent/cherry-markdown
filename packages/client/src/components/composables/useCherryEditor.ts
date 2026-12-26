@@ -1,3 +1,5 @@
+import { attachOutline } from './useOutline';
+import { applyTheme, currentTheme, isTheme } from '../../services/theme';
 import { shallowRef, watch } from 'vue';
 import { applyCherryLocale, cherryInstance } from '../CherryMarkdown';
 import { currentLocale } from '../../i18n';
@@ -9,48 +11,7 @@ interface UseCherryEditorOptions {
   onContentChanged: () => void;
 }
 
-/**
- * Cherry 内置主题短名。与 CherryMarkdown.ts 的 themeSettings.themeList 保持一致。
- * `changeMainTheme` 事件的载荷就是这几个值之一。
- */
-const CHERRY_THEMES = ['default', 'dark', 'green', 'red', 'violet', 'blue'] as const;
-type CherryThemeName = (typeof CHERRY_THEMES)[number];
-
-const DEFAULT_THEME: CherryThemeName = 'violet';
-const CHERRY_THEME_STORAGE_KEY = 'cherry-theme';
-const CHERRY_THEME_DATA_ATTR = 'cherry-theme';
-
-const isCherryTheme = (value: unknown): value is CherryThemeName =>
-  typeof value === 'string' && (CHERRY_THEMES as readonly string[]).includes(value);
-
-/**
- * 把 cherry 主题短名同步到 <body data-cherry-theme="...">，用于驱动状态栏等外围区域的
- * CSS 变量覆盖（见 status-bar.css）。传入非法值时回落到默认主题。
- */
-const applyCherryTheme = (theme: string): void => {
-  const name = isCherryTheme(theme) ? theme : DEFAULT_THEME;
-  document.body.setAttribute(`data-${CHERRY_THEME_DATA_ATTR}`, name);
-  document.documentElement.setAttribute('theme-mode', name === 'dark' ? 'dark' : 'light');
-};
-
-/**
- * 读取 cherry 上次持久化的主题名。cherry 内部用 `${nameSpace}-theme` 作为 key，
- * 当前 nameSpace 为 'cherry'（见 CherryMarkdown.ts）。
- */
-const readPersistedCherryTheme = (): CherryThemeName => {
-  try {
-    const raw = localStorage.getItem(CHERRY_THEME_STORAGE_KEY);
-    if (raw && isCherryTheme(raw)) {
-      return raw;
-    }
-  } catch {
-    // 忽略隐私模式等 localStorage 不可用的情况
-  }
-  return DEFAULT_THEME;
-};
-
 export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
-  applyCherryTheme(readPersistedCherryTheme());
   const instance = shallowRef<CherryEditorInstance | null>(null);
   const preferences = usePreferencesStore();
   const getEditor = () => {
@@ -58,8 +19,14 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     return instance.value;
   };
 
+  let detachOutline: (() => void) | undefined;
   watch(currentLocale, () => {
-    if (instance.value) applyCherryLocale(instance.value);
+    const editor = instance.value;
+    if (!editor) return;
+    // Cherry.setLocale 会重新创建工具栏和目录节点。
+    detachOutline?.();
+    applyCherryLocale(editor);
+    detachOutline = attachOutline(editor.wrapperDom);
   });
 
   const syncMode = () => {
@@ -74,12 +41,18 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   const mount = (content: string) => {
     const editor = cherryInstance() as unknown as CherryEditorInstance;
     instance.value = editor;
+    detachOutline = attachOutline(editor.wrapperDom);
     editor.on('afterChange', () => {
       if (instance.value !== editor) return;
       getCurrentLightbox()?.refresh();
       onContentChanged();
     });
-    editor.on('changeMainTheme', applyCherryTheme);
+    editor.on('changeMainTheme', (name) => {
+      if (instance.value === editor && isTheme(name) && name !== currentTheme.value) applyTheme(name);
+    });
+    if (!editor.wrapperDom?.classList.contains(`theme__${currentTheme.value}`)) {
+      editor.setTheme(currentTheme.value);
+    }
     editor.on('toolbarShow', () => preferences.setToolbarVisible(true));
     editor.on('toolbarHide', () => preferences.setToolbarVisible(false));
     for (const event of ['editorOpen', 'editorClose', 'previewerOpen', 'previewerClose'] as const) {
@@ -102,6 +75,8 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
 
   const destroy = () => {
     const editor = instance.value;
+    detachOutline?.();
+    detachOutline = undefined;
     instance.value = null;
     getCurrentLightbox()?.destroy();
     setCurrentLightbox(null);

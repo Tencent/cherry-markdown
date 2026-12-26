@@ -1,13 +1,13 @@
 import { Button } from 'tdesign-vue-next/es/button';
-import { defineComponent, nextTick, ref, watch } from 'vue';
-import { useDirectoryStore, useFileStore, usePreferencesStore } from '../store';
-import { notifyInfo } from '../utils/notifications';
+import { computed, defineComponent, nextTick, ref } from 'vue';
+import { useDirectoryStore, useFileStore } from '../store';
+import { notifyInfo, notifyError } from '../utils/notifications';
 import { t } from '../i18n';
-import { loadDirectoryStructure, openDirectoryDialog } from './fileUtils';
+import { extractFileName, openDirectoryDialog } from './fileUtils';
 import { useFileManager } from './composables/useFileManager';
 import ContextMenu from './ui/ContextMenu';
 import DirectoryTree from './DirectoryTree';
-import type { DirectoryNode } from './types';
+import { useDirectoryManager } from './composables/useDirectoryManager';
 import './panels.css';
 
 const cssEscape = (value: string): string => {
@@ -21,10 +21,9 @@ export default defineComponent({
   setup(_, { expose }) {
     const fileStore = useFileStore();
     const directoryStore = useDirectoryStore();
-    const preferences = usePreferencesStore();
-    const nodes = ref<DirectoryNode[]>([]);
-    const currentDirPath = ref<string | null>(null);
-    const loading = ref(false);
+    const { nodes, currentDirPath, failedRoot, loading, loadTree, toggleDirectory, reveal } = useDirectoryManager();
+    const path = computed(() => failedRoot.value?.path ?? currentDirPath.value);
+    const folderName = computed(() => (path.value ? extractFileName(path.value) || path.value : ''));
     const {
       currentFilePath,
       contextMenu,
@@ -34,88 +33,23 @@ export default defineComponent({
       hideContextMenu,
       openFile: openFileFromManager,
     } = useFileManager(fileStore, ref(null));
-    const applyExpandedState = (items: DirectoryNode[]): DirectoryNode[] =>
-      items.map((item) => {
-        if (item.type !== 'directory') return item;
-        const cached = directoryStore.items.find((entry) => entry.path === item.path);
-        return {
-          ...item,
-          expanded: cached?.expanded ?? item.expanded,
-          children: item.children ? applyExpandedState(item.children) : [],
-        };
-      });
-    const filterHiddenNodes = (items: DirectoryNode[]): DirectoryNode[] =>
-      items
-        .filter((item) => preferences.explorerShowHiddenItems || !item.hidden)
-        .map((item) => ({
-          ...item,
-          children: item.children ? filterHiddenNodes(item.children) : item.children,
-        }));
-    const loadTree = async (dirPath: string): Promise<void> => {
-      loading.value = true;
-      try {
-        const tree = await loadDirectoryStructure(dirPath, 0, 8);
-        if (tree.success && tree.data) {
-          currentDirPath.value = dirPath;
-          nodes.value = filterHiddenNodes(applyExpandedState(tree.data));
-          directoryStore.setCurrent(dirPath);
-          directoryStore.upsertDirectory(dirPath, true);
-        }
-      } finally {
-        loading.value = false;
-      }
-    };
     const openDirectory = async (): Promise<void> => {
       const result = await openDirectoryDialog();
-      if (!result.success || !result.data) return;
+      if (!result.success || !result.data) {
+        if (result.error && result.error !== t('file.cancelled')) notifyError(result.error);
+        return;
+      }
       await loadTree(result.data);
-    };
-    const updateDirectoryNode = (items: DirectoryNode[], dirPath: string, expanded: boolean): DirectoryNode[] =>
-      items.map((item) => {
-        if (item.path === dirPath && item.type === 'directory') {
-          return {
-            ...item,
-            expanded,
-          };
-        }
-        if (item.type === 'directory' && item.children) {
-          return {
-            ...item,
-            children: updateDirectoryNode(item.children, dirPath, expanded),
-          };
-        }
-        return item;
-      });
-    const toggleDirectory = (_dirPath: string, node: DirectoryNode): void => {
-      const expanded = !(node.expanded ?? false);
-      nodes.value = updateDirectoryNode(nodes.value, node.path, expanded);
-      directoryStore.setExpanded(node.path, expanded);
     };
     const openFile = async (filePath: string): Promise<void> => {
       await openFileFromManager(filePath, true);
     };
     const refreshDirectory = async (): Promise<void> => {
-      if (!currentDirPath.value) {
+      if (!path.value) {
         await openDirectory();
         return;
       }
-      await loadTree(currentDirPath.value);
-    };
-    const findNodePath = (items: DirectoryNode[], targetPath: string, parents: string[] = []): string[] | null => {
-      for (const item of items) {
-        if (item.path === targetPath) return [...parents, item.path];
-        if (item.type === 'directory' && item.children?.length) {
-          const found = findNodePath(item.children, targetPath, [...parents, item.path]);
-          if (found) return found;
-        }
-      }
-      return null;
-    };
-    const expandAncestors = (paths: string[]): void => {
-      for (const path of paths) {
-        nodes.value = updateDirectoryNode(nodes.value, path, true);
-        directoryStore.setExpanded(path, true);
-      }
+      await loadTree(path.value);
     };
     const revealCurrentFile = async (): Promise<void> => {
       const currentPath = currentFilePath.value;
@@ -123,12 +57,12 @@ export default defineComponent({
         notifyInfo(t('sidebar.noOpenFile'));
         return;
       }
-      const target = findNodePath(nodes.value, currentPath);
+      const target = await reveal(currentPath);
+      if (currentPath !== currentFilePath.value) return;
       if (!target) {
         notifyInfo(t('sidebar.outsideFolder'));
         return;
       }
-      expandAncestors(target.slice(0, -1));
       await nextTick();
       const targetElement = document.querySelector<HTMLElement>(
         `.explorer-panel [data-path="${cssEscape(currentPath)}"]`,
@@ -177,15 +111,22 @@ export default defineComponent({
       revealCurrentFile,
     });
     void restore();
-    watch(
-      () => preferences.explorerShowHiddenItems,
-      () => {
-        if (currentDirPath.value) void loadTree(currentDirPath.value);
-      },
-    );
     const renderBody = () => {
       if (loading.value) {
         return <div class="empty-state">{t('sidebar.loading')}</div>;
+      }
+      if (failedRoot.value) {
+        return (
+          <div class="empty-state actionable" role="status">
+            <p>{t(`sidebar.path.${failedRoot.value.reason}`, { name: folderName.value })}</p>
+            <Button theme="primary" onClick={() => void openDirectory()}>
+              {t('sidebar.openFolder')}
+            </Button>
+            <Button variant="text" onClick={() => void refreshDirectory()}>
+              {t('sidebar.retry')}
+            </Button>
+          </div>
+        );
       }
       if (!nodes.value.length && !fileStore.untitledDraft) {
         return (
@@ -215,9 +156,9 @@ export default defineComponent({
     return () => (
       <div class="explorer-panel">
         <div class="path-bar">
-          {currentDirPath.value ? (
-            <span class="path-text" title={currentDirPath.value}>
-              {currentDirPath.value}
+          {path.value ? (
+            <span class="path-text" title={path.value}>
+              {folderName.value}
             </span>
           ) : (
             <span class="path-placeholder">{t('sidebar.noFolder')}</span>

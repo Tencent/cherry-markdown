@@ -46,10 +46,12 @@
   justify-content: space-between;
   padding: 12px 16px;
   border-radius: 6px;
-  background: var(--toast-bg, #333);
-  color: var(--toast-color, #fff);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--toast-accent);
   font-size: 14px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
   pointer-events: auto;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -60,34 +62,19 @@
 }
 
 .toast-info {
-  --toast-bg: #1890ff;
-  --toast-color: #fff;
+  --toast-accent: var(--color-accent);
 }
 
 .toast-success {
-  --toast-bg: #52c41a;
-  --toast-color: #fff;
+  --toast-accent: var(--color-success);
 }
 
 .toast-warning {
-  --toast-bg: #fdf6e3;
-  --toast-color: #8a6d3b;
-  border: 1px solid rgba(138, 109, 59, 0.18);
-}
-
-.toast-warning .toast-action {
-  background: rgba(138, 109, 59, 0.08);
-  border-color: rgba(138, 109, 59, 0.28);
-}
-
-.toast-warning .toast-action:hover {
-  background: rgba(138, 109, 59, 0.16);
-  border-color: rgba(138, 109, 59, 0.45);
+  --toast-accent: var(--color-warning);
 }
 
 .toast-error {
-  --toast-bg: #ff4d4f;
-  --toast-color: #fff;
+  --toast-accent: var(--color-danger);
 }
 
 .toast-message {
@@ -100,8 +87,8 @@
 }
 
 .toast-action {
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   color: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -116,8 +103,8 @@
 }
 
 .toast-action:hover {
-  background: rgba(255, 255, 255, 0.32);
-  border-color: rgba(255, 255, 255, 0.55);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
 }
 
 .toast-close {

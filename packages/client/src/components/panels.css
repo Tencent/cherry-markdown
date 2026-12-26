@@ -53,6 +53,7 @@
 .explorer-panel .empty-state p,
 .recent-panel .empty p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .recent-panel .recent-list {

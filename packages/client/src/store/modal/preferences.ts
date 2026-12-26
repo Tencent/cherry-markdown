@@ -55,7 +55,7 @@ const clampFixedWidth = (v: unknown): number => {
   return Math.min(FIXED_WIDTH_MAX, Math.max(FIXED_WIDTH_MIN, Math.round(n)));
 };
 
-const clampContentFontSize = (v: unknown): number => {
+export const clampContentFontSize = (v: unknown): number => {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : CONTENT_FONT_SIZE_DEFAULT;
   return Math.min(CONTENT_FONT_SIZE_MAX, Math.max(CONTENT_FONT_SIZE_MIN, Math.round(n)));
 };

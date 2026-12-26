@@ -6,6 +6,7 @@ import { useFileStore, type EditorEngine } from '../src/store';
 import { createSerialQueue } from '../src/services/editorSession';
 import { useAppFileOperations } from '../src/components/composables/useAppFileOperations';
 
+vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: vi.fn(), writeTextFile: vi.fn() }));
 vi.mock('../src/utils/notifications', () => ({ notifyInfo: vi.fn(), notifyError: vi.fn(), notifySuccess: vi.fn() }));
 
@@ -92,4 +93,22 @@ it('waits for Cherry before writing a large document', async () => {
   expect(await operations.openFile('/large.md')).toBe(false);
   expect(editor.switchEngine).toHaveBeenCalledWith('cherry');
   expect(editor.setMarkdown).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['No such file or directory (os error 2)', false],
+  ['Permission denied (os error 13)', true],
+  ['Device temporarily unavailable', true],
+])('detaches an unreadable startup file without losing recoverable history: %s', async (reason, keep) => {
+  const { operations, store, editor } = setup();
+  store.addRecentFile('/a.md');
+  vi.mocked(readTextFile).mockRejectedValueOnce(new Error(reason));
+  await operations.restoreInitialFile();
+  expect(store.currentFilePath).toBeNull();
+  expect(localStorage.removeItem).toHaveBeenCalledWith('cherry_markdown_last_opened_file');
+  expect(store.recentFiles.some((file) => file.path === '/a.md')).toBe(keep);
+  expect(editor.setMarkdown).not.toHaveBeenCalled();
+  expect(writeTextFile).not.toHaveBeenCalled();
+  await operations.restoreInitialFile();
+  expect(readTextFile).toHaveBeenCalledTimes(1);
 });

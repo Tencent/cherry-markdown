@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import { LoadingIcon } from 'tdesign-icons-vue-next';
 import { defineComponent, type PropType, type VNode } from 'vue';
 import { ArrowIcon, FileIcon, FolderIcon } from './icons';
 import type { DirectoryNode as DirectoryNodeType } from './types';
@@ -35,22 +37,43 @@ export default defineComponent({
           },
         ]}
       >
-        <div class="directory-header" data-path={node.path} onClick={() => emit('toggleDirectory', node.path, node)}>
-          <div class="directory-icon">
+        <button
+          type="button"
+          class="directory-header"
+          aria-expanded={node.expanded}
+          aria-busy={node.loading}
+          title={node.name}
+          data-path={node.path}
+          onClick={() => emit('toggleDirectory', node.path, node)}
+        >
+          <span class="directory-arrow">
+            {node.loading ? (
+              <LoadingIcon size="14px" aria-label={t('sidebar.loading')} />
+            ) : (
+              <ArrowIcon size={12} direction={node.expanded ? 'down' : 'right'} />
+            )}
+          </span>
+          <span class="directory-icon">
             <FolderIcon size={14} />
-          </div>
-          <div class="directory-name">{node.name}</div>
-          <div class="directory-arrow">
-            <ArrowIcon size={12} direction={node.expanded ? 'down' : 'right'} />
-          </div>
-        </div>
+          </span>
+          <span class="directory-name">{node.name}</span>
+        </button>
         {node.expanded ? (
-          <div class="directory-children">{node.children?.map((child) => renderNode(child, depth + 1))}</div>
+          <div class="directory-children">
+            {!node.loading && !node.children?.length ? (
+              <span class="directory-empty">{t('sidebar.emptyFolder')}</span>
+            ) : (
+              node.children?.map((child) => renderNode(child, depth + 1))
+            )}
+          </div>
         ) : null}
       </div>
     );
     const renderFile = (node: DirectoryNodeType): VNode => (
-      <div
+      <button
+        type="button"
+        title={node.name}
+        aria-current={node.path === props.currentFilePath ? 'true' : undefined}
         class={[
           'file-item',
           {
@@ -65,11 +88,11 @@ export default defineComponent({
           emit('contextMenu', event, node);
         }}
       >
-        <div class="file-icon">
+        <span class="file-icon">
           <FileIcon size={14} />
-        </div>
-        <div class="file-name">{node.name}</div>
-      </div>
+        </span>
+        <span class="file-name">{node.name}</span>
+      </button>
     );
     const renderNode = (node: DirectoryNodeType, depth: number): VNode => (
       <div key={node.path} class={['directory-node', `depth-${depth}`]}>

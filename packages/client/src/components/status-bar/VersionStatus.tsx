@@ -1,3 +1,4 @@
+import { HistoryIcon } from 'tdesign-icons-vue-next';
 import { defineComponent, ref, watch, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Tooltip } from 'tdesign-vue-next/es/tooltip';
@@ -24,7 +25,6 @@ export default defineComponent({
     );
     return () => (
       <>
-        {' '}
         {visibleAutoSavedAt.value ? (
           <span
             class="auto-saved-hint"
@@ -46,8 +46,10 @@ export default defineComponent({
               size="small"
               type="button"
               class="status-action status-action-history"
+              aria-label={t('status.history')}
               onClick={() => emit('openVersionHistory')}
             >
+              <HistoryIcon size="15px" />
               <span class="status-action-label">{t('status.history')}</span>
             </Button>
           </Tooltip>
