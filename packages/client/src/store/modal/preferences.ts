@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { UI_PREFERENCES_STORAGE_KEY, getUILocale, isUILocale, setUILocale, type UILocale } from '../../i18n';
+import { UI_PREFERENCES_STORAGE_KEY, getUILocale, isUILocale, type UILocale } from '../../i18n';
 
 export type EditorMode = 'edit&preview' | 'editOnly' | 'previewOnly';
 export type WidthMode = 'fixed' | 'auto';
@@ -19,6 +19,11 @@ interface PreferencesState {
   toolbarVisible: boolean;
   engine: EditorEngine;
 }
+
+type DisplaySettings = Pick<
+  PreferencesState,
+  'locale' | 'widthMode' | 'fixedWidthValue' | 'contentFontSize' | 'explorerShowHiddenItems'
+>;
 
 const STORAGE_KEY = UI_PREFERENCES_STORAGE_KEY;
 
@@ -55,7 +60,7 @@ const clampFixedWidth = (v: unknown): number => {
   return Math.min(FIXED_WIDTH_MAX, Math.max(FIXED_WIDTH_MIN, Math.round(n)));
 };
 
-export const clampContentFontSize = (v: unknown): number => {
+const clampContentFontSize = (v: unknown): number => {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : CONTENT_FONT_SIZE_DEFAULT;
   return Math.min(CONTENT_FONT_SIZE_MAX, Math.max(CONTENT_FONT_SIZE_MIN, Math.round(n)));
 };
@@ -66,7 +71,6 @@ const loadFromStorage = (): PreferencesState => {
     if (!raw) return { ...DEFAULT_STATE };
     const parsed = JSON.parse(raw) as Partial<PreferencesState>;
     const locale = isUILocale(parsed.locale) ? parsed.locale : DEFAULT_STATE.locale;
-    setUILocale(locale);
     return {
       locale,
       focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : DEFAULT_STATE.focusMode,
@@ -87,7 +91,9 @@ const loadFromStorage = (): PreferencesState => {
   }
 };
 
-const saveToStorage = (state: PreferencesState): void => {
+// 编辑器模式等偏好可以独立保存，不能把弹窗的预览一起写入。
+type PreferencesStoreState = PreferencesState & { preview: DisplaySettings | null };
+const saveToStorage = ({ preview: _preview, ...state }: PreferencesStoreState): void => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (error) {
@@ -96,12 +102,23 @@ const saveToStorage = (state: PreferencesState): void => {
 };
 
 export const usePreferencesStore = defineStore('preferences', {
-  state: (): PreferencesState => loadFromStorage(),
+  state: (): PreferencesStoreState => ({ ...loadFromStorage(), preview: null }),
+  getters: {
+    display(state): DisplaySettings {
+      const source = state.preview ?? state;
+      return {
+        locale: source.locale,
+        widthMode: source.widthMode,
+        fixedWidthValue: clampFixedWidth(source.fixedWidthValue),
+        contentFontSize: clampContentFontSize(source.contentFontSize),
+        explorerShowHiddenItems: source.explorerShowHiddenItems,
+      };
+    },
+  },
   actions: {
-    setLocale(locale: UILocale) {
-      if (!isUILocale(locale)) return;
-      this.locale = locale;
-      setUILocale(locale);
+    savePreview() {
+      if (!this.preview) return;
+      this.$patch(this.display);
       saveToStorage(this.$state);
     },
     setFocusMode(value: boolean) {
@@ -110,18 +127,6 @@ export const usePreferencesStore = defineStore('preferences', {
     },
     setWidthMode(mode: WidthMode) {
       this.widthMode = mode;
-      saveToStorage(this.$state);
-    },
-    setFixedWidthValue(value: number) {
-      this.fixedWidthValue = clampFixedWidth(value);
-      saveToStorage(this.$state);
-    },
-    setContentFontSize(value: number) {
-      this.contentFontSize = clampContentFontSize(value);
-      saveToStorage(this.$state);
-    },
-    setExplorerShowHiddenItems(value: boolean) {
-      this.explorerShowHiddenItems = value;
       saveToStorage(this.$state);
     },
     setEditorMode(mode: EditorMode) {

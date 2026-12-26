@@ -4,7 +4,7 @@ import ExplorerPanel from './ExplorerPanel';
 import RecentPanel from './RecentPanel';
 import { FileIcon, FolderIcon, LocateIcon, NewFileIcon, OpenFileIcon, OpenFolderIcon, RefreshIcon } from './icons';
 import { useSidePanelState } from './composables/useSidePanelState';
-import { useFileStore } from '../store';
+import { useFileStore, usePreferencesStore } from '../store';
 import ActivityBar from './side-panel/ActivityBar';
 import PanelHeader from './side-panel/PanelHeader';
 import type { ActivityPanelDefinition, PanelHeaderAction } from './side-panel/types';
@@ -38,6 +38,7 @@ export default defineComponent({
   setup(_, { emit }) {
     const version = __APP_VERSION__;
     const fileStore = useFileStore();
+    const preferences = usePreferencesStore();
     const panels = computed<PanelDefinition[]>(() => [
       {
         id: 'explorer',
@@ -138,6 +139,7 @@ export default defineComponent({
       const panel = activePanel.value;
       return (
         <div
+          inert={preferences.focusMode}
           class={[
             'side-panel',
             {

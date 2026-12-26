@@ -23,8 +23,8 @@ export function useDirectoryManager(read = loadDirectoryStructure) {
     pending.clear();
   });
 
-  const visible = (path: string) =>
-    (entries.get(path) ?? []).filter((item) => prefs.explorerShowHiddenItems || !item.hidden);
+  const showHidden = computed(() => prefs.display.explorerShowHiddenItems);
+  const visible = (path: string) => (entries.get(path) ?? []).filter((item) => showHidden.value || !item.hidden);
   const branch = (path: string): DirectoryNode[] =>
     visible(path).map((item) => {
       if (item.type !== 'directory') return item;
@@ -134,11 +134,8 @@ export function useDirectoryManager(read = loadDirectoryStructure) {
     return false;
   };
 
-  watch(
-    () => prefs.explorerShowHiddenItems,
-    (show) => {
-      if (show && currentDirPath.value) restoreExpanded(currentDirPath.value);
-    },
-  );
+  watch(showHidden, (show) => {
+    if (show && currentDirPath.value) restoreExpanded(currentDirPath.value);
+  });
   return { nodes, currentDirPath, failedRoot, loading, loadTree, toggleDirectory, reveal };
 }

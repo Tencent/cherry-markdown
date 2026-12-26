@@ -16,7 +16,7 @@ export default defineComponent({
             {toasts.value.map((toast) => (
               <div
                 key={toast.id}
-                class={['toast-item', getTypeClass(toast.type)]}
+                class={['toast-item', getTypeClass(toast.type), { 'toast-dismissible': !toast.action }]}
                 onClick={toast.action ? undefined : () => removeToast(toast.id)}
               >
                 <span class="toast-message">{toast.message}</span>

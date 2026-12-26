@@ -10,7 +10,7 @@ export function useViewMode(editor: ClientEditor) {
     editor.activeEngine.value === 'milkdown' ? 'wysiwyg' : preferences.editorMode,
   );
   const focusMode = computed(() => preferences.focusMode);
-  const widthMode = computed(() => preferences.widthMode);
+  const widthMode = computed(() => preferences.display.widthMode);
   const containers = ['markdown-editor', 'milkdown-editor'];
 
   const setModel = (mode: EditorMode, toolbar = true) => {
@@ -56,7 +56,7 @@ export function useViewMode(editor: ClientEditor) {
   );
 
   watch(
-    [focusMode, widthMode, editor.activeEngine, () => preferences.fixedWidthValue],
+    [focusMode, widthMode, editor.activeEngine, () => preferences.display.fixedWidthValue],
     ([focus, width, engine, px]) => {
       document.body.classList.toggle('cherry-focus-mode', focus);
       document.body.style.setProperty('--fixed-content-width', `${px}px`);

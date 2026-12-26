@@ -274,6 +274,7 @@ export function createImageBedOnPaste(): (
 export async function testImageBedConnection(
   provider: 'picgo' | 'custom',
   state: ImageBedState,
+  signal?: AbortSignal,
 ): Promise<{ ok: boolean; message: string }> {
   try {
     if (provider === 'picgo') {
@@ -282,6 +283,7 @@ export async function testImageBedConnection(
         'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
       const res = await fetch(state.picgo.url, {
         method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ list: [tinyPng] }),
       });
@@ -295,7 +297,7 @@ export async function testImageBedConnection(
 
     if (!state.custom.url.trim()) return { ok: false, message: t('upload.enterUrl') };
     // We do a HEAD to at least verify DNS/URL reachability; many servers reject HEAD though.
-    const res = await fetch(state.custom.url, { method: 'HEAD' }).catch(() => null);
+    const res = await fetch(state.custom.url, { method: 'HEAD', signal }).catch(() => null);
     if (!res) return { ok: false, message: t('upload.unreachable') };
     return { ok: true, message: t('upload.reachable', { status: res.status }) };
   } catch (error) {

@@ -11,7 +11,7 @@ import ToastContainer from './components/ui/ToastContainer';
 import VersionHistoryDialog from './components/ui/VersionHistoryDialog';
 import { useFileStore, usePreferencesStore } from './store';
 import { notifyInfo } from './utils/notifications';
-import { t } from './i18n';
+import { setUILocale, t } from './i18n';
 import { toast } from './components/composables/useToast';
 import './styles/app.css';
 export default defineComponent({
@@ -21,13 +21,15 @@ export default defineComponent({
     const preferences = usePreferencesStore();
 
     const localVersioning = useLocalVersioning();
-    const applyContentFontSize = (px: number): void => {
-      document.body.style.setProperty('--client-content-font-size', `${px}px`);
-    };
-    applyContentFontSize(preferences.contentFontSize);
     watch(
-      () => preferences.contentFontSize,
-      (px) => applyContentFontSize(px),
+      () => preferences.display.locale,
+      (locale) => setUILocale(locale),
+      { immediate: true },
+    );
+    watch(
+      () => preferences.display.contentFontSize,
+      (px) => document.body.style.setProperty('--client-content-font-size', `${px}px`),
+      { immediate: true },
     );
     const editor = useEditorAdapter({ onContentChanged: (markdown) => fileOperations.edited(markdown) });
     const fileOperations = useAppFileOperations({
@@ -45,8 +47,10 @@ export default defineComponent({
     });
     const ready = ref(false);
     let historyRevision = 0;
-    // 设置弹窗可见性（当前包含图床配置）
     const settingsDialogVisible = ref(false);
+    const openSettings = () => {
+      settingsDialogVisible.value = true;
+    };
 
     // 历史版本对话框（本地版本浏览器）
     const historyDialogVisible = ref(false);
@@ -197,9 +201,7 @@ export default defineComponent({
           onNewFile={async () => {
             await fileOperations.newFile();
           }}
-          onOpenSettings={() => {
-            settingsDialogVisible.value = true;
-          }}
+          onOpenSettings={openSettings}
         />
         <div class="editor-container">
           <div id="markdown-editor" inert={editor.switching.value} />
@@ -210,12 +212,12 @@ export default defineComponent({
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
             hasVersion={localVersioning.hasVersion.value}
             onOpenVersionHistory={openHistory}
+            onOpenSettings={openSettings}
           />
         </div>
         <ToastContainer />
         <SettingsDialog
           visible={settingsDialogVisible.value}
-          onPreviewFontSize={applyContentFontSize}
           onClose={() => {
             settingsDialogVisible.value = false;
           }}

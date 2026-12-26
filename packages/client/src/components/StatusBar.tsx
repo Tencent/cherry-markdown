@@ -1,4 +1,9 @@
 import { defineComponent, type PropType } from 'vue';
+import { SettingIcon } from 'tdesign-icons-vue-next';
+import { Button } from 'tdesign-vue-next/es/button';
+import { Tooltip } from 'tdesign-vue-next/es/tooltip';
+import { usePreferencesStore } from '../store';
+import { t } from '../i18n';
 import type { ClientEditor } from './composables/useEditorAdapter';
 import DocumentStats from './status-bar/DocumentStats';
 import FileStatus from './status-bar/FileStatus';
@@ -14,8 +19,9 @@ export default defineComponent({
     lastAutoSavedAt: { type: Number as PropType<number | null>, default: null },
     hasVersion: Boolean,
   },
-  emits: { openVersionHistory: () => true },
+  emits: { openVersionHistory: () => true, openSettings: () => true },
   setup(props, { emit }) {
+    const preferences = usePreferencesStore();
     return () => (
       <footer class="status-bar">
         <FileStatus unsaved={props.unsaved} />
@@ -27,6 +33,19 @@ export default defineComponent({
             onOpenVersionHistory={() => emit('openVersionHistory')}
           />
           <DocumentStats editor={props.editor} />
+          {preferences.focusMode && (
+            <Tooltip placement="top" content={t('common.settings')}>
+              <Button
+                class="status-action"
+                variant="text"
+                size="small"
+                aria-label={t('common.settings')}
+                onClick={() => emit('openSettings')}
+              >
+                <SettingIcon size="16px" />
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </footer>
     );

@@ -1,4 +1,4 @@
-import { defineComponent, computed, ref, toRef } from 'vue';
+import { defineComponent, computed, ref, toRef, watch, onScopeDispose } from 'vue';
 import { t } from '../../../i18n';
 import { useSettingsDraft } from './draft';
 import { Input } from 'tdesign-vue-next/es/input';
@@ -36,17 +36,29 @@ export default defineComponent({
   setup() {
     const settings = useSettingsDraft();
     const draft = toRef(settings, 'hosting');
-    const testing = ref(false);
+    const pending = ref<AbortController | null>(null);
+    const testing = computed(() => pending.value !== null);
     const testResult = ref<TestResult>(null);
     const canTest = computed(() => draft.value.provider === 'picgo' || draft.value.provider === 'custom');
+    const invalidateTest = () => {
+      pending.value?.abort();
+      pending.value = null;
+      testResult.value = null;
+    };
+    watch([draft, () => settings.display.locale], invalidateTest, { deep: true, flush: 'sync' });
+    onScopeDispose(invalidateTest);
+
     const handleTest = async (): Promise<void> => {
-      if (!canTest.value) return;
-      testing.value = true;
+      const { provider } = draft.value;
+      if (provider === 'none' || testing.value) return;
+      const request = new AbortController();
+      pending.value = request;
       testResult.value = null;
       try {
-        testResult.value = await testImageBedConnection(draft.value.provider as 'picgo' | 'custom', draft.value);
+        const result = await testImageBedConnection(provider, draft.value, request.signal);
+        if (!request.signal.aborted) testResult.value = result;
       } finally {
-        testing.value = false;
+        if (!request.signal.aborted) pending.value = null;
       }
     };
     const addHeader = (): void => {
@@ -138,7 +150,6 @@ export default defineComponent({
           onChange={(next) => {
             if (next === 'none' || next === 'picgo' || next === 'custom') {
               draft.value.provider = next;
-              testResult.value = null;
             }
           }}
         >

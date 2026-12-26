@@ -53,12 +53,11 @@
   font-size: 14px;
   box-shadow: var(--shadow-md);
   pointer-events: auto;
-  cursor: pointer;
-  transition: all 0.3s ease;
+  cursor: default;
 }
 
-.toast-item:hover {
-  transform: translateX(-4px);
+.toast-dismissible {
+  cursor: pointer;
 }
 
 .toast-info {

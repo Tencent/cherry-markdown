@@ -46,7 +46,7 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 12px;
-  cursor: pointer;
+  cursor: default;
 }
 .settings-section + .settings-section {
   margin-top: 16px;

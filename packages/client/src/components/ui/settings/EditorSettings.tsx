@@ -1,13 +1,15 @@
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
-import { InputNumber } from 'tdesign-vue-next/es/input-number';
 import { defineComponent } from 'vue';
 import { t } from '../../../i18n';
 import {
-  FIXED_WIDTH_MIN as min,
-  FIXED_WIDTH_MAX as max,
-  FIXED_WIDTH_DEFAULT as initial,
+  CONTENT_FONT_SIZE_MIN,
+  CONTENT_FONT_SIZE_MAX,
+  CONTENT_FONT_SIZE_DEFAULT,
+  FIXED_WIDTH_MIN,
+  FIXED_WIDTH_MAX,
+  FIXED_WIDTH_DEFAULT,
 } from '../../../store/modal/preferences';
-import FontSettings from './FontSettings';
+import SettingsNumberField from './SettingsNumberField';
 import { useSettingsDraft } from './draft';
 export default defineComponent({
   name: 'EditorSettings',
@@ -15,7 +17,20 @@ export default defineComponent({
     const draft = useSettingsDraft();
     return () => (
       <>
-        <FontSettings />
+        <section class="settings-section">
+          <h4>{t('settings.font')}</h4>
+          <p>{t('settings.fontHint')}</p>
+          <SettingsNumberField
+            label={t('settings.size')}
+            min={CONTENT_FONT_SIZE_MIN}
+            max={CONTENT_FONT_SIZE_MAX}
+            initial={CONTENT_FONT_SIZE_DEFAULT}
+            value={draft.display.contentFontSize}
+            onChange={(value) => {
+              draft.display.contentFontSize = value;
+            }}
+          />
+        </section>
         <section class="settings-section">
           <h4>{t('settings.focus')}</h4>
           <p>{t('settings.focusHint')}</p>
@@ -25,30 +40,28 @@ export default defineComponent({
               theme="button"
               variant="default-filled"
               name="focus-width"
-              value={draft.widthMode}
+              value={draft.display.widthMode}
               options={[
                 { value: 'fixed', label: t('status.fixed') },
                 { value: 'auto', label: t('status.full') },
               ]}
               onChange={(value) => {
-                if (value === 'fixed' || value === 'auto') draft.widthMode = value;
+                if (value === 'fixed' || value === 'auto') draft.display.widthMode = value;
               }}
             />
           </div>
-          <label class="settings-field settings-size settings-width">
-            {t('settings.width')}
-            <InputNumber
-              min={min}
-              max={max}
-              disabled={draft.widthMode === 'auto'}
-              value={draft.width}
-              placeholder={String(initial)}
-              onChange={(value) => {
-                draft.width = Number(value);
-              }}
-            />
-            <small>{t('settings.rangeHint', { min, max, default: initial })}</small>
-          </label>
+          <SettingsNumberField
+            class="settings-width"
+            label={t('settings.width')}
+            min={FIXED_WIDTH_MIN}
+            max={FIXED_WIDTH_MAX}
+            initial={FIXED_WIDTH_DEFAULT}
+            disabled={draft.display.widthMode === 'auto'}
+            value={draft.display.fixedWidthValue}
+            onChange={(value) => {
+              draft.display.fixedWidthValue = value;
+            }}
+          />
         </section>
       </>
     );

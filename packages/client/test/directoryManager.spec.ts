@@ -42,7 +42,7 @@ it('reads only expanded directories, caches empty folders and deduplicates pendi
 });
 it('restores visible expanded branches and defers hidden ones until shown', async () => {
   const prefs = usePreferencesStore();
-  prefs.setExplorerShowHiddenItems(false);
+  prefs.explorerShowHiddenItems = false;
   const store = useDirectoryStore();
   store.upsertDirectory('/root/.hidden');
   store.upsertDirectory('/root/a');
@@ -50,10 +50,13 @@ it('restores visible expanded branches and defers hidden ones until shown', asyn
   await loadTree('/root');
   expect(read.mock.calls).toEqual([['/root'], ['/root/a']]);
   expect(nodes.value).toHaveLength(2);
-  prefs.setExplorerShowHiddenItems(true);
+  prefs.preview = { ...prefs.display, explorerShowHiddenItems: true };
   await nextTick();
   expect(read).toHaveBeenLastCalledWith('/root/.hidden');
   expect(nodes.value).toHaveLength(3);
+  expect(prefs.explorerShowHiddenItems).toBe(false);
+  prefs.preview = null;
+  expect(nodes.value).toHaveLength(2);
 });
 it('reveals nested files without scanning siblings or following another root', async () => {
   const { loadTree, reveal, read, nodes } = setup();
