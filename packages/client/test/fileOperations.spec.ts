@@ -4,9 +4,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import { save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { useFileStore, type EditorEngine } from '../src/store';
+import { clearFile, deleteVersion } from '../src/services/localVersions';
+import { createSnapshotQueue } from '../src/services/snapshotQueue';
 import { createSerialQueue } from '../src/services/editorSession';
 import { useAppFileOperations } from '../src/components/composables/useAppFileOperations';
 
+vi.mock('../src/services/localVersions', () => ({ clearFile: vi.fn(), deleteVersion: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: vi.fn(), writeTextFile: vi.fn() }));
@@ -39,6 +42,7 @@ function setup(startup = false) {
   };
   const versions = {
     beginDraft: vi.fn(),
+    refreshHasVersion: vi.fn(),
     onContentChanged: vi.fn(),
     flushNow: vi.fn(async () => true),
     savedToDisk: vi.fn(async () => undefined),
@@ -262,4 +266,45 @@ it('detaches the save path and cancels queued saves if rollback also fails', asy
   await operations.saveMarkdown();
   expect(save).toHaveBeenCalledOnce();
   expect(writeTextFile).not.toHaveBeenCalled();
+});
+
+it.each(['draft', 'file'])('preserves unsaved %s text when leaving during history deletion', async (kind) => {
+  const { operations, versions, text, store } = setup();
+  if (kind === 'draft') await operations.newFile();
+  const history = new Map<string, string>();
+  const queue = createSnapshotQueue(async (key, content) => {
+    history.set(key, content);
+  }, vi.fn());
+  const key = store.currentFilePath ?? 'draft';
+  versions.onContentChanged.mockImplementation((content) => queue.schedule(store.currentFilePath ?? 'draft', content));
+  versions.flushNow.mockImplementation(async () => {
+    await queue.flushAll();
+    return true;
+  });
+  text.value = 'unsaved';
+  operations.edited(text.value);
+  await versions.flushNow();
+  expect(history.get(key)).toBe(text.value);
+  vi.mocked(kind === 'draft' ? deleteVersion : clearFile).mockImplementation(async () => {
+    history.clear();
+  });
+
+  const version = kind === 'draft' ? { id: 'latest', content: text.value } : null;
+  const deletion = operations.removeHistory(version, operations.revision.value);
+  const leaving = kind === 'draft' ? operations.prepareClose() : operations.newFile();
+  expect(await deletion).toBe(true);
+  expect(kind === 'draft' ? deleteVersion : clearFile).toHaveBeenCalledWith(version?.id ?? key);
+  expect(await leaving).toBe(true);
+  expect(history.get(key)).toBe('unsaved');
+  expect(writeTextFile).not.toHaveBeenCalled();
+});
+
+it('does not recreate deleted history for clean files or unrelated versions', async () => {
+  const { operations, versions, text } = setup();
+  await operations.removeHistory(null, operations.revision.value);
+  expect(versions.onContentChanged).not.toHaveBeenCalled();
+  operations.edited(text.value);
+  versions.onContentChanged.mockClear();
+  await operations.removeHistory({ id: 'old', content: 'older' }, operations.revision.value);
+  expect(versions.onContentChanged).not.toHaveBeenCalled();
 });

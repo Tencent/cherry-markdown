@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import { classifyPathError, extractFileName } from '../fileUtils';
 import { normalizePath } from '../../utils/normalizePath';
 import type { FileOperationResult } from '../types';
+import { clearFile, deleteVersion, type VersionRecord } from '../../services/localVersions';
 import type { ClientEditor } from './useEditorAdapter';
 import type { useLocalVersioning } from './useLocalVersioning';
 
@@ -19,7 +20,10 @@ interface Options {
     ClientEditor,
     'getMarkdown' | 'setMarkdown' | 'activeEngine' | 'switchEngine' | 'scrollPreviewToTop' | 'run'
   >;
-  versions: Pick<ReturnType<typeof useLocalVersioning>, 'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft'>;
+  versions: Pick<
+    ReturnType<typeof useLocalVersioning>,
+    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion'
+  >;
   updateTitle: (path: string | null, unsaved: boolean) => Promise<void>;
 }
 
@@ -217,6 +221,28 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
       if (previous && !sameFile && (await load(previous, false, true))) return;
       if (previous) files.setCurrentFilePath(null);
     });
+  // 与关闭和切换文档串行，避免删除完成前就放行离开操作。
+  const removeHistory = (version: Pick<VersionRecord, 'id' | 'content'> | null, expectedRevision: number) =>
+    editor.run(async () => {
+      if (closing.value) return false;
+      const content = editor.getMarkdown();
+      if (expectedRevision !== revision.value) {
+        notifyError(t('file.changed'));
+        return false;
+      }
+      if (version) await deleteVersion(version.id);
+      else if (files.currentFilePath) await clearFile(files.currentFilePath);
+      else return false;
+
+      // 删除可能移除了未保存正文的唯一副本。沿用快照队列，写入失败时仍能阻止离开。
+      // 删除期间的新编辑已单独入队，不能被旧正文覆盖。
+      if (dirty.value && revision.value === expectedRevision && (!version || version.content === content)) {
+        versions.onContentChanged(content);
+      }
+      void versions.refreshHasVersion();
+      return true;
+    });
+
   const applyVersion = (content: string, expectedRevision: number) =>
     editor.run(async () => {
       if (closing.value) return false;
@@ -237,6 +263,7 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
     revision,
     prepareClose,
     applyVersion,
+    removeHistory,
     restoreInitialFile,
     openFile,
     newFile: () => editor.run(() => load(null)),

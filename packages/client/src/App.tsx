@@ -211,7 +211,7 @@ export default defineComponent({
         <VersionHistoryDialog
           visible={historyDialogVisible.value}
           filePath={fileStore.currentFilePath}
-          onChanged={() => void localVersioning.refreshHasVersion()}
+          removeHistory={(version) => fileOperations.removeHistory(version, historyRevision)}
           onClose={() => {
             historyDialogVisible.value = false;
           }}

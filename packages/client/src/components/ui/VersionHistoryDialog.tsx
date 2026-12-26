@@ -16,14 +16,7 @@ import './version-history.css';
 import { computed, defineComponent, PropType, ref, watch } from 'vue';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 import { ask } from '@tauri-apps/plugin-dialog';
-import {
-  DRAFT_KEY,
-  clearFile,
-  deleteVersion,
-  formatVersionLabel,
-  listVersions,
-  type VersionRecord,
-} from '../../services/localVersions';
+import { DRAFT_KEY, formatVersionLabel, listVersions, type VersionRecord } from '../../services/localVersions';
 import { diffLines, summarizeDiff, type DiffLine } from '../../utils/diffLines';
 import { t } from '../../i18n';
 import { notifyError } from '../../utils/notifications';
@@ -41,6 +34,10 @@ export default defineComponent({
       type: Boolean,
       required: true,
     },
+    removeHistory: {
+      type: Function as PropType<(version: VersionRecord | null) => Promise<boolean>>,
+      required: true,
+    },
     filePath: {
       type: String as PropType<string | null>,
       default: null,
@@ -48,7 +45,6 @@ export default defineComponent({
   },
   emits: {
     close: () => true,
-    changed: () => true,
     apply: (_content: string, _versionId: string) => true,
   },
   setup(props, { emit }) {
@@ -117,17 +113,12 @@ export default defineComponent({
     };
     const handleClose = (): void => emit('close');
 
-    // 删除单条：更新内存列表并同步 IDB；若删除的是当前选中项，则回落到列表第一条。
-    //
-    // “最新版本”目前已直接取 versions 中 createdAt 最大的一条（不再有独立的 latest store），
-    // 因此删除后无需额外同步：checkNewerLocalVersion 下一次读取自然就是剩余版本中最新的一条。
-    const handleDeleteOne = async (id: string, event: MouseEvent): Promise<void> => {
+    const handleDeleteOne = async (version: VersionRecord, event: MouseEvent): Promise<void> => {
       event.stopPropagation();
       const request = session;
+      const { id } = version;
       try {
-        await deleteVersion(id);
-        if (request !== session) return;
-        emit('changed');
+        if (!(await props.removeHistory(version)) || request !== session) return;
         versions.value = versions.value.filter((v) => v.id !== id);
         if (activeId.value === id) {
           activeId.value = versions.value[0]?.id ?? null;
@@ -136,9 +127,6 @@ export default defineComponent({
         if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
       }
     };
-    // 清空所有：调用 clearFile 同时清 versions 和 latest
-    // （避免切换文件后 checkNewerLocalVersion 仍基于残留 latest 弹“发现更新的本地版本”提示）
-    //
     // 使用 @tauri-apps/plugin-dialog 的 ask 而非 window.confirm：
     //   1. Tauri（WebView2 / WKWebView）里的原生 window.confirm 行为不稳定，
     //      在部分环境下会被静默放行（同步返回 true 且不弹窗），无法真正阻塞后续 clearFile。
@@ -167,9 +155,7 @@ export default defineComponent({
       }
       if (!confirmed || request !== session) return;
       try {
-        await clearFile(path);
-        if (request !== session) return;
-        emit('changed');
+        if (!(await props.removeHistory(null)) || request !== session) return;
         versions.value = [];
         activeId.value = null;
       } catch (err) {
@@ -222,7 +208,7 @@ export default defineComponent({
                   theme="danger"
                   size="small"
                   aria-label={t('history.delete')}
-                  onClick={(event) => void handleDeleteOne(version.id, event)}
+                  onClick={(event) => void handleDeleteOne(version, event)}
                 >
                   ×
                 </Button>
