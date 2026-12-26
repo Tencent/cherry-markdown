@@ -18,6 +18,10 @@ vscode-plugin:
   - changed-files:
       - any-glob-to-any-file: 'packages/vscodePlugin/**'
 
+example:
+  - changed-files:
+      - any-glob-to-any-file: 'examples/**'
+
 ci:
   - changed-files:
       - any-glob-to-any-file:
