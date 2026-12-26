@@ -18,7 +18,9 @@ function hasGrammar(name) {
   );
 }
 
-function resolveCodeLanguage(language) {
+export { Prism };
+
+export function resolveCodeLanguage(language) {
   if (hasGrammar(language)) return language;
   const alias = languageAliases.get(language);
   return alias && hasGrammar(alias) ? alias : undefined;
