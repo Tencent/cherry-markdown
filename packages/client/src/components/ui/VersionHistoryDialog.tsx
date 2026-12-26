@@ -26,6 +26,7 @@ import {
 } from '../../services/localVersions';
 import { diffLines, summarizeDiff, type DiffLine } from '../../utils/diffLines';
 import { t } from '../../i18n';
+import { notifyError } from '../../utils/notifications';
 import '../ui/ui.css';
 
 const humanSize = (bytes: number): string => {
@@ -47,6 +48,7 @@ export default defineComponent({
   },
   emits: {
     close: () => true,
+    changed: () => true,
     apply: (_content: string, _versionId: string) => true,
   },
   setup(props, { emit }) {
@@ -61,44 +63,41 @@ export default defineComponent({
     const currentFileError = ref<string | null>(null);
     // 预览模式：默认展示 diff，可切换为原文
     const viewMode = ref<'diff' | 'raw'>('diff');
-    const loadCurrentFileContent = async (): Promise<void> => {
-      currentFileError.value = null;
-      if (!props.filePath) {
-        // 未命名草稿：无磁盘内容，统一当作空内容参与 diff
-        currentFileContent.value = '';
-        return;
-      }
-      try {
-        currentFileContent.value = await readTextFile(props.filePath);
-      } catch (err) {
-        // 文件已删除 / 无权限等情况，降级为“空内容”，并提示用户
-        currentFileContent.value = '';
-        currentFileError.value = err instanceof Error ? err.message : String(err);
-        console.warn('[VersionHistoryDialog] readTextFile failed:', err);
-      }
-    };
-    const loadVersions = async (): Promise<void> => {
-      loading.value = true;
-      try {
-        versions.value = await listVersions(props.filePath ?? DRAFT_KEY);
-        activeId.value = versions.value[0]?.id ?? null;
-      } finally {
-        loading.value = false;
-      }
-    };
+    let session = 0;
     watch(
-      () => [props.visible, props.filePath],
-      ([vis]) => {
-        if (vis) {
-          void loadVersions();
-          void loadCurrentFileContent();
-          // 每次打开重置为 diff 视图，避免上次遗留 raw 的预期差异
-          viewMode.value = 'diff';
+      [() => props.visible, () => props.filePath],
+      async ([visible, path]) => {
+        session += 1;
+        const request = session;
+        if (!visible) return;
+        versions.value = [];
+        activeId.value = null;
+        currentFileContent.value = '';
+        currentFileError.value = null;
+        loading.value = true;
+        viewMode.value = 'diff';
+        try {
+          const [history, disk] = await Promise.all([
+            listVersions(path ?? DRAFT_KEY),
+            path
+              ? readTextFile(path).catch((error) => {
+                  if (request === session)
+                    currentFileError.value = error instanceof Error ? error.message : String(error);
+                  return '';
+                })
+              : '',
+          ]);
+          if (request !== session) return;
+          versions.value = history;
+          activeId.value = history[0]?.id ?? null;
+          currentFileContent.value = disk;
+        } catch (error) {
+          if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
+        } finally {
+          if (request === session) loading.value = false;
         }
       },
-      {
-        immediate: true,
-      },
+      { immediate: true },
     );
     const activeVersion = computed<VersionRecord | null>(
       () => versions.value.find((v) => v.id === activeId.value) ?? null,
@@ -124,14 +123,17 @@ export default defineComponent({
     // 因此删除后无需额外同步：checkNewerLocalVersion 下一次读取自然就是剩余版本中最新的一条。
     const handleDeleteOne = async (id: string, event: MouseEvent): Promise<void> => {
       event.stopPropagation();
+      const request = session;
       try {
         await deleteVersion(id);
+        if (request !== session) return;
+        emit('changed');
         versions.value = versions.value.filter((v) => v.id !== id);
         if (activeId.value === id) {
           activeId.value = versions.value[0]?.id ?? null;
         }
       } catch (err) {
-        console.warn('[VersionHistoryDialog] deleteVersion failed:', err);
+        if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
       }
     };
     // 清空所有：调用 clearFile 同时清 versions 和 latest
@@ -142,7 +144,9 @@ export default defineComponent({
     //      在部分环境下会被静默放行（同步返回 true 且不弹窗），无法真正阻塞后续 clearFile。
     //   2. ask 是 Promise<boolean>，走 Rust 端的原生对话框，跨平台行为一致。
     const handleClearAll = async (): Promise<void> => {
-      if (!props.filePath) return;
+      const path = props.filePath;
+      const request = session;
+      if (!path) return;
       if (versions.value.length === 0) return;
       let confirmed = false;
       try {
@@ -158,16 +162,18 @@ export default defineComponent({
           },
         );
       } catch (err) {
-        console.warn('[VersionHistoryDialog] ask dialog failed:', err);
+        if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
         return;
       }
-      if (!confirmed) return;
+      if (!confirmed || request !== session) return;
       try {
-        await clearFile(props.filePath);
+        await clearFile(path);
+        if (request !== session) return;
+        emit('changed');
         versions.value = [];
         activeId.value = null;
       } catch (err) {
-        console.warn('[VersionHistoryDialog] clearFile failed:', err);
+        if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
       }
     };
     const renderPreview = () => {

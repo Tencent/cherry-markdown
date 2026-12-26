@@ -6,10 +6,8 @@ import { useAppEvents } from './components/composables/useAppEvents';
 import { useAppFileOperations } from './components/composables/useAppFileOperations';
 import { useAppWindowLifecycle } from './components/composables/useAppWindowLifecycle';
 import { useEditorAdapter } from './components/composables/useEditorAdapter';
-import { useUnsavedGuard } from './components/composables/useUnsavedGuard';
 import { useLocalVersioning } from './components/composables/useLocalVersioning';
 import ToastContainer from './components/ui/ToastContainer';
-import UnsavedChangesDialog from './components/ui/UnsavedChangesDialog';
 import VersionHistoryDialog from './components/ui/VersionHistoryDialog';
 import { useFileStore, usePreferencesStore } from './store';
 import { notifyInfo } from './utils/notifications';
@@ -21,7 +19,7 @@ export default defineComponent({
   setup() {
     const fileStore = useFileStore();
     const preferences = usePreferencesStore();
-    const unsavedGuard = useUnsavedGuard();
+
     const localVersioning = useLocalVersioning();
     const applyContentFontSize = (px: number): void => {
       document.body.style.setProperty('--client-content-font-size', `${px}px`);
@@ -31,39 +29,22 @@ export default defineComponent({
       () => preferences.contentFontSize,
       (px) => applyContentFontSize(px),
     );
-    let updateEditorTitle: (unsaved?: boolean) => void = () => undefined;
-    let updateWindowTitle: (path: string | null, unsaved?: boolean) => Promise<void> = async () => undefined;
-    const editor = useEditorAdapter({
-      onContentChanged: () => {
-        unsavedGuard.setUnsavedChanges(true);
-        fileStore.touchUntitledDraft();
-        updateEditorTitle(true);
-        // 本地版本：每次内容变更防抖后写入 IndexedDB
-        localVersioning.onContentChanged(() => editor.getMarkdown());
-      },
-    });
+    const editor = useEditorAdapter({ onContentChanged: (markdown) => fileOperations.edited(markdown) });
     const fileOperations = useAppFileOperations({
-      getMarkdown: editor.getMarkdown,
-      setMarkdown: editor.setMarkdown,
-      clearUndoRedo: editor.clearUndoRedo,
-      scrollPreviewToTop: editor.scrollPreviewToTop,
-      setUnsavedChanges: unsavedGuard.setUnsavedChanges,
-      confirmProceedWhenUnsaved: unsavedGuard.confirmProceedWhenUnsaved,
-      updateTitle: (path, unsaved = false) => updateWindowTitle(path, unsaved),
+      editor,
+      versions: localVersioning,
+      updateTitle: (path, dirty) => windowLifecycle.updateTitle(path, dirty),
     });
     const windowLifecycle = useAppWindowLifecycle({
-      hasUnsavedChanges: unsavedGuard.hasUnsavedChanges,
-      checkUnsavedChanges: unsavedGuard.checkUnsavedChanges,
-      confirmProceedWhenUnsaved: () => unsavedGuard.confirmProceedWhenUnsaved(fileOperations.saveMarkdown),
-      saveMarkdown: () => fileOperations.saveMarkdown(),
+      checkUnsavedChanges: () => {
+        editor.getMarkdown();
+        return fileOperations.dirty.value;
+      },
+      prepareClose: fileOperations.prepareClose,
+      saveMarkdown: fileOperations.saveMarkdown,
     });
-    updateWindowTitle = windowLifecycle.updateTitle;
-    updateEditorTitle = (unsaved = false): void => {
-      if (fileStore.currentFilePath) {
-        void windowLifecycle.updateTitle(fileStore.currentFilePath, unsaved);
-      }
-    };
-
+    const ready = ref(false);
+    let historyRevision = 0;
     // 设置弹窗可见性（当前包含图床配置）
     const settingsDialogVisible = ref(false);
 
@@ -88,6 +69,7 @@ export default defineComponent({
      */
     const maybePromptRestore = async (filePath: string): Promise<void> => {
       try {
+        const revision = fileOperations.revision.value;
         const fsMod = await import('@tauri-apps/plugin-fs');
         const [info, newer] = await Promise.all([
           fsMod.stat(filePath),
@@ -103,6 +85,7 @@ export default defineComponent({
           // 读盘失败时降级为原行为（继续按 mtime 判定弹提示）
           console.warn('[App] read disk for diff-check failed:', readErr);
         }
+        if (revision !== fileOperations.revision.value || filePath !== fileStore.currentFilePath) return;
         const diskMtime = info.mtime ? new Date(info.mtime).getTime() : 0;
         const localLabel = formatShort(newer.updatedAt);
         const diskLabel = diskMtime ? formatShort(diskMtime) : '-';
@@ -128,10 +111,9 @@ export default defineComponent({
                 toast.warning(t('recovery.changed'));
                 return;
               }
-              editor.setMarkdown(versionContent);
-              unsavedGuard.setUnsavedChanges(true);
-              updateEditorTitle(true);
-              notifyInfo(t('recovery.applied'));
+              void fileOperations.applyVersion(versionContent, revision).then((applied) => {
+                if (applied) notifyInfo(t('recovery.applied'));
+              });
             },
           },
           {
@@ -143,19 +125,32 @@ export default defineComponent({
         console.warn('[App] maybePromptRestore failed:', err);
       }
     };
-    const handleVersionApply = (content: string): void => {
-      editor.setMarkdown(content);
-      unsavedGuard.setUnsavedChanges(true);
-      updateEditorTitle(true);
-      historyDialogVisible.value = false;
-      notifyInfo(t('recovery.historyApplied'));
+    const handleVersionApply = (content: string) => {
+      void fileOperations.applyVersion(content, historyRevision).then((applied) => {
+        if (!applied) return;
+        historyDialogVisible.value = false;
+        notifyInfo(t('recovery.historyApplied'));
+      });
     };
-
+    const openHistory = () => {
+      void editor.run(async () => {
+        editor.getMarkdown();
+        if (!(await localVersioning.flushNow())) return;
+        historyRevision = fileOperations.revision.value;
+        historyDialogVisible.value = true;
+      });
+    };
+    const openDocument = async (path?: string, bumpRecent = true) => {
+      if ((await fileOperations.openFile(path, bumpRecent)) && fileStore.currentFilePath) {
+        await maybePromptRestore(fileStore.currentFilePath);
+      }
+    };
     // 切换文件时，立即关闭上一份文件残留的“发现更新的本地版本”提示。
     // 若新文件也存在更新的本地版本，maybePromptRestore 会再弹一个新 toast。
     watch(
       () => fileStore.currentFilePath,
       () => {
+        historyDialogVisible.value = false;
         if (restoreToastId !== -1) {
           toast.remove(restoreToastId);
           restoreToastId = -1;
@@ -163,55 +158,41 @@ export default defineComponent({
       },
     );
     const appEvents = useAppEvents({
-      onOpenFileFromSidebar: async (event) => {
-        await fileOperations.handleOpenFileFromSidebar(event);
-        const p = event.detail.filePath;
-        if (p) await maybePromptRestore(p);
+      onOpenFileFromSidebar: ({ detail }) => openDocument(detail.filePath, detail.bumpRecent),
+      onRequestSave: () => {
+        void fileOperations.saveMarkdown();
       },
-      onRequestSave: fileOperations.handleSaveFromToolbar,
       tauriHandlers: {
-        onNewFile: async () => {
-          await fileOperations.newFile();
+        onNewFile: () => {
+          void fileOperations.newFile();
         },
-        onOpenFile: async () => {
-          await fileOperations.openFile();
-          if (fileStore.currentFilePath) {
-            await maybePromptRestore(fileStore.currentFilePath);
-          }
+        onOpenFile: () => openDocument(),
+        onOpenFilePath: openDocument,
+        onSave: () => {
+          void fileOperations.saveMarkdown();
         },
-        onOpenFilePath: async (filePath) => {
-          await fileOperations.openFilePath(filePath);
-          if (fileStore.currentFilePath) {
-            await maybePromptRestore(fileStore.currentFilePath);
-          }
-        },
-        onSave: async () => {
-          await fileOperations.saveMarkdown();
-        },
-        onSaveAs: async () => {
-          await fileOperations.saveAsNewMarkdown();
+        onSaveAs: () => {
+          void fileOperations.saveAsNewMarkdown();
         },
         onToggleToolbar: editor.toggleToolbar,
       },
     });
     onMounted(async () => {
-      editor.initEditor();
-      appEvents.registerWindowEvents();
-      await appEvents.registerTauriEvents();
+      if (!(await editor.run(editor.initEditor))) return;
       await windowLifecycle.mountWindowLifecycle();
-      await fileOperations.restoreInitialFile();
-      // 初次启动后：若已恢复的文件在本地存有更新版本，弹提示
-      if (fileStore.currentFilePath) {
-        await maybePromptRestore(fileStore.currentFilePath);
-      }
+      const restore = fileOperations.restoreInitialFile();
+      appEvents.registerWindowEvents();
+      await Promise.all([restore, appEvents.registerTauriEvents()]);
+      ready.value = true;
+      if (fileStore.currentFilePath) await maybePromptRestore(fileStore.currentFilePath);
     });
     onUnmounted(async () => {
       windowLifecycle.cleanupWindowLifecycle();
-      editor.disposeEditor();
       await appEvents.cleanupAll();
+      await editor.run(editor.disposeEditor);
     });
     return () => (
-      <div class="app-container">
+      <div class="app-container" inert={!ready.value || fileOperations.closing.value}>
         <SidePanelManager
           onNewFile={async () => {
             await fileOperations.newFile();
@@ -221,17 +202,14 @@ export default defineComponent({
           }}
         />
         <div class="editor-container">
-          <div id="markdown-editor" />
-          <div id="milkdown-editor" />
+          <div id="markdown-editor" inert={editor.switching.value} />
+          <div id="milkdown-editor" inert={editor.switching.value} />
           <StatusBar
-            unsaved={unsavedGuard.hasUnsavedChanges.value}
-            toolbarVisible={editor.toolbarVisible.value}
+            unsaved={fileOperations.dirty.value}
+            editor={editor}
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
             hasVersion={localVersioning.hasVersion.value}
-            onToggleToolbar={editor.toggleToolbar}
-            onOpenVersionHistory={() => {
-              historyDialogVisible.value = true;
-            }}
+            onOpenVersionHistory={openHistory}
           />
         </div>
         <ToastContainer />
@@ -241,13 +219,10 @@ export default defineComponent({
             settingsDialogVisible.value = false;
           }}
         />
-        <UnsavedChangesDialog
-          visible={unsavedGuard.showUnsavedDialog.value}
-          onClose={unsavedGuard.handleUnsavedDialogClose}
-        />
         <VersionHistoryDialog
           visible={historyDialogVisible.value}
           filePath={fileStore.currentFilePath}
+          onChanged={() => void localVersioning.refreshHasVersion()}
           onClose={() => {
             historyDialogVisible.value = false;
           }}

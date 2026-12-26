@@ -47,6 +47,21 @@ export interface CherryEditorInstance {
    * 在客户端切换文件后调用，避免撤销回到上一个文件的内容。
    */
   clearUndoRedo?(): void;
-  on(event: 'afterChange', handler: () => void): void;
+  destroy(): void;
+  on(event: 'changeMainTheme', handler: (theme: string) => void): void;
+  on(
+    event:
+      'afterChange' | 'toolbarShow' | 'toolbarHide' | 'editorOpen' | 'editorClose' | 'previewerOpen' | 'previewerClose',
+    handler: () => void,
+  ): void;
   off(event: 'afterChange', handler: () => void): void;
+}
+
+export interface EditorAdapter {
+  mount(content: string): void | Promise<void>;
+  destroy(): void | Promise<void>;
+  getMarkdown(): string;
+  setMarkdown(content: string, resetHistory?: boolean): void;
+  scrollPreviewToTop(): void;
+  toggleToolbar(): void;
 }

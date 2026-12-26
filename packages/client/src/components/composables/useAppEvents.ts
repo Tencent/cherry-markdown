@@ -4,7 +4,7 @@ import { TAURI_EVENTS, WINDOW_EVENTS } from '../../constants/events';
 // ========== 事件 Detail 类型定义 ==========
 export interface OpenFileFromSidebarDetail {
   filePath: string;
-  content: string;
+  bumpRecent: boolean;
 }
 
 export interface RequestSaveDetail {

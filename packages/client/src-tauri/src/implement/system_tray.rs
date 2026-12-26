@@ -39,7 +39,13 @@ pub fn system_tray_menu(app: &mut App) -> Result<(), tauri::Error> {
 
     system_tray.on_menu_event(move |app_handle, event| match event.id.as_ref() {
         "quit" => {
-            app_handle.exit(0);
+            if let Some(window) = app_handle.get_webview_window("main") {
+                // Route tray quit through the same snapshot guard as the window close button.
+                restore_and_focus_window(app_handle, "main");
+                let _ = window.close();
+            } else {
+                app_handle.exit(0);
+            }
         }
         _ => {}
     });

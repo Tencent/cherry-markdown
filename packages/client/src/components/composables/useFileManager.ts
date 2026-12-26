@@ -1,13 +1,8 @@
 import { ref, computed, type Ref } from 'vue';
 import type { FileInfo, DirectoryNode } from '../types';
 import type { useFileStore as useFileStoreType } from '../../store/modal/file';
-import {
-  openExistingFile as openExistingFileUtil,
-  readFileContent,
-  formatTimestamp,
-  normalizePath,
-} from '../fileUtils';
-import { openPath, revealItemInDir } from '@tauri-apps/plugin-opener';
+import { openExistingFile as openExistingFileUtil, formatTimestamp, normalizePath } from '../fileUtils';
+import { revealFile } from '../../services/revealFile';
 import { useContextMenu } from './useContextMenu';
 import { WINDOW_EVENTS } from '../../constants/events';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
@@ -121,34 +116,21 @@ export function useFileManager(fileStore: FileStoreInstance, folderManagerRef: R
       // 确保与保存流程（App.vue 中 saveMarkdown）写入 store 的路径格式一致，
       // 否则 markSaved 通过 path 精确匹配时会找不到对应记录，导致 lastSaved 不更新。
       const normalizedPath = normalizePath(filePath);
-      const result = await readFileContent(normalizedPath);
-      if (result.success && result.data) {
-        // 通过自定义事件传递文件内容到App.vue
-        window.dispatchEvent(
-          new CustomEvent(WINDOW_EVENTS.OPEN_FILE_FROM_SIDEBAR, {
-            detail: { filePath: normalizedPath, content: result.data },
-          }),
-        );
-        // 更新当前文件路径
-        fileStore.setCurrentFilePath(normalizedPath);
-        // 添加到最近访问列表（可选）
-        if (bumpRecent) {
-          fileStore.addRecentFile(normalizedPath);
-        }
-
-        if (fromDirectoryManager) {
-          // 如果从目录管理打开文件，始终展开目录管理区域
-          directoryManagerExpanded.value = true;
-          recentFilesExpanded.value = false;
-          saveDirectoryManagerExpandedState(true);
-        } else {
-          // 如果文件不在目录管理中，展开最近访问列表并高亮文件
-          recentFilesExpanded.value = true;
-          directoryManagerExpanded.value = false;
-          saveDirectoryManagerExpandedState(false);
-        }
+      window.dispatchEvent(
+        new CustomEvent(WINDOW_EVENTS.OPEN_FILE_FROM_SIDEBAR, {
+          detail: { filePath: normalizedPath, bumpRecent },
+        }),
+      );
+      if (fromDirectoryManager) {
+        // 如果从目录管理打开文件，始终展开目录管理区域
+        directoryManagerExpanded.value = true;
+        recentFilesExpanded.value = false;
+        saveDirectoryManagerExpandedState(true);
       } else {
-        notifyError(`${t('file.readFailed')}: ${result.error}`);
+        // 如果文件不在目录管理中，展开最近访问列表并高亮文件
+        recentFilesExpanded.value = true;
+        directoryManagerExpanded.value = false;
+        saveDirectoryManagerExpandedState(false);
       }
     } catch (error) {
       notifyError(`${t('file.openFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
@@ -190,33 +172,9 @@ export function useFileManager(fileStore: FileStoreInstance, folderManagerRef: R
   };
 
   // 在资源管理器中打开文件
-  const openInExplorer = async (filePath: string): Promise<void> => {
-    try {
-      const directoryPath = filePath.replace(/\\/g, '/').replace(/\/[^\\/]*$/, '');
-
-      // 优先尝试直接在资源管理器定位文件
-      try {
-        await revealItemInDir(filePath);
-        hideContextMenu();
-        return;
-      } catch {
-        // fallback: 打开所在目录
-      }
-
-      await openPath(directoryPath);
-      hideContextMenu();
-    } catch (error) {
-      notifyError(`${t('file.revealFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
-      // 备选方案：复制文件路径到剪贴板
-      try {
-        await navigator.clipboard.writeText(filePath);
-        notifyInfo(`${t('file.revealFallback')}: ${filePath}`);
-      } catch (clipboardError) {
-        notifyError(
-          `${t('file.copyFailed')}: ${clipboardError instanceof Error ? clipboardError.message : t('file.unknownError')}`,
-        );
-      }
-    }
+  const openInExplorer = async (filePath: string) => {
+    await revealFile(filePath);
+    hideContextMenu();
   };
 
   // 显示右键菜单

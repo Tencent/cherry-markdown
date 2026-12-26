@@ -1,4 +1,9 @@
 export default {
+  'history.operationFailed': '操作本地历史版本失败：{error}',
+  'history.saveFailed': '本地快照保存失败，请重试或先将文件保存到磁盘。',
+  'editor.loadFailed': '编辑器加载失败，无法切换。',
+  'file.changed': '文件内容已更改，请重新操作。',
+
   'sidebar.label': '侧边栏功能',
   'sidebar.expand': '展开侧边栏',
   'sidebar.collapse': '折叠侧边栏',

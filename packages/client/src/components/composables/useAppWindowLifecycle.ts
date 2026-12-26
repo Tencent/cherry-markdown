@@ -1,5 +1,4 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { Ref } from 'vue';
 import { useFileStore } from '../../store';
 import type { FileOperationResult } from '../types';
 
@@ -8,16 +7,14 @@ type ClientWindow = Window & {
 };
 
 interface UseAppWindowLifecycleOptions {
-  hasUnsavedChanges: Ref<boolean>;
   checkUnsavedChanges: () => boolean;
-  confirmProceedWhenUnsaved: () => Promise<boolean>;
+  prepareClose: () => Promise<boolean>;
   saveMarkdown: () => Promise<FileOperationResult>;
 }
 
 export function useAppWindowLifecycle({
-  hasUnsavedChanges,
   checkUnsavedChanges,
-  confirmProceedWhenUnsaved,
+  prepareClose,
   saveMarkdown,
 }: UseAppWindowLifecycleOptions) {
   const fileStore = useFileStore();
@@ -49,21 +46,30 @@ export function useAppWindowLifecycle({
     event.preventDefault();
     event.stopPropagation();
 
-    if (fileStore.currentFilePath || hasUnsavedChanges.value) {
+    if (fileStore.currentFilePath || checkUnsavedChanges()) {
       void saveMarkdown();
     }
   };
 
+  let closing = false;
   const mountWindowLifecycle = async (): Promise<void> => {
     (window as ClientWindow).checkUnsavedChanges = checkUnsavedChanges;
     document.addEventListener('contextmenu', preventNativeContextMenu);
     window.addEventListener('keydown', handleSaveShortcut, true);
 
     unlistenCloseRequested = await appWindow.onCloseRequested(async (event) => {
-      const canClose = await confirmProceedWhenUnsaved();
-      if (!canClose) {
+      if (closing) {
         event.preventDefault();
+        return;
       }
+      closing = true;
+      try {
+        if (await prepareClose()) return;
+      } catch (error) {
+        console.error('[window] close cancelled', error);
+      }
+      event.preventDefault();
+      closing = false;
     });
   };
 

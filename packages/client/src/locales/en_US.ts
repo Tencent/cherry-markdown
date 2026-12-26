@@ -9,6 +9,11 @@ export const singular: Partial<Record<keyof typeof zh, string>> = {
 };
 
 export default {
+  'history.operationFailed': 'Local history operation failed: {error}',
+  'history.saveFailed': 'Could not save the local snapshot. Retry or save the file to disk first.',
+  'editor.loadFailed': 'Could not load the editor.',
+  'file.changed': 'The document changed. Please try again.',
+
   'sidebar.label': 'Sidebar',
   'sidebar.expand': 'Expand sidebar',
   'sidebar.collapse': 'Collapse sidebar',
