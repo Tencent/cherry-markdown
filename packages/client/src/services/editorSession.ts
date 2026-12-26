@@ -25,6 +25,8 @@ export function createEditorSession(
   let source = '';
   let rendered = '';
   let writing = false;
+  // 两种引擎的位置坐标不同，只在正文未变化时恢复各自的光标。
+  const cursors = new Map<EditorEngine, () => void>();
 
   const current = () => {
     if (!active) throw new Error('No active editor');
@@ -35,6 +37,7 @@ export function createEditorSession(
     if (!active || writing) return source;
     const live = current().getMarkdown();
     if (live !== rendered) {
+      cursors.clear();
       source = live;
       rendered = live;
       onEdit(live);
@@ -43,6 +46,7 @@ export function createEditorSession(
   };
 
   const setMarkdown = (markdown: string, resetHistory = false) => {
+    cursors.clear();
     writing = true;
     try {
       current().setMarkdown(markdown, resetHistory);
@@ -58,6 +62,8 @@ export function createEditorSession(
     if (next === active) return;
     const previous = active;
     const content = capture();
+    const cursor = previous && engines[previous].rememberCursor?.();
+    if (previous && cursor) cursors.set(previous, cursor);
     show(next);
     try {
       await engines[next].mount(content);
@@ -70,6 +76,11 @@ export function createEditorSession(
       throw error;
     }
     active = next;
+    try {
+      cursors.get(next)?.();
+    } catch (error) {
+      console.warn('[editor] Could not restore cursor', error);
+    }
     if (previous) {
       try {
         await engines[previous].destroy();

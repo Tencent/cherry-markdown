@@ -7,6 +7,8 @@ function createAdapter() {
     content = text;
   });
   return {
+    focus: vi.fn(),
+    rememberCursor: vi.fn<() => (() => void) | undefined>(),
     mount: vi.fn(async (text: string) => {
       setMarkdown(text);
     }),
@@ -84,4 +86,18 @@ it('restores the previous editor on mount failure and lets the next operation ru
   expect(session.capture()).toBe('safe');
   await run(() => session.switchEngine('milkdown'));
   expect(session.capture()).toBe('safe');
+});
+
+it('restores the cursor on a round trip but never carries it into a new document', async () => {
+  const { session, cherry } = setup();
+  const restore = vi.fn();
+  cherry.rememberCursor.mockReturnValue(restore);
+  await session.switchEngine('cherry');
+  await session.switchEngine('milkdown');
+  await session.switchEngine('cherry');
+  expect(restore).toHaveBeenCalledOnce();
+  await session.switchEngine('milkdown');
+  session.setMarkdown('another file', true);
+  await session.switchEngine('cherry');
+  expect(restore).toHaveBeenCalledOnce();
 });

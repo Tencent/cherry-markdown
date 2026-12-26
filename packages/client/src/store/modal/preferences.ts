@@ -8,7 +8,6 @@ export type EditorEngine = 'cherry' | 'milkdown';
 interface PreferencesState {
   locale: UILocale;
   focusMode: boolean;
-  beforeFocus: { mode: EditorMode; toolbar: boolean } | null;
   widthMode: WidthMode;
   /** 专注模式 - 固定宽度模式下的正文最大宽度（px），仅在 widthMode === 'fixed' 时生效 */
   fixedWidthValue: number;
@@ -31,7 +30,8 @@ const STORAGE_KEY = UI_PREFERENCES_STORAGE_KEY;
 /** 固定宽度允许的范围（px），避免用户填入极端值导致布局崩坏 */
 export const FIXED_WIDTH_MIN = 400;
 export const FIXED_WIDTH_MAX = 1600;
-export const FIXED_WIDTH_DEFAULT = 800;
+export const FIXED_WIDTH_DEFAULT = 960;
+export const FOCUS_WIDTHS = [760, FIXED_WIDTH_DEFAULT, 1200] as const;
 
 /** 正文字号允许的范围（px） */
 export const CONTENT_FONT_SIZE_MIN = 12;
@@ -41,7 +41,6 @@ export const CONTENT_FONT_SIZE_DEFAULT = 16;
 const DEFAULT_STATE: PreferencesState = {
   locale: getUILocale(),
   focusMode: false,
-  beforeFocus: null,
   widthMode: 'fixed',
   fixedWidthValue: FIXED_WIDTH_DEFAULT,
   contentFontSize: CONTENT_FONT_SIZE_DEFAULT,
@@ -71,18 +70,17 @@ const loadFromStorage = (): PreferencesState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_STATE };
-    const parsed = JSON.parse(raw) as Partial<PreferencesState>;
+    const parsed = JSON.parse(raw) as Partial<PreferencesState> & {
+      beforeFocus?: { mode?: unknown; toolbar?: unknown };
+    };
+    // 旧版专注会强制切到源码并覆盖工具栏偏好，读取时还原原有布局。
+    const legacy = parsed.focusMode === true ? parsed.beforeFocus : null;
+    const mode = parsed.editorMode === 'editOnly' && isEditorMode(legacy?.mode) ? legacy.mode : parsed.editorMode;
+    const toolbar = typeof legacy?.toolbar === 'boolean' ? legacy.toolbar : parsed.toolbarVisible;
     const locale = isUILocale(parsed.locale) ? parsed.locale : DEFAULT_STATE.locale;
     return {
       locale,
       focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : DEFAULT_STATE.focusMode,
-      beforeFocus:
-        parsed.focusMode === true &&
-        parsed.beforeFocus &&
-        isEditorMode(parsed.beforeFocus.mode) &&
-        typeof parsed.beforeFocus.toolbar === 'boolean'
-          ? parsed.beforeFocus
-          : null,
       widthMode: isWidthMode(parsed.widthMode) ? parsed.widthMode : DEFAULT_STATE.widthMode,
       fixedWidthValue: clampFixedWidth(parsed.fixedWidthValue),
       contentFontSize: clampContentFontSize(parsed.contentFontSize),
@@ -90,8 +88,8 @@ const loadFromStorage = (): PreferencesState => {
         typeof parsed.explorerShowHiddenItems === 'boolean'
           ? parsed.explorerShowHiddenItems
           : DEFAULT_STATE.explorerShowHiddenItems,
-      editorMode: isEditorMode(parsed.editorMode) ? parsed.editorMode : DEFAULT_STATE.editorMode,
-      toolbarVisible: typeof parsed.toolbarVisible === 'boolean' ? parsed.toolbarVisible : DEFAULT_STATE.toolbarVisible,
+      editorMode: isEditorMode(mode) ? mode : DEFAULT_STATE.editorMode,
+      toolbarVisible: typeof toolbar === 'boolean' ? toolbar : DEFAULT_STATE.toolbarVisible,
       engine: isEditorEngine(parsed.engine) ? parsed.engine : DEFAULT_STATE.engine,
     };
   } catch (error) {
@@ -125,25 +123,14 @@ export const usePreferencesStore = defineStore('preferences', {
     },
   },
   actions: {
-    savePreview() {
-      if (!this.preview) return;
-      this.$patch(this.display);
-      saveToStorage(this.$state);
-    },
     setFocusMode(value: boolean) {
       if (value === this.focusMode) return;
-      if (value) {
-        this.beforeFocus = { mode: this.editorMode, toolbar: this.toolbarVisible };
-      } else if (this.beforeFocus) {
-        this.editorMode = this.beforeFocus.mode;
-        this.toolbarVisible = this.beforeFocus.toolbar;
-        this.beforeFocus = null;
-      }
       this.focusMode = value;
       saveToStorage(this.$state);
     },
-    setWidthMode(mode: WidthMode) {
-      this.widthMode = mode;
+    setFocusWidth(width: number | 'auto') {
+      this.widthMode = width === 'auto' ? 'auto' : 'fixed';
+      if (width !== 'auto') this.fixedWidthValue = clampFixedWidth(width);
       saveToStorage(this.$state);
     },
     setEditorMode(mode: EditorMode) {

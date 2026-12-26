@@ -1,5 +1,6 @@
 import { inject, provide, reactive, watch, type InjectionKey } from 'vue';
 import { useImageBedStore, usePreferencesStore } from '../../../store';
+import { saveSettings } from '../../../store/settings';
 
 function readSettings() {
   const prefs = usePreferencesStore();
@@ -20,9 +21,8 @@ export function useSettingsDraft() {
   return draft;
 }
 
-export function useSettingsSession(visible: () => boolean) {
+export function useSettingsSession(visible: () => boolean, customizeWidth: () => boolean) {
   const preferences = usePreferencesStore();
-  const imageBed = useImageBedStore();
   const draft = reactive(readSettings());
   provide(draftKey, draft);
 
@@ -31,6 +31,8 @@ export function useSettingsSession(visible: () => boolean) {
     (open, _, onCleanup) => {
       if (!open) return;
       Object.assign(draft, readSettings());
+      // 从自定义宽度入口打开时直接预览固定宽度，取消仍恢复原来的自适应模式。
+      if (customizeWidth()) draft.display.widthMode = 'fixed';
       // 表单与预览共享同一份临时数据。图床仅在保存时应用。
       preferences.preview = draft.display;
       onCleanup(() => {
@@ -40,8 +42,5 @@ export function useSettingsSession(visible: () => boolean) {
     { immediate: true },
   );
 
-  return () => {
-    imageBed.replaceAll(draft.hosting);
-    preferences.savePreview();
-  };
+  return () => saveSettings(draft.hosting);
 }

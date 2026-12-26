@@ -1,3 +1,4 @@
+import { useViewMode } from './useViewMode';
 import { ref, shallowRef } from 'vue';
 import { usePreferencesStore, type EditorEngine } from '../../store';
 import { createEditorSession, createSerialQueue } from '../../services/editorSession';
@@ -6,7 +7,7 @@ import { notifyError } from '../../utils/notifications';
 import { useCherryEditor } from './useCherryEditor';
 import { useMilkdownEditor } from './milkdownAdapter';
 
-export function useEditorAdapter({ onContentChanged }: { onContentChanged: (content: string) => void }) {
+function useEditorSession({ onContentChanged }: { onContentChanged: (content: string) => void }) {
   const preferences = usePreferencesStore();
   const run = createSerialQueue();
   const activeEngine = ref<EditorEngine>(preferences.engine);
@@ -59,14 +60,22 @@ export function useEditorAdapter({ onContentChanged }: { onContentChanged: (cont
     content,
     switching,
     cherry: cherry.instance,
+    getMilkdownHTML: milkdown.getHTML,
     switchEngine,
     initEditor,
+    focus: () => session.current().focus(),
     getMarkdown: session.capture,
     setMarkdown: session.setMarkdown,
     disposeEditor: session.destroy,
     scrollPreviewToTop: () => session.current().scrollPreviewToTop(),
     toggleToolbar: () => session.current().toggleToolbar(),
   };
+}
+
+export type EditorSession = ReturnType<typeof useEditorSession>;
+export function useEditorAdapter(options: Parameters<typeof useEditorSession>[0]) {
+  const editor = useEditorSession(options);
+  return { ...editor, ...useViewMode(editor) };
 }
 
 export type ClientEditor = ReturnType<typeof useEditorAdapter>;

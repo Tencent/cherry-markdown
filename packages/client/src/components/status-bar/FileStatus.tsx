@@ -3,7 +3,7 @@ import { revealFile } from '../../services/revealFile';
 import { stat } from '@tauri-apps/plugin-fs';
 import { useFileStore } from '../../store';
 import { t } from '../../i18n';
-import { formatChangeTime, formatFullTime } from './time';
+import { formatFullTime } from './time';
 
 export default defineComponent({
   name: 'FileStatus',
@@ -57,27 +57,17 @@ export default defineComponent({
               clickable: Boolean(filePath.value),
             },
           ]}
-          title={
-            filePath.value
-              ? t('status.revealHint', {
-                  path: filePath.value,
-                })
-              : fileName.value
-          }
+          title={[
+            filePath.value ? t('status.revealHint', { path: filePath.value }) : fileName.value,
+            props.unsaved ? t('sidebar.unsaved') : t('sidebar.saved'),
+            lastChangeTime.value && t('status.modified', { time: formatFullTime(lastChangeTime.value) }),
+          ]
+            .filter(Boolean)
+            .join('\n')}
           onClick={() => void revealFile(filePath.value)}
         >
           {fileName.value}
         </span>
-        {lastChangeTime.value ? (
-          <span
-            class="file-change-time"
-            title={t('status.modified', {
-              time: formatFullTime(lastChangeTime.value),
-            })}
-          >
-            {formatChangeTime(lastChangeTime.value)}
-          </span>
-        ) : null}
       </div>
     );
   },

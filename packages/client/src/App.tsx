@@ -1,4 +1,7 @@
+import { Button } from 'tdesign-vue-next/es/button';
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
+import { provideEditorPanels } from './components/composables/useEditorPanels';
+import EditorTools from './components/EditorTools';
 import SidePanelManager from './components/SidePanelManager';
 import SettingsDialog from './components/ui/SettingsDialog';
 import StatusBar from './components/StatusBar';
@@ -47,12 +50,27 @@ export default defineComponent({
     const ready = ref(false);
     let historyRevision = 0;
     const settingsDialogVisible = ref(false);
-    const openSettings = () => {
+    const settingsSection = ref<'general' | 'editor'>('general');
+    const openSettings = (section: 'general' | 'editor' = 'general') => {
+      settingsSection.value = section;
       settingsDialogVisible.value = true;
     };
 
     // 历史版本对话框（本地版本浏览器）
     const historyDialogVisible = ref(false);
+    const panel = provideEditorPanels(editor, () => settingsDialogVisible.value || historyDialogVisible.value);
+    watch(
+      [
+        settingsDialogVisible,
+        historyDialogVisible,
+        editor.activeEngine,
+        () => preferences.focusMode,
+        () => fileStore.currentFilePath,
+      ],
+      () => {
+        panel.value = null;
+      },
+    );
 
     // 当前“发现更新的本地版本”提示 toast 的 id：切换文件时用于关闭旧提示
     let restoreToastId = -1;
@@ -131,8 +149,34 @@ export default defineComponent({
         historyDialogVisible.value = true;
       });
     };
+    const emptyPreview = ref<HTMLElement | null>(null);
+    const focusDocument = () => {
+      if (
+        !ready.value ||
+        editor.switching.value ||
+        fileOperations.closing.value ||
+        settingsDialogVisible.value ||
+        historyDialogVisible.value
+      )
+        return;
+      if (editor.activeViewMode.value === 'previewOnly') emptyPreview.value?.querySelector('button')?.focus();
+      else editor.focus();
+    };
+    // 等分段控件完成原生 radio 的焦点处理，且新编辑器已经解除 inert。
+    watch(
+      [ready, editor.activeViewMode, editor.focusMode, editor.switching],
+      (_current, _previous, onCleanup) => {
+        const frame = requestAnimationFrame(focusDocument);
+        onCleanup(() => cancelAnimationFrame(frame));
+      },
+      { flush: 'post' },
+    );
+    const newDocument = async () => {
+      if (await fileOperations.newFile()) focusDocument();
+    };
     const openDocument = async (path?: string, bumpRecent = true) => {
       if ((await fileOperations.openFile(path, bumpRecent)) && fileStore.currentFilePath) {
+        focusDocument();
         await maybePromptRestore(fileStore.currentFilePath);
       }
     };
@@ -153,9 +197,7 @@ export default defineComponent({
       canUseFileMenu: () =>
         ready.value && !fileOperations.closing.value && !settingsDialogVisible.value && !historyDialogVisible.value,
       tauriHandlers: {
-        onNewFile: () => {
-          void fileOperations.newFile();
-        },
+        onNewFile: newDocument,
         onOpenFile: () => openDocument(),
         onOpenFilePath: openDocument,
         onSave: () => {
@@ -183,26 +225,38 @@ export default defineComponent({
     });
     return () => (
       <div class="app-container" inert={!ready.value || fileOperations.closing.value}>
-        <SidePanelManager
-          onNewFile={async () => {
-            await fileOperations.newFile();
-          }}
-          onOpenSettings={openSettings}
-        />
+        <SidePanelManager onNewFile={newDocument} onOpenSettings={openSettings} />
         <div class="editor-container">
           <div id="markdown-editor" inert={editor.switching.value} />
-          <div id="milkdown-editor" inert={editor.switching.value} />
+          <div
+            id="milkdown-editor"
+            inert={editor.switching.value}
+            style={{ '--empty-editor-hint': JSON.stringify(t('editor.placeholder')) }}
+          />
+          {ready.value &&
+            !editor.switching.value &&
+            editor.activeViewMode.value === 'previewOnly' &&
+            !editor.content.value && (
+              <div class="empty-preview" ref={emptyPreview}>
+                <span>{t('editor.emptyPreview')}</span>
+                <Button variant="outline" onClick={() => editor.applyViewMode('editOnly')}>
+                  {t('editor.startEditing')}
+                </Button>
+              </div>
+            )}
+          <EditorTools editor={editor} />
           <StatusBar
             unsaved={fileOperations.dirty.value}
             editor={editor}
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
             hasVersion={localVersioning.hasVersion.value}
             onOpenVersionHistory={openHistory}
-            onOpenSettings={openSettings}
+            onOpenSettings={() => openSettings('editor')}
           />
         </div>
         <ToastContainer />
         <SettingsDialog
+          initialSection={settingsSection.value}
           visible={settingsDialogVisible.value}
           onClose={() => {
             settingsDialogVisible.value = false;

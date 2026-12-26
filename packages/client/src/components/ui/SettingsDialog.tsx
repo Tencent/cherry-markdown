@@ -1,8 +1,9 @@
 import { Dialog } from 'tdesign-vue-next/es/dialog';
 import { Tabs, TabPanel } from 'tdesign-vue-next/es/tabs';
 import { SettingIcon, EditIcon, ImageIcon } from 'tdesign-icons-vue-next';
-import { defineComponent } from 'vue';
+import { defineComponent, ref, watch } from 'vue';
 import { t } from '../../i18n';
+import { notifyError, notifySuccess } from '../../utils/notifications';
 import GeneralSettings from './settings/GeneralSettings';
 import EditorSettings from './settings/EditorSettings';
 import HostingSettings from './settings/HostingSettings';
@@ -17,12 +18,29 @@ const sections = [
 
 export default defineComponent({
   name: 'SettingsDialog',
-  props: { visible: { type: Boolean, required: true } },
+  props: { initialSection: { type: String, default: 'general' }, visible: { type: Boolean, required: true } },
   emits: { close: () => true },
   setup(props, { emit }) {
-    const save = useSettingsSession(() => props.visible);
+    const save = useSettingsSession(
+      () => props.visible,
+      () => props.initialSection === 'editor',
+    );
+    const activeSection = ref(props.initialSection);
+    watch(
+      () => props.visible,
+      (visible) => {
+        if (visible) activeSection.value = props.initialSection;
+      },
+    );
     const handleSave = () => {
-      save();
+      try {
+        save();
+      } catch (error) {
+        console.warn('[settings] Save failed', error);
+        notifyError(t('settings.saveFailed'));
+        return;
+      }
+      notifySuccess(t('settings.saved'));
       emit('close');
     };
     return () => (
@@ -37,7 +55,14 @@ export default defineComponent({
         cancelBtn={t('common.cancel')}
         onConfirm={handleSave}
       >
-        <Tabs class="settings-dialog" placement="left" defaultValue="general">
+        <Tabs
+          class="settings-dialog"
+          placement="left"
+          value={activeSection.value}
+          onChange={(value) => {
+            activeSection.value = String(value);
+          }}
+        >
           {sections.map(({ key, icon: Icon, panel: Panel }) => (
             <TabPanel
               key={key}

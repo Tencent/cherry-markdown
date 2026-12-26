@@ -3,31 +3,15 @@ import { t } from '../../../i18n';
 import { useSettingsDraft } from './draft';
 import { Input } from 'tdesign-vue-next/es/input';
 import { Button } from 'tdesign-vue-next/es/button';
-import { Radio, RadioGroup } from 'tdesign-vue-next/es/radio';
+import { RadioGroup } from 'tdesign-vue-next/es/radio';
 import type { ImageBedProvider } from '../../../store';
 import { useImageBedConnection } from '../../composables/useImageBedConnection';
 
-const getProviderOptions = (): Array<{
-  value: ImageBedProvider;
-  label: string;
-  hint: string;
-}> => [
-  {
-    value: 'none',
-    label: t('settings.inline'),
-    hint: t('settings.inlineHint'),
-  },
-  {
-    value: 'picgo',
-    label: 'PicGo Server',
-    hint: t('settings.picgoHint'),
-  },
-  {
-    value: 'custom',
-    label: t('settings.custom'),
-    hint: t('settings.customHint'),
-  },
-];
+const providerHints = {
+  none: 'settings.inlineHint',
+  picgo: 'settings.picgoHint',
+  custom: 'settings.customHint',
+} as const satisfies Record<ImageBedProvider, string>;
 
 export default defineComponent({
   name: 'HostingSettings',
@@ -118,7 +102,13 @@ export default defineComponent({
         <h4>{t('settings.hosting')}</h4>
         <p>{t('settings.hostingHint')}</p>
         <RadioGroup
-          class="settings-provider-list"
+          theme="button"
+          variant="default-filled"
+          options={[
+            { value: 'none', label: t('settings.inline') },
+            { value: 'picgo', label: 'PicGo' },
+            { value: 'custom', label: t('settings.custom') },
+          ]}
           name="image-bed-provider"
           value={draft.value.provider}
           onChange={(next) => {
@@ -126,16 +116,8 @@ export default defineComponent({
               draft.value.provider = next;
             }
           }}
-        >
-          {getProviderOptions().map((opt) => (
-            <Radio key={opt.value} value={opt.value}>
-              <span class="settings-field">
-                {opt.label}
-                <small>{opt.hint}</small>
-              </span>
-            </Radio>
-          ))}
-        </RadioGroup>
+        />
+        <p>{t(providerHints[draft.value.provider])}</p>
         {draft.value.provider === 'picgo' && (
           <label class="settings-field">
             {t('settings.picgoUrl')}

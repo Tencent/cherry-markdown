@@ -98,11 +98,8 @@ body {
 #markdown-editor .cherry-previewer {
   --height-toolbar: var(--client-toolbar-height, 48px);
 }
-#markdown-editor .cherry-sidebar {
-  top: var(--client-toolbar-height, 48px);
-}
 #markdown-editor .cherry-flex-toc {
-  --outline-start: calc(var(--client-toolbar-height, 48px) + var(--sidebar-list-height, 150px) + 8px);
+  --outline-start: calc(var(--client-toolbar-height, 48px) + 144px + 8px);
   --outline-top: clamp(var(--outline-start), var(--outline-y, 32%), calc(100% - 112px));
   top: var(--outline-top);
   height: auto;
@@ -179,26 +176,14 @@ body {
   font-family: var(--font-mono) !important;
 }
 
-#markdown-editor.fixed-width .cherry-previewer--full, #markdown-editor.fixed-width .cherry-editor--full .cm-editor .cm-scroller {
-  padding-left: max(20px, calc((100% - var(--fixed-content-width, 800px)) / 2));
-  padding-right: max(45px, calc((100% - var(--fixed-content-width, 800px)) / 2));
-  border-left: none;
-}
-
-#markdown-editor.auto-width .cherry-previewer--full, #markdown-editor.auto-width .cherry-editor--full .cm-editor .cm-scroller {
-  padding-left: max(20px, 10%);
-  padding-right: max(45px, 10%);
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-previewer--full,
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-editor--full .cm-editor .cm-scroller {
+  padding-inline: var(--reading-gutter);
   border-left: none;
 }
 
 #markdown-editor .cm-editor .cm-scroller .cm-content {
   padding: 15px 2px 15px 5px;
-}
-
-#markdown-editor .cherry-dropdown {
-  &[name="theme"], &[name="codeTheme"], &[name="customExport"] {
-    margin-top: -45px;
-  }
 }
 
 #markdown-editor .cherry-previewer .cherry-echarts-wrapper {

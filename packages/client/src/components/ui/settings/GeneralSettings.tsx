@@ -1,4 +1,5 @@
 import { defineComponent } from 'vue';
+import { useDirectoryStore } from '../../../store';
 import { useSettingsDraft } from './draft';
 import { LOCALE_OPTIONS, t } from '../../../i18n';
 import { Switch } from 'tdesign-vue-next/es/switch';
@@ -7,6 +8,7 @@ export default defineComponent({
   name: 'GeneralSettings',
   setup() {
     const draft = useSettingsDraft();
+    const directory = useDirectoryStore();
     return () => (
       <>
         <section class="settings-section">
@@ -36,6 +38,13 @@ export default defineComponent({
               }}
             />
           </div>
+          {!directory.currentPath && (
+            <p role="status">
+              {draft.display.explorerShowHiddenItems
+                ? t('settings.hiddenShownOnOpen')
+                : t('settings.hiddenOmittedOnOpen')}
+            </p>
+          )}
         </section>
       </>
     );

@@ -1,3 +1,5 @@
+import type { CherryLikePreviewer } from './composables/useCherryExport';
+
 export type CherryEditorMode = 'previewOnly' | 'edit&preview' | 'editOnly';
 
 export interface CherryEditorStats {
@@ -7,21 +9,20 @@ export interface CherryEditorStats {
 }
 
 export interface CherryEditorInstance {
-  focusMode: boolean;
-  /**
-   * Cherry 实例挂载后暴露的最外层 DOM 容器
-   * （包含 toolbar、editor、previewer、sidebar 等所有子结构），
-   * 在 customMenu 的 onClick 里常用于查询 sidebar 内的 toolbar 按钮做样式联动。
-   * 类型标为可选，避免在初始化早期访问时报错。
-   */
   wrapperDom?: HTMLElement;
   editor?: {
     wordCount?: (mode: number) => CherryEditorStats | undefined;
     refresh?: () => void;
+    focus(): void;
+    getCursor(): { line: number; ch: number };
+    setCursor(line: number, ch: number): void;
   };
-  previewer: {
+  previewer: CherryLikePreviewer & {
+    isMobilePreview: boolean;
+    removeScroll(): void;
+    changePreviewToMobile(mobile: boolean): void;
+    bindScroll(): void;
     scrollToTop(offset: number, behavior?: ScrollBehavior | 'instant'): void;
-    getDomContainer?(): HTMLElement;
   };
   toolbar: {
     toolbarHandlers: {
@@ -38,6 +39,10 @@ export interface CherryEditorInstance {
     editor?: { codemirror?: { placeholder?: string } };
     themeSettings?: { themeList?: Array<{ className: string; label: string }> };
   };
+  toggleToc(mode: 'full' | 'pure'): void;
+  getCodeWrap(): string;
+  setCodeWrap(mode: 'wrap' | 'nowrap'): void;
+  setCodeBlockTheme(theme: string): void;
   getMarkdown(): string;
   setMarkdown(markdown: string): void;
   switchModel(mode: CherryEditorMode, needSyncToolbar?: boolean): void;
@@ -59,6 +64,8 @@ export interface CherryEditorInstance {
 }
 
 export interface EditorAdapter {
+  focus(): void;
+  rememberCursor?(): (() => void) | undefined;
   mount(content: string): void | Promise<void>;
   destroy(): void | Promise<void>;
   getMarkdown(): string;

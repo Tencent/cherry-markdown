@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { applyTheme, currentTheme, DEFAULT_THEME, initTheme } from '../src/services/theme';
+import { applyTheme, currentTheme, DEFAULT_THEME, initTheme, selectTheme } from '../src/services/theme';
 
 const setProperty = vi.fn();
 const setAttribute = vi.fn();
@@ -41,4 +41,15 @@ it('discards unknown theme keys before Cherry consumes them', () => {
   initTheme();
   expect(currentTheme.value).toBe(DEFAULT_THEME);
   expect(removeItem).toHaveBeenCalledWith('cherry-theme');
+});
+
+it('shares the editor theme key and delegates persistence to Cherry when mounted', () => {
+  vi.stubGlobal('localStorage', { setItem });
+  selectTheme('dark', null);
+  expect(currentTheme.value).toBe('dark');
+  expect(setItem).toHaveBeenCalledWith('cherry-theme', 'dark');
+  const editor = { setTheme: vi.fn() };
+  selectTheme('green', editor);
+  expect(editor.setTheme).toHaveBeenCalledWith('green');
+  expect(setItem).toHaveBeenCalledOnce();
 });

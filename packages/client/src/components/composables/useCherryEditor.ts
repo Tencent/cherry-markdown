@@ -53,12 +53,21 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     if (!editor.wrapperDom?.classList.contains(`theme__${currentTheme.value}`)) {
       editor.setTheme(currentTheme.value);
     }
-    editor.on('toolbarShow', () => preferences.setToolbarVisible(true));
-    editor.on('toolbarHide', () => preferences.setToolbarVisible(false));
+    // 预览模式会自动隐藏工具栏，不能把这种临时状态写成用户偏好。
+    const syncToolbar = (visible: boolean) => {
+      if (!preferences.focusMode && editor.status?.editor !== 'hide' && preferences.toolbarVisible !== visible) {
+        preferences.setToolbarVisible(visible);
+      }
+    };
+    editor.on('toolbarShow', () => syncToolbar(true));
+    editor.on('toolbarHide', () => syncToolbar(false));
     for (const event of ['editorOpen', 'editorClose', 'previewerOpen', 'previewerClose'] as const) {
       editor.on(event, syncMode);
     }
-    if (editor.wrapperDom?.classList.contains('cherry--no-toolbar') === preferences.toolbarVisible) {
+    if (
+      preferences.editorMode !== 'previewOnly' &&
+      editor.wrapperDom?.classList.contains('cherry--no-toolbar') === preferences.toolbarVisible
+    ) {
       toggleToolbar();
     }
     if (content !== editor.getMarkdown()) {
@@ -88,6 +97,11 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     mount,
     destroy,
     toggleToolbar,
+    focus: () => getEditor().editor?.focus(),
+    rememberCursor: () => {
+      const cursor = getEditor().editor?.getCursor();
+      if (cursor) return () => getEditor().editor?.setCursor(cursor.line, cursor.ch);
+    },
     getMarkdown: () => getEditor().getMarkdown(),
     setMarkdown: (content: string, resetHistory = false) => {
       const editor = getEditor();

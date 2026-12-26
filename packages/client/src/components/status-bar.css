@@ -78,27 +78,6 @@
   opacity: 0.8;
 }
 
-.file-change-time {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-muted);
-  font-size: 11px;
-}
-
-.status-item {
-  white-space: nowrap;
-  color: var(--color-text-secondary);
-}
-
-.status-sep {
-  width: 1px;
-  height: 12px;
-  /* 主题联动：分隔线使用主题强调色，视觉比通用灰更贴主题 */
-  background: var(--color-accent);
-  opacity: 0.35;
-}
-
 .status-action {
   display: inline-flex;
   align-items: center;
@@ -136,181 +115,28 @@
   white-space: nowrap;
 }
 
-.status-action-primary,
-.status-action-width {
-  justify-content: center;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-.status-action-primary {
-  min-width: 76px;
-}
-.status-action-primary.active,
-.status-action-primary:hover,
-.status-action-width:hover {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-}
-.document-stats {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-}
-.document-stats .status-item + .status-item {
-  margin-left: 8px;
-  padding-left: 8px;
-  border-left: 1px solid var(--color-border-strong);
-  line-height: 12px;
-}
 .status-view-segment .view-icon {
   display: none;
 }
-/* “自动快照 HH:mm:ss” 提示：位于状态栏右侧，采用低饱和的成功色 */
-.auto-saved-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  height: 18px;
-  border-radius: 3px;
-  font-size: 11px;
-  color: var(--color-success);
-  background: var(--td-success-color-1);
-  white-space: nowrap;
-}
-
-.auto-saved-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-success);
-  flex-shrink: 0;
-  animation: auto-saved-pulse 1.2s ease-out;
-}
-
-@keyframes auto-saved-pulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.4;
-  }
-  60% {
-    transform: scale(1.4);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.status-action-history:hover {
+.status-bar .status-action[aria-pressed=true] {
   color: var(--color-accent-strong);
   background: var(--color-accent-soft);
 }
-
-/* 视图模式分段控件：源码 | 双栏 | 预览 | WYSIWYG
- * 位于状态栏中央 status-center，与 .status-action-primary（专注）并排。
- * 视觉：胶囊容器 + 内嵌 4 个等宽按钮，通过 .active 高亮当前模式。
- */
-.status-view-segment {
-  display: inline-flex;
-  align-items: stretch;
-  height: 24px;
-  padding: 2px;
-  border: 1px solid var(--color-border-strong, rgba(127, 127, 127, 0.3));
-  border-radius: 6px;
-  background: var(--color-bg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  gap: 2px;
+.stats-detail {
+  display: grid;
+  gap: 6px;
+  padding: 4px 8px;
+  font-variant-numeric: tabular-nums;
 }
-
-.status-view-segment .status-view-segment-item {
-  height: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 52px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-family: inherit;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background 0.18s ease,
-    color 0.18s ease;
+@container (max-width: 860px) {
+  .status-right .status-action-label { display: none; }
+  .status-right { gap: 2px; }
+  .status-center { padding: 0 4px; }
 }
-
-.status-view-segment .status-view-segment-item:hover {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
-}
-
-.status-view-segment-item:focus-visible {
-  outline: 1px solid var(--color-accent-strong);
-  outline-offset: 1px;
-}
-
-.status-view-segment .status-view-segment-item.active {
-  color: var(--color-accent-contrast);
-  background: var(--color-accent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
-/* 保留快照时间的悬浮提示，窄窗口只显示状态点。 */
-@container (max-width: 1020px) {
-  .auto-saved-hint {
-    font-size: 0;
-    gap: 0;
-  }
-  .status-right {
-    gap: 5px;
-  }
-  .status-center {
-    padding: 0 6px;
-  }
-}
-
-@container (max-width: 940px) {
-  .file-change-time,
-  .status-action-history .status-action-label {
-    display: none;
-  }
-  .status-action-history {
-    padding: 0 5px;
-  }
-}
-@container (max-width: 760px) {
-  .document-stats .status-item:not(:first-child),
-  .status-center .status-action-label {
-    display: none;
-  }
-  .status-center .status-action {
-    min-width: 26px;
-    padding: 0 5px;
-  }
-  .status-center {gap: 4px;}
-  .status-view-segment .status-view-segment-item {
-    min-width: 40px;
-    padding: 0 6px;
-  }
-}
-@container (max-width: 580px) {
-  .status-view-segment .view-label,
-  .auto-saved-hint + .status-sep {
-    display: none;
-  }
-  .status-view-segment .view-icon {display: block;}
-  .status-view-segment .status-view-segment-item {
-    min-width: 28px;
-    padding: 0 4px;
-  }
-  .status-left, .status-right {gap: 4px;}
-  .auto-saved-hint {padding: 0 2px;}
-  .document-stats {max-width: 72px;overflow: hidden;}
-  .document-stats .status-item {overflow: hidden; text-overflow: ellipsis;}
+@container (max-width: 660px) {
+  .status-view-segment .view-label { display: none; }
+  .status-view-segment .view-icon { display: inline-block; vertical-align: middle; }
+  .status-bar .status-action { padding: 0 4px; }
+  .status-view-segment .t-radio-button { padding: 0 7px; }
+  .status-left { gap: 4px; }
 }

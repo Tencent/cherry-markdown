@@ -6,13 +6,16 @@ const POSITION_KEY = 'cherry-client-outline-position';
 export function attachOutline(wrapper?: HTMLElement) {
   const outline = wrapper?.querySelector<HTMLElement>('.cherry-flex-toc');
   const head = outline?.querySelector<HTMLElement>('.cherry-toc-head');
-  if (!wrapper || !outline || !head) return;
+  if (!wrapper) return;
   // 工具栏在小窗口下会换行，编辑区和右侧浮层都要让出实际高度。
   const toolbar = wrapper.querySelector<HTMLElement>('.cherry-toolbar');
   const observer = new ResizeObserver(() => {
-    if (toolbar) wrapper.style.setProperty('--client-toolbar-height', `${toolbar.offsetHeight}px`);
+    const height = `${toolbar?.offsetHeight ?? 0}px`;
+    wrapper.style.setProperty('--client-toolbar-height', height);
+    wrapper.closest<HTMLElement>('.editor-container')?.style.setProperty('--tools-top', height);
   });
   if (toolbar) observer.observe(toolbar);
+  if (!outline || !head) return () => observer.disconnect();
   const scope = new AbortController();
   const options = { signal: scope.signal };
   const move = (ratio: number) => {

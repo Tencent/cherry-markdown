@@ -4,6 +4,12 @@
 .settings-dialog {
   --settings-height: min(328px, calc(100vh - 208px));
   display: flex;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.settings-dialog :is(input, textarea, [contenteditable='true']) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 .settings-dialog .t-tabs__header {
   flex: none;
@@ -48,6 +54,13 @@
   margin-top: 12px;
   cursor: default;
 }
+.settings-toggle .t-switch {
+  transition: none;
+}
+.settings-toggle .t-switch__handle,
+.settings-toggle .t-switch__handle::before {
+  transition-duration: 80ms;
+}
 .settings-section + .settings-section {
   margin-top: 16px;
   padding-top: 16px;
@@ -68,32 +81,15 @@
   white-space: normal;
 }
 .settings-field,
-.settings-form,
-.settings-dialog .settings-provider-list {
+.settings-form {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.settings-form,
-.settings-dialog .settings-provider-list {
+.settings-form {
   gap: 12px;
   margin-bottom: 12px;
   align-items: stretch;
-}
-.settings-dialog .settings-provider-list {
-  width: 100%;
-  gap: 8px;
-}
-.settings-provider-list .t-radio {
-  height: auto;
-  margin-right: 0;
-  padding: 8px 12px;
-  border-radius: var(--td-radius-medium);
-  border: 1px solid var(--td-component-stroke);
-}
-.settings-provider-list .t-radio.t-is-checked {
-  background: var(--td-brand-color-light);
-  border-color: var(--td-brand-color);
 }
 .settings-headers-header,
 .settings-test-row {

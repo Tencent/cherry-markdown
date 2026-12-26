@@ -44,6 +44,19 @@ export function applyTheme(name: Theme) {
   selected.value = name;
 }
 
+export function selectTheme(name: Theme, editor: { setTheme(theme: Theme): void } | null) {
+  if (editor) {
+    editor.setTheme(name);
+    return;
+  }
+  applyTheme(name);
+  try {
+    localStorage.setItem(storageKey, name);
+  } catch (error) {
+    console.warn('[theme] Save failed', error);
+  }
+}
+
 export function initTheme() {
   let stored: string | null = null;
   try {

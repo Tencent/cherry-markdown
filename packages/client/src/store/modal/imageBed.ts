@@ -25,7 +25,7 @@ export interface ImageBedState {
   custom: CustomImageBedConfig;
 }
 
-const STORAGE_KEY = 'cherry_markdown_image_bed';
+export const IMAGE_BED_STORAGE_KEY = 'cherry_markdown_image_bed';
 
 const DEFAULT_STATE: ImageBedState = {
   provider: 'none',
@@ -55,7 +55,7 @@ const sanitizeHeaders = (raw: unknown): Array<{ key: string; value: string }> =>
 
 const loadFromStorage = (): ImageBedState => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(IMAGE_BED_STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_STATE);
     const parsed = JSON.parse(raw) as Partial<ImageBedState>;
     return {
@@ -85,7 +85,7 @@ const loadFromStorage = (): ImageBedState => {
 
 const saveToStorage = (state: ImageBedState): void => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(IMAGE_BED_STORAGE_KEY, JSON.stringify(state));
   } catch (error) {
     console.warn('保存图床配置失败:', error);
   }
@@ -104,12 +104,6 @@ export const useImageBedStore = defineStore('imageBed', {
     },
     setCustomConfig(config: Partial<CustomImageBedConfig>) {
       this.custom = { ...this.custom, ...config };
-      saveToStorage(this.$state);
-    },
-    replaceAll(next: ImageBedState) {
-      this.provider = next.provider;
-      this.picgo = { ...next.picgo };
-      this.custom = { ...next.custom, headers: [...next.custom.headers] };
       saveToStorage(this.$state);
     },
   },

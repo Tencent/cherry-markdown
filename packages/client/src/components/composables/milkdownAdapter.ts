@@ -1,5 +1,5 @@
 import { tableBlock, tableBlockConfig } from '@milkdown/components/table-block';
-import { Editor, defaultValueCtx, editorViewOptionsCtx, rootCtx } from '@milkdown/kit/core';
+import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, rootCtx } from '@milkdown/kit/core';
 import { block } from '@milkdown/kit/plugin/block';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { cursor } from '@milkdown/kit/plugin/cursor';
@@ -11,9 +11,10 @@ import { trailing } from '@milkdown/kit/plugin/trailing';
 import { upload, uploadConfig } from '@milkdown/kit/plugin/upload';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
+import { Selection } from '@milkdown/kit/prose/state';
 import type { Node } from '@milkdown/kit/prose/model';
 import { nord } from '@milkdown/theme-nord';
-import { getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { getHTML, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import '@milkdown/theme-nord/style.css';
 import 'katex/dist/katex.min.css';
 import '../../styles/milkdown-plugins.css';
@@ -48,7 +49,11 @@ import type { EditorAdapter } from '../editorTypes';
  *  - Mermaid / drawio / ECharts —— 依赖 Cherry 的图形渲染栈，Milkdown 侧需要自研 diagram node
  */
 
-export function useMilkdownEditor({ onContentChanged }: { onContentChanged: () => void }): EditorAdapter {
+export function useMilkdownEditor({
+  onContentChanged,
+}: {
+  onContentChanged: () => void;
+}): EditorAdapter & { getHTML(): string } {
   let instance: Editor | null = null;
   let cleanupBlockHandle: (() => void) | null = null;
   let generation = 0;
@@ -71,7 +76,16 @@ export function useMilkdownEditor({ onContentChanged }: { onContentChanged: () =
               const prevAttrs = typeof prev.attributes === 'function' ? prev.attributes(state) : prev.attributes;
               return {
                 ...prevAttrs,
-                class: [prevAttrs?.class || '', 'milkdown-editor-root'].filter(Boolean).join(' '),
+                class: [
+                  prevAttrs?.class,
+                  'milkdown-editor-root',
+                  state.doc.childCount === 1 &&
+                    state.doc.firstChild?.type.name === 'paragraph' &&
+                    state.doc.firstChild.content.size === 0 &&
+                    'is-empty',
+                ]
+                  .filter(Boolean)
+                  .join(' '),
               };
             },
           }));
@@ -186,6 +200,23 @@ export function useMilkdownEditor({ onContentChanged }: { onContentChanged: () =
         await previous?.destroy();
         document.getElementById('milkdown-editor')?.replaceChildren();
       }
+    },
+    focus() {
+      instance?.action((ctx) => ctx.get(editorViewCtx).focus());
+    },
+    rememberCursor() {
+      const pos = instance?.action((ctx) => ctx.get(editorViewCtx).state.selection.head);
+      if (pos === undefined) return;
+      return () =>
+        instance?.action((ctx) => {
+          const view = ctx.get(editorViewCtx);
+          const point = view.state.doc.resolve(Math.min(pos, view.state.doc.content.size));
+          view.dispatch(view.state.tr.setSelection(Selection.near(point)));
+        });
+    },
+    getHTML() {
+      if (!instance) throw new Error('Milkdown is not mounted');
+      return instance.action(getHTML());
     },
     getMarkdown() {
       if (!instance) throw new Error('Milkdown is not mounted');

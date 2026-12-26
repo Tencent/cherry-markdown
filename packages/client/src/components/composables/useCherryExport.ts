@@ -20,7 +20,7 @@ import { useFileStore } from '../../store/modal/file';
 
 export type ExportType = 'pdf' | 'screenShot' | 'markdown' | 'html' | 'word';
 
-interface CherryLikePreviewer {
+export interface CherryLikePreviewer {
   options: { previewerCache: { html: string } };
   lazyLoadImg: { changeDataSrc2Src(html: string): string };
   isPreviewerHidden(): boolean;
@@ -57,7 +57,7 @@ const basenameWithoutExt = (fullPath: string): string => {
  * 3. Markdown 首行去掉 `#` 后的内容
  * 4. 兜底 `cherry-export`
  */
-const inferFileName = (cherry: CherryLikeInstance): string => {
+const inferFileName = (cherry: Pick<CherryLikeInstance, 'getMarkdown' | 'getFirstLineText'>): string => {
   // 1) 已打开文件：直接用文件名
   try {
     const fileStore = useFileStore();
@@ -196,10 +196,10 @@ ${bodyHtml}
 </html>`;
 };
 
-const exportMarkdown = async (cherry: CherryLikeInstance, fileName: string): Promise<void> => {
+const exportMarkdown = async (markdown: string, fileName: string): Promise<void> => {
   const path = await askSavePath(fileName, 'md', 'Markdown');
   if (!path) return;
-  await writeTextFile(path, cherry.getMarkdown());
+  await writeTextFile(path, markdown);
   notifySuccess(t('export.markdown', { path }));
 };
 
@@ -789,23 +789,27 @@ const exportWord = async (cherry: CherryLikeInstance, fileName: string): Promise
   }
 };
 
+export async function exportMilkdown(markdown: string, html?: string) {
+  const name = inferFileName({ getMarkdown: () => markdown });
+  if (html === undefined) return exportMarkdown(markdown, name);
+  const path = await askSavePath(name, 'html', 'HTML');
+  if (!path) return;
+  await writeTextFile(path, buildFullHtmlDocument(html, name));
+  notifySuccess(t('export.html', { path }));
+}
+
 export const runCherryExport = async (cherry: CherryLikeInstance, type: ExportType): Promise<void> => {
   if (!cherry?.previewer) {
     notifyError(t('export.notReady'));
     return;
   }
 
-  // 关闭下拉，避免遮挡后续对话框
-  const dropdown = document.querySelector<HTMLElement>('.cherry-dropdown[name=customExport]');
-  if (dropdown) dropdown.style.display = 'none';
-
-  preparePreviewer(cherry.previewer);
-  const fileName = inferFileName(cherry);
-
   try {
+    if (type !== 'markdown') preparePreviewer(cherry.previewer);
+    const fileName = inferFileName(cherry);
     switch (type) {
       case 'markdown':
-        await exportMarkdown(cherry, fileName);
+        await exportMarkdown(cherry.getMarkdown(), fileName);
         break;
       case 'html':
         await exportHtml(cherry, fileName);
