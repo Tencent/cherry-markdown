@@ -177,3 +177,51 @@ it('keeps and saves edits made while the next file is being read', async () => {
   expect(store.currentFilePath).toBe('/a.md');
   expect(writeTextFile).toHaveBeenCalledWith('/a.md', 'updated A');
 });
+
+it('creates a clean editor history and saves a new draft only after choosing a path', async () => {
+  const { operations, store, text, editor, versions } = setup();
+  expect(await operations.newFile()).toBe(true);
+  expect(versions.flushNow).toHaveBeenCalledOnce();
+  expect(editor.setMarkdown).toHaveBeenCalledWith('', true);
+  expect(store.currentFilePath).toBeNull();
+  text.value = 'draft';
+  operations.edited(text.value);
+  vi.mocked(save).mockResolvedValueOnce(null).mockResolvedValueOnce('/new.md');
+  expect((await operations.saveMarkdown()).success).toBe(false);
+  expect(writeTextFile).not.toHaveBeenCalled();
+  expect(store.untitledDraft).not.toBeNull();
+  expect(operations.dirty.value).toBe(true);
+  await operations.saveMarkdown();
+  expect(writeTextFile).toHaveBeenCalledWith('/new.md', 'draft');
+  expect(store.currentFilePath).toBe('/new.md');
+  expect(store.untitledDraft).toBeNull();
+  expect(operations.dirty.value).toBe(false);
+});
+
+it.each([true, false])('assigns edits during Save As to only the final path (success=%s)', async (success) => {
+  const { operations, store, versions, text } = setup();
+  const snapshots: unknown[] = [];
+  versions.onContentChanged.mockImplementation((content) => snapshots.push([store.currentFilePath, content]));
+  vi.mocked(save).mockResolvedValue('/copy.md');
+  vi.mocked(writeTextFile).mockImplementationOnce(async () => {
+    text.value = 'later';
+    operations.edited(text.value);
+    if (!success) throw new Error('disk full');
+  });
+  expect((await operations.saveAsNewMarkdown()).success).toBe(success);
+  expect(writeTextFile).toHaveBeenCalledWith('/copy.md', 'before');
+  const target = success ? '/copy.md' : '/a.md';
+  expect(store.currentFilePath).toBe(target);
+  expect(snapshots).toEqual([[target, 'later']]);
+  expect(operations.dirty.value).toBe(true);
+});
+
+it('retains unsaved content and the previous file on write failure', async () => {
+  const { operations, store, text } = setup();
+  operations.edited(text.value);
+  vi.mocked(writeTextFile).mockRejectedValueOnce(new Error('disk full'));
+  expect((await operations.saveMarkdown()).success).toBe(false);
+  expect(operations.dirty.value).toBe(true);
+  expect(text.value).toBe('before');
+  expect(store.currentFilePath).toBe('/a.md');
+});

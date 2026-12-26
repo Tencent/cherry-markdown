@@ -1,4 +1,9 @@
 export default {
+  'menu.file': '文件',
+  'menu.new': '新建',
+  'menu.open': '打开…',
+  'menu.save': '保存',
+  'menu.saveAs': '另存为…',
   'history.operationFailed': '操作本地历史版本失败：{error}',
   'history.saveFailed': '本地快照保存失败，请重试或先将文件保存到磁盘。',
   'editor.loadFailed': '编辑器加载失败，无法切换。',

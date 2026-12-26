@@ -30,6 +30,7 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
   const revision = ref(0);
   // 同一文档的编辑不会使排队中的保存失效，切换文档（包括新草稿）才会。
   let documentId = 0;
+  let changingPath = false;
 
   const setDirty = (value: boolean) => {
     dirty.value = value;
@@ -39,7 +40,8 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
     revision.value += 1;
     files.touchUntitledDraft();
     if (!dirty.value) setDirty(true);
-    versions.onContentChanged(content);
+    // 另存为结果确定前，后续编辑暂留在编辑器里，不能写进旧文件的历史。
+    if (!changingPath) versions.onContentChanged(content);
   };
 
   // 编辑器事件可能仍在防抖中，离开前直接读取正文，等待写入后再次核对。
@@ -82,9 +84,21 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
         if (!path) return { success: false, error: t('file.saveCancelled') };
         const target = normalizePath(path);
         const content = editor.getMarkdown();
-        await writeTextFile(target, content);
-        await versions.savedToDisk(previous, content);
-        const live = editor.getMarkdown();
+        changingPath = target !== previous;
+        let live: string;
+        try {
+          await writeTextFile(target, content);
+          await versions.savedToDisk(previous, content);
+          live = editor.getMarkdown();
+        } catch (error) {
+          if (changingPath) {
+            const latest = editor.getMarkdown();
+            if (latest !== content) versions.onContentChanged(latest);
+          }
+          throw error;
+        } finally {
+          changingPath = false;
+        }
         if (choosePath) {
           if (target !== previous) {
             documentId += 1;

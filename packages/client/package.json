@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "test": "vp test run test",
     "tauri:dev": "npm run version:sync && tauri dev",
     "build": "vue-tsc --noEmit && vp build",
     "tauri:build": "npm run version:sync && tauri build",

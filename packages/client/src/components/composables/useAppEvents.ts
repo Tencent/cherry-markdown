@@ -1,4 +1,5 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { FILE_COMMANDS, installFileMenu, type FileCommand } from '../../services/fileMenu';
 import { TAURI_EVENTS, WINDOW_EVENTS } from '../../constants/events';
 
 // ========== 事件 Detail 类型定义 ==========
@@ -7,12 +8,7 @@ export interface OpenFileFromSidebarDetail {
   bumpRecent: boolean;
 }
 
-export interface RequestSaveDetail {
-  markdown?: string;
-}
-
 export type OpenFileFromSidebarEvent = CustomEvent<OpenFileFromSidebarDetail>;
-export type RequestSaveEvent = CustomEvent<RequestSaveDetail>;
 
 type AsyncVoidHandler = () => void | Promise<void>;
 type AsyncPathHandler = (filePath: string) => void | Promise<void>;
@@ -29,19 +25,27 @@ interface TauriHandlers {
 
 interface AppEventHandlers {
   onOpenFileFromSidebar: (event: OpenFileFromSidebarEvent) => Promise<void> | void;
-  onRequestSave: (event: RequestSaveEvent) => Promise<void> | void;
+  canUseFileMenu: () => boolean;
   tauriHandlers: TauriHandlers;
 }
 
-export function useAppEvents({ onOpenFileFromSidebar, onRequestSave, tauriHandlers }: AppEventHandlers) {
+export function useAppEvents({ onOpenFileFromSidebar, canUseFileMenu, tauriHandlers }: AppEventHandlers) {
   const unlistenFns: UnlistenFn[] = [];
   const handleOpenFileFromSidebarEvent = (event: Event): void => {
     onOpenFileFromSidebar(event as OpenFileFromSidebarEvent);
   };
 
-  const handleRequestSaveEvent = (event: Event): void => {
-    onRequestSave(event as RequestSaveEvent);
+  const handlers = {
+    [TAURI_EVENTS.NEW_FILE]: tauriHandlers.onNewFile,
+    [TAURI_EVENTS.OPEN_FILE]: tauriHandlers.onOpenFile,
+    [TAURI_EVENTS.SAVE]: tauriHandlers.onSave,
+    [TAURI_EVENTS.SAVE_AS]: tauriHandlers.onSaveAs,
   };
+  const dispatch = (command: FileCommand) => {
+    if (canUseFileMenu()) void handlers[command]();
+  };
+  const handleRequestSaveEvent = () => dispatch(TAURI_EVENTS.SAVE);
+  let removeMenu: (() => void | Promise<void>) | undefined;
 
   const registerWindowEvents = (): void => {
     window.addEventListener(WINDOW_EVENTS.OPEN_FILE_FROM_SIDEBAR, handleOpenFileFromSidebarEvent);
@@ -54,36 +58,21 @@ export function useAppEvents({ onOpenFileFromSidebar, onRequestSave, tauriHandle
   };
 
   const registerTauriEvents = async (): Promise<void> => {
-    try {
-      const unlisteners = await Promise.all([
-        listen(TAURI_EVENTS.NEW_FILE, () => {
-          void tauriHandlers.onNewFile();
-        }),
-        listen(TAURI_EVENTS.OPEN_FILE, () => {
-          void tauriHandlers.onOpenFile();
-        }),
-        listen<string>(TAURI_EVENTS.OPEN_FILE_PATH, (event) => {
-          void tauriHandlers.onOpenFilePath(event.payload);
-        }),
-        listen(TAURI_EVENTS.SAVE, () => {
-          void tauriHandlers.onSave();
-        }),
-        listen(TAURI_EVENTS.SAVE_AS, () => {
-          void tauriHandlers.onSaveAs();
-        }),
-        listen(TAURI_EVENTS.TOGGLE_TOOLBAR, () => {
-          void tauriHandlers.onToggleToolbar();
-        }),
-      ]);
-      // 过滤掉可能的 null/undefined
-      unlisteners.forEach((fn) => {
-        if (fn && typeof fn === 'function') {
-          unlistenFns.push(fn);
-        }
-      });
-    } catch (error) {
-      console.error('注册 Tauri 事件失败:', error);
+    const registrations = [
+      ...FILE_COMMANDS.map(({ id }) => listen(id, () => dispatch(id))),
+      listen<string>(TAURI_EVENTS.OPEN_FILE_PATH, (event) => {
+        void tauriHandlers.onOpenFilePath(event.payload);
+      }),
+      listen(TAURI_EVENTS.TOGGLE_TOOLBAR, () => {
+        void tauriHandlers.onToggleToolbar();
+      }),
+    ];
+    const results = await Promise.allSettled(registrations);
+    for (const result of results) {
+      if (result.status === 'fulfilled') unlistenFns.push(result.value);
+      else console.warn('[events] Registration failed', result.reason);
     }
+    removeMenu = await installFileMenu(dispatch);
   };
 
   const cleanupTauri = async (): Promise<void> => {
@@ -104,6 +93,7 @@ export function useAppEvents({ onOpenFileFromSidebar, onRequestSave, tauriHandle
   const cleanupAll = async (): Promise<void> => {
     unregisterWindowEvents();
     await cleanupTauri();
+    await removeMenu?.();
   };
 
   return {

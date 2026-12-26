@@ -43,7 +43,6 @@ export default defineComponent({
         return fileOperations.dirty.value;
       },
       prepareClose: fileOperations.prepareClose,
-      saveMarkdown: fileOperations.saveMarkdown,
     });
     const ready = ref(false);
     let historyRevision = 0;
@@ -151,9 +150,8 @@ export default defineComponent({
     );
     const appEvents = useAppEvents({
       onOpenFileFromSidebar: ({ detail }) => openDocument(detail.filePath, detail.bumpRecent),
-      onRequestSave: () => {
-        void fileOperations.saveMarkdown();
-      },
+      canUseFileMenu: () =>
+        ready.value && !fileOperations.closing.value && !settingsDialogVisible.value && !historyDialogVisible.value,
       tauriHandlers: {
         onNewFile: () => {
           void fileOperations.newFile();

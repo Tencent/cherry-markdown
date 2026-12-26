@@ -1,6 +1,5 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useFileStore } from '../../store';
-import type { FileOperationResult } from '../types';
 
 type ClientWindow = Window & {
   checkUnsavedChanges?: () => boolean;
@@ -9,14 +8,9 @@ type ClientWindow = Window & {
 interface UseAppWindowLifecycleOptions {
   checkUnsavedChanges: () => boolean;
   prepareClose: () => Promise<boolean>;
-  saveMarkdown: () => Promise<FileOperationResult>;
 }
 
-export function useAppWindowLifecycle({
-  checkUnsavedChanges,
-  prepareClose,
-  saveMarkdown,
-}: UseAppWindowLifecycleOptions) {
+export function useAppWindowLifecycle({ checkUnsavedChanges, prepareClose }: UseAppWindowLifecycleOptions) {
   const fileStore = useFileStore();
   const appWindow = getCurrentWindow();
   let unlistenCloseRequested: (() => void) | undefined;
@@ -38,24 +32,10 @@ export function useAppWindowLifecycle({
     await appWindow.setTitle(title);
   };
 
-  const handleSaveShortcut = (event: KeyboardEvent): void => {
-    const isSaveShortcut =
-      (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's';
-    if (!isSaveShortcut) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (fileStore.currentFilePath || checkUnsavedChanges()) {
-      void saveMarkdown();
-    }
-  };
-
   let closing = false;
   const mountWindowLifecycle = async (): Promise<void> => {
     (window as ClientWindow).checkUnsavedChanges = checkUnsavedChanges;
     document.addEventListener('contextmenu', preventNativeContextMenu);
-    window.addEventListener('keydown', handleSaveShortcut, true);
 
     unlistenCloseRequested = await appWindow.onCloseRequested(async (event) => {
       if (closing) {
@@ -75,7 +55,6 @@ export function useAppWindowLifecycle({
 
   const cleanupWindowLifecycle = (): void => {
     document.removeEventListener('contextmenu', preventNativeContextMenu);
-    window.removeEventListener('keydown', handleSaveShortcut, true);
     delete (window as ClientWindow).checkUnsavedChanges;
     unlistenCloseRequested?.();
   };
