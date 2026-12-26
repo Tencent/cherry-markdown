@@ -1,0 +1,31 @@
+cherry-markdown:
+  - changed-files:
+      - any-glob-to-any-file: 'packages/cherry-markdown/**'
+
+client:
+  - changed-files:
+      - any-glob-to-any-file: 'packages/client/**'
+
+milkdown:
+  - changed-files:
+      - any-glob-to-any-file: 'packages/milkdown/**'
+
+mini-program:
+  - changed-files:
+      - any-glob-to-any-file: ['packages/miniProgram/**', 'examples/miniProgram/**']
+
+vscode-plugin:
+  - changed-files:
+      - any-glob-to-any-file: 'packages/vscodePlugin/**'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/workflows/**'
+          - '.github/actions/**'
+          - '.github/playground-preview/**'
+          - '.github/labeler.yml'
+          - '.github/dependabot.yml'
+          - '.cnb.yml'
+          - '.cnb/**'
+          - '.code.yml'
