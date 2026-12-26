@@ -16,11 +16,9 @@
 
 import fs from 'fs';
 import path from 'path';
-import { Readable } from 'node:stream';
 import { fileURLToPath } from 'url';
 import { createFont, woff2 } from 'fonteditor-core';
 import { SVGIcons2SVGFontStream } from 'svgicons2svgfont';
-import { loadTDesignIcons, tdesignIcons } from './tdesign-icons.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(currentDir, '..');
@@ -155,14 +153,13 @@ function loadIconEntries() {
  * @param {ReturnType<typeof loadIconEntries>} entries
  */
 function buildSvgFont(entries) {
-  const icons = loadTDesignIcons(entries);
   return new Promise((resolve, reject) => {
     /** @type {Buffer[]} */
     const chunks = [];
     const fontStream = new SVGIcons2SVGFontStream({
       fontName,
       fontId: fontName,
-      // 保持原字库的 em 高度，避免替换最高的 insertMapChart 后其他字形被重新缩放。
+      // 固定原字库的 em 高度，避免替换最高的图标时其他字形被重新缩放。
       fontHeight: 1132.199,
       normalize: true,
     });
@@ -176,8 +173,7 @@ function buildSvgFont(entries) {
     });
 
     for (const entry of entries) {
-      const source = icons.get(tdesignIcons[entry.iconName]);
-      const glyphStream = source ? Readable.from([Buffer.from(source)]) : fs.createReadStream(entry.filePath);
+      const glyphStream = fs.createReadStream(entry.filePath);
       glyphStream.metadata = {
         unicode: [String.fromCodePoint(entry.codepoint)],
         name: entry.iconName,
@@ -265,10 +261,8 @@ async function main() {
 
   await fs.promises.mkdir(fontsDir, { recursive: true });
   await writeFontFiles(font);
-  await fs.promises.copyFile(
-    fileURLToPath(import.meta.resolve('tdesign-icons-svg/LICENSE')),
-    path.join(fontsDir, 'tdesign-icons-LICENSE.txt'),
-  );
+  const license = 'tdesign-icons-LICENSE.txt';
+  await fs.promises.copyFile(path.join(iconsDir, license), path.join(fontsDir, license));
   await fs.promises.writeFile(scssPath, buildScss(entries));
 
   console.log(`[iconfont] 已生成 ${entries.length} 个图标`);

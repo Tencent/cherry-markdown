@@ -68,7 +68,6 @@
     "@babel/plugin-transform-runtime": "^7.12.10",
     "@babel/runtime-corejs3": "^7.12.5",
     "@jridgewell/trace-mapping": "^0.3.31",
-    "@napi-rs/canvas": "1.2.1",
     "babel-plugin-prismjs": "^2.1.0",
     "es-check": "^7.1.1",
     "es-toolkit": "^1.44.0",
@@ -84,7 +83,6 @@
     "sass": "^1.99.0",
     "serve": "^14.2.0",
     "svgicons2svgfont": "^15.0.1",
-    "tdesign-icons-svg": "0.4.8",
     "terser": "^5.49.2",
     "virtual-dom": "^2.1.1"
   },
