@@ -16,6 +16,7 @@
 import ParagraphBase from '@/core/ParagraphBase';
 import {
   whiteList,
+  getHtmlBlackList,
   isAutoLinkTag,
   convertHTMLNumberToName,
   // isValidScheme, encodeURIOnce,
@@ -73,12 +74,7 @@ export default class HtmlBlock extends ParagraphBase {
       this.htmlWhiteListAppend = false;
       this.htmlWhiteList = [];
     }
-    let htmlBlackList = /^[ ]+/i;
-    if (this.$engine.htmlBlackList) {
-      htmlBlackList = /\*/.test(this.$engine.htmlBlackList)
-        ? /^[^ ]+( |$|\/)/i
-        : new RegExp(`^(${this.$engine.htmlBlackList})( |$|/)`, 'i');
-    }
+    const htmlBlackList = getHtmlBlackList(this.$engine.htmlBlackList);
 
     let $str = str;
     $str = convertHTMLNumberToName($str);
