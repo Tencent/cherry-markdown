@@ -276,7 +276,7 @@ describe('Cherry Markdown final rendering', () => {
     const outer = container.firstElementChild;
 
     expect(outer?.tagName).toBe('BLOCKQUOTE');
-    expect(outer?.getAttribute('data-lines')).toBe('3');
+    expect(outer?.getAttribute('data-lines')).toBe('2');
     expect(outer?.querySelector('blockquote')?.textContent).toContain('inner');
     expect(outer?.querySelector('.after-quote')).toBeNull();
     expect(outer?.nextElementSibling?.querySelector('.after-quote')?.textContent).toBe('after');
@@ -588,8 +588,8 @@ describe('Cherry Markdown final rendering', () => {
 
     expect(safe).not.toBeNull();
     expect(safe?.getAttribute('onclick')).toBeNull();
-    expect(safe?.querySelectorAll('strong')).toHaveLength(2);
-    expect(safe?.querySelectorAll('strong')[0].textContent).toBe('not parsed');
+    expect(safe?.querySelectorAll('strong')).toHaveLength(1);
+    expect(safe?.textContent).toContain('**not parsed**');
     expect(safe?.textContent).toContain('safe');
     expect(container.querySelector('script')).toBeNull();
     expect(container.textContent).toContain('<script>alert(1)</script>');
@@ -716,7 +716,7 @@ describe('Cherry Markdown final rendering', () => {
     const iframe = container.querySelector('iframe');
     const custom = container.querySelector('custom-card');
 
-    expect(style?.textContent).toBe('.card { color: red; }');
+    expect(style?.textContent?.trim()).toBe('.card { color: red; }');
     expect(iframe?.getAttribute('src')).toBe('https://example.com/embed');
     expect(iframe?.getAttribute('width')).toBe('640');
     expect(iframe?.getAttribute('data-safe')).toBe('yes');

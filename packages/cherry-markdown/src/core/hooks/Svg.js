@@ -70,14 +70,14 @@ export default class Svg extends ParagraphBase {
    * @param {number} cursor 上一个 svg 消费到的位置
    * @returns {{ start: number, text: string }} start：本次替换片段的起始位置；text：替换后的内容
    */
-  $cacheSvg(str, beginIndex, endIndex, cursor) {
+  $cacheSvg(str, beginIndex, endIndex, cursor, inline) {
     const source = str.slice(beginIndex, endIndex);
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
     // 只有正文恢复时才会单独缓存裸起始标签。
     if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
     const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
-    if (prefix) {
+    if (prefix && !inline) {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
@@ -103,11 +103,15 @@ export default class Svg extends ParagraphBase {
   }
 
   beforeMakeHtml(str) {
+    return this.protectSvg(str, false);
+  }
+
+  protectSvg(str, inline, atEnd = true) {
     if (!HAS_SVG_TAG_REG.test(str)) {
       return str;
     }
     const { global, syntax } = this.$engine.$cherry.options.engine;
-    const autoClose = syntax.svg && (global.flowSessionContext || syntax.svg.selfClosing);
+    const autoClose = atEnd && syntax.svg && (global.flowSessionContext || syntax.svg.selfClosing);
     let result = '';
     let cursor = 0;
     let depth = 0;
@@ -148,7 +152,7 @@ export default class Svg extends ParagraphBase {
         continue;
       }
       // 最外层 svg 已经闭合，整体放进缓存（嵌套的 svg 一并被带上）
-      const { start, text } = this.$cacheSvg(str, outerBegin.index, tag.end, cursor);
+      const { start, text } = this.$cacheSvg(str, outerBegin.index, tag.end, cursor, inline);
       result += `${str.slice(cursor, start)}${text}`;
       cursor = tag.end;
       outerBegin = null;
@@ -163,7 +167,7 @@ export default class Svg extends ParagraphBase {
 
     const end = partial < 0 ? str.length - newline.length : partial;
     const preview = str.slice(0, end) + '</svg>'.repeat(depth);
-    const { start, text } = this.$cacheSvg(preview, outerBegin.index, preview.length, cursor);
+    const { start, text } = this.$cacheSvg(preview, outerBegin.index, preview.length, cursor, inline);
     return result + str.slice(cursor, start) + text + newline;
   }
 
