@@ -1,0 +1,66 @@
+name: 'PR: Labeler'
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 不检出 PR 代码。变更路径只用于匹配固定规则，写入时只传已有标签的 ID。
+      - name: Apply existing project labels
+        shell: python3 {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          rules = {
+              'cherry-markdown': ('packages/cherry-markdown/',),
+              '💻client': ('packages/client/',),
+              'milkdown': ('packages/milkdown/',),
+              'miniProgram': ('packages/miniProgram/', 'examples/miniProgram/'),
+              '🔌vscode-plugin': ('packages/vscodePlugin/',),
+              'ci': ('.github/workflows/', '.github/actions/', '.github/playground-preview/', '.cnb/'),
+          }
+          ci_files = {'.github/dependabot.yml', '.cnb.yml', '.code.yml'}
+
+          def fetch(path):
+              url = f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}?per_page=100"
+              pages = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp', url]))
+              return (item for page in pages for item in page)
+
+          matched = set()
+          for file in fetch(f"pulls/{os.environ['PR_NUMBER']}/files"):
+              path = file['filename']
+              matched.update(name for name, prefixes in rules.items() if path.startswith(prefixes))
+              if path in ci_files:
+                  matched.add('ci')
+
+          if not matched:
+              raise SystemExit(0)
+
+          labels = {label['name']: label['node_id'] for label in fetch('labels')}
+          missing = matched - labels.keys()
+          if missing:
+              raise SystemExit(f"请先手动创建仓库标签：{', '.join(sorted(missing))}")
+
+          query = """
+          mutation($pr: ID!, $labels: [ID!]!) {
+            addLabelsToLabelable(input: {labelableId: $pr, labelIds: $labels}) {
+              clientMutationId
+            }
+          }
+          """
+          variables = {'pr': os.environ['PR_ID'], 'labels': [labels[name] for name in sorted(matched)]}
+          subprocess.run(['gh', 'api', 'graphql', '--input', '-'], check=True, text=True,
+                         input=json.dumps({'query': query, 'variables': variables}))
