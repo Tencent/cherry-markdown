@@ -415,3 +415,22 @@ describe('imgToolHandler 目标元素移除', () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
 });
+
+it('图片拖动时只更新预览，松手后只写回最终尺寸一次', () => {
+  const handler = {
+    ...imgSizeHandler,
+    img: document.createElement('img'),
+    previewerDom: document.createElement('div'),
+    mouseResize: { resize: true, name: 'rightBottom', left: 0, top: 0 },
+    buts: { position: { width: 120, height: 90 }, style: {} },
+    updateBubbleButs: vi.fn(),
+    updatePosition: vi.fn(),
+    emitChange: vi.fn(),
+  };
+  for (const clientX of [20, 40]) handler.resizeWorking({ clientX, clientY: 0 }, handler.buts);
+  expect(handler.img.style.width).toBe('160px');
+  expect(handler.emitChange).not.toHaveBeenCalled();
+  handler.resizeStop(null, null, null, null);
+  expect(handler.emitChange).toHaveBeenCalledTimes(1);
+  expect(handler.emitChange).toHaveBeenCalledWith(handler.img, { width: 160, height: 120 });
+});

@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import { imagePatterns } from '@/utils/image';
+import { encodeURIOnce, unescapeHTMLSpecialChar } from '@/utils/sanitize';
+import { imagePatterns } from '@/shared/image-patterns';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
 import MermaidBubbleSession from '@/toolbars/MermaidBubbleSession';
@@ -28,30 +29,47 @@ import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
 
+// 连续操作时预览可能还没刷新，尺寸、装饰和对齐不能作为图片身份的一部分。
+function imageDescription(alt) {
+  for (const pattern of Object.values(imagePatterns)) alt = alt.replace(pattern, '');
+  return alt.replace(/\s+/g, ' ').trim();
+}
+
 // 使用当前文档重新定位，避免撤销或其他编辑后沿用旧的属性区间。
 function imageAltRange({ editor, previewerDom }, image) {
   const { doc } = editor.editor.view.state;
-  const content = getValueWithoutCode(doc.toString());
-  let nodes = Array.from(previewerDom.querySelectorAll('img'));
-  let matches = Array.from(content.matchAll(getImageRule().reg)).filter((match) => match[3] !== undefined);
-
-  // HTML、引用图片等可能只出现在预览中。按描述缩小范围，再用出现顺序区分重复图片。
-  if (nodes.length !== matches.length) {
-    const alt = image.getAttribute('alt');
-    nodes = nodes.filter((node) => node.getAttribute('alt') === alt);
-    matches = matches.filter((match) => joinAltLines(match[2]) === alt);
-    if (nodes.length !== matches.length) return;
+  // 注释不生成预览节点，屏蔽时保留行列位置。
+  const source = doc.toString();
+  const content = getValueWithoutCode(source, true).replace(/<!--[\s\S]*?-->/g, (text) => text.replace(/[^\n]/g, ' '));
+  const description = imageDescription(image.alt);
+  let nodes = Array.from(previewerDom.querySelectorAll('img')).filter(
+    (node) => imageDescription(node.alt) === description,
+  );
+  let matches = [];
+  for (const match of content.matchAll(getImageRule().reg)) {
+    const [, prefix, maskedAlt, url] = match;
+    if (url === undefined) continue;
+    const from = match.index + prefix.length + 2; // 跳过 ![
+    const to = from + maskedAlt.length;
+    const alt = source.slice(from, to);
+    const text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n')).replace(/(`+)(.+?)\1/g, '<code>$2</code>');
+    if (imageDescription(unescapeHTMLSpecialChar(text)) === description) matches.push({ from, to, alt, url });
   }
-  const match = matches[nodes.indexOf(image)];
-  if (!match) return;
 
-  // 屏蔽代码块后行数不变，但行长可能变化，按原文行首换算位置。
-  const before = content.slice(0, match.index + match[1].length);
-  const line = doc.line(before.split('\n').length);
-  const column = before.length - (before.lastIndexOf('\n') + 1);
-  const from = line.from + column + 2; // 跳过 ![
-  const to = from + match[2].length;
-  return { from, to, alt: doc.sliceString(from, to) };
+  // 唯一描述不依赖 URL 回调。重名时再核对地址，只有同组一一对应才允许按顺序写回。
+  if (nodes.length > 1 || matches.length > 1) {
+    const src = image.getAttribute('src');
+    // 同名混排时，挂载回调可能只改写 Markdown 图片，原地址反而指向 HTML 图片。
+    if (nodes.length > matches.length) {
+      for (const tag of content.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+        if (unescapeHTMLSpecialChar(tag[1] ?? tag[2] ?? tag[3]) === src) return;
+      }
+    }
+    nodes = nodes.filter((node) => node.getAttribute('src') === src);
+    matches = matches.filter(({ url }) => encodeURIOnce(unescapeHTMLSpecialChar(url)) === src);
+  }
+  if (nodes.length !== matches.length) return;
+  return matches[nodes.indexOf(image)];
 }
 
 /**

@@ -502,13 +502,14 @@ export const imgDrawioReg =
 /**
  * 从编辑器里的内容中获取没有代码块的内容
  * @param {string} value
+ * @param {boolean} preserveOffsets 保留源码偏移，列表定位仍使用原有的行标记。
  * @returns {string}
  */
-export const getValueWithoutCode = (value = '') =>
+export const getValueWithoutCode = (value = '', preserveOffsets = false) =>
   value
     .replace(getCodeBlockRule().reg, (whole) => {
       // 把代码块里的内容干掉
-      return whole.replace(/^.*$/gm, '/n');
+      return preserveOffsets ? whole.replace(/[^\n]/g, ' ') : whole.replace(/^.*$/gm, '/n');
     })
     .replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
       // 把行内代码的符号去掉

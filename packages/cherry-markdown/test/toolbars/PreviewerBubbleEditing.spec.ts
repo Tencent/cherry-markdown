@@ -161,11 +161,45 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(editor.getMarkdown()).toBe(markdown.replace('first]', 'first #120px #70px]'));
   });
 
-  it('混排时无法区分相同描述和地址的图片就不写回', () => {
+  it.each([
+    ['注释与 HTML 数量抵消', '<!-- ![real] (photo.png) -->\n\n', 'real', 'real', 'html', 'photo.png'],
+    ['同描述不同地址', '', 'same', 'same', 'same', 'photo.png?v=2'],
+    ['实体', '', 'a &amp; b', 'a & b', 'html', 'photo.png'],
+    ['行内代码', '', 'a `fn(x)` b', 'a <code>fn(x)</code> b', 'html', 'photo.png'],
+  ])('混排只允许编辑正文图片并能撤销：%s', (_, prefix, alt, rendered, htmlAlt, src) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const html = `<img src="${src}" alt="${htmlAlt}">`;
+    const markdown = `${prefix}![${alt}](photo.png)\n\n${html}`;
+    const editor = attachEditor(bubble, markdown);
+    previewerDom.innerHTML = `<img src="photo.png" alt="${rendered}">${html}`;
+    const [image, raw] = previewerDom.querySelectorAll('img');
+    expect(bubble.beginChangeImgValue(raw)).toBe(false);
+    bubble.changeImgStyle(raw, 'border');
+    expect(editor.dispatch).not.toHaveBeenCalled();
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(`${prefix}![${alt} #B](photo.png)\n\n${html}`);
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(markdown);
+  });
+
+  it('地址被回调改写后，原地址上的 HTML 图片不能代替正文图片', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const html = '<img src="photo.png" alt="html">';
+    const editor = attachEditor(bubble, `${html} ![real](photo.png)`);
+    previewerDom.innerHTML = `${html}<img src="cdn/photo.png" alt="real">`;
+    const [raw, image] = previewerDom.querySelectorAll('img');
+    expect(bubble.beginChangeImgValue(raw)).toBe(false);
+    bubble.changeImgStyle(image, 'border');
+    bubble.changeImgStyle(image, 'shadow');
+    expect(editor.getMarkdown()).toBe(`${html} ![real #B #S](photo.png)`);
+  });
+
+  it.each(['photo.png', 'cdn/photo.png'])('同名混排不能将 HTML 原地址误判为正文图片：%s', (src) => {
     const { bubble, previewerDom } = createPreviewerBubble();
     const markdown = '<img src="photo.png" alt="same"> ![same](photo.png)';
     const editor = attachEditor(bubble, markdown);
-    previewerDom.innerHTML = '<img src="photo.png" alt="same">'.repeat(2);
+    previewerDom.innerHTML = `<img src="photo.png" alt="same"><img src="${src}" alt="same">`;
     for (const image of Array.from(previewerDom.querySelectorAll('img'))) {
       expect(bubble.beginChangeImgValue(image)).toBe(false);
       bubble.changeImgStyle(image, 'border');
@@ -210,7 +244,7 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
     const { bubble, previewerDom } = createPreviewerBubble();
     const markdown = `![${alt}](photo.png#right "title #B"){loading=lazy}`;
     const editor = attachEditor(bubble, markdown);
-    previewerDom.innerHTML = '<img src="photo.png">';
+    previewerDom.innerHTML = `<img src="photo.png#right" alt="${alt}">`;
     const image = previewerDom.querySelector('img')!;
     expect(bubble.beginChangeImgValue(image)).toBe(true);
     return { bubble, image, editor, markdown };

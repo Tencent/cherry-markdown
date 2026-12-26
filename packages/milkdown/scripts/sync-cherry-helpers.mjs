@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
 import ts from 'typescript';
-import { imagePatterns } from '../../cherry-markdown/src/utils/image.js';
+import { imagePatterns } from '../../cherry-markdown/src/shared/image-patterns.js';
 import { format } from 'prettier';
 import { isLookbehindSupported } from '../../cherry-markdown/src/utils/regexp.js';
 
