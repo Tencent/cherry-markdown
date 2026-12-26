@@ -8,19 +8,15 @@
   "author": "Cherry Oteam",
   "license": "Apache-2.0",
   "private": true,
-  "workspaces": [
-    "packages/*",
-    "examples/react_demo",
-    "examples/miniProgram"
-  ],
   "scripts": {
     "postinstall": "vp run -F cherry-markdown iconfont",
     "prepare": "husky",
-    "changeset": "npx @changesets/cli",
-    "changeset-version": "npx @changesets/cli version && npm --prefix packages/client run version:sync",
+    "changeset": "changeset",
+    "changeset-version": "changeset version && pnpm --dir packages/client run version:sync",
     "dev": "vp run dev:core",
     "dev:core": "vp dev --config packages/cherry-markdown/vite.config.ts",
     "build": "vp run -F cherry-markdown build && vp run -F @cherry-markdown/miniprogram build && vp run -F @cherry-markdown/milkdown build && vp run -F @cherry-markdown/mini-program-demo build && vp run -F @cherry-markdown/react_demo build && vp run -F @cherry-markdown/client build && vp run -F cherry-markdown-vscode-plugin build",
+    "build:fast": "vp run -F cherry-markdown build:fast",
     "build:core": "vp run -F cherry-markdown build",
     "build:miniProgram": "vp run -F @cherry-markdown/miniprogram build",
     "build:milkdown": "vp run -F @cherry-markdown/milkdown build",
@@ -67,6 +63,7 @@
     "eslint-plugin-prettier": "^5.5.6",
     "globals": "^17.7.0",
     "husky": "~9.1.7",
+    "js-yaml": "4.3.2",
     "prettier": "^3.9.3",
     "typescript": "^6.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
@@ -76,12 +73,7 @@
     "vue-tsc": "^3.2.2"
   },
   "engines": {
-    "node": "^22.18.0 || ^24.11.0 || >=26.0.0",
-    "yarn": ">=1.22.18"
+    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   },
-  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
-  "resolutions": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
-    "vitest": "5.0.5"
-  }
+  "packageManager": "pnpm@10.34.9"
 }

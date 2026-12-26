@@ -84,20 +84,20 @@ describe('Cherry Markdown published artifact configuration', () => {
     for (const config of mainBuilds) {
       const file = filename(config);
       const fullUmd = file === 'cherry-markdown.js';
-      expect(config.build.minify, file).toBe(fullUmd ? false : 'terser');
+      expect(config.build.minify, file).toBe(fullUmd ? false : 'oxc');
       expect(config.build.sourcemap, file).toBe(fullUmd);
-      expect(config.build.terserOptions).toEqual({
-        compress: {
-          pure_funcs: ['console.log', 'console.info'],
-          passes: 3,
-          toplevel: true,
-          pure_getters: true,
-          unsafe_comps: true,
-          unsafe_math: true,
-        },
-        mangle: { toplevel: true },
-        format: { comments: false },
-      });
+      expect(config.build.terserOptions).toBeUndefined();
+      const minify = config.build.rolldownOptions.output.minify;
+      if (fullUmd) expect(minify).toBeUndefined();
+      else
+        expect(minify).toEqual({
+          codegen: true,
+          mangle: true,
+          compress: {
+            target: 'es2015',
+            treeshake: { manualPureFunctions: ['console.log', 'console.info'] },
+          },
+        });
       expect(
         config.plugins.map((plugin) => plugin.name),
         file,

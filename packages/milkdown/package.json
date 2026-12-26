@@ -57,7 +57,7 @@
     "build:demo": "vp run -F cherry-markdown build && vp run build:demo:prepared",
     "build:demo:prepared": "vp run build && node ./scripts/build-demo.mjs",
     "build:types": "tsc --project tsconfig.build.json",
-    "build:cherry-runtime": "NODE_ENV=production node ../cherry-markdown/build/vite.build.js --targets=engine-core-esm && node ../cherry-markdown/build/addons.build.js --targets=advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
+    "build:cherry-runtime": "vp run -F cherry-markdown build:js --targets=engine-core-esm,advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
     "clean": "rimraf ./dist",
     "dev:demo": "node ./scripts/sync-cherry-prism.mjs && vp dev --config vite.demo.config.mjs",
     "preview:demo": "vp preview --config vite.demo.config.mjs",
@@ -113,7 +113,6 @@
     "remark-math": "^6.0.0"
   },
   "engines": {
-    "node": ">=22",
-    "yarn": ">=1.22.18"
+    "node": ">=22"
   }
 }

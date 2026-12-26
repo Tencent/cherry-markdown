@@ -18,7 +18,6 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const ignores = [
   // 依赖与锁文件
   '**/node_modules/**',
-  'yarn.lock',
   'package-lock.json',
   'pnpm-lock.yaml',
 

@@ -15,3 +15,40 @@ Prism 转换的归属保持在 Cherry 主包，因为语言支持与兼容策略
 高亮模块的内部约定只有两项。`codeLanguages` 提供可选语言和别名，`highlightCode(source, requested)` 同步返回 `{ language, html }`，其中 `html` 只包含已转义的行内高亮片段并保留换行。`CodeBlock` 负责行号、外层标签和交互，沿用现有自定义 `highlighter` 回调约定。
 
 新增语言时，在 `prism-languages.json` 中填写 Prism 组件名。Prism 自动注册依赖和原生别名，Cherry 特有的别名集中在 `src/utils/prism.js`。预览菜单和输入提示根据已加载的语法生成，按语言名称排序。代码高亮菜单使用 `tex` 和 `plant-uml`，保留 `latex` 和 `plantuml` 供输入提示触发专用渲染。
+
+## 构建入口和压缩策略
+
+在仓库根目录运行以下命令。
+
+| 命令                                       | 产物                                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `vp run build:core`                        | 清理并生成主包完整的 JS、声明、样式、字体和 source map                                       |
+| `vp run -F cherry-markdown build:js`       | 同一进程依次构建 14 个插件和 11 个主包 JS，不清理已有文件                                    |
+| `vp run build:fast`                        | 用 Vite 8 的 Oxc 压缩 6 个主包 ESM，写到包内 `node_modules/.cache/cherry-esm/`，仅供本地验证 |
+| `vp run -F cherry-markdown test:artifacts` | 在完整构建后验证发布产物，包括 UMD 全局变量、ES5、Prism、类型和 source map                   |
+
+只构建部分文件时，可以同时指定主包和插件。插件 ID 是相对于 `src/addons` 的路径，省略扩展名。所有参数都在输出前校验。
+
+```sh
+vp run -F cherry-markdown build:js --targets=engine-core-esm,advance/cherry-table-echarts-plugin --formats=es
+vp run -F cherry-markdown build:fast --targets=stream-esm
+```
+
+- 在 `entries.js` 声明入口、依赖边界、文件名和 UMD 全局变量。Node 入口单独替换 Engine 和 Sanitizer。
+- 在 `library-config.js` 维护插件和压缩策略。主包和插件均使用 Oxc，Full UMD 继续关闭压缩并生成 source map。主包显式开启紧凑代码生成，保留 ESM 的副作用注解。快速构建与发布构建共用同一套 ESM 配置。
+- `run-build.js` 统一调度。独立文件仍逐个调用 Vite，避免多入口产生额外共享 chunk。包内旧的 `build:full`、`build:core`、`build:engine` 和 `build:stream` 仍构建全部 11 个主包 JS。
+
+## 比对发布产物
+
+两次构建使用相同的 Node 版本、锁文件、安装方式和 `SOURCE_DATE_EPOCH`（Unix 秒）。未设置该变量时，字体工具会使用当前时间。换用其他依赖布局时，即使 JS 相同，source map 的源文件路径也可能发生变化。
+
+```sh
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+vp run build:core
+baseline=$(mktemp -d)
+cp -R packages/cherry-markdown/dist "$baseline/dist"
+# 修改构建逻辑后，在同一 shell 内重新运行
+vp run build:core
+git diff --no-index --exit-code --stat "$baseline/dist" packages/cherry-markdown/dist
+vp run -F cherry-markdown test:artifacts
+```

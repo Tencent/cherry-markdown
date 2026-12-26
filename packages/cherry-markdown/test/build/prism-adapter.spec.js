@@ -37,6 +37,8 @@ function createFixture(prefix = 'cherry-prism-') {
   mkdirSync(join(root, 'examples'), { recursive: true });
   const cherry = join(root, 'packages/cherry-markdown');
   mkdirSync(cherry, { recursive: true });
+  // Keep package-local dependencies visible in the copied pnpm workspace.
+  symlinkSync(join(projectRoot, 'node_modules'), join(cherry, 'node_modules'), 'junction');
   for (const file of ['src', 'build', 'package.json', 'vite.config.ts', 'vite.plugins.ts']) {
     cpSync(join(projectRoot, file), join(cherry, file), { recursive: true });
   }
@@ -211,6 +213,7 @@ describe('shared Prism Babel adapter', () => {
     const fixture = createFixture();
     const mini = join(fixture.root, 'packages/miniProgram');
     mkdirSync(mini, { recursive: true });
+    symlinkSync(join(repoRoot, 'packages/miniProgram/node_modules'), join(mini, 'node_modules'), 'junction');
     for (const file of ['src', 'build', 'package.json']) {
       cpSync(join(repoRoot, 'packages/miniProgram', file), join(mini, file), { recursive: true });
     }

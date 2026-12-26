@@ -31,10 +31,10 @@
    ```sh
    git fetch origin --tags
    git switch --detach '@cherry-markdown/milkdown@0.0.1'
-   yarn install --frozen-lockfile
-   yarn build:core
-   yarn build:milkdown
-   yarn workspace @cherry-markdown/milkdown test:consumer:prepared
+   pnpm install --frozen-lockfile
+   pnpm build:core
+   pnpm build:milkdown
+   pnpm --filter @cherry-markdown/milkdown test:consumer:prepared
    ```
 
 4. 在同一 checkout 中检查待发布文件和实际版本，再以自己的 npm 账号交互登录，按账号策略完成 2FA 并发布：
@@ -68,7 +68,7 @@
 
 ## 发布前验证
 
-先构建 Cherry 和 Milkdown，再运行 `yarn workspace @cherry-markdown/milkdown test:consumer:prepared`。
+先构建 Cherry 和 Milkdown，再运行 `pnpm --filter @cherry-markdown/milkdown test:consumer:prepared`。
 
 消费验证在临时工作区执行真实的 Changesets version，打包带有计划版本及依赖范围的两个包，检查 npm 安装、类型、Vite 构建与浏览器图表运行，包括注入 ECharts 注册的地图。最低 Cherry 版本已发布时，还验证 registry 中该版本；若 registry 明确返回 E404，则要求计划 tarball 的版本恰好等于最低版本，并明确报告尚未发布。其他 registry 错误直接失败。整个过程不改动原工作区版本，不向 npm 发布。
 

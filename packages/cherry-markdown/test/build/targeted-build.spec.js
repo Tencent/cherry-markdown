@@ -11,6 +11,8 @@ vi.mock('vite', async (importOriginal) => ({
 }));
 vi.mock('node:fs', async (importOriginal) => ({ ...(await importOriginal()), mkdirSync: vi.fn() }));
 
+const release = new URL('../../build/js.build.js', import.meta.url);
+const fast = new URL('../../build/fast.build.js', import.meta.url);
 const main = new URL('../../build/vite.build.js', import.meta.url);
 const addons = new URL('../../build/addons.build.js', import.meta.url);
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -57,6 +59,38 @@ it.each(['build:core', 'build:engine', 'build:stream'])(
   },
 );
 
+it('runs the complete release plan once, with the same configs as the separate commands', async () => {
+  await run(release, []);
+  const configs = () =>
+    build.mock.calls.map(([config]) => ({
+      ...config,
+      plugins: config.plugins.map(({ name }) => name),
+      build: { ...config.build, lib: { ...config.build.lib, fileName: config.build.lib.fileName() } },
+    }));
+  const combined = configs();
+  expect(combined).toHaveLength(25);
+  build.mockClear();
+  await run(addons, []);
+  await run(main, []);
+  expect(combined).toEqual(configs());
+});
+
+it('selects addon and main entries in a single command', async () => {
+  await run(release, ['--targets=engine-core-esm,advance/cherry-table-echarts-plugin', '--formats=es']);
+  expect(filenames()).toEqual(['cherry-markdown.engine.core.esm.js', 'cherry-table-echarts-plugin.esm.js']);
+});
+
+it('isolates fast Oxc output from the published files', async () => {
+  await run(fast, []);
+  expect(build).toHaveBeenCalledTimes(6);
+  for (const [config] of build.mock.calls) {
+    expect(config.build.minify).toBe('oxc');
+    expect(config.build.terserOptions).toBeUndefined();
+    expect(config.build.lib.formats).toEqual(['es']);
+    expect(config.build.outDir).toBe(resolve(root, 'node_modules/.cache/cherry-esm'));
+  }
+});
+
 it('builds only the public Engine ESM needed by Milkdown', async () => {
   await run(main, ['--targets=engine-core-esm']);
   expect(filenames()).toEqual(['cherry-markdown.engine.core.esm.js']);
@@ -77,6 +111,9 @@ it('builds only the two public ECharts addon ESM entries needed by Milkdown', as
 });
 
 it.each([
+  [release, ['--targets=advance/cherry-table-echarts-plugin,typo']],
+  [fast, ['--formats=umd']],
+  [fast, ['--targets=full-umd']],
   [main, ['--targets=engine-core-esm,typo']],
   [main, ['--targets=']],
   [main, ['--targets=engine-core-esm', '--formats=umd']],

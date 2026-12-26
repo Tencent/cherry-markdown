@@ -12,7 +12,7 @@ Release mode performs the following steps:
 6. Packages and verifies one VSIX.
 7. Publishes that same VSIX to Visual Studio Marketplace and Open VSX.
 
-The source workspace keeps the internal name `cherry-markdown-vscode-plugin` because Yarn v1 workspaces cannot contain it and the core `cherry-markdown` package under the same name. Only the isolated staging manifest uses the public Marketplace name `cherry-markdown`; source packages and dependency declarations are not rewritten.
+The source workspace keeps the internal name `cherry-markdown-vscode-plugin` because workspace package names must be unique. Only the isolated staging manifest uses the public Marketplace name `cherry-markdown`; source packages and dependency declarations are not rewritten.
 
 Required repository secrets:
 

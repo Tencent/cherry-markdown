@@ -3,7 +3,7 @@ import { InputRule } from '@milkdown/kit/prose/inputrules';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import type { NodeSchema } from '@milkdown/kit/transformer';
-import { $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
+import { type $Remark, $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
 import remarkMath from 'remark-math';
 import { cherryWysiwygConfigCtx } from './config.js';
 import { createNodeAction, readEditableSource, selectEditableSource } from './node-view-utils.js';
@@ -72,7 +72,11 @@ function mathSchemaSpec(inline: boolean): NodeSchema {
 
 export const cherryMathInlineSchema = $nodeSchema('cherry_math_inline', () => mathSchemaSpec(true));
 export const cherryMathBlockSchema = $nodeSchema('cherry_math_block', () => mathSchemaSpec(false));
-export const cherryRemarkMath = $remark('cherryRemarkMath', () => remarkMath);
+// Keep generated declarations on the public Kit and remark-math entrypoints.
+export const cherryRemarkMath: $Remark<'cherryRemarkMath', Parameters<typeof remarkMath>[0]> = $remark(
+  'cherryRemarkMath',
+  () => remarkMath,
+);
 
 class MathNodeView implements NodeView {
   dom: HTMLElement;

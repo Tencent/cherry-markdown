@@ -150,8 +150,10 @@ describe('built Cherry Markdown artifact contract', () => {
       });
   });
 
-  it('keeps the full CDN UMD bundle parseable as ES5', () => {
-    execFileSync(process.execPath, [require.resolve('es-check'), 'es5', 'cherry-markdown.js'], {
+  it('keeps the standalone browser UMD bundles parseable as ES5', () => {
+    // Core retains the existing dynamic import of the external Vim adapter.
+    const standalone = umdFiles.filter((file) => !file.startsWith('addons/') && file !== 'cherry-markdown.core.js');
+    execFileSync(process.execPath, [require.resolve('es-check'), 'es5', ...standalone], {
       cwd: distRoot,
       stdio: 'pipe',
     });
