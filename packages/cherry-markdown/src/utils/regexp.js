@@ -184,9 +184,151 @@ export function getTableRule(merge = false) {
   return TABLE_RULE_MERGED;
 }
 
-// 两种围栏使用不同的捕获组，渲染和源码定位共用同一套取值规则。
-export function getCodeBlockParts(match) {
-  return { fence: match[3] ?? match[6], info: match[4] ?? match[8], code: match[5] ?? match[9] };
+/**
+ * 缩进代码块的匹配正则
+ * 源字符串拆分如下
+ *   begin  : (?:^|\n\s*\n)(?: {4}|\t)                          — 开头：行首或空行后，紧跟 4 个空格或 1 个 tab
+ *   content: ([\s\S]+?)                                        — 代码主体（非贪婪）
+ *   end    : (?=$|\n( {0,3}[^ \t\n]|\n[^ \t\n]))                — 结束：文末或遇到非缩进新段落
+ */
+export const INDENTED_CODE_REG = /(?:^|\n\s*\n)(?: {4}|\t)([\s\S]+?)(?=$|\n( {0,3}[^ \t\n]|\n[^ \t\n]))/g;
+
+// 引用层级由 > 决定。保留其他字符，避免把正文误判成结束行前缀。
+export function normalizeFenceQuote(prefix) {
+  return prefix.replace(/[ \t]/g, '');
+}
+
+// 最后一个 > 后的第一列属于引用。再缩进四列的标记是代码正文。
+// 相同前缀保留 Cherry 已识别的围栏配对（包括混合 Tab 的开始行）。
+export function isIndentedQuoteFence(prefix, opening) {
+  if (!prefix || prefix === opening) return false;
+  const start = prefix.lastIndexOf('>') + 1;
+  if (!prefix.includes('\t')) return prefix.length - start > 4;
+  let column = 0;
+  let afterQuote = 0;
+  for (const char of prefix) {
+    column += char === '\t' ? 4 - (column % 4) : 1;
+    if (char === '>') afterQuote = column;
+  }
+  return column - afterQuote > 4;
+}
+
+// 仅为未匹配到结束标记的引用找补全位置，真实结束围栏优先。
+function quoteBoundary(source, pos, limit, depth) {
+  while (pos < limit) {
+    let i = pos;
+    for (let n = 0; n < depth; n++) {
+      while (source[i] === ' ' || source[i] === '\t') i += 1;
+      if (source[i] !== '>') return pos;
+      i += 1;
+    }
+    const eol = source.indexOf('\n', i);
+    if (eol < 0) return limit;
+    pos = eol + 1;
+  }
+  return limit;
+}
+
+// 与列表转换共用前缀规则。序号后必须有空白，避免把版本号等正文当成列表。
+const listItemPrefix = /^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/;
+const listItemPrefixes = new RegExp(listItemPrefix.source, 'gm');
+
+// 仅在结束标记落入缩进代码时检查。普通围栏允许 0~3 格缩进，不能用正文中的
+// 四格反引号提前闭合。列表续行可能有额外缩进，沿用已有的列表标记规则。
+function canUseIndentedEnd(source, open) {
+  if (/^(?: {4}|\t)/.test(open.indent)) return true;
+  for (let end = open.start - 1; end >= 0;) {
+    const from = end ? source.lastIndexOf('\n', end - 1) + 1 : 0;
+    const line = source.slice(from, end);
+    const marker = listItemPrefix.exec(line);
+    if (marker && marker[0].length <= open.indent.length) return true;
+    // 遇到普通段落或上一围栏就停止，不跨块追溯。
+    if (/^ ?\S|^[ \t]*[`~]/.test(line)) break;
+    end = from - 1;
+  }
+  return false;
+}
+
+/**
+ * 渲染和预览编辑共用的围栏边界。所有偏移均相对传入的文本，不能包含虚拟结束行。
+ * visit(open, bodyTo, end) 的正文区间为 [open.bodyFrom, bodyTo)，end 为结束行末尾。
+ * 缩进保护与结束标记冲突时，优先使用后面的明确结束行。存在两种可能的选区时禁止预览写回。
+ * 未闭合时省略 end，引用可在文档中途结束。返回值仅供调用方判断末尾是否仍有开放围栏。
+ */
+export function scanCodeFences(source, visit, indentedCodeBlock = true) {
+  // 缩进代码里的反引号是正文，但列表围栏内空行后的同级结束标记仍属于已打开的围栏。
+  let indents;
+  let range;
+  // 注释内成对的围栏沿用原有匹配；落单的围栏不能跨出注释或触发自动补全（#885）。
+  const comments = source.includes('<!--') ? source.matchAll(/<!--[\s\S]*?-->/g) : null;
+  let comment = comments?.next().value;
+  let commentEnd = 0;
+  const rule = /(?:^|\n)([ \t]*)((?:>[\t ]*)*)(`{3,}|~T(?:~T){2,}|~{3,})([^\n]*)/g;
+  let open = null;
+  let candidate = null;
+  let hit;
+  while ((hit = rule.exec(source))) {
+    const [, indent, blockQuote, fence, lang] = hit;
+    const start = hit.index + (hit[0][0] === '\n' ? 1 : 0);
+    const depth = blockQuote ? normalizeFenceQuote(blockQuote).length : 0;
+    const unit = fence.startsWith('~T') ? '~T' : fence[0];
+    const count = fence.length / unit.length;
+    if (open && commentEnd && start >= commentEnd) open = null;
+    const closes = open && unit === open.unit && count >= open.count && !lang.trim() && depth <= open.depth;
+    if (indentedCodeBlock && unit === '`' && indent && (!open || indent !== open.indent)) {
+      indents ??= source.matchAll(INDENTED_CODE_REG);
+      while (!range || range.index + range[0].length <= start) {
+        range = indents.next().value;
+        if (!range) break;
+      }
+      if (range && range.index <= start) {
+        // 独立缩进代码仍是正文。仅对已打开的缩进围栏保留第一个可能的闭合位置。
+        // 即使开始行的所有缩进都属于容器，多出的四格仍是正文。
+        if (closes && open?.indent && !commentEnd && !candidate && !indent.startsWith(`${open.indent}    `)) {
+          candidate = { start, end: rule.lastIndex, usable: canUseIndentedEnd(source, open) };
+        }
+        continue;
+      }
+    }
+    // 只在缩进冲突后检查一次间隔。退回顶层的正文或新块不能被前一围栏吞掉。
+    if (candidate?.usable && (!indent || closes)) {
+      const gap = source.slice(candidate.end, start);
+      const startsBlock = !indent && (!closes || listItemPrefix.test(gap.trimStart()));
+      if (startsBlock || /\n\S/.test(gap)) {
+        visit?.(open, candidate.start, candidate.end, true);
+        candidate = null;
+        open = null;
+      }
+    }
+    if (open) {
+      if (isIndentedQuoteFence(blockQuote, open.blockQuote)) continue;
+      // 保留 Cherry 原有的完整围栏。更深层的 > 是代码正文。
+      if (closes) {
+        // 渲染优先保留完整围栏，但两种闭合方式不能安全地确定编辑范围。
+        visit?.(open, start, rule.lastIndex, candidate?.usable);
+        candidate = null;
+        open = null;
+        continue;
+      }
+      // 同层或更深层的非结束标记留在正文中。退到外层的新围栏独立处理。
+      if (depth >= open.depth || commentEnd) continue;
+      visit?.(open, quoteBoundary(source, open.bodyFrom, start, open.depth));
+      open = null;
+    }
+    if ((indent && blockQuote) || (unit === '`' && lang.includes('`'))) continue;
+    while (comment && comment.index + comment[0].length <= start) comment = comments.next().value;
+    commentEnd = comment && comment.index <= start ? comment.index + comment[0].length : 0;
+    const infoFrom = rule.lastIndex - lang.length;
+    const bodyFrom = rule.lastIndex + 1;
+    open = { start, unit, count, blockQuote, indent, infoFrom, lang, depth, bodyFrom };
+  }
+  if (!open || commentEnd) return null;
+  if (candidate?.usable) {
+    visit?.(open, candidate.start, candidate.end, true);
+    return null;
+  }
+  visit?.(open, open.depth ? quoteBoundary(source, open.bodyFrom, source.length, open.depth) : source.length);
+  return open;
 }
 
 const codeBlockMarkers = /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto|center|right|left|float-right|float-left)/gi;
@@ -201,6 +343,7 @@ export function getCodeBlockLanguageOffset(info, language) {
   return info.replace(codeBlockMarkers, (marker) => ' '.repeat(marker.length)).indexOf(language);
 }
 
+// 保留给依赖捕获组的预处理、编辑器和表格逻辑。围栏渲染及预览选区使用 scanCodeFences。
 export function getCodeBlockRule() {
   // 使用字符串定义各部分，避免 TypeScript 对单独的正则表达式进行反向引用检查
   /**
@@ -209,7 +352,7 @@ export function getCodeBlockRule() {
    *   2. 波浪线 ~~~：语言行可以包含反引号和波浪线
    *      注意：Engine.$encodeReservedKeywords 会把用户输入的裸 `~` 转义成 `~T`，
    *      所以渲染链路（Engine -> CodeBlock hook）里的波浪线围栏是以 `~T~T~T` 的形式出现的；
-   *      而 Editor / codeBlockContentHandler / tableContentHandler 等直接处理原始 markdown 的
+   *      而 Editor / tableContentHandler 等直接处理原始 markdown 的
    *      场景拿到的是裸 `~~~`，两种形态都需要兼容。
    *
    * 结束围栏：必须与开始围栏同类型，且长度不小于开始围栏（CommonMark 允许更长的结束围栏）；
@@ -258,7 +401,7 @@ export function getListFromStr(selection, type) {
       pre = '- [x]';
       break;
   }
-  $selection = $selection.replace(/^([ \t]*)(?:(?:\d+|en-[a-z]|[a-z]|[I一二三四五六七八九十]+)\.|[*+-](?: \[[ x]\])?)[ \t]+/gm, '$1');
+  $selection = $selection.replace(listItemPrefixes, '$1');
   // 对有序列表进行序号自增处理
   if (pre === '1.') {
     const listNum = {};

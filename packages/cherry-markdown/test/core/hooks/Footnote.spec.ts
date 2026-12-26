@@ -256,6 +256,15 @@ describe('core/hooks/Footnote', () => {
     expect(hook.getFootNote()).toEqual([]);
   });
 
+  it.each([true, false])('keeps unresolved numbers separate from defined notes (selfClosing=%s)', (selfClosing) => {
+    const hook = createFootnote({ config: { selfClosing }, flowSessionContext: !selfClosing });
+    const prepared = hook.beforeMakeHtml('Draft[^a], real[^b], draft[^a], next[^c].\n\n[^b]: Note');
+    const html = hook.afterMakeHtml(prepared);
+
+    expect(html.match(/href="#fn:\d+"/g)).toEqual(['href="#fn:2"', 'href="#fn:1"', 'href="#fn:2"', 'href="#fn:3"']);
+    expect(hook.getFootNote()).toHaveLength(1);
+  });
+
   it('enables undefined references in flow-session context', () => {
     const hook = createFootnote({ flowSessionContext: true });
 

@@ -58,6 +58,8 @@ export default class Svg extends ParagraphBase {
 
   constructor() {
     super({ needCache: true });
+    // SVG 只缓存清洗后的原文，不经过 Markdown 的 urlProcessor。
+    this.urlIndependent = true;
   }
 
   /**
