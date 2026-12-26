@@ -110,6 +110,7 @@ export default {
   'file.saveStateFailed': '保存文件状态失败',
   'file.unknownError': '未知错误',
   'file.treeError': '加载目录结构失败: {error}',
+  'file.rollbackFailed': '无法恢复原文，当前内容已转为未保存的草稿。请核对内容后另存为。',
   'file.openError': '打开文件失败: {error}',
   'file.folderError': '打开目录失败: {error}',
   'file.untitled': '未命名.md',

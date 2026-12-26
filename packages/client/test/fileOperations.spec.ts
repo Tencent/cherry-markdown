@@ -225,3 +225,41 @@ it('retains unsaved content and the previous file on write failure', async () =>
   expect(text.value).toBe('before');
   expect(store.currentFilePath).toBe('/a.md');
 });
+
+it.each(['open', 'new'])('restores the original document after a partial %s', async (action) => {
+  const { operations, editor, store, text } = setup();
+  vi.mocked(readTextFile).mockResolvedValue('B');
+  if (action === 'new') operations.edited(text.value);
+  editor.setMarkdown.mockImplementationOnce((content) => {
+    text.value = content;
+    throw new Error('history reset failed');
+  });
+
+  expect(await (action === 'open' ? operations.openFile('/b.md') : operations.newFile())).toBe(false);
+  expect(store.currentFilePath).toBe('/a.md');
+  expect(operations.dirty.value).toBe(action === 'new');
+  expect(text.value).toBe('before');
+  await operations.saveMarkdown();
+  expect(writeTextFile).toHaveBeenCalledWith('/a.md', 'before');
+});
+
+it('detaches the save path and cancels queued saves if rollback also fails', async () => {
+  const { operations, editor, store, text } = setup();
+  vi.mocked(readTextFile).mockResolvedValue('B');
+  editor.setMarkdown.mockImplementation(() => {
+    text.value = 'partial';
+    throw new Error('render failed');
+  });
+
+  const opening = operations.openFile('/b.md');
+  const queued = operations.saveMarkdown();
+  expect(await opening).toBe(false);
+  expect((await queued).success).toBe(false);
+  expect(save).not.toHaveBeenCalled();
+  expect(store.currentFilePath).toBeNull();
+  expect(operations.dirty.value).toBe(true);
+  vi.mocked(save).mockResolvedValue(null);
+  await operations.saveMarkdown();
+  expect(save).toHaveBeenCalledOnce();
+  expect(writeTextFile).not.toHaveBeenCalled();
+});

@@ -120,6 +120,8 @@ export default {
   'file.saveStateFailed': 'Failed to save file state',
   'file.unknownError': 'Unknown error',
   'file.treeError': 'Failed to load folder tree: {error}',
+  'file.rollbackFailed':
+    'Could not restore the original text. The current content is now an unsaved draft. Review it before saving as a new file.',
   'file.openError': 'Failed to open file: {error}',
   'file.folderError': 'Failed to open folder: {error}',
   'file.untitled': 'Untitled.md',

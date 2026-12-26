@@ -124,6 +124,37 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
     });
   };
 
+  const activateDocument = (target: string | null, bumpRecent = true) => {
+    documentId += 1;
+    revision.value += 1;
+    if (target) {
+      files.setCurrentFilePath(target);
+      if (bumpRecent) files.addRecentFile(target);
+    } else {
+      versions.beginDraft();
+      files.startUntitledDraft();
+    }
+    setDirty(!target);
+  };
+
+  const replaceContent = (content: string, previous: string) => {
+    try {
+      editor.setMarkdown(content, true);
+      return true;
+    } catch (error) {
+      // 编辑器可能已替换正文才在重置历史时抛错，先恢复正文再允许保存。
+      try {
+        editor.setMarkdown(previous, true);
+      } catch {
+        // 无法确认当前正文归属，切到独立草稿并使排队中的保存失效。
+        activateDocument(null);
+        notifyError(t('file.rollbackFailed'));
+        return false;
+      }
+      throw error;
+    }
+  };
+
   const load = async (path: string | null, bumpRecent = true, restore = false): Promise<boolean> => {
     if (closing.value) return false;
     const target = path === null ? null : normalizePath(path);
@@ -149,17 +180,8 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
         }
       }
       if (!(await checkpoint(beforeRead))) return false;
-      editor.setMarkdown(content, true);
-      documentId += 1;
-      revision.value += 1;
-      if (target) {
-        files.setCurrentFilePath(target);
-        if (bumpRecent) files.addRecentFile(target);
-      } else {
-        versions.beginDraft();
-        files.startUntitledDraft();
-      }
-      setDirty(!target);
+      if (!replaceContent(content, beforeRead)) return false;
+      activateDocument(target, bumpRecent);
       editor.scrollPreviewToTop();
       return true;
     } catch (error) {
