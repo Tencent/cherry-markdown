@@ -128,5 +128,5 @@ export {
   SUPPORTED_FILE_EXTENSIONS,
   MAX_RECENT_FILES,
   MAX_DIRECTORY_DEPTH,
-  DEFAULT_FILE_CONTENT,
+  getDefaultFileContent,
 } from '../constants/files';

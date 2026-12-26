@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getCodeBlockRule, getCodeBlockParts, getCodeBlockLanguage, getCodeBlockLanguageOffset } from '@/utils/regexp';
+import { normalizeFenceQuote, scanCodeFences, getCodeBlockLanguage, getCodeBlockLanguageOffset } from '@/utils/regexp';
 import { isMermaidLangLine } from '@/utils/mermaidEditorHelper';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
@@ -21,6 +21,24 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { getCodePreviewLangSelectElement } from '@/utils/code-preview-language-setting';
 import { copyToClip } from '@/utils/copy';
 import Logger from '@/Logger';
+
+// 只在编辑时检查被点击的引用块。裸空行后的围栏也可能属于下一段引用。
+function isAmbiguousQuote(doc, { bodyFrom, bodyTo, end, depth, unit, count }) {
+  if (!depth || end === undefined) return false;
+  const fence = unit.repeat(count);
+  let blank = false;
+  for (let pos = bodyFrom; pos <= bodyTo;) {
+    const line = doc.lineAt(pos);
+    const prefix = line.text.match(/^[ \t>]*/)[0];
+    const level = normalizeFenceQuote(prefix).length;
+    const empty = !line.text.trim();
+    if (!empty && level < depth) return true;
+    if (blank && pos < bodyTo && level === depth && line.text.startsWith(fence, prefix.length)) return true;
+    blank = empty;
+    pos = line.to + 1;
+  }
+  return false;
+}
 
 export default class CodeBlockHandler {
   /**
@@ -40,11 +58,6 @@ export default class CodeBlockHandler {
     this.codeMirror = codeMirror;
     this.$cherry = parent.previewer.$cherry;
     this.parent = parent;
-    this.$initReg();
-  }
-
-  $initReg() {
-    this.codeBlockReg = this.codeBlockReg ? this.codeBlockReg : getCodeBlockRule().reg;
   }
 
   emit(type, event = {}, callback = () => {}) {
@@ -99,6 +112,8 @@ export default class CodeBlockHandler {
     const blocks = this.$collectCodeBlockCode();
     // 预览尚未同步时，同语言代码块的顺序不可靠。
     if (list.length !== blocks.length) return false;
+    // 候选边界只用于保护预览后文，不能用于写回源码。
+    if (blocks[index].ambiguous || isAmbiguousQuote(this.codeMirror.view.state.doc, blocks[index])) return false;
     const { infoFrom, info, language, bodyFrom, bodyTo } = blocks[index];
     if (selectLang) {
       const offset = getCodeBlockLanguageOffset(info, language);
@@ -115,15 +130,19 @@ export default class CodeBlockHandler {
     const blocks = [];
     const source = this.codeMirror.view.state.doc.toString();
     const target = this.target.dataset.lang;
-    for (const match of source.matchAll(this.codeBlockReg)) {
-      const { fence, info, code } = getCodeBlockParts(match);
+    const { syntax, global } = this.$cherry.options.engine;
+    let previousAmbiguous = false;
+    const collect = ({ infoFrom, lang: info, bodyFrom, depth, unit, count }, bodyTo, end, ambiguous = false) => {
+      // 歧义边界后的未闭合块可能由上一块的结束行误开，不能把后文当成可编辑正文。
+      const unsafe = ambiguous || (previousAmbiguous && end === undefined);
+      previousAmbiguous = ambiguous;
+      if (bodyFrom > bodyTo || (end === undefined && !syntax.codeBlock.selfClosing && !global?.flowSessionContext))
+        return;
       const language = getCodeBlockLanguage(info);
-      if (target === 'mermaid' ? !isMermaidLangLine(info) : language.toLowerCase() !== target) continue;
-      // 围栏前仅有换行、引用符和缩进，正文捕获组已排除结束围栏及其缩进。
-      const infoFrom = match.index + match[0].indexOf(fence) + fence.length;
-      const bodyFrom = infoFrom + info.length + 1;
-      blocks.push({ infoFrom, info, language, bodyFrom, bodyTo: bodyFrom + code.length });
-    }
+      if (target === 'mermaid' ? !isMermaidLangLine(info) : language.toLowerCase() !== target) return;
+      blocks.push({ infoFrom, info, language, bodyFrom, bodyTo, depth, unit, count, end, ambiguous: unsafe });
+    };
+    scanCodeFences(source, collect, syntax.codeBlock.indentedCodeBlock);
     return blocks;
   }
   showBubble(isEnableBubbleAndEditorShow = true) {
@@ -284,6 +303,7 @@ export default class CodeBlockHandler {
     const editor = this.codeMirror;
     const { from, to } = editor.state.selection.main;
     const originalContent = editor.state.doc.sliceString(from, to);
+    const hasFollowingLine = to < editor.state.doc.length;
     let end = to;
 
     const extensions = [
@@ -295,7 +315,7 @@ export default class CodeBlockHandler {
         if (update.docChanged) {
           // 全选替换时也要让结束围栏独占一行。
           const text = update.state.doc.toString();
-          const insert = text && !text.endsWith('\n') ? text + '\n' : text;
+          const insert = hasFollowingLine && text && !text.endsWith('\n') ? `${text}\n` : text;
           editor.dispatch({ changes: { from, to: end, insert } });
           end = from + insert.length;
         }
