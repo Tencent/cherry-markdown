@@ -1,152 +1,20 @@
-import { ref, computed, type Ref } from 'vue';
 import type { FileInfo, DirectoryNode } from '../types';
-import type { useFileStore as useFileStoreType } from '../../store/modal/file';
-import { openExistingFile as openExistingFileUtil, formatTimestamp, normalizePath } from '../fileUtils';
+import { useFileStore } from '../../store';
+import type { OpenFileFromSidebarDetail } from './useAppEvents';
 import { revealFile } from '../../services/revealFile';
 import { useContextMenu } from './useContextMenu';
 import { WINDOW_EVENTS } from '../../constants/events';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
 import { t } from '../../i18n';
 
-// 常量定义
-const STORAGE_KEY_DIRECTORY_MANAGER_EXPANDED = 'cherry-markdown-directory-manager-expanded';
-const DEFAULT_DIRECTORY_MANAGER_EXPANDED = true;
-
-/**
- * 文件管理composable
- */
-type FileStoreInstance = ReturnType<typeof useFileStoreType>;
-
-interface FolderManagerExposeApi {
-  openDirectory: () => void | Promise<void>;
-  refreshDirectories: () => void | Promise<void>;
-}
-
-export function useFileManager(fileStore: FileStoreInstance, folderManagerRef: Ref<FolderManagerExposeApi | null>) {
-  // 响应式数据
-  const sortedRecentFiles = computed(() => fileStore.sortedRecentFiles);
-  const currentFilePath = computed(() => fileStore.currentFilePath);
-  const lastOpenedFile = computed(() => fileStore.lastOpenedFile);
-
-  /**
-   * 从localStorage加载目录管理展开状态
-   */
-  const loadDirectoryManagerExpandedState = (): boolean => {
-    try {
-      const savedState = localStorage.getItem(STORAGE_KEY_DIRECTORY_MANAGER_EXPANDED);
-      if (savedState === null) {
-        return DEFAULT_DIRECTORY_MANAGER_EXPANDED;
-      }
-
-      const parsed = JSON.parse(savedState);
-      return typeof parsed === 'boolean' ? parsed : DEFAULT_DIRECTORY_MANAGER_EXPANDED;
-    } catch (error) {
-      console.warn('加载目录管理展开状态失败:', error);
-      return DEFAULT_DIRECTORY_MANAGER_EXPANDED;
-    }
-  };
-
-  /**
-   * 保存目录管理展开状态到localStorage
-   */
-  const saveDirectoryManagerExpandedState = (expanded: boolean): void => {
-    try {
-      localStorage.setItem(STORAGE_KEY_DIRECTORY_MANAGER_EXPANDED, JSON.stringify(expanded));
-    } catch (error) {
-      console.warn('保存目录管理展开状态失败:', error);
-    }
-  };
-
-  // 组件状态
-  const recentFilesExpanded = ref(false);
-  const directoryManagerExpanded = ref(loadDirectoryManagerExpandedState());
-  const isLoading = ref(false);
-
-  // 切换目录管理展开状态
-  const toggleDirectoryManager = (): void => {
-    directoryManagerExpanded.value = !directoryManagerExpanded.value;
-    // 保存状态到localStorage
-    saveDirectoryManagerExpandedState(directoryManagerExpanded.value);
-
-    if (directoryManagerExpanded.value) {
-      recentFilesExpanded.value = false;
-    }
-  };
-
-  // 切换侧边栏
-  const toggleSidebar = (): void => {
-    fileStore.toggleSidebar();
-  };
-
-  // 打开现有文件
-  const openExistingFile = async (): Promise<void> => {
-    if (isLoading.value) return;
-    isLoading.value = true;
-    try {
-      const result = await openExistingFileUtil();
-      if (result.success && result.data) {
-        await openFile(result.data);
-      } else if (result.error) {
-        notifyError(`${t('file.openFailed')}: ${result.error}`);
-      }
-    } finally {
-      isLoading.value = false;
-    }
-  };
-
-  // 打开目录
-  const openDirectory = async (): Promise<void> => {
-    if (isLoading.value) return;
-    isLoading.value = true;
-    try {
-      if (folderManagerRef.value) {
-        await folderManagerRef.value.openDirectory();
-      }
-    } catch (error) {
-      notifyError(`${t('file.folderOpenFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
-    } finally {
-      isLoading.value = false;
-    }
-  };
-
-  // 打开文件
-  const openFile = async (filePath: string, fromDirectoryManager = false, bumpRecent = true): Promise<void> => {
-    try {
-      // 统一路径分隔符（Windows 下将 `\` 规范化为 `/`），
-      // 确保与保存流程（App.vue 中 saveMarkdown）写入 store 的路径格式一致，
-      // 否则 markSaved 通过 path 精确匹配时会找不到对应记录，导致 lastSaved 不更新。
-      const normalizedPath = normalizePath(filePath);
-      window.dispatchEvent(
-        new CustomEvent(WINDOW_EVENTS.OPEN_FILE_FROM_SIDEBAR, {
-          detail: { filePath: normalizedPath, bumpRecent },
-        }),
-      );
-      if (fromDirectoryManager) {
-        // 如果从目录管理打开文件，始终展开目录管理区域
-        directoryManagerExpanded.value = true;
-        recentFilesExpanded.value = false;
-        saveDirectoryManagerExpandedState(true);
-      } else {
-        // 如果文件不在目录管理中，展开最近访问列表并高亮文件
-        recentFilesExpanded.value = true;
-        directoryManagerExpanded.value = false;
-        saveDirectoryManagerExpandedState(false);
-      }
-    } catch (error) {
-      notifyError(`${t('file.openFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
-    }
-  };
-
-  // 处理FolderManager的open-file事件
-  const handleOpenFile = (filePath: string, fromDirectoryManager: boolean): void => {
-    openFile(filePath, fromDirectoryManager);
-  };
-
-  // 刷新目录
-  const refreshDirectories = async (): Promise<void> => {
-    if (folderManagerRef.value) {
-      await folderManagerRef.value.refreshDirectories();
-    }
+export function useFileManager() {
+  const fileStore = useFileStore();
+  const openFile = (filePath?: string, bumpRecent = true) => {
+    window.dispatchEvent(
+      new CustomEvent<OpenFileFromSidebarDetail>(WINDOW_EVENTS.OPEN_FILE_FROM_SIDEBAR, {
+        detail: { filePath, bumpRecent },
+      }),
+    );
   };
 
   // 从最近文件中移除
@@ -154,7 +22,6 @@ export function useFileManager(fileStore: FileStoreInstance, folderManagerRef: R
     try {
       fileStore.removeRecentFile(filePath);
       notifySuccess(t('file.removed'));
-      void refreshDirectories();
     } catch (error) {
       notifyError(`${t('file.removeFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
     }
@@ -188,31 +55,5 @@ export function useFileManager(fileStore: FileStoreInstance, folderManagerRef: R
 
   const { contextMenu, showContextMenu, hideContextMenu } = useContextMenu(mapToFileInfo);
 
-  // 格式化时间
-  const formatTime = (timestamp: number): string => {
-    return formatTimestamp(timestamp);
-  };
-
-  return {
-    sortedRecentFiles,
-    currentFilePath,
-    lastOpenedFile,
-    recentFilesExpanded,
-    directoryManagerExpanded,
-    contextMenu,
-    isLoading,
-    toggleDirectoryManager,
-    toggleSidebar,
-    openExistingFile,
-    openDirectory,
-    openFile,
-    handleOpenFile,
-    refreshDirectories,
-    removeFromRecent,
-    copyFilePath,
-    openInExplorer,
-    showContextMenu,
-    hideContextMenu,
-    formatTime,
-  };
+  return { contextMenu, openFile, removeFromRecent, copyFilePath, openInExplorer, showContextMenu, hideContextMenu };
 }

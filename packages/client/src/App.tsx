@@ -74,23 +74,11 @@ export default defineComponent({
     const maybePromptRestore = async (filePath: string): Promise<void> => {
       try {
         const revision = fileOperations.revision.value;
-        const fsMod = await import('@tauri-apps/plugin-fs');
-        const [info, newer] = await Promise.all([
-          fsMod.stat(filePath),
-          localVersioning.checkNewerLocalVersion(filePath),
-        ]);
-        if (!newer) return;
-
-        // 与磁盘内容做严格比较，若无差异则不提示
-        try {
-          const diskContent = await fsMod.readTextFile(filePath);
-          if (diskContent === newer.content) return;
-        } catch (readErr) {
-          // 读盘失败时降级为原行为（继续按 mtime 判定弹提示）
-          console.warn('[App] read disk for diff-check failed:', readErr);
-        }
-        if (revision !== fileOperations.revision.value || filePath !== fileStore.currentFilePath) return;
-        const diskMtime = info.mtime ? new Date(info.mtime).getTime() : 0;
+        const newer = await localVersioning.checkNewerLocalVersion(filePath);
+        if (!newer || revision !== fileOperations.revision.value || filePath !== fileStore.currentFilePath) return;
+        // 编辑器会话保留刚载入的原始 Markdown，无需为恢复提示再次读盘。
+        if (fileOperations.dirty.value || editor.content.value === newer.content) return;
+        const { diskMtime } = newer;
         const localLabel = formatShort(newer.updatedAt);
         const diskLabel = diskMtime ? formatShort(diskMtime) : '-';
         const versionContent = newer.content;

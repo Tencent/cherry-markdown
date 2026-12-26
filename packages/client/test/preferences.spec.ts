@@ -21,3 +21,22 @@ it('keeps preview changes out of unrelated writes until settings are saved', () 
   expect(prefs.display).toEqual(preview);
   expect(stored()).toMatchObject(preview);
 });
+
+it('restores the original view and toolbar even after restarting in focus mode', () => {
+  let saved: string | null = null;
+  vi.stubGlobal('localStorage', {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => {
+      saved = value;
+    },
+  });
+  const prefs = usePreferencesStore(createPinia());
+  prefs.setEditorMode('editOnly');
+  prefs.setFocusMode(true);
+  prefs.setToolbarVisible(false);
+  prefs.setEditorMode('previewOnly');
+  const restored = usePreferencesStore(createPinia());
+  restored.setFocusMode(false);
+  expect(restored.editorMode).toBe('editOnly');
+  expect(restored.toolbarVisible).toBe(true);
+});

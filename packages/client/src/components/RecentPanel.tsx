@@ -1,5 +1,5 @@
 import { Button } from 'tdesign-vue-next/es/button';
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent } from 'vue';
 import { useFileStore } from '../store';
 import { t } from '../i18n';
 import ContextMenu from './ui/ContextMenu';
@@ -53,24 +53,14 @@ export default defineComponent({
   name: 'RecentPanel',
   setup(_, { expose }) {
     const fileStore = useFileStore();
-    const {
-      sortedRecentFiles,
-      currentFilePath,
-      openExistingFile,
-      openFile,
-      openInExplorer,
-      copyFilePath,
-      removeFromRecent,
-      contextMenu,
-      showContextMenu,
-      hideContextMenu,
-    } = useFileManager(fileStore, ref(null));
+    const { openFile, openInExplorer, copyFilePath, removeFromRecent, contextMenu, showContextMenu, hideContextMenu } =
+      useFileManager();
     const groupedRecentFiles = computed(() => {
       const groups = new Map<string, FileInfo[]>();
       if (fileStore.untitledDraft) {
         groups.set('draft', [fileStore.untitledDraft]);
       }
-      for (const file of sortedRecentFiles.value) {
+      for (const file of fileStore.sortedRecentFiles) {
         const key = formatDateKey(file.lastAccessed);
         const group = groups.get(key) || [];
         group.push(file);
@@ -82,15 +72,10 @@ export default defineComponent({
         files,
       }));
     });
-    const openRecentFile = async (): Promise<void> => {
-      await openExistingFile();
-    };
-    const openRecent = async (filePath: string): Promise<void> => {
-      await openFile(filePath, false, false);
-    };
+    const openRecentFile = () => openFile();
     const isActiveFile = (file: FileInfo): boolean => {
-      if (file.isDraft) return !currentFilePath.value;
-      return file.path === currentFilePath.value;
+      if (file.isDraft) return !fileStore.currentFilePath;
+      return file.path === fileStore.currentFilePath;
     };
     const remove = (filePath: string): void => {
       removeFromRecent(filePath);
@@ -101,7 +86,7 @@ export default defineComponent({
     });
     return () => (
       <div class="recent-panel">
-        {!sortedRecentFiles.value.length && !fileStore.untitledDraft ? (
+        {!fileStore.sortedRecentFiles.length && !fileStore.untitledDraft ? (
           <div class="empty">
             <p>{t('sidebar.emptyRecent')}</p>
             <Button theme="primary" type="button" onClick={() => void openRecentFile()}>
@@ -130,7 +115,7 @@ export default defineComponent({
                       }}
                       title={file.isDraft ? t('sidebar.newFileHint') : file.path}
                       onClick={() => {
-                        if (!file.isDraft) void openRecent(file.path);
+                        if (!file.isDraft) openFile(file.path, false);
                       }}
                       onContextmenu={(event: MouseEvent) => {
                         if (file.isDraft) return;

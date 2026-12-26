@@ -62,7 +62,7 @@ export function useLocalVersioning() {
     void flushNow();
   });
 
-  const checkNewerLocalVersion = async (filePath: string): Promise<LatestRecord | null> => {
+  const checkNewerLocalVersion = async (filePath: string): Promise<(LatestRecord & { diskMtime: number }) | null> => {
     try {
       const latest = await getLatest(filePath);
       if (!latest) return null;
@@ -73,11 +73,7 @@ export function useLocalVersioning() {
       } catch {
         diskMtime = 0;
       }
-      // 提示前还会比较磁盘正文，同一秒内的编辑也要参与恢复。
-      if (latest.updatedAt > diskMtime) {
-        return latest;
-      }
-      return null;
+      return latest.updatedAt > diskMtime ? { ...latest, diskMtime } : null;
     } catch (err) {
       console.warn('[localVersions] checkNewerLocalVersion failed:', err);
       return null;

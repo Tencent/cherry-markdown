@@ -1,7 +1,8 @@
 import { computed, ref, shallowReactive, watch, onScopeDispose } from 'vue';
 import { useDirectoryStore, usePreferencesStore } from '../../store';
 import { notifyError } from '../../utils/notifications';
-import { loadDirectoryStructure, normalizePath } from '../fileUtils';
+import { loadDirectoryStructure } from '../fileUtils';
+import { normalizePath } from '../../utils/normalizePath';
 import type { DirectoryNode, PathFailure } from '../types';
 
 export function useDirectoryManager(read = loadDirectoryStructure) {

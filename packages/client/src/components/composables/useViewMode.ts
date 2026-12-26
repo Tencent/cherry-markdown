@@ -48,9 +48,11 @@ export function useViewMode(editor: ClientEditor) {
       const cherry = editor.cherry.value;
       if (!cherry) return;
       cherry.focusMode = focus;
-      if (preferences.editorMode === 'previewOnly') return;
-      if (focus) setModel('editOnly', false);
-      else if (previous?.[0] && previous[1] === cherry) setModel('edit&preview');
+      if (focus) {
+        if (preferences.editorMode !== 'previewOnly') setModel('editOnly', false);
+      } else if (previous?.[0] && previous[1] === cherry) {
+        setModel(preferences.editorMode, preferences.toolbarVisible);
+      }
     },
     { immediate: true },
   );

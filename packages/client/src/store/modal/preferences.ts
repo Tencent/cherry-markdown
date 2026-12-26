@@ -8,6 +8,7 @@ export type EditorEngine = 'cherry' | 'milkdown';
 interface PreferencesState {
   locale: UILocale;
   focusMode: boolean;
+  beforeFocus: { mode: EditorMode; toolbar: boolean } | null;
   widthMode: WidthMode;
   /** 专注模式 - 固定宽度模式下的正文最大宽度（px），仅在 widthMode === 'fixed' 时生效 */
   fixedWidthValue: number;
@@ -40,6 +41,7 @@ export const CONTENT_FONT_SIZE_DEFAULT = 16;
 const DEFAULT_STATE: PreferencesState = {
   locale: getUILocale(),
   focusMode: false,
+  beforeFocus: null,
   widthMode: 'fixed',
   fixedWidthValue: FIXED_WIDTH_DEFAULT,
   contentFontSize: CONTENT_FONT_SIZE_DEFAULT,
@@ -74,6 +76,13 @@ const loadFromStorage = (): PreferencesState => {
     return {
       locale,
       focusMode: typeof parsed.focusMode === 'boolean' ? parsed.focusMode : DEFAULT_STATE.focusMode,
+      beforeFocus:
+        parsed.focusMode === true &&
+        parsed.beforeFocus &&
+        isEditorMode(parsed.beforeFocus.mode) &&
+        typeof parsed.beforeFocus.toolbar === 'boolean'
+          ? parsed.beforeFocus
+          : null,
       widthMode: isWidthMode(parsed.widthMode) ? parsed.widthMode : DEFAULT_STATE.widthMode,
       fixedWidthValue: clampFixedWidth(parsed.fixedWidthValue),
       contentFontSize: clampContentFontSize(parsed.contentFontSize),
@@ -122,6 +131,14 @@ export const usePreferencesStore = defineStore('preferences', {
       saveToStorage(this.$state);
     },
     setFocusMode(value: boolean) {
+      if (value === this.focusMode) return;
+      if (value) {
+        this.beforeFocus = { mode: this.editorMode, toolbar: this.toolbarVisible };
+      } else if (this.beforeFocus) {
+        this.editorMode = this.beforeFocus.mode;
+        this.toolbarVisible = this.beforeFocus.toolbar;
+        this.beforeFocus = null;
+      }
       this.focusMode = value;
       saveToStorage(this.$state);
     },

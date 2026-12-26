@@ -1,30 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
-import { readDir, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { readDir } from '@tauri-apps/plugin-fs';
+import { open } from '@tauri-apps/plugin-dialog';
 import type { DirectoryNode, FileOperationResult, DirectoryStructureResult, PathFailure } from './types';
-import { SUPPORTED_FILE_EXTENSIONS, getDefaultFileContent } from '../constants/files';
-import { getUILocale, t } from '../i18n';
-
-/**
- * Detect whether the current runtime is on Windows.
- * On Linux / macOS the backslash `\` is a legal character in file names,
- * so we MUST NOT convert it. We only do the conversion on Windows.
- */
-const isWindowsPlatform = (): boolean => {
-  if (typeof navigator === 'undefined') return false;
-  const navigatorWithUAData = navigator as Navigator & {
-    userAgentData?: { platform?: string };
-  };
-  const platform = (
-    navigatorWithUAData.userAgentData?.platform ||
-    navigator.platform ||
-    navigator.userAgent ||
-    ''
-  ).toLowerCase();
-  return platform.includes('win');
-};
-
-const IS_WINDOWS = isWindowsPlatform();
+import { SUPPORTED_FILE_EXTENSIONS } from '../constants/files';
+import { t } from '../i18n';
+import { normalizePath } from '../utils/normalizePath';
 
 /**
  * The path separator used to join paths.
@@ -36,22 +16,6 @@ const IS_WINDOWS = isWindowsPlatform();
  *   separator on these systems.
  */
 const PATH_SEPARATOR = '/';
-
-/**
- * Normalize a filesystem path.
- *
- * - On Windows: unify all path separators to forward slashes, because the Tauri 2
- *   `fs` plugin scope glob matching fails on mixed-slash paths
- *   (e.g. "D:\foo\bar/baz.txt"). Forward slashes are also accepted by the
- *   Windows kernel, so this is safe.
- * - On Linux / macOS: keep the path untouched, because `\` is a valid character
- *   in file names on POSIX systems and must NOT be replaced.
- */
-export const normalizePath = (p: string): string => {
-  if (!p) return p;
-  if (!IS_WINDOWS) return p;
-  return p.replace(/\\/g, '/');
-};
 
 /**
  * Join a base directory with a child name using the platform-aware separator.
@@ -91,16 +55,6 @@ export function classifyPathError(error: unknown): PathFailure {
     return 'denied';
   return 'unavailable';
 }
-
-// 检查路径是否存在
-export const checkPathExists = async (path: string): Promise<boolean> => {
-  try {
-    await readDir(normalizePath(path));
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 // 检查文件扩展名是否支持
 export const isSupportedFile = (fileName: string): boolean => {
@@ -172,67 +126,6 @@ export const loadDirectoryStructure = async (dirPath: string): Promise<Directory
   }
 };
 
-// 创建新文件
-export const createNewFile = async (): Promise<FileOperationResult<string>> => {
-  try {
-    const selected = await save({
-      filters: [
-        {
-          name: 'Markdown',
-          extensions: SUPPORTED_FILE_EXTENSIONS,
-        },
-      ],
-    });
-
-    if (!selected) {
-      return { success: false, error: t('file.cancelled') };
-    }
-
-    const rawFilePath = Array.isArray(selected) ? selected[0] : selected;
-    const filePath = normalizePath(rawFilePath);
-
-    // 创建空文件
-    await writeTextFile(filePath, getDefaultFileContent());
-
-    return { success: true, data: filePath };
-  } catch (error) {
-    console.error('创建新文件失败:', error);
-    return {
-      success: false,
-      error: t('file.createError', { error: error instanceof Error ? error.message : String(error) }),
-    };
-  }
-};
-
-// 打开现有文件
-export const openExistingFile = async (): Promise<FileOperationResult<string>> => {
-  try {
-    const selected = await open({
-      filters: [
-        {
-          name: 'Markdown',
-          extensions: SUPPORTED_FILE_EXTENSIONS,
-        },
-      ],
-      multiple: false,
-    });
-
-    if (!selected) {
-      return { success: false, error: t('file.cancelled') };
-    }
-
-    const rawFilePath = Array.isArray(selected) ? selected[0] : selected;
-    const filePath = normalizePath(rawFilePath);
-    return { success: true, data: filePath };
-  } catch (error) {
-    console.error('打开文件失败:', error);
-    return {
-      success: false,
-      error: t('file.openError', { error: error instanceof Error ? error.message : String(error) }),
-    };
-  }
-};
-
 // 打开目录
 export const openDirectoryDialog = async (): Promise<FileOperationResult<string>> => {
   try {
@@ -257,73 +150,8 @@ export const openDirectoryDialog = async (): Promise<FileOperationResult<string>
   }
 };
 
-// 读取文件内容
-export const readFileContent = async (filePath: string): Promise<FileOperationResult<string>> => {
-  try {
-    const content = await readTextFile(normalizePath(filePath));
-    return { success: true, data: content };
-  } catch (error) {
-    console.error('读取文件失败:', error);
-    return {
-      success: false,
-      error: t('file.readError', { error: error instanceof Error ? error.message : String(error) }),
-    };
-  }
-};
-
-// 从文件路径中提取目录路径
-export const extractDirectoryPath = (filePath: string): string => {
-  const lastSlashIndex = filePath.lastIndexOf('/');
-  return lastSlashIndex !== -1 ? filePath.substring(0, lastSlashIndex) : '';
-};
-
 // 从文件路径中提取文件名
 export const extractFileName = (filePath: string): string => {
   const lastSlashIndex = filePath.lastIndexOf('/');
   return lastSlashIndex !== -1 ? filePath.substring(lastSlashIndex + 1) : filePath;
-};
-
-/**
- * 格式化时间戳为相对时间或绝对日期
- */
-export const formatTimestamp = (timestamp: number): string => {
-  const now = Date.now();
-  const diff = now - timestamp;
-
-  // 时间常量（毫秒）
-  const MINUTE = 60 * 1000;
-  const HOUR = 60 * MINUTE;
-  const DAY = 24 * HOUR;
-  const WEEK = 7 * DAY;
-
-  if (diff < MINUTE) {
-    return t('file.now');
-  }
-
-  if (diff < HOUR) {
-    return t('file.minutesAgo', { count: Math.floor(diff / MINUTE) });
-  }
-
-  if (diff < DAY) {
-    return t('file.hoursAgo', { count: Math.floor(diff / HOUR) });
-  }
-
-  if (diff < WEEK) {
-    return t('file.daysAgo', { count: Math.floor(diff / DAY) });
-  }
-
-  return new Date(timestamp).toLocaleDateString(getUILocale().replace('_', '-'));
-};
-
-// 防抖函数
-export const debounce = <TArgs extends unknown[], TResult>(
-  func: (...args: TArgs) => TResult,
-  wait: number,
-): ((...args: TArgs) => void) => {
-  let timeout: ReturnType<typeof setTimeout>;
-
-  return (...args: TArgs) => {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => func(...args), wait);
-  };
 };

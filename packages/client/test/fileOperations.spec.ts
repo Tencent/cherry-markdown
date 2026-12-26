@@ -1,12 +1,14 @@
 import { ref } from 'vue';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { useFileStore, type EditorEngine } from '../src/store';
 import { createSerialQueue } from '../src/services/editorSession';
 import { useAppFileOperations } from '../src/components/composables/useAppFileOperations';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: vi.fn(), writeTextFile: vi.fn() }));
 vi.mock('../src/utils/notifications', () => ({ notifyInfo: vi.fn(), notifyError: vi.fn(), notifySuccess: vi.fn() }));
 
@@ -16,9 +18,14 @@ beforeEach(() => {
   setActivePinia(createPinia());
 });
 
-function setup() {
+function setup(startup = false) {
+  if (startup) {
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) =>
+      key === 'cherry_markdown_last_opened_file' ? '/a.md' : null,
+    );
+  }
   const store = useFileStore();
-  store.setCurrentFilePath('/a.md');
+  if (!startup) store.setCurrentFilePath('/a.md');
   const text = ref('before');
   const editor = {
     activeEngine: ref<EditorEngine>('cherry'),
@@ -100,7 +107,8 @@ it.each([
   ['Permission denied (os error 13)', true],
   ['Device temporarily unavailable', true],
 ])('detaches an unreadable startup file without losing recoverable history: %s', async (reason, keep) => {
-  const { operations, store, editor } = setup();
+  const { operations, store, editor } = setup(true);
+  expect(store.currentFilePath).toBeNull();
   store.addRecentFile('/a.md');
   vi.mocked(readTextFile).mockRejectedValueOnce(new Error(reason));
   await operations.restoreInitialFile();
@@ -111,4 +119,61 @@ it.each([
   expect(writeTextFile).not.toHaveBeenCalled();
   await operations.restoreInitialFile();
   expect(readTextFile).toHaveBeenCalledTimes(1);
+});
+
+it.each(['render', 'switch'])('detaches the startup path after a failed %s', async (failure) => {
+  const { operations, editor, store } = setup(true);
+  expect(store.currentFilePath).toBeNull();
+  store.addRecentFile('/a.md');
+  vi.mocked(readTextFile).mockResolvedValue('x'.repeat(205000));
+  if (failure === 'switch') {
+    editor.activeEngine.value = 'milkdown';
+    editor.switchEngine.mockResolvedValue(false);
+  } else {
+    editor.setMarkdown.mockImplementation(() => {
+      throw new Error('render failed');
+    });
+  }
+  await operations.restoreInitialFile();
+  expect(store.currentFilePath).toBeNull();
+  expect(store.recentFiles[0].path).toBe('/a.md');
+  vi.mocked(save).mockResolvedValue(null);
+  await operations.saveMarkdown();
+  expect(save).toHaveBeenCalledOnce();
+  expect(writeTextFile).not.toHaveBeenCalled();
+});
+
+it('does not reload the active file or reset undo history', async () => {
+  const { operations, editor } = setup();
+  operations.edited(editor.getMarkdown());
+  await operations.openFile('/a.md');
+  expect(readTextFile).not.toHaveBeenCalled();
+  expect(editor.setMarkdown).not.toHaveBeenCalled();
+  expect(operations.dirty.value).toBe(true);
+});
+
+it('rejects a save queued for a document that has since been replaced', async () => {
+  const { operations, store } = setup();
+  vi.mocked(readTextFile).mockResolvedValue('B');
+  const opening = operations.openFile('/b.md');
+  const saving = operations.saveMarkdown();
+  expect(await opening).toBe(true);
+  expect(store.currentFilePath).toBe('/b.md');
+  expect((await saving).success).toBe(false);
+  expect(writeTextFile).not.toHaveBeenCalled();
+});
+
+it('keeps and saves edits made while the next file is being read', async () => {
+  const { operations, store, text } = setup();
+  vi.mocked(readTextFile).mockImplementationOnce(async () => {
+    text.value = 'updated A';
+    operations.edited(text.value);
+    return 'B';
+  });
+  const opening = operations.openFile('/b.md');
+  const saving = operations.saveMarkdown();
+  expect(await opening).toBe(false);
+  expect((await saving).success).toBe(true);
+  expect(store.currentFilePath).toBe('/a.md');
+  expect(writeTextFile).toHaveBeenCalledWith('/a.md', 'updated A');
 });

@@ -1,5 +1,5 @@
 import { Button } from 'tdesign-vue-next/es/button';
-import { computed, defineComponent, nextTick, ref } from 'vue';
+import { computed, defineComponent, nextTick } from 'vue';
 import { useDirectoryStore, useFileStore } from '../store';
 import { notifyInfo, notifyError } from '../utils/notifications';
 import { t } from '../i18n';
@@ -24,15 +24,7 @@ export default defineComponent({
     const { nodes, currentDirPath, failedRoot, loading, loadTree, toggleDirectory, reveal } = useDirectoryManager();
     const path = computed(() => failedRoot.value?.path ?? currentDirPath.value);
     const folderName = computed(() => (path.value ? extractFileName(path.value) || path.value : ''));
-    const {
-      currentFilePath,
-      contextMenu,
-      copyFilePath,
-      openInExplorer,
-      showContextMenu,
-      hideContextMenu,
-      openFile: openFileFromManager,
-    } = useFileManager(fileStore, ref(null));
+    const { contextMenu, copyFilePath, openInExplorer, showContextMenu, hideContextMenu, openFile } = useFileManager();
     const openDirectory = async (): Promise<void> => {
       const result = await openDirectoryDialog();
       if (!result.success || !result.data) {
@@ -40,9 +32,6 @@ export default defineComponent({
         return;
       }
       await loadTree(result.data);
-    };
-    const openFile = async (filePath: string): Promise<void> => {
-      await openFileFromManager(filePath, true);
     };
     const refreshDirectory = async (): Promise<void> => {
       if (!path.value) {
@@ -52,13 +41,13 @@ export default defineComponent({
       await loadTree(path.value);
     };
     const revealCurrentFile = async (): Promise<void> => {
-      const currentPath = currentFilePath.value;
+      const currentPath = fileStore.currentFilePath;
       if (!currentPath) {
         notifyInfo(t('sidebar.noOpenFile'));
         return;
       }
       const target = await reveal(currentPath);
-      if (currentPath !== currentFilePath.value) return;
+      if (currentPath !== fileStore.currentFilePath) return;
       if (!target) {
         notifyInfo(t('sidebar.outsideFolder'));
         return;
@@ -90,7 +79,7 @@ export default defineComponent({
               class={[
                 'draft-file',
                 {
-                  active: !currentFilePath.value,
+                  active: !fileStore.currentFilePath,
                 },
               ]}
               title={t('sidebar.newFileHint')}
@@ -144,7 +133,7 @@ export default defineComponent({
           {nodes.value.length ? (
             <DirectoryTree
               nodes={nodes.value}
-              currentFilePath={currentFilePath.value}
+              currentFilePath={fileStore.currentFilePath}
               onToggleDirectory={toggleDirectory}
               onOpenFile={openFile}
               onContextMenu={showContextMenu}
