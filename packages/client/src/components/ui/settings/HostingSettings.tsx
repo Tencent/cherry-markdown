@@ -1,11 +1,12 @@
-import { defineComponent, computed, ref, toRef, watch, onScopeDispose } from 'vue';
+import { defineComponent, toRef } from 'vue';
 import { t } from '../../../i18n';
 import { useSettingsDraft } from './draft';
 import { Input } from 'tdesign-vue-next/es/input';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Radio, RadioGroup } from 'tdesign-vue-next/es/radio';
 import type { ImageBedProvider } from '../../../store';
-import { testImageBedConnection } from '../../composables/useImageBedUploader';
+import { useImageBedConnection } from '../../composables/useImageBedConnection';
+
 const getProviderOptions = (): Array<{
   value: ImageBedProvider;
   label: string;
@@ -27,40 +28,13 @@ const getProviderOptions = (): Array<{
     hint: t('settings.customHint'),
   },
 ];
-type TestResult = {
-  ok: boolean;
-  message: string;
-} | null;
+
 export default defineComponent({
   name: 'HostingSettings',
   setup() {
     const settings = useSettingsDraft();
     const draft = toRef(settings, 'hosting');
-    const pending = ref<AbortController | null>(null);
-    const testing = computed(() => pending.value !== null);
-    const testResult = ref<TestResult>(null);
-    const canTest = computed(() => draft.value.provider === 'picgo' || draft.value.provider === 'custom');
-    const invalidateTest = () => {
-      pending.value?.abort();
-      pending.value = null;
-      testResult.value = null;
-    };
-    watch([draft, () => settings.display.locale], invalidateTest, { deep: true, flush: 'sync' });
-    onScopeDispose(invalidateTest);
-
-    const handleTest = async (): Promise<void> => {
-      const { provider } = draft.value;
-      if (provider === 'none' || testing.value) return;
-      const request = new AbortController();
-      pending.value = request;
-      testResult.value = null;
-      try {
-        const result = await testImageBedConnection(provider, draft.value, request.signal);
-        if (!request.signal.aborted) testResult.value = result;
-      } finally {
-        if (!request.signal.aborted) pending.value = null;
-      }
-    };
+    const { canTest, testing, testResult, handleTest } = useImageBedConnection(draft, () => settings.display.locale);
     const addHeader = (): void => {
       draft.value.custom.headers = [
         ...draft.value.custom.headers,
