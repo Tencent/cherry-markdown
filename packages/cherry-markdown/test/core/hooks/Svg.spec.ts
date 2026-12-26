@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { sanitizer } from '../../../src/Sanitizer';
 import * as svgTag from '../../../src/utils/svgTag';
 import CherryEngine from '../../../src/index.engine.core';
 
@@ -258,5 +259,241 @@ describe('progressive SVG', () => {
     expect(
       parse(engine.makeHtml('![test](https://example.org/a)')).querySelector('img')?.getAttribute('src'),
     ).toContain('example.org');
+  });
+
+  it('keeps nested and ordered list continuations in the correct item while streaming', () => {
+    const engine = createStream();
+    const icon = '<svg width="14"><rect width="14" height="14"/></svg>';
+    for (const [prefix, selector] of [
+      ['1. first\n2. second\n   ', 'ol > li:nth-child(2)'],
+      ['- parent\n  - child\n    ', 'ul > li > ul > li'],
+    ]) {
+      const doc = parse(engine.makeHtml(prefix + icon));
+      expect(doc.querySelectorAll('svg')).toHaveLength(1);
+      expect(doc.querySelector(`${selector} > div > svg rect`)).not.toBeNull();
+      expect(doc.querySelector('ul,ol')?.getAttribute('data-lines')).toBe('3');
+    }
+  });
+
+  it.each([false, true])('keeps a continuation SVG inside its list item (flow=%s)', (flowSessionContext) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext } } });
+    const icon = '<svg width="14"><rect width="14" height="14"/></svg>';
+    const source = `- A\n- B ${icon}\n  ${icon}\n- C`;
+    for (const md of [
+      source,
+      source,
+      source.replace('  <svg', '  <svg\n '),
+      source.replace('\n  <svg', '\n\n  <svg'),
+    ]) {
+      const doc = parse(engine.makeHtml(md));
+      expect(doc.querySelectorAll('ul')).toHaveLength(1);
+      expect(doc.querySelectorAll('li')).toHaveLength(3);
+      expect(doc.querySelectorAll('li:nth-child(2) svg')).toHaveLength(2);
+      expect(doc.querySelector('li:nth-child(2) p:empty')).toBeNull();
+      expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe(String(md.split('\n').length));
+    }
+    expect(parse(engine.makeHtml(`- A\n${icon}\n- B`)).querySelector('li svg')).toBeNull();
+  });
+
+  it.each([false, true])('respects list content columns and preserves continuation order (flow=%s)', (flowSessionContext) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext } } });
+    const svg = '<svg width="14"><rect fill="red"/></svg>';
+    const outside = parse(engine.makeHtml(`- A\n\n ${svg}\n\nend`));
+    expect(outside.querySelector('li svg')).toBeNull();
+    expect(outside.querySelector('div + p')?.getAttribute('data-lines')).toBe('2');
+    for (const marker of ['-', '1.', '10.']) {
+      for (const width of [1, 2, 3]) {
+        const input = `${marker} A\n\n${' '.repeat(width)}${svg}\n- C`;
+        const doc = parse(engine.makeHtml(input));
+        expect(doc.querySelectorAll('svg')).toHaveLength(1);
+        expect(!!doc.querySelector('li svg')).toBe(width >= marker.length + 1);
+        expect(doc.querySelectorAll('li')).toHaveLength(2);
+      }
+    }
+    for (const color of ['red', 'blue', 'red']) {
+      const input = `- A\n  - B\n\n  ${svg.replace('red', color)}\n  tail\n- C`;
+      const doc = parse(engine.makeHtml(input));
+      expect(doc.querySelector('li > ul + div > svg rect')?.getAttribute('fill')).toBe(color);
+      expect(doc.querySelector('li > ul + div + p')?.textContent).toBe('tail');
+      expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe('6');
+    }
+  });
+
+  it.each([false, true])('keeps block ownership when text follows an SVG (flow=%s)', (flowSessionContext) => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext } } });
+    const svg = '<svg width="12"><rect fill="red"/></svg>';
+    for (const [prefix, owner] of [
+      ['- A\n\n ', undefined],
+      ['10. A\n\n  ', undefined],
+      ['- A\n\n  ', 'A'],
+      ['- A\n  - B\n\n  ', 'A'],
+      ['- A\n  - B\n    ', 'B'],
+    ] as const) {
+      for (const tail of ['', '说', '说明', ' **说明**', ` ${svg}`, '']) {
+        const doc = parse(engine.makeHtml(`${prefix}${svg}${tail}\n- C`));
+        const icons = doc.querySelectorAll('svg');
+        expect(icons).toHaveLength(tail.includes('<svg') ? 2 : 1);
+        for (const icon of icons) {
+          expect(icon.closest('li')?.querySelector('p')?.textContent).toBe(owner);
+        }
+        if (tail.includes('说')) expect(doc.textContent).toContain(tail.includes('明') ? '说明' : '说');
+        const items = doc.querySelectorAll('li');
+        expect(items[items.length - 1]?.textContent).toBe('C');
+      }
+    }
+  });
+
+  it('keeps list signatures and leading blank lines around standalone blocks', () => {
+    const engine = createStream();
+    const read = (color: string) => {
+      const icon = `<svg width="12"><rect fill="${color}"/></svg>`;
+      const doc = parse(engine.makeHtml(`- A\n\n ${icon}\n\n- C\n\n ${icon}\n- D`));
+      expect(Array.from(doc.children, (el) => el.tagName)).toEqual(['UL', 'DIV', 'UL', 'DIV', 'UL']);
+      expect(Array.from(doc.children, (el) => el.getAttribute('data-lines'))).toEqual(['1', '2', '2', '2', '1']);
+      expect(Array.from(doc.querySelectorAll('rect'), (el) => el.getAttribute('fill'))).toEqual([color, color]);
+      return Array.from(doc.querySelectorAll('ul'), (el) => el.getAttribute('data-sign'));
+    };
+    const signs = read('red');
+    expect(new Set(signs).size).toBe(3);
+    expect(read('blue')).toEqual(signs);
+  });
+
+  it('keeps source boundaries across task markers and multibyte text', () => {
+    const engine = createStream();
+    const svg = '<svg width="12"><rect fill="red"/></svg>';
+    for (const marker of ['[x] 中文🐱', '[ ] **任务**', '[\n] text']) {
+      const doc = parse(engine.makeHtml(`- ${marker}\n\n ${svg}\n\n- [ ] after`));
+      expect(Array.from(doc.children, (el) => el.tagName)).toEqual(['UL', 'DIV', 'UL']);
+      expect(doc.querySelector('div > svg rect')?.getAttribute('fill')).toBe('red');
+      expect(doc.querySelectorAll('.check-list-item')).toHaveLength(marker.includes('\n') ? 1 : 2);
+      expect(doc.lastElementChild?.getAttribute('data-lines')).toBe('2');
+    }
+  });
+
+  it.each([false, true])('keeps list content in source order after a parent continuation (nested=%s)', (listNested) => {
+    const engine = new CherryEngine({ engine: { syntax: { list: { listNested, indentSpace: 2 } } } });
+    const icon = '<svg width="12"><rect/></svg>';
+    for (const tail of ['     - C\n    - D', '    - C\n  - D', '      - C\n- D']) {
+      const md = `- A\n  - B\n  ${icon}\n${tail}\n- E`;
+      for (const source of [md, md.replace('D', 'DD'), md]) {
+        const doc = parse(engine.makeHtml(source));
+        expect(doc.querySelector('li > ul + div > svg')).not.toBeNull();
+        expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe('6');
+        doc.querySelector('svg')?.replaceWith('V');
+        expect(doc.textContent?.replace(/\s/g, '')).toBe(source === md ? 'ABVCDE' : 'ABVCDDE');
+      }
+    }
+  });
+
+  it('reuses only unchanged sanitized blocks across list updates', () => {
+    const engine = createStream();
+    const sanitize = vi.spyOn(sanitizer, 'sanitize');
+    const icon = (color: string) => `<svg width="14"><rect fill="${color}" onload="noop()"/></svg>`;
+    try {
+      for (const [color, count] of [
+        ['red', 2],
+        ['blue', 1],
+        ['red', 0],
+      ] as const) {
+        sanitize.mockClear();
+        const doc = parse(engine.makeHtml(`- a\n  ${icon('green')}\n- b\n  ${icon(color)}`));
+        expect(sanitize.mock.calls.filter(([text]) => String(text).startsWith('<svg '))).toHaveLength(count);
+        expect(Array.from(doc.querySelectorAll('li rect'), (r) => r.getAttribute('fill'))).toEqual(['green', color]);
+        expect(doc.querySelector('[onload]')).toBeNull();
+        expect(doc.querySelector('ul')?.getAttribute('data-lines')).toBe('4');
+      }
+    } finally {
+      sanitize.mockRestore();
+    }
+  });
+
+  it('keeps line counts and block placement current when the same SVG moves', () => {
+    const engine = createStream();
+    const icon = '<svg width="14">\n<rect width="14" height="14"/>\n</svg>';
+    for (const gap of ['\n  ', '\n\n  ', '\n', '\n  ']) {
+      const source = `- item${gap}${icon}\n- after`;
+      const doc = parse(engine.makeHtml(source));
+      expect(doc.querySelectorAll('svg')).toHaveLength(1);
+      expect(!!doc.querySelector('li svg')).toBe(gap.endsWith('  '));
+      const lines = Array.from(doc.children).reduce((sum, el) => sum + Number(el.getAttribute('data-lines')), 0);
+      expect(lines).toBe(source.split('\n').length);
+    }
+  });
+
+  it.each([
+    [':::success T', ':::'],
+    ['+++ T', '+++'],
+  ])('preserves container lines and spacing in %s', (open, close) => {
+    const e = createStream();
+    const svg = '<svg width="14"><rect width="14" height="14"/></svg>';
+    for (const body of [`A\n  ${svg}`, `- A\n  ${svg}\n- B`]) {
+      const source = [open, body, close].join('\n');
+      const doc = parse(e.makeHtml(source));
+      expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(String(source.split('\n').length));
+      expect(doc.querySelectorAll('svg')).toHaveLength(1);
+      expect(doc.querySelector('br')).toBeNull();
+    }
+  });
+
+  it('distinguishes a leading empty line from a list continuation in both orders', () => {
+    const icon = '<svg width="14"><rect width="14" height="14"/></svg>';
+    for (const order of [
+      [0, 1, 0],
+      [1, 0, 1],
+    ]) {
+      const e = createStream();
+      for (const i of order) {
+        const doc = parse(e.makeHtml(i ? `- A\n  ${icon}\n- B` : `\n  ${icon}`));
+        expect(doc.firstElementChild?.getAttribute('data-lines')).toBe(i ? '3' : '2');
+      }
+    }
+  });
+
+  it('keeps SVG cache keys readable by independently bundled paragraph hooks', async () => {
+    vi.resetModules();
+    const { default: ExternalBase } = await import('../../../src/core/ParagraphBase');
+    const keys: string[] = [];
+    class Container extends ExternalBase {
+      static HOOK_NAME = 'externalContainer';
+
+      constructor() {
+        super({ needCache: true });
+      }
+
+      makeHtml(source: string) {
+        return source.replace(/\n\+\+(\n[\s\S]+?\n)\+\+\n/g, (whole, body) => {
+          // 独立打包的插件仍按原有格式读取块级和行内缓存。
+          keys.push(...(body.match(/~~C[^$]+\$/g) || []));
+          const lines = this.getLineCount(whole);
+          const sign = this.$engine.hash(whole);
+          const html = `<div class="external" data-sign="${sign}" data-lines="${lines}">${body}</div>`;
+          return this.pushCache(html, sign, lines);
+        });
+      }
+    }
+    const engine = new CherryEngine({
+      engine: {
+        global: { flowSessionContext: true },
+        customSyntax: { externalContainer: { syntaxClass: Container, before: 'normalParagraph' } },
+      },
+    });
+    for (const color of ['orange', 'green']) {
+      keys.length = 0;
+      const icon = `<svg width="14"><rect fill="${color}"/></svg>`;
+      const doc = parse(engine.makeHtml(`text\n\n++\nA\n  ${icon}\n++\n\nend`));
+      expect(keys).toEqual([expect.stringMatching(/^~~C\d+I\w+_L1\$/)]);
+      expect(doc.querySelector('.external')?.getAttribute('data-lines')).toBe('5');
+      expect(doc.querySelector('.external rect')?.getAttribute('fill')).toBe(color);
+
+      keys.length = 0;
+      const inline = parse(engine.makeHtml(`text\n\n++\nA ${icon}\n++\n\nend`));
+      expect(keys).toEqual([expect.stringMatching(/^~~C\d+I!\w+_L1\$/)]);
+      expect(inline.querySelector('.external rect')?.getAttribute('fill')).toBe(color);
+    }
+  });
+
+  it('keeps the existing automatic heading anchor with inline SVG', () => {
+    const doc = parse(new CherryEngine({}).makeHtml('## T <svg width="14"><rect width="14" height="14"/></svg>'));
+    expect(doc.querySelector('h2')?.id).toMatch(/-l1$/);
   });
 });

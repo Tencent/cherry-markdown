@@ -30,7 +30,8 @@ function attrsToAttributeString(object) {
 }
 
 export function makeChecklist(text) {
-  return text.replace(/^((?:|[\t ]+)[*+-]\s+)\[(\s|x)\]/gm, (whole, pre, test) => {
+  // 复选框不能跨行，否则替换标记会改变列表行与原文的对应关系。
+  return text.replace(/^((?:|[\t ]+)[*+-]\s+)\[([^\S\r\n]|x)\]/gm, (whole, pre, test) => {
     const checkHtml = /\s/.test(test)
       ? '<span class="ch-icon ch-icon-square"></span>'
       : '<span class="ch-icon ch-icon-check"></span>';
@@ -77,16 +78,20 @@ function getListStyle(m2) {
 function handleMark(str, node) {
   const listRegex =
     /^((([*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)([^\r]*?)($|\n{2,}(?=\S)(?![ \t]*(?:[*+-]|\d+[.]|en-[a-z]\.|[a-z]\.|[I一二三四五六七八九十]+\.)[ \t]+)))/;
-  if (!listRegex.test(str)) {
+  const match = listRegex.exec(str);
+  if (!match) {
     node.type = 'blank';
     return str;
   }
-  return str.replace(listRegex, (wholeMatch, m1, m2, m3, m4) => {
-    node.type = m2.search(/[*+-]/g) > -1 ? 'ul' : 'ol';
-    node.listStyle = getListStyle(m2);
-    node.start = Number(m2.replace('.', '')) ? Number(m2.replace('.', '')) : 1;
-    return m4;
-  });
+  const [, , marker, label, content] = match;
+  node.type = /[*+-]/.test(marker) ? 'ul' : 'ol';
+  node.listStyle = getListStyle(marker);
+  node.start = Number(marker.replace('.', '')) || 1;
+  node.contentColumn = node.space + label.length;
+  for (let i = label.length; i < marker.length; i++) {
+    node.contentColumn += marker[i] === '\t' ? TAB_SPACE_NUM - (node.contentColumn % TAB_SPACE_NUM) : 1;
+  }
+  return content;
 }
 
 class Node {
@@ -98,6 +103,9 @@ class Node {
     this.start = 1;
     this.listStyle = '';
     this.strs = [];
+    this.contentColumn = 0;
+    this.parent = undefined;
+    this.hasIndentedBlock = false;
     this.children = [];
     this.lines = 0;
   }
@@ -115,64 +123,93 @@ export default class List extends ParagraphBase {
     this.indentSpace = Math.max(this.config.indentSpace, 2);
   }
 
-  addNode(node, current, parent, last) {
-    if (node.type === 'blank') {
-      this.tree[last].strs.push(node.strs[0]);
-    } else {
-      this.tree[parent].children.push(current);
-      this.tree[current] = {
-        ...node,
-        parent,
-      };
-    }
+  addNode(node, parent) {
+    node.parent = parent;
+    this.tree[parent].children.push(node.index);
+    this.tree[node.index] = node;
   }
 
-  buildTree(html, sentenceMakeFunc) {
-    const items = html.split('\n');
-    this.tree = [];
-    items.unshift('');
-    // 列表结尾换行符个数
-    const endLineFlagLength = html.match(/\n*$/g)[0].length;
-    for (let i = 0; i < items.length - endLineFlagLength; i++) {
-      const node = new Node();
-      items[i] = handleIndent(items[i], node);
-      items[i] = handleMark(items[i], node);
-      node.strs.push(sentenceMakeFunc(items[i]).html);
-      node.index = i;
-      if (i === 0) {
-        // 根节点
-        node.space = -2;
-        this.tree.push(node);
-        continue;
+  // 续块只参与输出顺序，不能成为列表项的父节点。
+  findParent(node, last) {
+    let item = this.tree[last];
+    while (item.parent !== undefined && (item.type === 'block' || item.space > node.space)) {
+      item = this.tree[item.parent];
+    }
+    const indent = node.space - item.space;
+    if (indent >= this.indentSpace + INDENT_SPACE_NUM) return undefined;
+    if (item.index && indent < this.indentSpace && !(this.config.listNested && item.type !== node.type)) {
+      return item.parent;
+    }
+    return item.index;
+  }
+
+  buildTree(html) {
+    const text = html.replace(/^\n+/, '').replace(/~0$/, '').replace(/\n+$/, '');
+    const items = makeChecklist(text).split('\n');
+    // 只在分段时向前定位原文行首，避免任务标记替换后的长度影响签名。
+    let lineNumber = 1;
+    let offset = html.match(/^\n*/)[0].length;
+    const lineStart = (index) => {
+      while (lineNumber < index) {
+        offset = html.indexOf('\n', offset) + 1;
+        lineNumber++;
       }
-      let last = i - 1;
-      while (!this.tree[last]) last -= 1;
-      if (node.type === 'blank') {
-        this.addNode(node, i, this.tree[last].parent, last);
-      } else {
-        while (!this.tree[last] || this.tree[last].space > node.space) last -= 1;
-        const { space } = node;
-        const lastSpace = this.tree[last].space;
-        if (space < lastSpace + this.indentSpace) {
-          // 成为同级节点
-          if (this.config.listNested && this.tree[last].type !== node.type) {
-            this.addNode(node, i, last);
-          } else {
-            this.addNode(node, i, this.tree[last].parent);
+      return offset;
+    };
+    const sections = [];
+    this.tree = [new Node()];
+    this.tree[0].space = -2;
+    let start = 0;
+    let last = 0;
+    for (let i = 1; i <= items.length; i++) {
+      const node = new Node();
+      const line = handleMark(handleIndent(items[i - 1], node), node);
+      if (start < 0) {
+        if (node.type === 'blank' || node.space > 3) continue;
+        // 新列表前的换行属于该段，保留原始空行数。
+        start = lineStart(i);
+        while (html[start - 1] === '\n') start--;
+        this.tree[0] = new Node();
+        this.tree[0].space = -2;
+      }
+      node.index = i;
+      let parent;
+      if (node.type !== 'blank') {
+        parent = this.findParent(node, last);
+      } else if (node.space && this.startsWithCachedBlock(line)) {
+        let owner = last;
+        while (owner && node.space < this.tree[owner].contentColumn) owner = this.tree[owner].parent;
+        if (owner !== last) {
+          const previous = this.tree[last].strs;
+          if (previous[previous.length - 1] === '') previous.pop();
+          if (!owner) {
+            sections.push({ start, end: lineStart(i), root: this.tree[0] });
+            start = -1;
+            last = 0;
+            continue;
           }
-        } else if (space < lastSpace + this.indentSpace + INDENT_SPACE_NUM) {
-          // 成为子节点
-          this.addNode(node, i, last);
-        } else {
-          // 纯文本
-          node.type = 'blank';
-          this.addNode(node, i, this.tree[last].parent, last);
+          node.type = 'block';
+          node.hasIndentedBlock = true;
+          node.contentColumn = this.tree[owner].contentColumn;
+          parent = owner;
         }
       }
+      // 列表外的内容交还后续 Hook。普通续行和过深缩进的正文都写到最后输出的位置。
+      if (parent === undefined) {
+        const previous = this.tree[last];
+        if (node.space && this.isContainsCache(line)) previous.hasIndentedBlock = true;
+        previous.strs.push(line);
+      } else {
+        node.strs.push(line);
+        this.addNode(node, parent);
+        last = i;
+      }
     }
+    if (sections.length && start >= 0) sections.push({ start, end: html.length, root: this.tree[0] });
+    return sections;
   }
 
-  renderSubTree(node, children, type) {
+  renderSubTree(node, children, type, sentenceMakeFunc) {
     let lines = 0;
     const attr = {};
     const content = children.reduce((html, item) => {
@@ -180,9 +217,19 @@ export default class List extends ParagraphBase {
       const itemAttr = {
         class: 'cherry-list-item',
       };
-      const str = `<p>${child.strs.join('<br>')}</p>`;
-      child.lines += this.getLineCount(child.strs.join('\n'));
-      const children = child.children.length ? this.renderTree(item) : '';
+      // 分段缓存未命中时才解析行内语法。
+      const linesHtml = child.strs.map((line) => sentenceMakeFunc(line).html);
+      const source = linesHtml.length === 1 ? linesHtml[0] : linesHtml.join('\n');
+      // 缩进块由列表接收，在段落外恢复，避免生成 <p><div>。
+      const str = child.hasIndentedBlock
+        ? this.makeExcludingCached(source, (text) => (text ? `<p>${text.replace(/\n/g, '<br>')}</p>` : ''))
+        : `<p>${linesHtml.length === 1 ? source : linesHtml.join('<br>')}</p>`;
+      child.lines += this.getSourceLineCount(source);
+      if (type === 'block') {
+        node.lines += child.lines;
+        return html + str;
+      }
+      const children = child.children.length ? this.renderTree(item, sentenceMakeFunc) : '';
       node.lines += child.lines;
       lines += child.lines;
       // checklist 样式适配
@@ -192,6 +239,7 @@ export default class List extends ParagraphBase {
       }
       return `${html}<li${attrsToAttributeString(itemAttr)}>${str}${children}</li>`;
     }, '');
+    if (type === 'block') return content;
     if (node.parent === undefined) {
       // 根节点增加属性
       attr['data-lines'] = node.index === 0 ? lines + this.emptyLines : lines;
@@ -204,40 +252,44 @@ export default class List extends ParagraphBase {
     return `<${type}${attrsToAttributeString(attr)}>${content}</${type}>`;
   }
 
-  renderTree(current) {
+  renderTree(current, sentenceMakeFunc) {
     let from = 0;
     const node = this.tree[current];
     const { children } = node;
-    const html = children.reduce((html, item, index) => {
-      if (index === 0) return html;
-      if (this.tree[children[index]].type === this.tree[children[index - 1]].type) {
-        return html;
-      }
-      const subTree = this.renderSubTree(node, children.slice(from, index), this.tree[children[index - 1]].type);
-      from = index;
-      return html + subTree;
-    }, '');
+    let html = '';
+    while (from < children.length) {
+      const type = this.tree[children[from]].type;
+      let end = from + 1;
+      while (end < children.length && this.tree[children[end]].type === type) end++;
+      html += this.renderSubTree(node, children.slice(from, end), type, sentenceMakeFunc);
+      from = end;
+    }
+    return html;
+  }
 
-    const childrenHtml = children.length
-      ? this.renderSubTree(node, children.slice(from, children.length), this.tree[children[children.length - 1]].type)
-      : '';
-
-    return html + childrenHtml;
+  cacheTree(source, sentenceMakeFunc) {
+    this.emptyLines = source.startsWith('\n\n') ? 1 : 0;
+    const html = this.renderTree(0, sentenceMakeFunc);
+    const key = this.pushCache(html, this.sign, this.tree[0].lines + this.emptyLines);
+    return this.getCacheWithSpace(key, source);
   }
 
   toHtml(wholeMatch, sentenceMakeFunc) {
-    // 行数计算吸收的空行
-    this.emptyLines = wholeMatch.match(/^\n\n/)?.length ?? 0;
-    const text = wholeMatch.replace(/~0$/g, '').replace(/^\n+/, '');
-    this.buildTree(makeChecklist(text), sentenceMakeFunc);
-    const result = this.renderTree(0);
-    return this.pushCache(result, this.sign, this.$getLineNum(wholeMatch));
-  }
+    const sections = this.buildTree(wholeMatch);
+    if (!sections.length) return this.cacheTree(wholeMatch, sentenceMakeFunc);
 
-  $getLineNum(str) {
-    const beginLine = str.match(/^\n\n/)?.length ?? 0;
-    const $str = str.replace(/^\n+/, '').replace(/\n+$/, '\n');
-    return ($str.match(/\n/g)?.length ?? 0) + beginLine;
+    let cursor = 0;
+    let result = '';
+    for (const { start, end, root } of sections) {
+      result += wholeMatch.slice(cursor, start).trimStart();
+      const source = wholeMatch.slice(start, end);
+      this.tree[0] = root;
+      this.sign = this.$engine.hash(source);
+      const cached = this.testHasCache(this.sign);
+      result += cached ? this.getCacheWithSpace(cached, source) : this.cacheTree(source, sentenceMakeFunc);
+      cursor = end;
+    }
+    return result + wholeMatch.slice(cursor).trimStart().replace(/~0$/, '');
   }
 
   clearCache() {
@@ -249,11 +301,11 @@ export default class List extends ParagraphBase {
     const initialVersion = this.$engine.urlDependencyVersion;
     let $str = `${str}~0`;
     if (this.test($str)) {
+      $str = this.restoreBlockIndent($str);
       $str = $str.replace(this.RULE.reg, (wholeMatch) => {
-        return this.getCacheWithSpace(
-          this.checkCache(wholeMatch, sentenceMakeFunc, this.$getLineNum(wholeMatch)),
-          wholeMatch,
-        );
+        this.sign = this.$engine.hash(wholeMatch);
+        const cached = this.testHasCache(this.sign);
+        return cached ? this.getCacheWithSpace(cached, wholeMatch) : this.toHtml(wholeMatch, sentenceMakeFunc);
       });
     }
     // 同一引擎的所有列表共用一个 LRU。任一列表可能依赖 URL，就保持此标记直到清空缓存。
