@@ -14,11 +14,13 @@ const lock = '../src-tauri/Cargo.lock';
 function replaceVersion(file, pattern) {
   const content = read(file);
   if (!pattern.test(content)) throw new Error(`无法定位客户端版本: ${file}`);
-  return content.replace(pattern, (_, prefix) => prefix + version + '"');
+  return content.replace(pattern, (_, prefix) => `${prefix + version}"`);
 }
 
+const rawConfig = read(config);
+const tauri = JSON.parse(rawConfig);
 const updates = [
-  [config, replaceVersion(config, /^(  "version": ")[^"]+"/m)],
+  [config, tauri.version === version ? rawConfig : `${JSON.stringify({ ...tauri, version }, null, 2)}\n`],
   [manifest, replaceVersion(manifest, /^(\[package\]\r?\nname = "cherry-markdown-client"\r?\nversion = ")[^"]+"/m)],
   [lock, replaceVersion(lock, /^(\[\[package\]\]\r?\nname = "cherry-markdown-client"\r?\nversion = ")[^"]+"/m)],
 ];
