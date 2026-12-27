@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   warm:
+    cache-mode: write
     if: github.repository == 'Tencent/cherry-markdown' && github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/reusable-client-build.yml
     with:

@@ -61,7 +61,7 @@ flowchart TD
 
 Client 每次运行先在 Linux 构建一次核心包，五个目标从当前运行的 `cherry-core-dist` 读取 `dist/` 和公开类型声明。该中间产物不进入下载评论或 Release。任务摘要记录环境准备、安装依赖、主包构建或下载、Tauri 构建耗时。
 
-PR 只读复用 VP 和 Rust 缓存。预热任务按 Rust 目标三元组隔离缓存，精确命中时跳过编译，未命中时使用 `--no-bundle` 编译，不生成安装包。正式发布继续独立编译 Rust。
+PR 只读复用 VP 和 Rust 缓存。预热任务按 Rust 目标三元组隔离缓存，精确命中时跳过编译，未命中时使用 `--no-bundle` 编译，不生成安装包。Client 正式发布禁用 GitHub Actions 缓存，独立安装依赖并编译 Rust。
 
 三个构建入口的权限均为 `contents: read`，不传入部署或评论令牌。站点部署由下面的独立工作流负责。
 

@@ -39,9 +39,9 @@ jobs:
         with:
           version-file: package.json
           node-version-file: '.node-version'
-          cache: true
-          cache-toolchain: ${{ inputs.mode != 'release' }}
-          cache-save: ${{ inputs.mode == 'release' || (inputs.mode == 'cache' && github.ref == 'refs/heads/dev') }}
+          cache: &use-cache ${{ inputs.mode != 'release' }}
+          cache-toolchain: *use-cache
+          cache-save: ${{ inputs.mode == 'cache' && github.ref == 'refs/heads/dev' }}
           run-install: false
 
       - &install
