@@ -76,6 +76,7 @@ export function createCherry(defaultModel: EditorMode, openImage: (target: HTMLI
     },
     editor: {
       defaultModel,
+      maxUrlLength: 200,
       codemirror: { autofocus: false, placeholder: createPlaceholder },
     },
     toolbars: {
