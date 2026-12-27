@@ -129,4 +129,4 @@ jobs:
       - name: Publish to Open VSX Registry
         if: inputs.mode == 'release'
         run: |
-          pnpm --dir packages/vscodePlugin exec ovsx publish "$VSIX" --trusted-publishing
+          pnpm dlx ovsx@1.3.0 publish "$VSIX" --trusted-publishing

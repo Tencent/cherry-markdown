@@ -14,9 +14,6 @@ Release mode performs the following steps:
 
 The source workspace keeps the internal name `cherry-markdown-vscode-plugin` because workspace package names must be unique. Only the isolated staging manifest uses the public Marketplace name `cherry-markdown`; source packages and dependency declarations are not rewritten.
 
-Required repository secrets:
-
-- `VSCE_PAT`
-- `OVSX_PAT`
+Visual Studio Marketplace requires the `VSCE_PAT` repository secret. Open VSX uses trusted publishing with GitHub OIDC. The calling workflow grants `id-token: write` and runs the pinned Open VSX CLI via `pnpm dlx` only during release.
 
 Do not publish a locally generated VSIX unless the release workflow is unavailable and the archive has passed the same type, test, build, and package checks.
