@@ -1,5 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useFileStore } from '../../store';
+import { nativeFileName } from '../utils/normalizePath';
+import { useFileStore } from '../store';
 
 interface UseAppWindowLifecycleOptions {
   prepareClose: () => Promise<boolean>;
@@ -17,8 +18,7 @@ export function useAppWindowLifecycle({ prepareClose }: UseAppWindowLifecycleOpt
   const updateTitle = async (path: string | null, unsaved = false): Promise<void> => {
     let fileName = '';
     if (path) {
-      const pathParts = path.split(/[\\/]/);
-      fileName = pathParts[pathParts.length - 1].replace(/\.[^.]+$/, '');
+      fileName = nativeFileName(path).replace(/\.[^.]+$/, '');
     } else if (fileStore.untitledDraft) {
       fileName = fileStore.untitledDraft.name.replace(/\.[^.]+$/, '');
     }

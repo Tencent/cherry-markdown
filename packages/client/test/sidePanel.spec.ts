@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { useSidePanelState } from '../src/components/composables/useSidePanelState';
+import { useContextMenu } from '../src/composables/useContextMenu';
+import { useSidePanelState } from '../src/composables/useSidePanelState';
 
 afterEach(() => vi.unstubAllGlobals());
 it.each([
@@ -25,4 +26,26 @@ it.each([
   expect(panel.panelWidth.value).toBe(expected);
   expect(setItem).not.toHaveBeenCalled();
   scope.stop();
+});
+
+it('cancels pending menu listeners and releases the current listener on disposal', () => {
+  vi.useFakeTimers();
+  const doc = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  vi.stubGlobal('document', doc);
+  const scope = effectScope();
+  try {
+    const menu = scope.run(useContextMenu)!;
+    const event = { preventDefault: vi.fn(), clientX: 3, clientY: 7 };
+    menu.showContextMenu(event, { path: '/a.md' });
+    menu.hideContextMenu();
+    menu.showContextMenu(event, { path: '/b.md' });
+    vi.runAllTimers();
+    expect(menu.contextMenu.value).toEqual({ visible: true, x: 3, y: 7, path: '/b.md' });
+    expect(doc.addEventListener).toHaveBeenCalledTimes(1);
+    doc.removeEventListener.mockClear();
+    scope.stop();
+    expect(doc.removeEventListener).toHaveBeenLastCalledWith('click', doc.addEventListener.mock.calls[0][1]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

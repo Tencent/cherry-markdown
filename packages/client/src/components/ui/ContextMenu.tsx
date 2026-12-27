@@ -1,6 +1,6 @@
 import { computed, defineComponent, type PropType } from 'vue';
-import type { FileInfo } from '../types';
-import ContextMenuList from './ContextMenuList';
+import { Button } from 'tdesign-vue-next/es/button';
+import { t } from '../../i18n';
 import './ui.css';
 
 export default defineComponent({
@@ -14,10 +14,7 @@ export default defineComponent({
       type: Number,
       required: true,
     },
-    file: {
-      type: Object as PropType<FileInfo | null>,
-      default: null,
-    },
+    filePath: { type: String, required: true },
     menuType: {
       type: String as PropType<'directory' | 'recent'>,
       default: 'directory',
@@ -27,7 +24,6 @@ export default defineComponent({
     remove: (_filePath: string) => true,
     copyPath: (_filePath: string) => true,
     openInExplorer: (_filePath: string) => true,
-    close: () => true,
   },
   setup(props, { emit }) {
     const menuPosition = computed(() => {
@@ -43,13 +39,17 @@ export default defineComponent({
     });
     return () => (
       <div class="context-menu" style={menuPosition.value} onClick={(event: MouseEvent) => event.stopPropagation()}>
-        <ContextMenuList
-          file={props.file}
-          menuType={props.menuType}
-          onRemove={(filePath: string) => emit('remove', filePath)}
-          onCopyPath={(filePath: string) => emit('copyPath', filePath)}
-          onOpenInExplorer={(filePath: string) => emit('openInExplorer', filePath)}
-        />
+        {props.menuType === 'recent' ? (
+          <Button block variant="text" class="menu-item" onClick={() => emit('remove', props.filePath)}>
+            {t('sidebar.remove')}
+          </Button>
+        ) : null}
+        <Button block variant="text" class="menu-item" onClick={() => emit('copyPath', props.filePath)}>
+          {t('sidebar.copyPath')}
+        </Button>
+        <Button block variant="text" class="menu-item" onClick={() => emit('openInExplorer', props.filePath)}>
+          {t('sidebar.reveal')}
+        </Button>
       </div>
     );
   },

@@ -1,5 +1,4 @@
 import { render as renderVue, watch } from 'vue';
-import { commandsCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { EditorState } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
@@ -13,6 +12,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { insertTableCommand } from '@milkdown/kit/preset/gfm';
 import { slashFactory, SlashProvider } from '@milkdown/kit/plugin/slash';
+import { createCommandRunner } from './commands';
 import { currentLocale, t, type MessageKey } from '../../i18n';
 
 /**
@@ -37,16 +37,7 @@ interface SlashItem {
   run: (ctx: Ctx) => void;
 }
 
-function callCommand(ctx: Ctx, key: unknown, payload?: unknown): void {
-  try {
-    const commands = ctx.get(commandsCtx) as unknown as {
-      call: (k: unknown, p?: unknown) => unknown;
-    };
-    commands.call(key, payload);
-  } catch (e) {
-    console.warn('[MilkdownSlash] 命令执行失败:', e);
-  }
-}
+const callCommand = createCommandRunner('MilkdownSlash');
 
 const SLASH_ITEMS: SlashItem[] = [
   {

@@ -1,6 +1,6 @@
 import { defineComponent, type PropType } from 'vue';
 import DirectoryNode from './DirectoryNode';
-import type { DirectoryNode as DirectoryNodeType } from './types';
+import type { DirectoryNode as DirectoryNodeType } from '../types/directory';
 import './directory.css';
 
 export default defineComponent({

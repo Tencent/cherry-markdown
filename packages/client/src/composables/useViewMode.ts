@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, watch } from 'vue';
-import { usePreferencesStore, type EditorMode } from '../../store';
+import { usePreferencesStore, type EditorMode } from '../store';
 import type { EditorSession } from './useEditorAdapter';
 
 export type ViewMode = EditorMode | 'wysiwyg';

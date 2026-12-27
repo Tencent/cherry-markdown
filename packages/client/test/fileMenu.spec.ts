@@ -4,7 +4,7 @@ import { getUILocale, setUILocale } from '../src/i18n';
 import { watchTrayLocale } from '../src/services/fileMenu';
 import { afterEach, expect, it, vi } from 'vitest';
 import { listen } from '@tauri-apps/api/event';
-import { useAppEvents } from '../src/components/composables/useAppEvents';
+import { useAppEvents } from '../src/composables/useAppEvents';
 
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => false, invoke: vi.fn(async () => {}) }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));

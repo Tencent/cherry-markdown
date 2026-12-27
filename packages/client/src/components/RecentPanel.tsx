@@ -3,8 +3,8 @@ import { computed, defineComponent } from 'vue';
 import { useFileStore } from '../store';
 import { t } from '../i18n';
 import ContextMenu from './ui/ContextMenu';
-import { useFileManager } from './composables/useFileManager';
-import type { FileInfo } from './types';
+import { useFileManager } from '../composables/useFileManager';
+import type { FileInfo } from '../types/file';
 import './panels.css';
 
 const formatTime = (time: FileInfo['lastAccessed']): string => {
@@ -119,7 +119,6 @@ export default defineComponent({
                       }}
                       onContextmenu={(event: MouseEvent) => {
                         if (file.isDraft) return;
-                        event.preventDefault();
                         showContextMenu(event, file);
                       }}
                     >
@@ -143,12 +142,11 @@ export default defineComponent({
           <ContextMenu
             x={contextMenu.value.x}
             y={contextMenu.value.y}
-            file={contextMenu.value.file}
+            filePath={contextMenu.value.path}
             menuType="recent"
             onRemove={remove}
             onCopyPath={copyFilePath}
             onOpenInExplorer={openInExplorer}
-            onClose={hideContextMenu}
           />
         ) : null}
       </div>

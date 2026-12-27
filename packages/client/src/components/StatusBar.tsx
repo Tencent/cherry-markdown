@@ -4,7 +4,7 @@ import { Button } from 'tdesign-vue-next/es/button';
 import { FocusIcon } from './icons';
 import { t } from '../i18n';
 import { usePreferencesStore } from '../store';
-import type { ClientEditor } from './composables/useEditorAdapter';
+import type { ClientEditor } from '../composables/useEditorAdapter';
 import DocumentStats from './status-bar/DocumentStats';
 import FileStatus from './status-bar/FileStatus';
 import VersionStatus from './status-bar/VersionStatus';

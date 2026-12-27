@@ -2,14 +2,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { ref } from 'vue';
-import { SUPPORTED_FILE_EXTENSIONS } from '../../constants/files';
-import { useFileStore } from '../../store';
-import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
-import { t } from '../../i18n';
-import { classifyPathError, extractFileName } from '../fileUtils';
-import { normalizePath } from '../../utils/normalizePath';
-import type { FileOperationResult } from '../types';
-import { clearFile, deleteVersion, type VersionRecord } from '../../services/localVersions';
+import { errorMessage } from '../utils/errorMessage';
+import { SUPPORTED_FILE_EXTENSIONS } from '../constants/files';
+import { useFileStore } from '../store';
+import { notifyError, notifyInfo, notifySuccess } from '../utils/notifications';
+import { t } from '../i18n';
+import { classifyPathError } from '../services/fileUtils';
+import { normalizePath, extractFileName } from '../utils/normalizePath';
+import type { FileOperationResult } from '../types/file';
+import { clearFile, deleteVersion, type VersionRecord } from '../services/localVersions';
 import type { ClientEditor } from './useEditorAdapter';
 import type { useLocalVersioning } from './useLocalVersioning';
 
@@ -117,7 +118,7 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
         notifySuccess(t(choosePath ? 'file.savedAs' : 'file.saved'));
         return { success: true, path: target };
       } catch (error) {
-        const message = error instanceof Error ? error.message : t('file.unknownError');
+        const message = errorMessage(error, t('file.unknownError'));
         notifyError(`${t(choosePath ? 'file.saveAsFailed' : 'file.saveFailed')}: ${message}`);
         return { success: false, error: message };
       }
@@ -184,7 +185,7 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
       editor.scrollPreviewToTop();
       return true;
     } catch (error) {
-      notifyError(t('file.openError', { error: error instanceof Error ? error.message : String(error) }));
+      notifyError(t('file.openError', { error: errorMessage(error) }));
       return false;
     }
   };

@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { readDir } from '@tauri-apps/plugin-fs';
 import { open } from '@tauri-apps/plugin-dialog';
-import type { DirectoryNode, FileOperationResult, DirectoryStructureResult, PathFailure } from './types';
+import { errorMessage } from '../utils/errorMessage';
+import type { DirectoryNode, DirectoryStructureResult, PathFailure } from '../types/directory';
+import type { FileOperationResult } from '../types/file';
 import { SUPPORTED_FILE_EXTENSIONS } from '../constants/files';
 import { t } from '../i18n';
 import { normalizePath } from '../utils/normalizePath';
@@ -57,7 +59,7 @@ export function classifyPathError(error: unknown): PathFailure {
 }
 
 // 检查文件扩展名是否支持
-export const isSupportedFile = (fileName: string): boolean => {
+const isSupportedFile = (fileName: string): boolean => {
   const fileExtension = fileName.split('.').pop()?.toLowerCase();
   return SUPPORTED_FILE_EXTENSIONS.includes(fileExtension || '');
 };
@@ -121,7 +123,7 @@ export const loadDirectoryStructure = async (dirPath: string): Promise<Directory
     return {
       failure: classifyPathError(error),
       success: false,
-      error: t('file.treeError', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.treeError', { error: errorMessage(error) }),
     };
   }
 };
@@ -145,13 +147,7 @@ export const openDirectoryDialog = async (): Promise<FileOperationResult<string>
     console.error('打开目录失败:', error);
     return {
       success: false,
-      error: t('file.folderError', { error: error instanceof Error ? error.message : String(error) }),
+      error: t('file.folderError', { error: errorMessage(error) }),
     };
   }
-};
-
-// 从文件路径中提取文件名
-export const extractFileName = (filePath: string): string => {
-  const lastSlashIndex = filePath.lastIndexOf('/');
-  return lastSlashIndex !== -1 ? filePath.substring(lastSlashIndex + 1) : filePath;
 };

@@ -3,16 +3,13 @@ import { ref } from 'vue';
 import zh_CN from './locales/zh_CN';
 import en_US, { singular } from './locales/en_US';
 
-export type UILocale = 'zh_CN' | 'en_US';
-
-export const UI_PREFERENCES_STORAGE_KEY = 'cherry_markdown_ui_preferences';
+import { isUILocale, readPreferences, type UILocale } from './store/preferenceStorage';
+export type { UILocale } from './store/preferenceStorage';
 
 export const LOCALE_OPTIONS: Array<{ value: UILocale; label: string }> = [
   { value: 'zh_CN', label: '中文' },
   { value: 'en_US', label: 'English' },
 ];
-
-export const isUILocale = (value: unknown): value is UILocale => value === 'zh_CN' || value === 'en_US';
 
 const detectDefaultLocale = (): UILocale => {
   if (typeof navigator !== 'undefined' && typeof navigator.language === 'string') {
@@ -24,10 +21,8 @@ const detectDefaultLocale = (): UILocale => {
 const readStoredLocale = (): UILocale => {
   try {
     if (typeof localStorage === 'undefined') return detectDefaultLocale();
-    const raw = localStorage.getItem(UI_PREFERENCES_STORAGE_KEY);
-    if (!raw) return detectDefaultLocale();
-    const parsed = JSON.parse(raw) as { locale?: unknown };
-    if (isUILocale(parsed.locale)) return parsed.locale;
+    const { locale } = readPreferences();
+    if (isUILocale(locale)) return locale;
   } catch {
     // 隐私模式 / 非法 JSON：回退系统语言
   }

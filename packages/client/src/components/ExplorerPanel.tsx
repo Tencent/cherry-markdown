@@ -3,11 +3,12 @@ import { computed, defineComponent, nextTick } from 'vue';
 import { useDirectoryStore, useFileStore } from '../store';
 import { notifyInfo, notifyError } from '../utils/notifications';
 import { t } from '../i18n';
-import { extractFileName, openDirectoryDialog } from './fileUtils';
-import { useFileManager } from './composables/useFileManager';
+import { extractFileName } from '../utils/normalizePath';
+import { openDirectoryDialog } from '../services/fileUtils';
+import { useFileManager } from '../composables/useFileManager';
 import ContextMenu from './ui/ContextMenu';
 import DirectoryTree from './DirectoryTree';
-import { useDirectoryManager } from './composables/useDirectoryManager';
+import { useDirectoryManager } from '../composables/useDirectoryManager';
 import './panels.css';
 
 const cssEscape = (value: string): string => {
@@ -24,7 +25,7 @@ export default defineComponent({
     const { nodes, currentDirPath, failedRoot, loading, loadTree, toggleDirectory, reveal } = useDirectoryManager();
     const path = computed(() => failedRoot.value?.path ?? currentDirPath.value);
     const folderName = computed(() => (path.value ? extractFileName(path.value) || path.value : ''));
-    const { contextMenu, copyFilePath, openInExplorer, showContextMenu, hideContextMenu, openFile } = useFileManager();
+    const { contextMenu, copyFilePath, openInExplorer, showContextMenu, openFile } = useFileManager();
     const openDirectory = async (): Promise<void> => {
       const result = await openDirectoryDialog();
       if (!result.success || !result.data) {
@@ -158,11 +159,10 @@ export default defineComponent({
           <ContextMenu
             x={contextMenu.value.x}
             y={contextMenu.value.y}
-            file={contextMenu.value.file}
+            filePath={contextMenu.value.path}
             menuType="directory"
             onCopyPath={copyFilePath}
             onOpenInExplorer={openInExplorer}
-            onClose={hideContextMenu}
           />
         ) : null}
       </div>

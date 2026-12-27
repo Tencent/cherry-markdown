@@ -16,6 +16,7 @@ import './version-history.css';
 import { computed, defineComponent, PropType, ref, watch } from 'vue';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 import { ask } from '@tauri-apps/plugin-dialog';
+import { errorMessage } from '../../utils/errorMessage';
 import { DRAFT_KEY, formatVersionLabel, listVersions, type VersionRecord } from '../../services/localVersions';
 import { diffLines, summarizeDiff, type DiffLine } from '../../utils/diffLines';
 import { t } from '../../i18n';
@@ -77,8 +78,7 @@ export default defineComponent({
             listVersions(path ?? DRAFT_KEY),
             path
               ? readTextFile(path).catch((error) => {
-                  if (request === session)
-                    currentFileError.value = error instanceof Error ? error.message : String(error);
+                  if (request === session) currentFileError.value = errorMessage(error);
                   return '';
                 })
               : '',

@@ -10,6 +10,7 @@ export interface PanelHeaderAction {
   id: string;
   label: string;
   icon: typeof FileIcon;
+  run: () => void;
   disabled?: boolean;
   disabledReason?: string;
 }

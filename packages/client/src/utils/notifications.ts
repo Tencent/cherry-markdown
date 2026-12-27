@@ -1,44 +1,119 @@
-import { toast } from '../components/composables/useToast';
+import { ref, readonly, type Ref } from 'vue';
+
+type ToastType = 'info' | 'success' | 'warning' | 'error';
 
 /**
- * 显示错误通知
- * 使用 toast 组件替代 alert，支持节流和统一样式
+ * 可选的操作按钮配置：Toast 上显示一个按钮，用于承担类似“应用本地版本”这种
+ * 需要用户主动确认但又不应该阻塞主界面的场景。
  */
-export const notifyError = (message: string): void => {
-  toast.error(message);
+interface ToastAction {
+  /** 按钮文案 */
+  label: string;
+  /** 点击回调；返回 true / undefined 表示需要在点击后关闭 toast，返回 false 则保留 */
+  onClick: () => boolean | void;
+}
+
+interface ToastItem {
+  id: number;
+  type: ToastType;
+  message: string;
+  duration: number;
+  action?: ToastAction;
+}
+
+interface ToastOptions {
+  type?: ToastType;
+  duration?: number;
+  action?: ToastAction;
+}
+
+// 默认配置
+const DEFAULT_DURATION = 3000;
+const THROTTLE_MS = 300;
+
+// 全局状态
+let nextId = 1;
+const items: Ref<ToastItem[]> = ref([]);
+const lastMessageTime = new Map<string, number>();
+
+/**
+ * 检查消息是否应该被节流
+ */
+const shouldThrottle = (message: string): boolean => {
+  const now = Date.now();
+  const lastTime = lastMessageTime.get(message);
+  if (lastTime && now - lastTime < THROTTLE_MS) {
+    return true;
+  }
+  lastMessageTime.set(message, now);
+  return false;
 };
 
 /**
- * 显示信息通知
+ * 添加 toast 通知
  */
-export const notifyInfo = (message: string): void => {
-  toast.info(message);
+const addToast = (message: string, options: ToastOptions = {}): number => {
+  if (shouldThrottle(message)) {
+    return -1;
+  }
+
+  nextId += 1;
+  const id = nextId;
+  const toast: ToastItem = {
+    id,
+    type: options.type ?? 'info',
+    message,
+    // 带操作按钮的 toast 需要用户注意，默认延长展示时间
+    duration: options.duration ?? (options.action ? 8000 : DEFAULT_DURATION),
+    action: options.action,
+  };
+
+  items.value.push(toast);
+
+  // 自动移除
+  if (toast.duration > 0) {
+    setTimeout(() => {
+      dismissNotify(id);
+    }, toast.duration);
+  }
+
+  return id;
 };
 
 /**
- * 显示成功通知
- */
-export const notifySuccess = (message: string): void => {
-  toast.success(message);
-};
-
-/**
- * 显示"加载中"通知（不自动消失）。
- * duration=0 时 useToast 不会启动自动关闭定时器，长任务开始时调用，
- * 结束后必须调用 dismissNotify(id) 主动关闭，避免残留。
- *
- * 使用范式：
- *   const id = notifyLoading('正在生成…');
- *   try { await longTask(); } finally { dismissNotify(id); }
- */
-export const notifyLoading = (message: string): number => {
-  return toast.info(message, 0);
-};
-
-/**
- * 关闭指定 id 的 toast。传入 -1（notifyLoading 被节流时的返回值）会安全无操作。
+ * 移除 toast
  */
 export const dismissNotify = (id: number): void => {
-  if (id < 0) return;
-  toast.remove(id);
+  const index = items.value.findIndex((t) => t.id === id);
+  if (index !== -1) {
+    items.value.splice(index, 1);
+  }
 };
+
+export const toasts = readonly(items);
+
+export function notifyInfo(message: string): void {
+  addToast(message);
+}
+
+export function notifySuccess(message: string): void {
+  addToast(message, { type: 'success' });
+}
+
+export function notifyWarning(message: string): void {
+  addToast(message, { type: 'warning' });
+}
+
+export function notifyError(message: string): void {
+  console.error(message);
+  addToast(message, { type: 'error' });
+}
+
+// 持续显示到调用方主动关闭，节流返回的 -1 不匹配任何消息。
+export const notifyLoading = (message: string): number => addToast(message, { duration: 0 });
+
+export const notifyAction = (
+  message: string,
+  action: ToastAction,
+  options: Omit<ToastOptions, 'action'> = {},
+): number => addToast(message, { ...options, action });

@@ -7,8 +7,8 @@ import { buildThemeList, currentTheme } from '../services/theme';
 import { usePreferencesStore } from '../store';
 import { notifyError } from '../utils/notifications';
 import type { ExportType } from '../services/export/shared';
-import { useEditorPanels } from './composables/useEditorPanels';
-import type { ClientEditor } from './composables/useEditorAdapter';
+import { useEditorPanels } from '../composables/useEditorPanels';
+import type { ClientEditor } from '../composables/useEditorAdapter';
 import './editor-tools.css';
 
 const toolLabel = (title: string) => ({ title, 'aria-label': title });

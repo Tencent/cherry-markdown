@@ -1,3 +1,4 @@
+import { postPicgo } from './picgo';
 import { t } from '../../i18n';
 import type { ImageBedState } from '../../store';
 
@@ -12,12 +13,7 @@ export async function testImageBedConnection(
       // 1x1 transparent PNG
       const tinyPng =
         'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-      const res = await fetch(state.picgo.url, {
-        method: 'POST',
-        signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ list: [tinyPng] }),
-      });
+      const res = await postPicgo(state.picgo.url, tinyPng, signal);
       if (!res.ok) return { ok: false, message: t('upload.connectionStatus', { status: res.status }) };
       const data = (await res.json()) as { success?: boolean; msg?: string; result?: unknown[] };
       if (data.success && Array.isArray(data.result) && data.result[0]) {

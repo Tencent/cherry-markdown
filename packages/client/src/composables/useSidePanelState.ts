@@ -1,5 +1,5 @@
 import { computed, ref, onScopeDispose, type Ref } from 'vue';
-import { useFileStore } from '../../store';
+import { useFileStore } from '../store';
 
 const ACTIVE_PANEL_KEY = 'cherry-sidebar-active-panel';
 const SIDEBAR_WIDTH_KEY = 'cherry-sidebar-width';

@@ -1,4 +1,6 @@
-import { ref } from 'vue';
+import { useDocumentRecovery } from '../src/composables/useDocumentRecovery';
+import { notifyAction, dismissNotify } from '../src/utils/notifications';
+import { effectScope, nextTick, ref } from 'vue';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { save } from '@tauri-apps/plugin-dialog';
@@ -7,13 +9,19 @@ import { useFileStore, type EditorEngine } from '../src/store';
 import { clearFile, deleteVersion } from '../src/services/localVersions';
 import { createSnapshotQueue } from '../src/services/snapshotQueue';
 import { createSerialQueue } from '../src/services/editorSession';
-import { useAppFileOperations } from '../src/components/composables/useAppFileOperations';
+import { useAppFileOperations } from '../src/composables/useAppFileOperations';
 
 vi.mock('../src/services/localVersions', () => ({ clearFile: vi.fn(), deleteVersion: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: vi.fn(), writeTextFile: vi.fn() }));
-vi.mock('../src/utils/notifications', () => ({ notifyInfo: vi.fn(), notifyError: vi.fn(), notifySuccess: vi.fn() }));
+vi.mock('../src/utils/notifications', () => ({
+  notifyAction: vi.fn(),
+  dismissNotify: vi.fn(),
+  notifyInfo: vi.fn(),
+  notifyError: vi.fn(),
+  notifySuccess: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -321,4 +329,30 @@ it('persists recent files once per open or save as', async () => {
   expect(store.recentFiles.map((file) => file.path)).toEqual(['/b.md', '/c.md']);
   expect(store.currentFilePath).toBe('/c.md');
   expect(store.recentFiles[1].lastSaved).toEqual(expect.any(Number));
+});
+
+it('ignores stale recovery checks and dismisses a valid prompt on file switch', async () => {
+  const { store, operations, versions, editor, text } = setup();
+  const checkNewerLocalVersion = async () => ({
+    filePath: '/a.md',
+    content: 'local',
+    size: 5,
+    updatedAt: 2,
+    diskMtime: 1,
+  });
+  vi.mocked(notifyAction).mockReturnValue(42);
+  const scope = effectScope();
+  const recovery = scope.run(() =>
+    useDocumentRecovery({ ...editor, content: text }, operations, { ...versions, checkNewerLocalVersion }),
+  )!;
+  const stale = recovery.maybePromptRestore('/a.md');
+  operations.revision.value += 1;
+  await stale;
+  expect(notifyAction).not.toHaveBeenCalled();
+  await recovery.maybePromptRestore('/a.md');
+  expect(notifyAction).toHaveBeenCalledOnce();
+  store.activateFile('/b.md', false);
+  await nextTick();
+  expect(dismissNotify).toHaveBeenCalledWith(42);
+  scope.stop();
 });

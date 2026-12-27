@@ -1,7 +1,7 @@
 import { uploadViaCustom } from '../src/services/imageBed/custom';
 import { effectScope, ref } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useImageBedConnection } from '../src/components/composables/useImageBedConnection';
+import { useImageBedConnection } from '../src/composables/useImageBedConnection';
 import type { ImageBedState } from '../src/store';
 
 afterEach(() => vi.unstubAllGlobals());

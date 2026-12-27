@@ -1,10 +1,10 @@
 import { inject, provide, type InjectionKey } from 'vue';
-import type { FileInfo, DirectoryNode } from '../types';
-import { useFileStore } from '../../store';
-import { revealFile } from '../../services/revealFile';
+import { errorMessage } from '../utils/errorMessage';
+import { useFileStore } from '../store';
+import { revealFile } from '../services/revealFile';
 import { useContextMenu } from './useContextMenu';
-import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { notifyError, notifyInfo, notifySuccess } from '../utils/notifications';
+import { t } from '../i18n';
 
 type OpenFile = (path?: string, bumpRecent?: boolean) => Promise<void>;
 const openFileKey: InjectionKey<OpenFile> = Symbol('openFile');
@@ -23,7 +23,7 @@ export function useFileManager() {
       fileStore.removeRecentFile(filePath);
       notifySuccess(t('file.removed'));
     } catch (error) {
-      notifyError(`${t('file.removeFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
+      notifyError(`${t('file.removeFailed')}: ${errorMessage(error, t('file.unknownError'))}`);
     }
   };
 
@@ -34,7 +34,7 @@ export function useFileManager() {
       notifyInfo(t('file.pathCopied'));
       hideContextMenu();
     } catch (error) {
-      notifyError(`${t('file.copyFailed')}: ${error instanceof Error ? error.message : t('file.unknownError')}`);
+      notifyError(`${t('file.copyFailed')}: ${errorMessage(error, t('file.unknownError'))}`);
     }
   };
 
@@ -44,16 +44,7 @@ export function useFileManager() {
     hideContextMenu();
   };
 
-  // 显示右键菜单
-  const mapToFileInfo = (file: FileInfo | DirectoryNode): FileInfo => ({
-    path: file.path,
-    name: file.name,
-    lastAccessed: 'lastAccessed' in file && file.lastAccessed ? file.lastAccessed : Date.now(),
-    size: 'size' in file ? file.size : undefined,
-    type: 'type' in file ? file.type : undefined,
-  });
-
-  const { contextMenu, showContextMenu, hideContextMenu } = useContextMenu(mapToFileInfo);
+  const { contextMenu, showContextMenu, hideContextMenu } = useContextMenu();
 
   return { contextMenu, openFile, removeFromRecent, copyFilePath, openInExplorer, showContextMenu, hideContextMenu };
 }

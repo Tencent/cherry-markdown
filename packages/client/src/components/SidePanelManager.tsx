@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import ExplorerPanel from './ExplorerPanel';
 import RecentPanel from './RecentPanel';
 import { FileIcon, FolderIcon, LocateIcon, NewFileIcon, OpenFileIcon, OpenFolderIcon, RefreshIcon } from './icons';
-import { useSidePanelState } from './composables/useSidePanelState';
+import { useSidePanelState } from '../composables/useSidePanelState';
 import { useFileStore, usePreferencesStore } from '../store';
 import ActivityBar from './side-panel/ActivityBar';
 import PanelHeader from './side-panel/PanelHeader';
@@ -14,21 +14,8 @@ type PanelId = 'recent' | 'explorer';
 
 interface PanelDefinition extends ActivityPanelDefinition {
   id: PanelId;
-  subtitle: string;
   component: typeof ExplorerPanel | typeof RecentPanel;
 }
-interface PanelExposeApi {
-  openDirectory?: () => void | Promise<void>;
-  refreshDirectory?: () => void | Promise<void>;
-  revealCurrentFile?: () => void | Promise<void>;
-  openRecentFile?: () => void | Promise<void>;
-}
-const actionMap: Record<string, keyof PanelExposeApi> = {
-  'open-directory': 'openDirectory',
-  'refresh-directory': 'refreshDirectory',
-  'reveal-current': 'revealCurrentFile',
-  'open-file': 'openRecentFile',
-};
 export default defineComponent({
   name: 'SidePanelManager',
   emits: {
@@ -43,22 +30,20 @@ export default defineComponent({
       {
         id: 'explorer',
         label: t('sidebar.explorer'),
-        subtitle: '',
         icon: FolderIcon,
         component: ExplorerPanel,
       },
       {
         id: 'recent',
         label: t('sidebar.recent'),
-        subtitle: '',
         icon: FileIcon,
         component: RecentPanel,
       },
     ]);
     const panelIds = computed(() => panels.value.map((panel) => panel.id));
     const panelRefs = {
-      explorer: shallowRef<PanelExposeApi | null>(null),
-      recent: shallowRef<PanelExposeApi | null>(null),
+      explorer: shallowRef<{ openDirectory(): void; refreshDirectory(): void; revealCurrentFile(): void } | null>(null),
+      recent: shallowRef<{ openRecentFile(): void } | null>(null),
     };
     const {
       activePanelId,
@@ -79,25 +64,25 @@ export default defineComponent({
       () => panels.value.find((panel) => panel.id === activePanelId.value) || panels.value[0],
     );
     const activePanelActions = computed<PanelHeaderAction[]>(() => {
+      const newFile = { id: 'new-file', label: t('sidebar.newFile'), icon: NewFileIcon, run: () => emit('newFile') };
       if (activePanelId.value === 'explorer') {
         return [
-          {
-            id: 'new-file',
-            label: t('sidebar.newFile'),
-            icon: NewFileIcon,
-          },
+          newFile,
           {
             id: 'open-directory',
+            run: () => void panelRefs.explorer.value?.openDirectory(),
             label: t('sidebar.openFolder'),
             icon: OpenFolderIcon,
           },
           {
             id: 'refresh-directory',
+            run: () => void panelRefs.explorer.value?.refreshDirectory(),
             label: t('sidebar.refresh'),
             icon: RefreshIcon,
           },
           {
             id: 'reveal-current',
+            run: () => void panelRefs.explorer.value?.revealCurrentFile(),
             label: t('sidebar.locate'),
             icon: LocateIcon,
             disabled: !fileStore.currentFilePath,
@@ -108,28 +93,13 @@ export default defineComponent({
       return [
         {
           id: 'open-file',
+          run: () => void panelRefs.recent.value?.openRecentFile(),
           label: t('sidebar.openFile'),
           icon: OpenFileIcon,
         },
-        {
-          id: 'new-file',
-          label: t('sidebar.newFile'),
-          icon: NewFileIcon,
-        },
+        newFile,
       ];
     });
-    const handlePanelAction = (actionId: string): void => {
-      if (actionId === 'new-file') {
-        emit('newFile');
-        return;
-      }
-      const panel = panelRefs[activePanel.value.id].value;
-      if (!panel) return;
-      const method = actionMap[actionId];
-      if (method && panel[method]) {
-        void panel[method]?.();
-      }
-    };
     // 首次打开时才挂载，之后保留各面板的滚动容器与目录缓存。
     const visited = new Set<PanelId>();
     watchEffect(() => {
@@ -167,12 +137,7 @@ export default defineComponent({
                 width: `${panelWidth.value}px`,
               }}
             >
-              <PanelHeader
-                title={panel?.label || ''}
-                subtitle={panel?.subtitle}
-                actions={activePanelActions.value}
-                onAction={handlePanelAction}
-              />
+              <PanelHeader title={panel?.label || ''} actions={activePanelActions.value} />
               {panels.value.map(({ id, component: Panel }) =>
                 visited.has(id) ? (
                   <Panel

@@ -1,4 +1,5 @@
 import { computed, defineComponent, ref, watch } from 'vue';
+import { nativeFileName } from '../../utils/normalizePath';
 import { revealFile } from '../../services/revealFile';
 import { stat } from '@tauri-apps/plugin-fs';
 import { useFileStore } from '../../store';
@@ -14,8 +15,7 @@ export default defineComponent({
     const fileName = computed(() => {
       const path = fileStore.currentFilePath;
       if (!path) return t('status.untitled');
-      const parts = path.split(/[\\/]/);
-      return parts[parts.length - 1] || path;
+      return nativeFileName(path) || path;
     });
     const filePath = computed(() => fileStore.currentFilePath ?? '');
     const currentFileLastSaved = computed(() => {

@@ -10,24 +10,16 @@ export default defineComponent({
       type: String,
       required: true,
     },
-    subtitle: {
-      type: String,
-      default: '',
-    },
     actions: {
       type: Array as PropType<PanelHeaderAction[]>,
       required: true,
     },
   },
-  emits: {
-    action: (_actionId: string) => true,
-  },
-  setup(props, { emit }) {
+  setup(props) {
     return () => (
       <header class="panel-header">
         <div class="panel-title">
           <h3>{props.title}</h3>
-          {props.subtitle ? <p title={props.subtitle}>{props.subtitle}</p> : null}
         </div>
         <div class="header-actions">
           {props.actions.map((action) => (
@@ -43,7 +35,7 @@ export default defineComponent({
                   class="header-action"
                   aria-label={action.label}
                   disabled={action.disabled}
-                  onClick={() => emit('action', action.id)}
+                  onClick={action.run}
                 >
                   <action.icon size={16} />
                 </Button>

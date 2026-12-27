@@ -1,14 +1,12 @@
 import { Button } from 'tdesign-vue-next/es/button';
 import { defineComponent, Teleport, TransitionGroup } from 'vue';
-import { useToast, type ToastItem } from '../composables/useToast';
+import { toasts, dismissNotify } from '../../utils/notifications';
 import { t } from '../../i18n';
 import './ui.css';
 
-const getTypeClass = (type: ToastItem['type']): string => `toast-${type}`;
 export default defineComponent({
   name: 'ToastContainer',
   setup() {
-    const { toasts, removeToast } = useToast();
     return () => (
       <Teleport to="body">
         <div class="toast-container">
@@ -16,8 +14,8 @@ export default defineComponent({
             {toasts.value.map((toast) => (
               <div
                 key={toast.id}
-                class={['toast-item', getTypeClass(toast.type), { 'toast-dismissible': !toast.action }]}
-                onClick={toast.action ? undefined : () => removeToast(toast.id)}
+                class={['toast-item', `toast-${toast.type}`, { 'toast-dismissible': !toast.action }]}
+                onClick={toast.action ? undefined : () => dismissNotify(toast.id)}
               >
                 <span class="toast-message">{toast.message}</span>
                 {toast.action ? (
@@ -29,7 +27,7 @@ export default defineComponent({
                       event.stopPropagation();
                       const keepOpen = toast.action?.onClick();
                       // onClick 返回 false 表示保留 toast，否则关闭
-                      if (keepOpen !== false) removeToast(toast.id);
+                      if (keepOpen !== false) dismissNotify(toast.id);
                     }}
                   >
                     {toast.action.label}
@@ -42,7 +40,7 @@ export default defineComponent({
                   aria-label={t('common.close')}
                   onClick={(event: MouseEvent) => {
                     event.stopPropagation();
-                    removeToast(toast.id);
+                    dismissNotify(toast.id);
                   }}
                 >
                   {'×'}

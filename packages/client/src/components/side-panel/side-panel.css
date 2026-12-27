@@ -191,15 +191,6 @@
   text-overflow: ellipsis;
 }
 
-.panel-title p {
-  margin: 3px 0 0;
-  font-size: 11px;
-  color: var(--color-text-muted);
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .header-actions {
   display: flex;

@@ -1,4 +1,5 @@
 import { save } from '@tauri-apps/plugin-dialog';
+import { nativeFileName } from '../../utils/normalizePath';
 import { useFileStore } from '../../store';
 
 export type ExportType = 'pdf' | 'screenShot' | 'markdown' | 'html' | 'word';
@@ -26,7 +27,7 @@ const sanitizeFileName = (raw: string): string => {
 
 /** 从完整路径中提取不含扩展名的 basename，例如 `D:/foo/bar.md` → `bar` */
 const basenameWithoutExt = (fullPath: string): string => {
-  const base = fullPath.split(/[\\/]/).pop() ?? '';
+  const base = nativeFileName(fullPath);
   // 只剥离最后一个 `.` 之后的扩展名，且必须存在名字部分（避免 `.gitignore` 变成空串）
   const dotIndex = base.lastIndexOf('.');
   if (dotIndex > 0) return base.slice(0, dotIndex);

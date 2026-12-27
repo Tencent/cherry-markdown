@@ -1,13 +1,13 @@
-import { selectTheme, type Theme } from '../../services/theme';
-import type { ExportType } from '../../services/export/shared';
+import { selectTheme, type Theme } from '../services/theme';
+import type { ExportType } from '../services/export/shared';
 import { useViewMode } from './useViewMode';
 import { ref, shallowRef } from 'vue';
-import { usePreferencesStore, type EditorEngine, type EditorMode } from '../../store';
-import { createEditorSession, createSerialQueue } from '../../services/editorSession';
-import { t } from '../../i18n';
-import { notifyError } from '../../utils/notifications';
-import { useCherryEditor } from '../../adapters/cherry/useCherryEditor';
-import { useMilkdownEditor } from '../../adapters/milkdown/useMilkdownEditor';
+import { usePreferencesStore, type EditorEngine, type EditorMode } from '../store';
+import { createEditorSession, createSerialQueue } from '../services/editorSession';
+import { t } from '../i18n';
+import { notifyError } from '../utils/notifications';
+import { useCherryEditor } from '../adapters/cherry/useCherryEditor';
+import { useMilkdownEditor } from '../adapters/milkdown/useMilkdownEditor';
 
 function useEditorSession({ onContentChanged }: { onContentChanged: (content: string) => void }) {
   const preferences = usePreferencesStore();
@@ -72,7 +72,7 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
     refresh: () => cherry.instance.value?.editor?.refresh?.(),
     exportDocument: (type: ExportType) =>
       run(async () => {
-        const { runCherryExport, exportMilkdown } = await import('../../services/export');
+        const { runCherryExport, exportMilkdown } = await import('../services/export');
         if (cherry.instance.value) return runCherryExport(cherry.instance.value, type);
         if (type === 'markdown' || type === 'html') {
           return exportMilkdown(session.capture(), type === 'html' ? milkdown.getHTML() : undefined);

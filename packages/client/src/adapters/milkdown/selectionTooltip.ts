@@ -1,5 +1,5 @@
 import { watch } from 'vue';
-import { commandsCtx, editorViewCtx } from '@milkdown/kit/core';
+import { editorViewCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import type { EditorState } from '@milkdown/kit/prose/state';
 import { TextSelection } from '@milkdown/kit/prose/state';
@@ -12,6 +12,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { toggleStrikethroughCommand } from '@milkdown/kit/preset/gfm';
 import { tooltipFactory, TooltipProvider } from '@milkdown/kit/plugin/tooltip';
+import { createCommandRunner } from './commands';
 import { currentLocale, t, type MessageKey } from '../../i18n';
 
 /**
@@ -82,17 +83,7 @@ function createButton(ctx: Ctx, spec: TooltipButtonSpec, refreshState: () => voi
   return btn;
 }
 
-function callCommand(ctx: Ctx, commandKey: unknown): void {
-  try {
-    // commandsCtx.call 的类型约束比较宽泛，用 unknown 桥接一层即可
-    const commands = ctx.get(commandsCtx) as unknown as {
-      call: (key: unknown, payload?: unknown) => unknown;
-    };
-    commands.call(commandKey);
-  } catch (e) {
-    console.warn('[MilkdownTooltip] 命令执行失败:', commandKey, e);
-  }
-}
+const callCommand = createCommandRunner('MilkdownTooltip');
 
 /**
  * 组装 tooltip 内容 DOM。
@@ -146,14 +137,7 @@ function buildContent(ctx: Ctx): { dom: HTMLElement; refresh: () => void } {
         // toggleLinkCommand 要求 href；简单起见，弹一次原生 prompt
         const href = window.prompt(t('editor.linkPrompt'), 'https://');
         if (!href) return;
-        try {
-          const commands = c.get(commandsCtx) as unknown as {
-            call: (key: unknown, payload?: unknown) => unknown;
-          };
-          commands.call(toggleLinkCommand.key, { href });
-        } catch (e) {
-          console.warn('[MilkdownTooltip] 插入链接失败:', e);
-        }
+        callCommand(c, toggleLinkCommand.key, { href }, '插入链接失败');
       },
     },
   ];

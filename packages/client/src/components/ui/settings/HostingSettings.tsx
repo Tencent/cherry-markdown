@@ -5,7 +5,7 @@ import { Input } from 'tdesign-vue-next/es/input';
 import { Button } from 'tdesign-vue-next/es/button';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
 import type { ImageBedProvider } from '../../../store';
-import { useImageBedConnection } from '../../composables/useImageBedConnection';
+import { useImageBedConnection } from '../../../composables/useImageBedConnection';
 
 const providerHints = {
   none: 'settings.inlineHint',

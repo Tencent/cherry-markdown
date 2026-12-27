@@ -1,31 +1,18 @@
 import { defineStore } from 'pinia';
-import { UI_PREFERENCES_STORAGE_KEY, getUILocale, isUILocale, type UILocale } from '../i18n';
-
-export type EditorMode = 'edit&preview' | 'editOnly' | 'previewOnly';
-export type WidthMode = 'fixed' | 'auto';
-export type EditorEngine = 'cherry' | 'milkdown';
-
-interface PreferencesState {
-  locale: UILocale;
-  focusMode: boolean;
-  widthMode: WidthMode;
-  /** 专注模式 - 固定宽度模式下的正文最大宽度（px），仅在 widthMode === 'fixed' 时生效 */
-  fixedWidthValue: number;
-  /** 编辑区与预览区的正文字号（px） */
-  contentFontSize: number;
-  /** Explorer: whether hidden files and directories are visible. */
-  explorerShowHiddenItems: boolean;
-  editorMode: EditorMode;
-  toolbarVisible: boolean;
-  engine: EditorEngine;
-}
-
-type DisplaySettings = Pick<
-  PreferencesState,
-  'locale' | 'widthMode' | 'fixedWidthValue' | 'contentFontSize' | 'explorerShowHiddenItems'
->;
-
-const STORAGE_KEY = UI_PREFERENCES_STORAGE_KEY;
+import { getUILocale } from '../i18n';
+import {
+  UI_PREFERENCES_STORAGE_KEY,
+  isUILocale,
+  readPreferences,
+  serializePreferences,
+  type PreferencesState,
+  type PreferencesStoreState,
+  type EditorMode,
+  type WidthMode,
+  type EditorEngine,
+  type DisplaySettings,
+} from './preferenceStorage';
+export type { EditorMode, WidthMode, EditorEngine } from './preferenceStorage';
 
 /** 固定宽度允许的范围（px），避免用户填入极端值导致布局崩坏 */
 export const FIXED_WIDTH_MIN = 400;
@@ -68,11 +55,7 @@ const clampContentFontSize = (v: unknown): number => {
 
 const loadFromStorage = (): PreferencesState => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_STATE };
-    const parsed = JSON.parse(raw) as Partial<PreferencesState> & {
-      beforeFocus?: { mode?: unknown; toolbar?: unknown };
-    };
+    const parsed = readPreferences();
     // 旧版专注会强制切到源码并覆盖工具栏偏好，读取时还原原有布局。
     const legacy = parsed.focusMode === true ? parsed.beforeFocus : null;
     const mode = parsed.editorMode === 'editOnly' && isEditorMode(legacy?.mode) ? legacy.mode : parsed.editorMode;
@@ -98,11 +81,9 @@ const loadFromStorage = (): PreferencesState => {
   }
 };
 
-// 编辑器模式等偏好可以独立保存，不能把弹窗的预览一起写入。
-type PreferencesStoreState = PreferencesState & { preview: DisplaySettings | null };
-const saveToStorage = ({ preview: _preview, ...state }: PreferencesStoreState): void => {
+const saveToStorage = (state: PreferencesStoreState): void => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(UI_PREFERENCES_STORAGE_KEY, serializePreferences(state));
   } catch (error) {
     console.warn('保存 UI 偏好失败:', error);
   }

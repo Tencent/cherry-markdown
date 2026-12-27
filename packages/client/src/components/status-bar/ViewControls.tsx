@@ -2,11 +2,11 @@ import { ChevronDownIcon, CodeIcon, ViewColumnIcon, BrowseIcon, Edit1Icon } from
 import { defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Popup } from 'tdesign-vue-next/es/popup';
-import { useEditorPanels } from '../composables/useEditorPanels';
+import { useEditorPanels } from '../../composables/useEditorPanels';
 import { RadioButton, RadioGroup } from 'tdesign-vue-next/es/radio';
 import { t } from '../../i18n';
-import type { ViewMode } from '../composables/useViewMode';
-import type { ClientEditor } from '../composables/useEditorAdapter';
+import type { ViewMode } from '../../composables/useViewMode';
+import type { ClientEditor } from '../../composables/useEditorAdapter';
 
 const getViewModeOptions = (): Array<{
   value: ViewMode;

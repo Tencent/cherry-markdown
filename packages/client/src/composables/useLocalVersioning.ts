@@ -1,10 +1,10 @@
 import { onScopeDispose, ref, watch } from 'vue';
-import { createSnapshotQueue } from '../../services/snapshotQueue';
-import { notifyError } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { createSnapshotQueue } from '../services/snapshotQueue';
+import { notifyError } from '../utils/notifications';
+import { t } from '../i18n';
 import { stat } from '@tauri-apps/plugin-fs';
-import { useFileStore } from '../../store';
-import { DRAFT_KEY, getLatest, hasAnyVersion, saveLatest, type LatestRecord } from '../../services/localVersions';
+import { useFileStore } from '../store';
+import { DRAFT_KEY, getLatest, hasAnyVersion, saveLatest, type LatestRecord } from '../services/localVersions';
 
 // 自定义协议的 WebView 不一定提供 randomUUID。
 const createDraftId = () => crypto.getRandomValues(new Uint32Array(4)).join('-');

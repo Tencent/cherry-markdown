@@ -2,7 +2,7 @@ import { t } from '../i18n';
 import { LoadingIcon } from 'tdesign-icons-vue-next';
 import { defineComponent, type PropType, type VNode } from 'vue';
 import { ArrowIcon, FileIcon, FolderIcon } from './icons';
-import type { DirectoryNode as DirectoryNodeType } from './types';
+import type { DirectoryNode as DirectoryNodeType } from '../types/directory';
 import './directory.css';
 
 export default defineComponent({

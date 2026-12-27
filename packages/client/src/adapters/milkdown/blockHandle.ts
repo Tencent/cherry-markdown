@@ -1,10 +1,11 @@
 import { watchEffect } from 'vue';
-import { commandsCtx, editorViewCtx } from '@milkdown/kit/core';
+import { editorViewCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { block, BlockProvider } from '@milkdown/kit/plugin/block';
 import { turnIntoTextCommand, wrapInBlockquoteCommand } from '@milkdown/kit/preset/commonmark';
+import { createCommandRunner } from './commands';
 import { t, type MessageKey } from '../../i18n';
 
 /**
@@ -40,16 +41,7 @@ function getActiveBlockRange(view: EditorView, provider: BlockProvider): { pos: 
   }
 }
 
-function callCommand(ctx: Ctx, key: unknown, payload?: unknown): void {
-  try {
-    const commands = ctx.get(commandsCtx) as unknown as {
-      call: (k: unknown, p?: unknown) => unknown;
-    };
-    commands.call(key, payload);
-  } catch (e) {
-    console.warn('[MilkdownBlockHandle] 命令执行失败:', e);
-  }
-}
+const callCommand = createCommandRunner('MilkdownBlockHandle');
 
 interface BlockMenuItem {
   label: Extract<MessageKey, `editor.${string}`> | '__DIVIDER__';

@@ -1,17 +1,15 @@
 import { defineStore } from 'pinia';
 import { t } from '../i18n';
-import { normalizePath } from '../utils/normalizePath';
+import { normalizePath, extractFileName } from '../utils/normalizePath';
 
-import type { FileInfo } from '../components/types';
-
-type RecentFile = FileInfo;
+import type { FileInfo } from '../types/file';
 
 interface FileState {
   // 启动时只记录待恢复的路径，编辑器载入成功前不允许直接覆盖该文件。
   startupFilePath: string | null;
   currentFilePath: string | null;
-  recentFiles: RecentFile[];
-  untitledDraft: RecentFile | null;
+  recentFiles: FileInfo[];
+  untitledDraft: FileInfo | null;
   sidebarCollapsed: boolean;
 }
 
@@ -58,7 +56,7 @@ const saveToStorage = (state: FileState) => {
   }
 };
 
-function recordRecent(files: RecentFile[], path: string, opened: boolean, saved: boolean) {
+function recordRecent(files: FileInfo[], path: string, opened: boolean, saved: boolean) {
   const now = Date.now();
   const existing = files.find((file) => file.path === path);
   if (existing) {
@@ -68,7 +66,7 @@ function recordRecent(files: RecentFile[], path: string, opened: boolean, saved:
   } else {
     files.push({
       path,
-      name: path.split('/').pop() || path,
+      name: extractFileName(path) || path,
       lastOpened: now,
       lastAccessed: now,
       lastSaved: saved ? now : null,
@@ -90,7 +88,7 @@ export const useFileStore = defineStore('file', {
 
     // 2) 合并历史脏数据：同一文件可能因之前反斜杠/正斜杠版本并存而出现重复，
     //    归一化后取每条 path 的最新一条（lastAccessed/lastSaved 取最大值），保证仅保留一条。
-    const mergedMap = new Map<string, RecentFile>();
+    const mergedMap = new Map<string, FileInfo>();
     for (const item of rawList) {
       const exist = mergedMap.get(item.path);
       if (!exist) {
@@ -152,16 +150,13 @@ export const useFileStore = defineStore('file', {
         lastAccessed: now,
         lastOpened: now,
         lastSaved: null,
-        type: 'draft',
         isDraft: true,
-        unsaved: true,
       };
     },
 
     touchUntitledDraft() {
       if (!this.untitledDraft) return;
       this.untitledDraft.lastAccessed = Date.now();
-      this.untitledDraft.unsaved = true;
     },
 
     removeRecentFile(filePath: string) {

@@ -1,4 +1,5 @@
 import { writeFile } from '@tauri-apps/plugin-fs';
+import { errorMessage } from '../../utils/errorMessage';
 import { dismissNotify, notifyError, notifyInfo, notifyLoading, notifySuccess } from '../../utils/notifications';
 import { t } from '../../i18n';
 import { askSavePath, type CherryLikeInstance } from './shared';
@@ -155,7 +156,7 @@ export const exportWord = async (cherry: CherryLikeInstance, fileName: string): 
     await writeFile(path, bytes);
     notifySuccess(t('export.word', { path }));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     console.warn('[exportWord] asBlob failed, fallback to clipboard', error);
     const ok = await copyWordHtmlToClipboard(rawHtml);
     if (ok) {
