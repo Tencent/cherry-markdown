@@ -2,7 +2,8 @@ import { history, undo } from '@codemirror/commands';
 import { EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
-import * as regexp from '../../src/utils/regexp';
+import { hashHex } from '../../src/utils/hash';
+import { ImageSource } from '../../src/utils/imageSource';
 import { createRect } from '../helpers/previewer';
 import { createPreviewerBubble } from '../helpers/previewerBubble';
 
@@ -25,6 +26,15 @@ function attachEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble']
   Reflect.set(bubble, 'editor', editor);
   Reflect.set(bubble.previewer, 'editor', editor);
   return { editor, view, dispatch, getMarkdown: () => state.doc.toString() };
+}
+
+function renderEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble'], markdown: string) {
+  const editor = attachEditor(bubble, markdown);
+  const engine = new CherryEngine({});
+  Reflect.set(bubble.$cherry, 'engine', engine);
+  Object.assign(engine.$cherry, { editor: editor.editor });
+  bubble.previewer.refresh(engine.makeHtml(markdown));
+  return { ...editor, engine };
 }
 
 describe('toolbars/PreviewerBubble checkbox editing', () => {
@@ -96,8 +106,8 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
 
   it('finds image extension syntax and records its exact editor range', () => {
     const { bubble, previewerDom } = createPreviewerBubble();
-    const editor = attachEditor(bubble, 'before\n![alt #100px #border #center](photo.png)\nafter');
-    previewerDom.innerHTML = '<img data-cherryimg="1" src="photo.png" alt="alt">';
+    const editor = renderEditor(bubble, 'before\n![alt #100px #border #center](photo.png)\nafter');
+
     const image = previewerDom.querySelector('img');
 
     expect(bubble.beginChangeImgValue(image)).toBe(true);
@@ -108,8 +118,8 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
 
   it('records an empty extension range and rejects a mismatched image', () => {
     const { bubble, previewerDom } = createPreviewerBubble();
-    const editor = attachEditor(bubble, '![alt](photo.png)');
-    previewerDom.innerHTML = '<img data-cherryimg="1" src="photo.png" alt="alt"><img src="other.png" alt="other">';
+    const editor = renderEditor(bubble, '![alt](photo.png)');
+    previewerDom.insertAdjacentHTML('beforeend', '<img src="other.png" alt="other">');
 
     expect(bubble.beginChangeImgValue(previewerDom.querySelector('img'))).toBe(true);
     expect(editor.view.state.selection.main.empty).toBe(true);
@@ -127,8 +137,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   ] as const)('只修改点击的同地址图片并可撤销：%s', (_, first, space, index) => {
     const { bubble, previewerDom } = createPreviewerBubble();
     const images = [`![${first}#80px]${space}(photo.png)`, '![two#80px](photo.png)'];
-    const editor = attachEditor(bubble, images.join(' '));
-    previewerDom.innerHTML = `<img data-cherryimg="1" src="photo.png" alt="${first.replace(/\n /g, ' ')}#80px"><img data-cherryimg="1" src="photo.png" alt="two#80px">`;
+    const editor = renderEditor(bubble, images.join(' '));
     const image = previewerDom.querySelectorAll('img')[index];
     expect(bubble.beginChangeImgValue(image)).toBe(true);
     const { from, to } = editor.view.state.selection.main;
@@ -151,13 +160,12 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
       '<img src="photo.png" alt="html">',
       '[![one\n  first] (photo.png "title #B"){width=50}](link) ![two](photo.png)',
     ].join('\n');
-    const editor = attachEditor(bubble, markdown);
-    previewerDom.innerHTML =
-      '<img alt="ref"><img alt="html"><img data-cherryimg="1" alt="one first"><img data-cherryimg="1" alt="two">';
-    const images = previewerDom.querySelectorAll('img');
-    expect(bubble.beginChangeImgValue(images[1])).toBe(false);
-    expect(bubble.beginChangeImgValue(images[2])).toBe(true);
-    bubble.changeImgSize(images[2], { width: 120, height: 70 });
+    const editor = renderEditor(bubble, markdown);
+
+    const image = previewerDom.querySelector<HTMLImageElement>('img[data-cherryimg]')!;
+    expect(bubble.beginChangeImgValue(previewerDom.querySelector('img:not([data-cherryimg])'))).toBe(false);
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgSize(image, { width: 120, height: 70 });
     expect(editor.getMarkdown()).toBe(markdown.replace('first]', 'first #120px #70px]'));
   });
 
@@ -170,9 +178,9 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     const { bubble, previewerDom } = createPreviewerBubble();
     const html = `<img src="${src}" alt="${htmlAlt}">`;
     const markdown = `${prefix}![${alt}](photo.png)\n\n${html}`;
-    const editor = attachEditor(bubble, markdown);
-    previewerDom.innerHTML = `<img data-cherryimg="1" src="photo.png" alt="${rendered}">${html}`;
+    const editor = renderEditor(bubble, markdown);
     const [image, raw] = previewerDom.querySelectorAll('img');
+    expect(image.alt).toBe(rendered);
     expect(bubble.beginChangeImgValue(raw)).toBe(false);
     bubble.changeImgStyle(raw, 'border');
     expect(editor.dispatch).not.toHaveBeenCalled();
@@ -193,8 +201,9 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     const markdown = [code, image, html, image].join('\n\n');
     const editor = attachEditor(bubble, markdown);
     const engine = new CherryEngine({ callback: { beforeImageMounted: () => ({ src: 'cdn/photo.png' }) } });
+    Reflect.set(bubble.$cherry, 'engine', engine);
     Object.assign(engine.$cherry, { editor: editor.editor });
-    previewerDom.innerHTML = engine.makeHtml(markdown);
+    bubble.previewer.refresh(engine.makeHtml(markdown));
     const [first, raw, second] = previewerDom.querySelectorAll('img');
     expect(raw.getAttribute('src')).toBe('photo.png');
     expect(second.getAttribute('src')).toBe('cdn/photo.png');
@@ -221,10 +230,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   ] as const)('引用图片不占用直接地址的编辑位置：%s', (_, body, index) => {
     const { bubble, previewerDom } = createPreviewerBubble();
     const markdown = `${body}\n\n[dog]: a.png\n[same]: b.png`;
-    const editor = attachEditor(bubble, markdown);
-    const engine = new CherryEngine({});
-    Object.assign(engine.$cherry, { editor: editor.editor });
-    previewerDom.innerHTML = engine.makeHtml(markdown);
+    const editor = renderEditor(bubble, markdown);
     const images = previewerDom.querySelectorAll('img');
     expect(images).toHaveLength(index < 0 ? 1 : 2);
     const ref = images[index === 0 ? 1 : 0];
@@ -239,6 +245,9 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   });
 
   it.each([
+    ['数字实体', '![a &#38; b](dog.png)', 'a & b'],
+    ['数字实体与公式', '$$\n![a & b](dog.png)\n$$\n\n![a &#38; b](dog.png)', 'a & b'],
+    ['数字实体与 HTML 属性', '<div title="![a & b](dog.png)">abc</div>\n\n![a &#38; b](dog.png)', 'a & b'],
     ['嵌套描述', '![x ![y] z](dog.png)', 'x ![y] z'],
     ['转义描述', '![a \\![b\\] c](dog.png)', 'a ![b] c'],
     ['公式在后', '![x](dog.png)\n\n$$\n![x](dog.png)\n$$', 'x'],
@@ -247,40 +256,275 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     ['HTML 属性在前', '<div title="![x](dog.png)">abc</div>\n\n![x](dog.png)', 'x'],
   ])('按实际渲染的图片定位并撤销：%s', (_, markdown, alt) => {
     const { bubble, previewerDom } = createPreviewerBubble();
-    const editor = attachEditor(bubble, markdown);
-    const engine = new CherryEngine({});
-    Object.assign(engine.$cherry, { editor: editor.editor });
-    previewerDom.innerHTML = engine.makeHtml(markdown);
+    const editor = renderEditor(bubble, markdown);
     const image = previewerDom.querySelector('img')!;
     expect(image.alt).toBe(alt);
     if (markdown.includes('<div'))
-      expect(previewerDom.querySelector('div[title]')?.getAttribute('title')).toBe('![x](dog.png)');
+      expect(previewerDom.querySelector('div[title]')?.getAttribute('title')).toBe(`![${alt}](dog.png)`);
     expect(bubble.beginChangeImgValue(image)).toBe(true);
     bubble.changeImgStyle(image, 'border');
     const end = markdown.startsWith('!') ? markdown.indexOf('](dog.png)') : markdown.lastIndexOf('](dog.png)');
-    expect(editor.getMarkdown()).toBe(markdown.slice(0, end) + ' #B' + markdown.slice(end));
+    expect(editor.getMarkdown()).toBe(`${markdown.slice(0, end)} #B${markdown.slice(end)}`);
     expect(undo(editor.view)).toBe(true);
     expect(editor.getMarkdown()).toBe(markdown);
   });
 
-  it('多行段落与公式同名时校验完整签名，只编辑第二张图片', () => {
+  it.each([
+    ['列表', '- ![x](dog.png)'],
+    ['表格', '| a | b |\n|---|---|\n| c | ![x](dog.png) |'],
+    ['行内代码描述', '![x `#center`](dog.png)'],
+    ['行内注释符号', '`<!--` ![other](dog.png) `-->`'],
+  ])('公式和 HTML 属性不占用正文图片位置：%s', (_, body) => {
+    const prefix = '$$\n![other](dog.png)\n$$\n\n<div title="![other](dog.png)">text</div>\n\n';
     const { bubble, previewerDom } = createPreviewerBubble();
-    const image = '![x](dog.png)';
-    const markdown = '$$\n' + image + '\n$$\n\n' + 'text\n'.repeat(10) + image + ' ' + image;
+    const editor = renderEditor(bubble, prefix + body);
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(prefix + body.replace('](dog.png)', ' #B](dog.png)'));
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(prefix + body);
+  });
+
+  it.each([
+    'img.png?a=2&b=3',
+    'img.png?a=$test',
+    'img.png?a=~test',
+    'img.png?a=1&amp;b=2',
+    'data:image/png;base64,YWJj',
+  ])('使用转换前的地址定位并保留原文 %s', (url) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = `![x](other.png) ![x](${url})`;
     const editor = attachEditor(bubble, markdown);
-    const engine = new CherryEngine({});
+    const engine = new CherryEngine({ callback: { beforeImageMounted: () => ({ src: 'cdn.png' }) } });
+    Reflect.set(bubble.$cherry, 'engine', engine);
     Object.assign(engine.$cherry, { editor: editor.editor });
-    previewerDom.innerHTML = engine.makeHtml(markdown);
-    const second = previewerDom.querySelectorAll('img')[1];
-    const block = second.closest('p')!;
-    const sign = block.dataset.sign!;
-    block.dataset.sign = sign.slice(0, -1) + 'x';
-    expect(bubble.beginChangeImgValue(second)).toBe(false);
-    expect(editor.dispatch).not.toHaveBeenCalled();
-    block.dataset.sign = sign;
+    bubble.previewer.refresh(engine.makeHtml(markdown));
+    const [first, second] = previewerDom.querySelectorAll('img');
+    expect(first.dataset.cherryimg).not.toBe(second.dataset.cherryimg);
     expect(bubble.beginChangeImgValue(second)).toBe(true);
     bubble.changeImgStyle(second, 'border');
-    expect(editor.getMarkdown()).toBe(markdown.slice(0, -image.length) + '![x #B](dog.png)');
+    expect(editor.getMarkdown()).toBe(`![x](other.png) ![x #B](${url})`);
+  });
+
+  it.each([
+    ['行内公式', '$![x](dog.png)$'],
+    ['方括号公式', '\\[\n![x](dog.png)\n\\]'],
+    ['Front Matter', '---\ntitle: ![x](dog.png)\n---'],
+    ['SVG', '<svg><text>![x](dog.png)</text></svg>'],
+    ['代码块', '```md\n![x](dog.png)\n```'],
+    ['混合缓存', '$a + `![x](dog.png)`$'],
+  ])('复用实际渲染范围，%s 与链接内的 $$ 不得导致误写', (_, hidden) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const body = '[price $$](demo) ![x](dog.png) [cost $$](demo)';
+    const markdown = `${hidden}\n\n${body}`;
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(`${hidden}\n\n${body.replace('![x]', '![x #B]')}`);
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(markdown);
+  });
+
+  const hidden = '<!-- <div> ![x](dog.png) </div> -->';
+  const direct = '![x](dog.png)';
+  const escaped = '\\` ![x](dog.png) \\`';
+  it.each([
+    [[hidden, escaped], 0, 1],
+    [[escaped, hidden], 0, 0],
+    [[hidden, direct, escaped], 0, 1],
+    [[hidden, direct, escaped], 1, 2],
+    [[hidden, escaped, direct], 0, 1],
+    [['<!-- <img> ![x](dog.png) -->', escaped], 0, 1],
+  ] as const)('相同图片与嵌套注释不能抵消候选位置 %#', (input, index, target) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const parts: string[] = [...input];
+    const markdown = parts.join('\n\n');
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelectorAll('img')[index];
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    parts[target] = parts[target].replace('![x]', '![x #B]');
+    expect(editor.getMarkdown()).toBe(parts.join('\n\n'));
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(markdown);
+  });
+
+  it.each([
+    ['实体', '!&#91;x](dog.png) ', ''],
+    ['HTML 实体', '<span title="!&#91;">y</span> ', ''],
+    ['表格', '| a | b | c |\n|---|---|---|\n| ` | ', ' | ` |'],
+    ['Front Matter', '---\ntitle: "`"\n---\n', ' `tail`'],
+    ['重复脚注', 'test[^a]\n\n[^a]: ![y](dog.png)\n\n[^a]: ', ''],
+    ['同名重复脚注', 'test[^a]\n\n[^a]: ![x](dog.png)\n\n[^a]: ', ''],
+  ])('按生效的来源编辑 %s', (_, before, after) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const editor = renderEditor(bubble, before + direct + after);
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(`${before}![x #B](dog.png)${after}`);
+  });
+
+  it('额外渲染不覆盖正在显示的图片来源，公开 HTML 不带内部标记', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const editor = renderEditor(bubble, direct);
+    const image = previewerDom.querySelector('img')!;
+    const html = editor.engine.makeHtml('other ![y](cat.png)');
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    expect(html).not.toContain('data-cherryimg');
+    expect(editor.engine.makeHtml('![x](dog.png "![x](dog.png)") ![x](dog.png)')).not.toContain('data-cherryimg');
+  });
+
+  it('隐藏预览期间更新后保留来源，不移除正文中的同名文本', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = `text data-cherryimg="abcdef0123456789" ${direct}`;
+    const editor = renderEditor(bubble, markdown);
+    previewerDom.classList.add('cherry-previewer--hidden');
+    const html = editor.engine.makeHtml(markdown);
+    expect(html).toContain('text data-cherryimg="abcdef0123456789"');
+    bubble.previewer.update(html);
+    expect(bubble.previewer.getValue(false)).not.toContain('<img data-cherryimg');
+    previewerDom.classList.remove('cherry-previewer--hidden');
+    bubble.previewer.update(bubble.previewer.options.previewerCache.html);
+    expect(bubble.beginChangeImgValue(previewerDom.querySelector('img'))).toBe(true);
+  });
+
+  it('相同的缓存块重复出现，插入前文后重新计算位置', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const hidden = '```md\n![x](dog.png)\n```\n\n';
+    const markdown = `${hidden.repeat(2)}![x](dog.png)`;
+    const editor = renderEditor(bubble, markdown);
+    const html = editor.engine.makeHtml(markdown);
+    expect(editor.engine.makeHtml(markdown)).toBe(html);
+    const prefix = '🐶\n\n';
+    editor.view.dispatch({ changes: { from: 0, insert: prefix } });
+    Reflect.set(bubble.$cherry, 'lastMarkdownText', editor.getMarkdown());
+    bubble.previewer.refresh(editor.engine.makeHtml(editor.getMarkdown()));
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(`${prefix}${hidden.repeat(2)}![x #B](dog.png)`);
+  });
+
+  it('关闭代码和脚注语法时，反引号中的图片也能按实际渲染顺序编辑', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = '`![x](dog.png)` ![x](dog.png)';
+    const editor = attachEditor(bubble, markdown);
+    const engine = new CherryEngine({ engine: { syntax: { codeBlock: false, footnote: false } } });
+    Object.assign(bubble.$cherry, { engine, options: engine.$cherry.options });
+    Object.assign(engine.$cherry, { editor: editor.editor });
+    bubble.previewer.refresh(engine.makeHtml(markdown));
+    const images = previewerDom.querySelectorAll('img');
+    expect(images).toHaveLength(2);
+    expect(bubble.beginChangeImgValue(images[0])).toBe(true);
+    bubble.changeImgStyle(images[0], 'border');
+    expect(editor.getMarkdown()).toBe('`![x #B](dog.png)` ![x](dog.png)');
+  });
+
+  it.each([0, 1])('展示标题相同的脚注按原始定义区分，点击第 %i 张', (index) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const parts = [`one[^a"] two[^a']`, '[^a"]: ![x](dog.png)', "[^a']: ![x](dog.png)"];
+    const editor = renderEditor(bubble, parts.join('\n\n'));
+    const image = previewerDom.querySelectorAll('img')[index];
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    parts[index + 1] = parts[index + 1].replace('![x]', '![x #B]');
+    expect(editor.getMarkdown()).toBe(parts.join('\n\n'));
+  });
+
+  it.each([
+    ['标题', '![x](dog.png "$$") ![x](dog.png) ![y](dog.png "$$")', 1],
+    ['描述', '![price $$](dog.png) and ![price $$](dog.png)', 1],
+    ['HTML 属性', '<span title="<!--">x</span> ![x](dog.png) <span title="-->">y</span>', 0],
+  ] as const)('不把%s中的符号当作公式或注释的边界', (_, markdown, index) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelectorAll('img')[index];
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(markdown.replace(/\]\(dog.png\)(?!.*\]\(dog.png\))/, ' #B](dog.png)'));
+  });
+
+  it.each([0, 1, 2])('脚注按引用顺序移到文末后仍只修改第 %i 张同名同地址图片', (index) => {
+    const md = '![x](dog.png)';
+    const parts = ['word[^b][^a]', `[^a]: ${md}`, `[^b]: ${md}`, md];
+    const markdown = parts.join('\n\n');
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelectorAll('img')[index];
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    parts[3 - index] = parts[3 - index].replace(md, '![x #B](dog.png)');
+    expect(editor.getMarkdown()).toBe(parts.join('\n\n'));
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(markdown);
+  });
+
+  it.each([
+    ['', -1],
+    [' #right', 5],
+    [' #float-left', 6],
+    [' #float-right', 7],
+  ] as const)('对齐按钮忽略代码中的 #center，实际对齐为 %s', (align, active) => {
+    const { bubble, cherry, previewerDom, wrapperDom } = createPreviewerBubble();
+    document.body.append(wrapperDom);
+    Reflect.set(cherry, 'getLocales', () => ({}));
+    const markdown = `![a \`#center\` b${align}](dog.png)`;
+    const editor = renderEditor(bubble, markdown);
+    vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockReturnValue(createRect(0, 0, 120, 80));
+    try {
+      bubble.$showImgPreviewerBubbles(previewerDom.querySelector('img')!, new MouseEvent('click'));
+      const buttons = Array.from(wrapperDom.querySelectorAll<HTMLElement>('.img-tool-button'));
+      expect(buttons.findIndex((el) => el.classList.contains('active'))).toBe(active);
+      buttons[4].click();
+      expect(editor.getMarkdown()).toBe('![a `#center` b #center](dog.png)');
+    } finally {
+      bubble.destroy();
+    }
+  });
+
+  it('同名候选数量碰巧相等时不能把未识别的正文图片定位到公式中', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = '$$\n![x](dog.png)\n$$\n\n![other](dog.png)';
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelector('img')!;
+    image.alt = 'x';
+    expect(bubble.beginChangeImgValue(image)).toBe(false);
+    expect(editor.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each(['`#B`', '``#B #center #90px``'])('行内代码 %s 中的指令不参与选区和属性写回', (code) => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const markdown = `![a ${code} b](dog.png)`;
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    expect(editor.view.state.selection.main.empty).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(`![a ${code} b #B](dog.png)`);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(markdown);
+    bubble.changeImgStyle(image, 'right');
+    bubble.changeImgSize(image, { width: 120, height: 70 });
+    expect(editor.getMarkdown()).toBe(`![a ${code} b #right #120px #70px](dog.png)`);
+  });
+
+  it('多行段落与公式同名时校验图片地址标记，只编辑第二张图片', () => {
+    const { bubble, previewerDom } = createPreviewerBubble();
+    const image = '![x](dog.png)';
+    const markdown = `$$\n${image}\n$$\n\n${'text\n'.repeat(10)}${image} ${image}`;
+    const editor = renderEditor(bubble, markdown);
+    const second = previewerDom.querySelectorAll('img')[1];
+    const key = second.dataset.cherryimg!;
+    second.dataset.cherryimg = hashHex('other.png');
+    expect(bubble.beginChangeImgValue(second)).toBe(false);
+    expect(editor.dispatch).not.toHaveBeenCalled();
+    second.dataset.cherryimg = key;
+    expect(bubble.beginChangeImgValue(second)).toBe(true);
+    bubble.changeImgStyle(second, 'border');
+    expect(editor.getMarkdown()).toBe(`${markdown.slice(0, -image.length)}![x #B](dog.png)`);
     expect(undo(editor.view)).toBe(true);
     expect(editor.getMarkdown()).toBe(markdown);
   });
@@ -293,6 +537,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     const reordered = '![same](b.png) ![same](a.png)';
     const editor = attachEditor(bubble, markdown);
     const engine = new CherryEngine({});
+    Reflect.set(bubble.$cherry, 'engine', engine);
     Object.assign(engine.$cherry, { editor: editor.editor });
     vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockReturnValue(createRect(0, 0, 120, 80));
     const open = () =>
@@ -332,6 +577,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
       },
     });
     const afterChange = on.mock.calls.find(([name]) => name === 'afterChange')![1];
+    Reflect.set(bubble.$cherry, 'engine', engine);
     Object.assign(engine.$cherry, { editor: editor.editor, previewer, $event: { emit: afterChange } });
     previewer.refresh(engine.makeHtml(markdown));
     vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockReturnValue(createRect(0, 0, 120, 80));
@@ -395,8 +641,7 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
   function editImage(alt: string) {
     const { bubble, previewerDom } = createPreviewerBubble();
     const markdown = `![${alt}](photo.png#right "title #B"){loading=lazy}`;
-    const editor = attachEditor(bubble, markdown);
-    previewerDom.innerHTML = `<img data-cherryimg="1" src="photo.png#right" alt="${alt}">`;
+    const editor = renderEditor(bubble, markdown);
     const image = previewerDom.querySelector('img')!;
     expect(bubble.beginChangeImgValue(image)).toBe(true);
     return { bubble, image, editor, markdown };
@@ -407,14 +652,14 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
     (alt) => {
       const { bubble, image, editor, markdown } = editImage(alt);
       bubble.changeImgSize(image, { width: 150, height: 75 });
-      expect(editor.getMarkdown()).toBe(markdown.replace(alt, alt + ' #150px #75px'));
+      expect(editor.getMarkdown()).toBe(markdown.replace(alt, `${alt} #150px #75px`));
       const spec = editor.dispatch.mock.calls[1][0];
       expect(spec instanceof Transaction && spec.annotation(Transaction.userEvent)).toBe('api');
     },
   );
 
   it('空描述的首尾插入和删除只在打开工具栏时定位全文', () => {
-    const scan = vi.spyOn(regexp, 'getImageSource');
+    const scan = vi.spyOn(ImageSource.prototype, 'get');
     const { bubble, image, editor, markdown } = editImage('');
     bubble.changeImgStyle(image, 'border');
     bubble.changeImgStyle(image, 'center');
@@ -463,8 +708,11 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
     bubble.changeImgStyle(image, 'clear-align');
     expect(editor.getMarkdown()).toBe(prefix + markdown);
     Reflect.set(bubble.$cherry, 'lastMarkdownText', editor.getMarkdown());
-    expect(bubble.beginChangeImgValue(image)).toBe(true);
-    bubble.changeImgStyle(image, 'clear-align');
+    expect(bubble.beginChangeImgValue(image)).toBe(false);
+    bubble.previewer.refresh(editor.engine.makeHtml(editor.getMarkdown()));
+    const refreshed = bubble.previewerDom.querySelector('img');
+    expect(bubble.beginChangeImgValue(refreshed)).toBe(true);
+    bubble.changeImgStyle(refreshed, 'clear-align');
     expect(editor.getMarkdown()).toBe(prefix + markdown.replace('#left', ''));
   });
 });

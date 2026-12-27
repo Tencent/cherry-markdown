@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import ParagraphBase from '@/core/ParagraphBase';
+
 import {
   whiteList,
   isAutoLinkTag,
@@ -24,9 +25,9 @@ import {
 import { sanitizer } from '@/Sanitizer';
 import { isBrowser } from '@/utils/env';
 
-/**
- * encode unsafe link-related attributes
- */
+// HTML 注释、结束标签和起始标签共用同一套边界。
+const htmlTags = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)\b[^>]*?(\/)?>/g;
+const protectedImage = '~~HTMLIMG$';
 const unsafeAttributes = ['href', 'src'];
 
 sanitizer.addHook('afterSanitizeAttributes', (node) => {
@@ -83,6 +84,13 @@ export default class HtmlBlock extends ParagraphBase {
     let $str = str;
     $str = convertHTMLNumberToName($str);
     $str = escapeHTMLEntitiesWithoutSemicolon($str);
+    // 复用顶层标签扫描，注释中的标签不能把注释切成几个独立的图片候选。
+    if ($str.includes('![')) {
+      this.$engine.imageSource?.cache(protectedImage, '![');
+      if ($str.includes('<!--')) {
+        $str = $str.replace(htmlTags, (tag) => (tag.startsWith('<!--') ? tag.replace(/!\[/g, protectedImage) : tag));
+      }
+    }
     $str = $str.replace(/<[/]?([^<]*?)>/g, (whole, m1) => {
       if (htmlBlackList && htmlBlackList.test(m1) && !this.isAutoLinkTag(whole) && !this.isHtmlComment(whole)) {
         if (/\n[\t ]*$/.test(m1)) {
@@ -121,7 +129,7 @@ export default class HtmlBlock extends ParagraphBase {
 
       // 保留 HTML 属性里的图片文本，避免后续图片或链接 Hook 把属性改写为嵌套标签。
       if (wholeStr.includes('![') && !this.isHtmlComment(whole) && !this.isAutoLinkTag(whole)) {
-        wholeStr = wholeStr.replace(/!\[/g, '!&#91;');
+        wholeStr = wholeStr.replace(/!\[/g, protectedImage);
       }
       wholeStr = wholeStr.replace(/([^\s]+)="([^"\n]+)"/g, (all, attrName, attrValue) => {
         attrValue = attrValue.replace(/\*/g, '&#42;').replace(/_/g, '&#95;');
@@ -201,7 +209,7 @@ export default class HtmlBlock extends ParagraphBase {
     ]);
     // 匹配：HTML 注释 | 结束标签 | 起始标签（可带自闭合斜杠）
     // 这里使用贪婪的 [^>]* 是安全的，因为 beforeMakeHtml 已经把游离的 '<' / '>' 做过转义
-    const tagRe = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)\b[^>]*?(\/)?>/g;
+    const tagRe = new RegExp(htmlTags);
 
     const result = [];
     let depth = 0;
@@ -249,7 +257,7 @@ export default class HtmlBlock extends ParagraphBase {
   }
 
   afterMakeHtml(str) {
-    let $str = str;
+    let $str = str.includes(protectedImage) ? str.split(protectedImage).join('!&#91;') : str;
     const config = {
       ALLOW_UNKNOWN_PROTOCOLS: true,
       ADD_ATTR: ['target'],

@@ -133,7 +133,7 @@ export default class InlineMath extends ParagraphBase {
     }
 
     const appendCursor = hasCursor ? 'CHERRYFLOWSESSIONCURSOR' : '';
-    return this.pushCache(result, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign) + appendCursor;
+    return this.pushCache(result, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, 0, wholeMatch) + appendCursor;
   }
 
   isSelfClosing() {

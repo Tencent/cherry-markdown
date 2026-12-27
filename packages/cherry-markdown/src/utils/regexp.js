@@ -587,22 +587,12 @@ export const createUrlReg = (minLength) => {
   return [new RegExp(protocolUrlPattern, 'g'), new RegExp(wwwUrlPattern, 'g')];
 };
 
-/**
- * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
- * 否则换行会留在 alt 属性里，之后被段落处理成 `<br>`
- * @param {string} alt
- * @returns {string}
- */
-export function joinAltLines(alt) {
-  return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
-}
-
 // 优先在第一个右括号闭合。嵌套描述可以继续匹配，但不能跨过下一张图片。
 const singleLineAlt = /[^\]\n]*(?:\](?:[^!\n]|!(?!\[))*?)??/.source;
 // 引用展开和图片渲染共用完整的地址及可选标题。
 const imageDestination = /\(((?:[^\s()]*\([^\s()]*\)[^\s()]*)+|(?:[^"][^\s]+?))(?:[ \t]((?:".*?")|(?:'.*?')))?\)/
   .source;
-export const imageDestinationAfterAlt = new RegExp('^[ \\t]*' + imageDestination);
+export const imageDestinationAfterAlt = new RegExp(`^[ \\t]*${imageDestination}`);
 
 // 图片渲染和源码定位共用捕获组：前导字符、原始描述、地址、标题、引用名、扩展属性。
 export function getImageRule(extendMedia) {
@@ -611,9 +601,9 @@ export function getImageRule(extendMedia) {
     begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
     // 软换行最多三行，不跨空行。
     content: [
-      '\\[(' + singleLineAlt + '|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]',
+      `\\[(${singleLineAlt}|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]`,
       '[ \\t]*',
-      '(?:' + imageDestination + '|\\[([^\\]\\n]*)\\])',
+      `(?:${imageDestination}|\\[([^\\]\\n]*)\\])`,
     ].join(''),
     end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
   };
@@ -648,34 +638,14 @@ export const imgDrawioReg =
 export const getValueWithoutCode = (value = '') =>
   maskInlineCode(value.replace(getCodeBlockRule().reg, (whole) => whole.replace(/^.*$/gm, '/n')));
 
-const maskInlineCode = (value) =>
-  value.replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
-    // 把行内代码的符号去掉
-    return whole.replace(/[![\]()]/g, '.');
-  });
+// 每个调用方独立持有全局正则，避免 test 的 lastIndex 影响后续匹配。
+export const getInlineCodeReg = () => /(`+)(.+?(?:\n.+?)*?)\1/g;
 
-// 图片定位复用渲染器的围栏及缩进规则，保留 CodeMirror 的 UTF-16 偏移。
-export function getImageSource(source, engine) {
-  const code = engine?.syntax?.codeBlock;
-  const mask = (text) => text.replace(/[^\n]/g, '.');
-  const comments = /<!--[\s\S]*?-->/g;
-  if (code === false) return source.replace(comments, mask);
-  const indent = code?.indentedCodeBlock !== false;
-  let offset = 0;
-  let content = '';
-  scanCodeFences(
-    source,
-    ({ start }, bodyTo, end) => {
-      if (end === undefined && code?.selfClosing === false && !engine?.global?.flowSessionContext) return;
-      content += source.slice(offset, start) + mask(source.slice(start, end ?? bodyTo));
-      offset = end ?? bodyTo;
-    },
-    indent,
-  );
-  content += source.slice(offset);
-  if (indent) content = content.replace(INDENTED_CODE_REG, mask);
-  return maskInlineCode(content.replace(comments, mask));
-}
+export const maskInlineCode = (value) =>
+  value.replace(getInlineCodeReg(), (whole) => {
+    // 等长遮蔽行内代码中的图片语法和属性指令，保留源码偏移
+    return whole.replace(/[![\]()#<>$]/g, '.');
+  });
 
 /**
  * 超长行熔断工具：防止 getLinkRule() 等正则对单行过长的异常输入触发 ReDoS 回溯放大。

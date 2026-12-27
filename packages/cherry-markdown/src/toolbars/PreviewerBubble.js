@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { filterRenderedRanges } from '@/core/hooks/Paragraph';
-import { unescapeHTMLSpecialChar } from '@/utils/sanitize';
+import { findImageAltRange } from '@/core/hooks/Image';
+import { imageDescription } from '@/utils/image';
 import { imagePatterns } from '@/shared/image-patterns';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
@@ -25,55 +25,31 @@ import TableHandler from '@/utils/tableContentHandler';
 import FootnoteHoverHandler from '@/utils/footnoteHoverHandler';
 import CodeHandler from '@/utils/codeBlockContentHandler';
 import { drawioDialog } from '@/utils/dialog';
-import {
-  getImageRule,
-  getImageSource,
-  getValueWithoutCode,
-  imgDrawioReg,
-  joinAltLines,
-  PUNCTUATION,
-} from '@/utils/regexp';
+import { getValueWithoutCode, imgDrawioReg, maskInlineCode } from '@/utils/regexp';
 import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
 
-const escapedPunctuation = new RegExp('\\\\(' + PUNCTUATION + ')', 'g');
+const markdownImages = (dom) => Array.from(dom.querySelectorAll('img[data-cherryimg]'));
 
-// 连续操作时预览可能还没刷新，尺寸、装饰和对齐不能作为图片身份的一部分。
-function imageDescription(alt) {
-  for (const pattern of Object.values(imagePatterns)) alt = alt.replace(pattern, '');
-  return alt.replace(/\s+/g, ' ').trim();
-}
-
-const markdownImages = (dom) => Array.from(dom.querySelectorAll('img[data-cherryimg="1"]'));
-
-// 只在同一描述的 Markdown 图片间按出现顺序定位，展示地址不参与源码匹配。
-function imageAltRange({ editor, previewerDom, $cherry }, image) {
-  const description = imageDescription(image.alt);
+function imageAltRange({ editor, previewer, previewerDom, $cherry }, image) {
+  const key = image.dataset.cherryimg;
+  if (!key) return;
+  const note = image.closest('.one-footnote');
   const images = markdownImages(previewerDom);
-  const nodes = images.filter((node) => imageDescription(node.alt) === description);
+  const nodes = images.filter((node) => node.closest('.one-footnote') === note);
   const index = nodes.indexOf(image);
   if (index < 0) return;
   const { doc } = editor.editor.view.state;
   const source = doc.toString();
   // 编辑器变更到预览更新之间有延迟，不能用旧节点的顺序定位新文档。
   if (source !== $cherry.lastMarkdownText) return;
-  const content = getImageSource(source, $cherry.options?.engine);
-  const matches = [];
-  for (const match of content.matchAll(getImageRule().reg)) {
-    const [, prefix, maskedAlt, url] = match;
-    if (url === undefined) continue;
-    const from = match.index + prefix.length + 2; // 跳过 ![
-    const to = from + maskedAlt.length;
-    const alt = source.slice(from, to);
-    const text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n')).replace(/(`+)(.+?)\1/g, '<code>$2</code>');
-    if (imageDescription(unescapeHTMLSpecialChar(text.replace(escapedPunctuation, '$1'))) === description)
-      matches.push({ from, to });
-  }
-  if (matches.length < nodes.length) return;
-  const ranges = matches.length === nodes.length ? matches : filterRenderedRanges(content, matches, nodes);
-  if (ranges.length !== nodes.length) return;
-  return { ...ranges[index], doc, image, description, index: images.indexOf(image) };
+  const inlineCode = $cherry.options?.engine?.syntax?.codeBlock !== false;
+  const target = previewer.imageSource?.get(source, note?.dataset.index, nodes, index);
+  if (!target) return;
+  const description = imageDescription(image.alt);
+  const range = findImageAltRange(source, target, { description, inlineCode });
+  if (range) return { ...range, doc, image, inlineCode, description, key, index: images.indexOf(image) };
 }
 
 /**
@@ -894,7 +870,7 @@ export default class PreviewerBubble {
     }
     this.$createPreviewerBubbles('click', 'img-handler');
 
-    const view = this.editor.editor.view;
+    const { view } = this.editor.editor;
     const options = {
       onInvalidTarget: () => this.$removeImgPreviewerBubbles(),
       validateTarget: () => this.$isImgHandlerValid(),
@@ -902,7 +878,7 @@ export default class PreviewerBubble {
         const range = this.imageRange;
         if (!range || range.doc !== view.state.doc) return;
         const next = markdownImages(this.previewerDom)[range.index];
-        if (!next || imageDescription(next.alt) !== range.description) return;
+        if (next?.dataset.cherryimg !== range.key || imageDescription(next.alt) !== range.description) return;
         range.image = next;
         return next;
       },
@@ -1030,7 +1006,8 @@ export default class PreviewerBubble {
     this.imageRange = imageAltRange(this, image);
     if (!this.imageRange) return false;
     const { doc, from, to } = this.imageRange;
-    const alt = doc.sliceString(from, to);
+    const raw = doc.sliceString(from, to);
+    const alt = this.imageRange.inlineCode ? maskInlineCode(raw) : raw;
     const indices = Object.values(imagePatterns).map((pattern) => alt.search(pattern));
     const start = Math.min(alt.length, ...indices.filter((index) => index >= 0));
     this.editor.editor.view.dispatch({
@@ -1060,7 +1037,8 @@ export default class PreviewerBubble {
     // 只映射本次工具栏的修改。撤销、外部改文后必须重新选中，不能沿用旧位置。
     if (range.doc !== view.state.doc) return this.$removeImgPreviewerBubbles();
     const { from, to } = range;
-    const alt = view.state.sliceDoc(from, to);
+    const raw = view.state.sliceDoc(from, to);
+    const alt = range.inlineCode ? maskInlineCode(raw) : raw;
     // 只改本次操作命中的指令，保留穿插的描述、其他指令和图片地址。
     const matches = Array.from(alt.matchAll(imagePatterns[kind])).filter(
       ([token]) => !longName || token === longName || token === value,

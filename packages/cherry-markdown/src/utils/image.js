@@ -16,6 +16,12 @@
 
 import { imagePatterns } from '../shared/image-patterns.js';
 
+// 连续操作时预览可能还没刷新，尺寸、装饰和对齐不能作为图片身份的一部分。
+export function imageDescription(alt) {
+  for (const pattern of Object.values(imagePatterns)) alt = alt.replace(pattern, '');
+  return alt.replace(/\s+/g, ' ').trim();
+}
+
 const imgAltHelper = {
   /**
    * 提取alt部分的扩展属性

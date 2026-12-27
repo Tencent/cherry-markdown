@@ -19,6 +19,7 @@ import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
 import {
   getTableRule,
   getCodeBlockRule,
+  getInlineCodeReg,
   scanCodeFences,
   INDENTED_CODE_REG,
   getCodeBlockLanguage,
@@ -67,7 +68,7 @@ export default class CodeBlock extends ParagraphBase {
     this.selfClosing = config.selfClosing; // 自动闭合，为true时，当md中有奇数个```时，会自动在md末尾追加一个```
     this.mermaid = config.mermaid; // mermaid的配置，目前仅支持格式设置，svg2img=true 展示成图片，false 展示成svg
     this.indentedCodeBlock = typeof config.indentedCodeBlock === 'undefined' ? true : config.indentedCodeBlock; // 是否支持缩进代码块
-    this.INLINE_CODE_REGEX = /(`+)(.+?(?:\n.+?)*?)\1/g;
+    this.INLINE_CODE_REGEX = getInlineCodeReg();
     if (config && config.customRenderer) {
       this.customLang = Object.keys(config.customRenderer).map((lang) => lang.toLowerCase());
       Object.keys(config.customRenderer).forEach((lang) => {
@@ -364,7 +365,7 @@ export default class CodeBlock extends ParagraphBase {
         code.replace(/\n( {4}|\t)/g, '\n'),
       )}</code></pre>`;
       // return this.getCacheWithSpace(this.pushCache(html), match, true);
-      return prependLineFeedForParagraph(match, this.pushCache(html, sign, lineCount));
+      return prependLineFeedForParagraph(match, this.pushCache(html, sign, lineCount, match));
     });
   }
 
@@ -435,7 +436,7 @@ export default class CodeBlock extends ParagraphBase {
     // 恢复引用前缀后，> 所在行已由外层计数，缓存只补充折叠掉的后续行。
     const cacheLines = leadingContentBlockQuote ? lines - 1 : lines;
     const cacheFence = (html) => {
-      const result = this.getCacheWithSpace(this.pushCache(html, sign, cacheLines), match);
+      const result = this.getCacheWithSpace(this.pushCache(html, sign, cacheLines, match), match);
       return leadingContentBlockQuote ? result.replace(/^\n*/, (space) => space + leadingContentBlockQuote) : result;
     };
     let cacheCode = this.cacheData[sign];
@@ -607,7 +608,9 @@ export default class CodeBlock extends ParagraphBase {
 
         const sign = this.$engine.hash(html);
         CodeBlock.inlineCodeCache[sign] = html;
-        return `~~CODE${sign}$`;
+        const key = `~~CODE${sign}$`;
+        this.$engine.imageSource?.cache(key, match);
+        return key;
       });
       $str = $str.replace(/~~not~inlineCode/g, '\\`');
     }

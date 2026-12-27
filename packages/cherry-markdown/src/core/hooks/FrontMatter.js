@@ -42,7 +42,7 @@ export default class FrontMatter extends ParagraphBase {
       const html = `<p data-sign="${sign}" data-type="frontMatter" data-lines="${lineCount}" data-content="${escapeHTMLSpecialChar(
         JSON.stringify(frontmatter),
       )}"></p>`;
-      const placeHolder = this.pushCache(html, sign, lineCount);
+      const placeHolder = this.pushCache(html, sign, lineCount, match);
       return `${placeHolder}\n`;
     });
   }

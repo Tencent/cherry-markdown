@@ -14,11 +14,39 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce } from '@/utils/sanitize';
-import imgAltHelper from '@/utils/image';
-import { getImageRule, isLookbehindSupported, joinAltLines } from '@/utils/regexp';
+import {
+  escapeHTMLSpecialCharOnce as $e,
+  encodeURIOnce,
+  unescapeHTMLSpecialChar,
+  convertHTMLNumberToName,
+} from '@/utils/sanitize';
+import imgAltHelper, { imageDescription } from '@/utils/image';
+import { getImageRule, getInlineCodeReg, isLookbehindSupported, PUNCTUATION } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import UrlCache from '@/UrlCache';
+import { imageKey } from '@/utils/imageSource';
+import { restoreLinkEscapes } from './LinkFormatter';
+
+/**
+ * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
+ * 否则换行会留在 alt 属性里，之后被段落处理成 `<br>`
+ * @param {string} alt
+ * @returns {string}
+ */
+function joinAltLines(alt) {
+  return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
+}
+
+const escapedPunctuation = new RegExp(`\\\\(${PUNCTUATION})`, 'g');
+
+// 来源由当前预览提供，写入前复核图片描述。
+export function findImageAltRange(source, target, { description, inlineCode }) {
+  const alt = source.slice(target.from, target.to);
+  let text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n'));
+  if (inlineCode) text = text.replace(getInlineCodeReg(), '<code>$2</code>');
+  const renderedAlt = unescapeHTMLSpecialChar(convertHTMLNumberToName(text.replace(escapedPunctuation, '$1')));
+  if (imageDescription(renderedAlt) === description) return { from: target.from, to: target.to };
+}
 
 export default class Image extends SyntaxBase {
   static HOOK_NAME = 'image';
@@ -99,10 +127,15 @@ export default class Image extends SyntaxBase {
             .replace(/([^=\s]+)=([^\s]+)/g, (match, key, value) => `${key}="${$e(value)}"`)
         : '';
       // CommentReference 用内部链接展开引用。只为源码直接写入地址的图片开启编辑。
-      const marker = this.$engine.$cherry.editor && !UrlCache.isInnerLink(link) ? ' data-cherryimg="1"' : '';
-      return `${leadingChar}<img ${srcProp}="${UrlCache.set(
+      let marker = '';
+      if (this.$engine.$cherry.editor && !UrlCache.isInnerLink(link)) {
+        const original = restoreLinkEscapes(this.$engine.$deCacheBigData(link));
+        const key = imageKey(this.$engine.$decodeReservedKeywords(original));
+        marker = ` data-cherryimg="${key}"`;
+      }
+      return `${leadingChar}<img${marker} ${srcProp}="${UrlCache.set(
         encodeURIOnce(this.$engine.urlProcessor(srcValue, 'image')),
-      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs}${marker} ${extendAttrStr}/>`;
+      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs} ${extendAttrStr}/>`;
     }
     // should never happen
     return match;

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { stripImageMarkers } from './utils/imageSource';
 import vDH from 'virtual-dom/h';
 import vDDiff from 'virtual-dom/diff';
 import vDPatch from 'virtual-dom/patch';
@@ -267,7 +268,7 @@ export default class Previewer {
       html = this.getDomContainer().innerHTML;
     }
     // 图片编辑标记只属于预览，不随 HTML 导出。
-    html = html.replace(/(<img\b[^>]*?) data-cherryimg="1"/gi, '$1');
+    html = stripImageMarkers(html);
     // 需要未加载的图片替换成原始图片
     html = this.lazyLoadImg.changeDataSrc2Src(html);
     if (!wrapTheme || !this.$cherry.wrapperDom) {
@@ -812,12 +813,24 @@ export default class Previewer {
     }
   }
 
+  $previewHtml(html) {
+    const pending = this.$cherry.engine?.previewImages;
+    if (pending && pending.html === html) {
+      this.imageSource = pending.source;
+      this.$cherry.engine.previewImages = null;
+      return pending.marked;
+    }
+    // 切换到仅编辑或恢复预览时复用带标记的 HTML 和对应范围。
+    if (!html.includes(' data-cherryimg="')) this.imageSource = null;
+    return html;
+  }
+
   /**
    * 强制重新渲染预览区域
    */
   refresh(html) {
     const domContainer = this.getDomContainer();
-    domContainer.innerHTML = html;
+    domContainer.innerHTML = this.$previewHtml(html);
   }
 
   update(html) {
@@ -826,7 +839,7 @@ export default class Previewer {
       return;
     }
     // 更新时保留图片懒加载逻辑
-    const newHtml = this.lazyLoadImg.changeSrc2DataSrc(html);
+    const newHtml = this.lazyLoadImg.changeSrc2DataSrc(this.$previewHtml(html));
     if (!this.isPreviewerHidden()) {
       // 标记当前正在更新预览区域，锁定同步滚动功能
       window.clearTimeout(this.syncScrollLockTimer);
@@ -997,7 +1010,7 @@ export default class Previewer {
   }
 
   doHtmlCache(html) {
-    this.options.previewerCache.html = html;
+    this.options.previewerCache.html = this.$previewHtml(html);
     this.options.previewerCache.htmlChanged = true;
   }
 
