@@ -64,16 +64,33 @@ export function compareLines(before: string[], after: string[], emit: (type: Lin
   while (start < min && before[start] === after[start]) start += 1;
 
   if (start) emit('equal', before.slice(0, start));
+  let oldEnd = before.length;
+  let newEnd = after.length;
+  while (oldEnd > start && newEnd > start && before[oldEnd - 1] === after[newEnd - 1]) {
+    oldEnd -= 1;
+    newEnd -= 1;
+  }
+
+  // 仅当两边的变更行都无法匹配对侧任何行时，才直接输出整段替换。
+  // 若正文中重复出现后缀行，仍由 Myers 决定对齐位置。
+  const removed = before.slice(start, oldEnd);
+  const inserted = after.slice(start, newEnd);
+  const suffix = before.slice(oldEnd);
+  const removedSet = new Set(removed);
+  const suffixSet = new Set(suffix);
+  if (
+    !suffix.some((line) => removedSet.has(line)) &&
+    !inserted.some((line) => removedSet.has(line) || suffixSet.has(line))
+  ) {
+    if (removed.length) emit('delete', removed);
+    if (inserted.length) emit('insert', inserted);
+    if (suffix.length) emit('equal', suffix);
+    return;
+  }
+
   const oldLines = before.slice(start);
   const newLines = after.slice(start);
-  // 整段替换、纯新增和纯删除不需要搜索编辑路径。
-  const oldSet = new Set(oldLines);
-  if (!newLines.some((line) => oldSet.has(line))) {
-    emit('delete', oldLines);
-    emit('insert', newLines);
-  } else {
-    const [x, y] = midpoint(oldLines, newLines);
-    compareLines(oldLines.slice(0, x), newLines.slice(0, y), emit);
-    compareLines(oldLines.slice(x), newLines.slice(y), emit);
-  }
+  const [x, y] = midpoint(oldLines, newLines);
+  compareLines(oldLines.slice(0, x), newLines.slice(0, y), emit);
+  compareLines(oldLines.slice(x), newLines.slice(y), emit);
 }

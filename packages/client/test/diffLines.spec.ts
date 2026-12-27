@@ -23,3 +23,19 @@ it('counts changes beyond the preview limit without rendering them', () => {
   expect(result.lines).toHaveLength(5000);
   expect(result).toMatchObject({ added: 2, removed: 1, total: 5003 });
 });
+
+it('counts the shared trailing newline once after a complete rewrite', () => {
+  const result = diffLines('old\n'.repeat(20000), 'new\n'.repeat(20000));
+  expect(result).toMatchObject({ added: 20000, removed: 20000, total: 40001 });
+  expect(result.lines).toHaveLength(5000);
+});
+
+it('keeps the earlier match when the last line also occurs in the body', () => {
+  expect(diffLines('a\nx\nb\nx', 'c\nx').lines).toEqual([
+    { type: 'delete', text: 'a' },
+    { type: 'insert', text: 'c' },
+    { type: 'equal', text: 'x' },
+    { type: 'delete', text: 'b' },
+    { type: 'delete', text: 'x' },
+  ]);
+});
