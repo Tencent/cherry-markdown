@@ -92,7 +92,7 @@
     }
   },
   "devDependencies": {
-    "@milkdown/kit": "^7.21.3",
+    "@milkdown/kit": "^7.28.0",
     "@playwright/test": "^1.62.1",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^18.3.18",
