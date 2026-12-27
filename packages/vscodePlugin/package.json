@@ -245,8 +245,9 @@
     }
   },
   "scripts": {
-    "build": "vp build --mode extension && vp build --mode webview",
-    "vscode:prepublish": "vp build --mode extension && vp build --mode webview && vp test run test/package.test.ts",
+    "build": "rimraf dist web-resources/dist && vp run --cache build:app",
+    "build:app": "vp build --mode extension && vp build --mode webview",
+    "vscode:prepublish": "vp run build && vp test run test/package.test.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp run test:unit && vp run test:integration",
     "test:unit": "vp test run test/config.test.ts test/protocol.test.ts test/textEdit.test.ts test/upload.test.ts test/webview.test.ts test/mathjaxConfig.test.ts test/editState.test.ts test/documentUploads.test.ts test/webviewUploads.test.ts test/extensionUploadFlow.test.ts test/uploadConfigurationUi.test.ts test/uploadConfigurationIntegration.test.ts test/updateNotice.test.ts",

@@ -1,24 +1,20 @@
 import { resolve } from 'node:path';
 import { createLibraryBuild } from '../../../build/library.mjs';
-import { root, src } from './entries.js';
+import { root } from './entries.js';
 import { legacyUmdPlugin } from './legacy-umd.plugin.js';
-import { prismLanguagePlugin } from './prism.plugin.js';
+import { cherryAliases, cherrySource } from './shared/source.js';
 import { getBuildVersion } from './revision.js';
 
-function common(target) {
-  return {
-    define: { BUILD_ENV: JSON.stringify(process.env.NODE_ENV || 'production') },
-    resolve: { alias: { ...target.aliases, '@': src, '@cherry': src } },
-  };
-}
+const buildEnv = () => JSON.stringify(process.env.NODE_ENV || 'production');
 
-export function addonConfig(target, { transforms } = {}) {
+export function addonConfig(target) {
   const { format, name, file, outDir } = target;
   return createLibraryBuild(
     { root, ...target },
     {
-      ...common(target),
-      plugins: format === 'umd' ? [legacyUmdPlugin({ transforms })] : [],
+      define: { BUILD_ENV: buildEnv() },
+      resolve: { alias: cherryAliases(target.aliases) },
+      plugins: format === 'umd' ? [legacyUmdPlugin()] : [],
       build: {
         outDir,
         rolldownOptions: { output: { format, name, entryFileNames: file } },
@@ -27,19 +23,20 @@ export function addonConfig(target, { transforms } = {}) {
   );
 }
 
-export function mainConfig(target, { fast = false, transforms } = {}) {
+export function mainConfig(target, { fast = false } = {}) {
   const { external, format, sourcemap } = target;
   const umd = format === 'umd';
   const fullUmd = target.id === 'full-umd';
-  const { define, resolve: resolution } = common(target);
+  const { plugins, resolve: resolution } = cherrySource(target.aliases);
+  if (umd) plugins.push(legacyUmdPlugin({ sourceMaps: sourcemap }));
   return createLibraryBuild(
     { root, ...target },
     {
-      plugins: [prismLanguagePlugin(), ...(umd ? [legacyUmdPlugin({ transforms, compact: !fullUmd, sourceMaps: sourcemap })] : [])],
+      plugins,
       define: {
-        ...define,
+        BUILD_ENV: buildEnv(),
         'process.env.BUILD_VERSION': JSON.stringify(getBuildVersion(process.env.NODE_ENV)),
-        'process.env.NODE_ENV': define.BUILD_ENV,
+        'process.env.NODE_ENV': buildEnv(),
       },
       resolve: resolution,
       build: {

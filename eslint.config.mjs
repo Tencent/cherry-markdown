@@ -5,7 +5,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import globals from 'globals';
-import babelParser from '@babel/eslint-parser';
 import tsParser from '@typescript-eslint/parser';
 import vueParser from 'vue-eslint-parser';
 import prettier from 'eslint-plugin-prettier/recommended';
@@ -25,6 +24,8 @@ const ignores = [
   '**/dist/**',
   '**/out/**',
   '**/coverage/**',
+  'packages/vscodePlugin/.vscode-test/**',
+  'packages/milkdown/artifacts/**',
   '**/target/**',
 
   // 第三方、示例站点与打包进来的静态资源
@@ -107,21 +108,15 @@ export default [
       },
     },
   },
+  ...tencentBaseConfigs,
+  // The Tencent import rules target ES2018. Keep the default Espree parser on current syntax.
   {
     files: ['**/*.{js,mjs,cjs,jsx}'],
     languageOptions: {
-      parser: babelParser,
-      parserOptions: {
-        ecmaVersion: 2020,
-        sourceType: 'module',
-        requireConfigFile: false,
-        babelOptions: {
-          presets: ['@babel/preset-env'],
-        },
-      },
+      ecmaVersion: 'latest',
+      parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
-  ...tencentBaseConfigs,
   // This JavaScript-compatible test config uses native ESM metadata.
   {
     files: ['packages/miniProgram/vitest.config.ts'],

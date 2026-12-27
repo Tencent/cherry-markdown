@@ -47,5 +47,8 @@ examples/miniProgram/miniprogram/vendor/
 
 # Build-only Prism bundle generated from Cherry language configuration.
 packages/milkdown/src/generated/cherry-prism.js
+packages/milkdown/src/generated/cherry-helpers.js
+packages/milkdown/src/generated/cherry-syntax.ts
+packages/milkdown/src/cherry-chart-locale.ts
 packages/milkdown/artifacts/
 .vitest/

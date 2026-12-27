@@ -68,12 +68,17 @@ export default defineConfig({
         // tsc also probes the output tree, which is removed on every release build.
         cache: { input: [{ auto: true }, '!dist/**', lockfile], output: ['dist/types/**'] },
       },
+      // Milkdown tests consume this exact subset without rebuilding the editor.
+      'engine-runtime': {
+        command: 'node build/run-build.js runtime',
+        cache: { input: [{ auto: true }, lockfile] },
+      },
       bundle: {
-        command: 'node build/run-build.js release',
+        command: 'node build/run-build.js remaining',
         cache: { input: [{ auto: true }, 'src/addons/**/*-plugin.js', lockfile] },
       },
       assemble: {
-        dependsOn: ['styles', 'declarations', 'bundle'],
+        dependsOn: ['styles', 'declarations', 'engine-runtime', 'bundle'],
         command: 'node build/replacePaths.js',
         cache: false,
       },

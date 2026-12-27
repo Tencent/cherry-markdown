@@ -20,3 +20,18 @@ describe('UMD minification isolation', () => {
     expect(context.Widget.value).toBe(1);
   });
 });
+
+it('lowers generated syntax and isolates SWC helpers from application globals', async () => {
+  const chunk = {
+    type: 'chunk',
+    fileName: 'fixture.js',
+    code: 'class Widget { constructor(value = 1) { this.value = value; } } this.create = () => new Widget();',
+  };
+  const context = { _class_call_check: 'application' };
+  await legacyUmdPlugin().generateBundle.handler({ format: 'umd' }, { 'fixture.js': chunk });
+  expect(chunk.code).not.toContain('=>');
+  runInNewContext(chunk.code, context);
+  expect(context.create().value).toBe(1);
+  expect(context._class_call_check).toBe('application');
+  expect(Object.keys(context).sort()).toEqual(['_class_call_check', 'create']);
+});

@@ -6,7 +6,8 @@
     "dev": "vp dev",
     "test": "vp test run test",
     "tauri:dev": "pnpm run version:sync && tauri dev",
-    "build": "vue-tsc --noEmit && vp build",
+    "build": "rimraf dist && vp run --cache build:app",
+    "build:app": "vue-tsc --noEmit && vp build",
     "tauri:build": "pnpm run version:sync && tauri build",
     "preview": "vp preview",
     "version:sync": "node ./scripts/sync-version.js"

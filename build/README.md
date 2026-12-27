@@ -4,7 +4,7 @@
 
 `library.mjs` 提供 `createLibraryBuild(output, overrides)`，由 Cherry 主包、附加插件和小程序的构建脚本共同调用。它只约定库入口与格式、固定产物文件名、单文件输出、基础编译目标及压缩默认值，并保留同目录多次构建的已有产物；包内覆盖配置通过 Vite 的 `mergeConfig` 合并。
 
-各包继续维护入口矩阵、外部依赖、别名、UMD 全局名称、版本注入及兼容配置。主包使用 Oxc 压缩，保留 Babel 的 UMD 兼容转换，附加插件保留各自的 UMD 全局名称，小程序保留 Sanitizer 替换。VS Code Node 扩展/Webview、客户端和演示应用的构建模式不同，继续使用各自配置。
+各包继续维护入口矩阵、外部依赖、别名、UMD 全局名称、版本注入及兼容配置。主包使用 Oxc 压缩，由 SWC 统一完成 UMD 的 ES5 转换，附加插件保留各自的 UMD 全局名称，小程序保留 Sanitizer 替换。VS Code Node 扩展/Webview、客户端和演示应用的构建模式不同，继续使用各自配置。
 
 `test.mjs` 提供三个包共用的浏览器单元测试默认项：jsdom、全局测试 API，以及启用覆盖率的包共用的报告格式。测试范围、setup、全局变量清理、覆盖率文件与阈值仍由各包明确配置；VS Code 的 Node 测试保持独立。
 
@@ -17,6 +17,10 @@ Cherry 专属的 Prism 语言清单与兼容转换仍由 [`packages/cherry-markd
 根目录运行 `pnpm build`，pnpm 按工作区依赖顺序执行各包的 `build`，最多同时构建三个包。新增工作区时在消费方声明包依赖，无需再维护根目录的命令顺序。单独构建某个包及其依赖可用 `pnpm --filter cherry-markdown-vscode-plugin... run build`。
 
 主包每次完整构建先清理 `dist`，再由 Vite+ 恢复命中缓存的任务产物。按目标构建使用独立的 `build:js` 命令，不清理或覆盖未选中的文件。详见[主包构建说明](../packages/cherry-markdown/build/README.md)。
+
+Milkdown 的 `runtime` 任务从主包内部构建接口生成本地输入，安装、类型检查、测试、演示和发布复用这些输入。使用 `--ignore-scripts` 安装后，可以运行 `vp run -F @cherry-markdown/milkdown runtime` 补齐编辑器所需的生成文件。修改语法、语言配置或图表文案后重新运行该命令即可。
+
+客户端、React 示例和 VS Code 扩展的 `build` 先清理对应输出目录，再运行可缓存的 `build:app`。日常和发布都使用 `build`，避免旧的带哈希文件名的资源进入新包。React 的 `tsc -b` 继续使用 TypeScript 增量状态。VSIX 预发布和集成测试复用同一构建命令。
 
 ## 工具链版本与升级
 

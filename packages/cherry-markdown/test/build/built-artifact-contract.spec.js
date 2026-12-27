@@ -141,7 +141,7 @@ describe('built Cherry Markdown artifact contract', () => {
       .forEach((file) => expect(readDistFile(file), file).not.toMatch(/window\.Cherry\s*=/));
   });
 
-  it('isolates Babel helpers inside each UMD bundle wrapper', () => {
+  it('isolates generated helpers inside each UMD bundle wrapper', () => {
     bundleNames
       .filter((file) => !file.endsWith('.esm.js'))
       .forEach((file) => {
@@ -152,7 +152,7 @@ describe('built Cherry Markdown artifact contract', () => {
 
   it('keeps the standalone browser UMD bundles parseable as ES5', () => {
     // Core retains the existing dynamic import of the external Vim adapter.
-    const standalone = umdFiles.filter((file) => !file.startsWith('addons/') && file !== 'cherry-markdown.core.js');
+    const standalone = umdFiles.filter((file) => file !== 'cherry-markdown.core.js');
     execFileSync(process.execPath, [require.resolve('es-check'), 'es5', ...standalone], {
       cwd: distRoot,
       stdio: 'pipe',
@@ -207,7 +207,7 @@ describe('built Cherry Markdown artifact contract', () => {
     expect(sourceMap.sourcesContent).toHaveLength(sourceMap.sources.length);
     expect(sourceMap.mappings.length).toBeGreaterThan(0);
     // Check an actual token rather than only accepting a nonempty map. The
-    // final Babel pass can change line positions after the asset was generated.
+    // final SWC pass can change line positions after the asset was generated.
     const code = readDistFile('cherry-markdown.js');
     const token = 'function highlightAutomaticallyCallback';
     const index = code.indexOf(token);

@@ -37,13 +37,17 @@ it('preserves all eleven main JS outputs', async () => {
   ]);
 });
 
-it('reuses module transforms only for identical source and id in one build', async () => {
-  await run('main', ['--formats=umd']);
-  const [first, second] = build.mock.calls.map(([config]) => config.plugins.at(-1));
-  const original = await first.transform('const value = 1;', 'fixture.js');
-  expect(await second.transform('const value = 1;', 'fixture.js')).toBe(original);
-  expect(await second.transform('const value = 1;', 'other.js')).not.toBe(original);
-  expect((await second.transform('const value = 2;', 'fixture.js')).code).toContain('2');
+it('lowers each UMD once after bundling and skips ESM', async () => {
+  await run('release');
+  for (const [config] of build.mock.calls) {
+    const legacy = config.plugins.filter(({ name }) => name === 'cherry-legacy-umd');
+    const umd = config.build.lib.formats.includes('umd');
+    expect(legacy).toHaveLength(umd ? 1 : 0);
+    if (umd) {
+      expect(legacy[0].transform).toBeUndefined();
+      expect(legacy[0].generateBundle.order).toBe('post');
+    }
+  }
 });
 
 it('runs the complete release plan once, with the same configs as the separate commands', async () => {
@@ -60,6 +64,20 @@ it('runs the complete release plan once, with the same configs as the separate c
   await run('addons', []);
   await run('main', []);
   expect(combined).toEqual(configs());
+});
+
+it('partitions the release into the reusable engine runtime and disjoint remaining files', async () => {
+  await run('release');
+  const all = filenames();
+  build.mockClear();
+  await run('runtime');
+  expect(filenames()).toEqual([
+    'cherry-codeblock-echarts-plugin.esm.js',
+    'cherry-markdown.engine.core.esm.js',
+    'cherry-table-echarts-plugin.esm.js',
+  ]);
+  await run('remaining');
+  expect(filenames()).toEqual(all);
 });
 
 it('selects addon and main entries in a single command', async () => {
