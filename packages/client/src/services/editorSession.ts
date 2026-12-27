@@ -1,5 +1,5 @@
-import type { EditorEngine } from '../store';
-import type { EditorAdapter } from '../components/editorTypes';
+import type { EditorEngine } from '@/store';
+import type { EditorAdapter } from '@/adapters/editorTypes';
 
 /** 文件操作、引擎切换和关闭请求共用一个顺序，失败的操作不会阻塞后续重试。 */
 export function createSerialQueue() {

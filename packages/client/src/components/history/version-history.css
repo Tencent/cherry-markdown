@@ -1,0 +1,99 @@
+.version-path {
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+}
+.version-history-body {
+  display: grid;
+  grid-template-columns: min(32%, 260px) minmax(0, 1fr);
+  gap: 12px;
+  height: 50vh;
+}
+.version-list,
+.version-preview {
+  border: 1px solid var(--td-component-border);
+  border-radius: 6px;
+  min-height: 0;
+  overflow: auto;
+}
+.version-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.version-item {
+  position: relative;
+  padding: 8px 36px 8px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--td-component-stroke);
+}
+.version-item.active {
+  background: var(--td-brand-color-light);
+}
+.version-item small {
+  display: block;
+  color: var(--td-text-color-secondary);
+}
+.version-item .version-delete {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.version-item:hover .version-delete,
+.version-delete:focus-visible {
+  opacity: 1;
+}
+.version-preview {
+  display: flex;
+  flex-direction: column;
+}
+.version-preview-toolbar,
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.version-actions > :first-child {
+  margin-right: auto;
+}
+.version-preview-toolbar {
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--td-component-stroke);
+}
+.version-preview-toolbar .insert {
+  margin-right: 10px;
+}
+.version-preview-body {
+  overflow: auto;
+  padding: 4px 0;
+  font: 12px/1.6 var(--client-font-mono, monospace);
+}
+.version-preview-body pre,
+.version-preview .diff-line {
+  margin: 0;
+  padding: 0 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.version-preview .diff-line {
+  border-left: 3px solid transparent;
+}
+.version-preview .insert {
+  color: var(--td-success-color);
+}
+.version-preview .delete {
+  color: var(--td-error-color);
+}
+.version-preview .diff-line.insert {
+  background: var(--td-success-color-1);
+  border-color: currentColor;
+}
+.version-preview .diff-line.delete {
+  background: var(--td-error-color-1);
+  border-color: currentColor;
+}
+.version-read-error {
+  color: var(--td-warning-color);
+}

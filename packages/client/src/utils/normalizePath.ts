@@ -34,3 +34,9 @@ export const normalizePath = (p: string): string => {
   if (!IS_WINDOWS) return p;
   return p.replace(/\\/g, '/');
 };
+
+// 从文件路径中提取文件名
+export const extractFileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+
+// 窗口标题、状态栏和导出名称也接收未归一化的 Windows 路径。
+export const nativeFileName = (path: string): string => path.split(/[\\/]/).pop() ?? '';

@@ -3434,7 +3434,7 @@
   resolved "https://registry.npmjs.org/@tauri-apps/api/-/api-2.2.0.tgz#daaff2515b1a4ff1e763cf84a414548b02b566c5"
   integrity sha512-R8epOeZl1eJEl603aUMIGb4RXlhPjpgxbGVEaqY+0G5JG9vzV/clNlzTeqc+NLYXVqXcn8mb4c5b9pJIUDEyAg==
 
-"@tauri-apps/api@^2.0.0", "@tauri-apps/api@^2.12.0":
+"@tauri-apps/api@^2.0.0":
   version "2.12.5"
   resolved "https://registry.npmjs.org/@tauri-apps/api/-/api-2.12.5.tgz#e7484e38aede505c74ec258b10b703262dcda787"
   integrity sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==
@@ -3518,13 +3518,6 @@
   integrity sha512-+08mApuONKI8/sCNEZ6AR8vf5vI9DXD4YfrQ9NQmhRxYKMLVhRW164vdW5BSLmMpuevftpQ2FVoL9EFkfG9Z+g==
   dependencies:
     "@tauri-apps/api" "^2.0.0"
-
-"@tauri-apps/plugin-global-shortcut@^2.3.1":
-  version "2.4.1"
-  resolved "https://registry.npmjs.org/@tauri-apps/plugin-global-shortcut/-/plugin-global-shortcut-2.4.1.tgz#b5d53b422217eacf53ad630c586a8c3a72cd7d0e"
-  integrity sha512-NVCoQ0ShDFncsj9f8iAzhRBTnsJj5sf60vOjcV6emeQHzmEFd6+RXH+fUHHuJAbEYP4mdT2vGlvVOG7tMr/e8g==
-  dependencies:
-    "@tauri-apps/api" "^2.12.0"
 
 "@tauri-apps/plugin-opener@2.2.0":
   version "2.2.0"

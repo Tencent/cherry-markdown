@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] },
     "useDefineForClassFields": true,
     "jsx": "preserve",
     "jsxImportSource": "vue",
