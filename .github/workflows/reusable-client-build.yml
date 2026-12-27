@@ -71,7 +71,7 @@ jobs:
             packages/cherry-markdown/types/*.d.ts
           if-no-files-found: error
           overwrite: true
-          retention-days: 5
+          retention-days: 30
 
   client-build:
     needs: build-core
