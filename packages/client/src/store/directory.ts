@@ -87,19 +87,5 @@ export const useDirectoryStore = defineStore('directories', {
         saveToStorage(this.items);
       }
     },
-    setItems(items: DirectoryCacheItem[]) {
-      this.items = items;
-      saveToStorage(this.items);
-    },
-    removeMissing(validPaths: Set<string>) {
-      this.items = this.items.filter((it) => validPaths.has(it.path));
-      saveToStorage(this.items);
-    },
-    clear() {
-      this.items = [];
-      this.currentPath = null;
-      saveToStorage(this.items);
-      saveCurrentPath(null);
-    },
   },
 });

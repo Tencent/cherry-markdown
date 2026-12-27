@@ -1,19 +1,19 @@
-import { Button } from 'tdesign-vue-next/es/button';
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
-import EditorTools from './components/EditorTools';
-import SidePanelManager from './components/SidePanelManager';
-import StatusBar from './components/StatusBar';
-import SettingsDialog from './components/ui/SettingsDialog';
-import ToastContainer from './components/ui/ToastContainer';
-import VersionHistoryDialog from './components/ui/VersionHistoryDialog';
-import { useAppEvents } from './composables/useAppEvents';
-import { useAppFileOperations } from './composables/useAppFileOperations';
-import { useAppWindowLifecycle } from './composables/useAppWindowLifecycle';
+import { Button } from 'tdesign-vue-next/es/button';
+import EditorTools from './components/editor-tools/EditorTools';
+import Sidebar from './components/sidebar/Sidebar';
+import StatusBar from './components/status-bar/StatusBar';
+import SettingsDialog from './components/settings/SettingsDialog';
+import ToastContainer from './components/common/ToastContainer';
+import VersionHistoryDialog from './components/history/VersionHistoryDialog';
+import { useFileMenuEvents } from './composables/useFileMenuEvents';
+import { useDocumentOperations } from './composables/useDocumentOperations';
+import { useWindowLifecycle } from './composables/useWindowLifecycle';
 import { useDocumentRecovery } from './composables/useDocumentRecovery';
 import { useEditorAdapter } from './composables/useEditorAdapter';
 import { useEditorFocus } from './composables/useEditorFocus';
 import { provideEditorPanels } from './composables/useEditorPanels';
-import { provideOpenFile } from './composables/useFileManager';
+import { provideOpenFile } from './composables/useSidebarFileActions';
 import { useLocalVersioning } from './composables/useLocalVersioning';
 import { setUILocale, t } from './i18n';
 import { useFileStore, usePreferencesStore } from './store';
@@ -36,14 +36,16 @@ export default defineComponent({
       (px) => document.body.style.setProperty('--client-content-font-size', `${px}px`),
       { immediate: true },
     );
-    const editor = useEditorAdapter({ onContentChanged: (markdown) => fileOperations.edited(markdown) });
-    const fileOperations = useAppFileOperations({
+    const editor = useEditorAdapter({
+      onContentChanged: (markdown) => documentOperations.handleDocumentChange(markdown),
+    });
+    const documentOperations = useDocumentOperations({
       editor,
       versions: localVersioning,
       updateTitle: (path, dirty) => windowLifecycle.updateTitle(path, dirty),
     });
-    const windowLifecycle = useAppWindowLifecycle({
-      prepareClose: fileOperations.prepareClose,
+    const windowLifecycle = useWindowLifecycle({
+      prepareClose: documentOperations.prepareClose,
     });
     const ready = ref(false);
     const settingsDialogVisible = ref(false);
@@ -54,9 +56,9 @@ export default defineComponent({
     };
 
     const { historyDialogVisible, maybePromptRestore, openHistory, handleVersionApply, removeHistory } =
-      useDocumentRecovery(editor, fileOperations, localVersioning);
+      useDocumentRecovery(editor, documentOperations, localVersioning);
     const dialogOpen = () => settingsDialogVisible.value || historyDialogVisible.value;
-    const { emptyPreview, focusDocument } = useEditorFocus(editor, ready, fileOperations.closing, dialogOpen);
+    const { emptyPreview, focusDocument } = useEditorFocus(editor, ready, documentOperations.closing, dialogOpen);
     const panel = provideEditorPanels(editor, dialogOpen);
     watch(
       [
@@ -72,41 +74,41 @@ export default defineComponent({
     );
 
     const newDocument = async () => {
-      if (await fileOperations.newFile()) focusDocument();
+      if (await documentOperations.newFile()) focusDocument();
     };
     const openDocument = async (path?: string, bumpRecent = true) => {
-      if ((await fileOperations.openFile(path, bumpRecent)) && fileStore.currentFilePath) {
+      if ((await documentOperations.openFile(path, bumpRecent)) && fileStore.currentFilePath) {
         focusDocument();
         await maybePromptRestore(fileStore.currentFilePath);
       }
     };
     provideOpenFile(openDocument);
-    const appEvents = useAppEvents({
-      canUseFileMenu: () => ready.value && !fileOperations.closing.value && !dialogOpen(),
+    const fileMenuEvents = useFileMenuEvents({
+      canUseFileMenu: () => ready.value && !documentOperations.closing.value && !dialogOpen(),
       openDocument,
       commands: {
         new_file: newDocument,
         open_file: () => openDocument(),
-        save: fileOperations.saveMarkdown,
-        save_as: fileOperations.saveAsNewMarkdown,
+        save: documentOperations.saveMarkdown,
+        save_as: documentOperations.saveAsNewMarkdown,
       },
     });
     onMounted(async () => {
       if (!(await editor.run(editor.initEditor))) return;
       await windowLifecycle.mountWindowLifecycle();
-      const restore = fileOperations.restoreInitialFile();
-      await Promise.all([restore, appEvents.registerTauriEvents()]);
+      const restore = documentOperations.restoreInitialFile();
+      await Promise.all([restore, fileMenuEvents.registerTauriEvents()]);
       ready.value = true;
       if (fileStore.currentFilePath) await maybePromptRestore(fileStore.currentFilePath);
     });
     onUnmounted(async () => {
       windowLifecycle.cleanupWindowLifecycle();
-      await appEvents.cleanupAll();
+      await fileMenuEvents.cleanupAll();
       await editor.run(editor.disposeEditor);
     });
     return () => (
-      <div class="app-container" inert={!ready.value || fileOperations.closing.value}>
-        <SidePanelManager onNewFile={newDocument} onOpenSettings={openSettings} />
+      <div class="app-container" inert={!ready.value || documentOperations.closing.value}>
+        <Sidebar onNewFile={newDocument} onOpenSettings={openSettings} />
         <div class="editor-container">
           <div id="markdown-editor" inert={editor.switching.value} />
           <div
@@ -127,7 +129,7 @@ export default defineComponent({
             )}
           <EditorTools editor={editor} />
           <StatusBar
-            unsaved={fileOperations.dirty.value}
+            unsaved={documentOperations.dirty.value}
             editor={editor}
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
             hasVersion={localVersioning.hasVersion.value}

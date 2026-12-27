@@ -18,10 +18,7 @@ export function useContextMenu() {
     document.removeEventListener('click', handleGlobalClick);
   };
 
-  const showContextMenu = (
-    event: Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault'>,
-    { path }: { path: string },
-  ): void => {
+  const showContextMenu = (event: Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault'>, path: string): void => {
     event.preventDefault();
     if (contextMenu.value.visible) hideContextMenu();
 

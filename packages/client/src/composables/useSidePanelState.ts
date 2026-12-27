@@ -7,7 +7,7 @@ const DEFAULT_ACTIVE_PANEL = 'explorer';
 const DEFAULT_PANEL_WIDTH = 340;
 const MIN_PANEL_WIDTH = 280;
 const MAX_PANEL_WIDTH = 520;
-export const ACTIVITY_BAR_WIDTH = 64;
+const ACTIVITY_BAR_WIDTH = 64;
 
 interface UseSidePanelStateOptions {
   panelIds: Ref<string[]>;

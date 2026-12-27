@@ -1,18 +1,24 @@
+import { computed, ref, shallowRef } from 'vue';
 import { selectTheme, type Theme } from '../services/theme';
-import type { ExportType } from '../services/export/shared';
 import { useViewMode } from './useViewMode';
-import { ref, shallowRef } from 'vue';
 import { usePreferencesStore, type EditorEngine, type EditorMode } from '../store';
 import { createEditorSession, createSerialQueue } from '../services/editorSession';
 import { t } from '../i18n';
 import { notifyError } from '../utils/notifications';
 import { useCherryEditor } from '../adapters/cherry/useCherryEditor';
 import { useMilkdownEditor } from '../adapters/milkdown/useMilkdownEditor';
+import type { ExportType } from '../services/export/shared';
+
+const exportFormatsByEngine: Record<EditorEngine, readonly ExportType[]> = {
+  cherry: ['markdown', 'html', 'pdf', 'screenShot', 'word'],
+  milkdown: ['markdown', 'html'],
+};
 
 function useEditorSession({ onContentChanged }: { onContentChanged: (content: string) => void }) {
   const preferences = usePreferencesStore();
   const run = createSerialQueue();
   const activeEngine = ref<EditorEngine>(preferences.engine);
+  const exportFormats = computed(() => exportFormatsByEngine[activeEngine.value]);
   const content = shallowRef('');
   const switching = ref(false);
   const changed = () => {
@@ -70,11 +76,12 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
       mode === 'wysiwyg' ? document.getElementById('milkdown-editor') : cherry.scrollArea(mode),
     switchModel: (mode: EditorMode) => cherry.instance.value?.switchModel(mode, preferences.toolbarVisible),
     refresh: () => cherry.instance.value?.editor?.refresh?.(),
+    exportFormats,
     exportDocument: (type: ExportType) =>
       run(async () => {
         const { runCherryExport, exportMilkdown } = await import('../services/export');
         if (cherry.instance.value) return runCherryExport(cherry.instance.value, type);
-        if (type === 'markdown' || type === 'html') {
+        if (exportFormatsByEngine.milkdown.includes(type)) {
           return exportMilkdown(session.capture(), type === 'html' ? milkdown.getHTML() : undefined);
         }
         throw new Error(t('export.unknownType', { type }));

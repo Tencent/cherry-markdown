@@ -30,8 +30,8 @@ export const slashMenu = slashFactory('milkdown-slash');
 
 interface SlashItem {
   id: string;
-  title: string;
-  desc: Extract<MessageKey, `slash.${string}`>;
+  title: Extract<MessageKey, `editor.${string}`>;
+  description: Extract<MessageKey, `slash.${string}`>;
   icon: string;
   keywords: string[];
   run: (ctx: Ctx) => void;
@@ -42,90 +42,72 @@ const callCommand = createCommandRunner('MilkdownSlash');
 const SLASH_ITEMS: SlashItem[] = [
   {
     id: 'h1',
-    get title() {
-      return t('editor.heading1');
-    },
-    desc: 'slash.heading1',
+    title: 'editor.heading1',
+    description: 'slash.heading1',
     icon: 'H1',
     keywords: ['h1', 'heading1', 'title', '标题', 'yijibiaoti'],
     run: (ctx) => callCommand(ctx, wrapInHeadingCommand.key, 1),
   },
   {
     id: 'h2',
-    get title() {
-      return t('editor.heading2');
-    },
-    desc: 'slash.heading2',
+    title: 'editor.heading2',
+    description: 'slash.heading2',
     icon: 'H2',
     keywords: ['h2', 'heading2', 'ejibiaoti'],
     run: (ctx) => callCommand(ctx, wrapInHeadingCommand.key, 2),
   },
   {
     id: 'h3',
-    get title() {
-      return t('editor.heading3');
-    },
-    desc: 'slash.heading3',
+    title: 'editor.heading3',
+    description: 'slash.heading3',
     icon: 'H3',
     keywords: ['h3', 'heading3', 'sanjibiaoti'],
     run: (ctx) => callCommand(ctx, wrapInHeadingCommand.key, 3),
   },
   {
     id: 'ul',
-    get title() {
-      return t('editor.bullets');
-    },
-    desc: 'slash.bullets',
+    title: 'editor.bullets',
+    description: 'slash.bullets',
     icon: '•',
     keywords: ['ul', 'list', 'bullet', 'liebiao', 'wuxuliebiao'],
     run: (ctx) => callCommand(ctx, wrapInBulletListCommand.key),
   },
   {
     id: 'ol',
-    get title() {
-      return t('editor.ordered');
-    },
-    desc: 'slash.ordered',
+    title: 'editor.ordered',
+    description: 'slash.ordered',
     icon: '1.',
     keywords: ['ol', 'ordered', 'number', 'youxuliebiao'],
     run: (ctx) => callCommand(ctx, wrapInOrderedListCommand.key),
   },
   {
     id: 'quote',
-    get title() {
-      return t('editor.quote');
-    },
-    desc: 'slash.quote',
+    title: 'editor.quote',
+    description: 'slash.quote',
     icon: '❞',
     keywords: ['quote', 'blockquote', 'yinyong'],
     run: (ctx) => callCommand(ctx, wrapInBlockquoteCommand.key),
   },
   {
     id: 'code',
-    get title() {
-      return t('editor.codeBlock');
-    },
-    desc: 'slash.codeBlock',
+    title: 'editor.codeBlock',
+    description: 'slash.codeBlock',
     icon: '</>',
     keywords: ['code', 'codeblock', 'daimakuai'],
     run: (ctx) => callCommand(ctx, createCodeBlockCommand.key),
   },
   {
     id: 'hr',
-    get title() {
-      return t('editor.divider');
-    },
-    desc: 'slash.divider',
+    title: 'editor.divider',
+    description: 'slash.divider',
     icon: '—',
     keywords: ['hr', 'divider', 'fengexian'],
     run: (ctx) => callCommand(ctx, insertHrCommand.key),
   },
   {
     id: 'table',
-    get title() {
-      return t('editor.table');
-    },
-    desc: 'slash.table',
+    title: 'editor.table',
+    description: 'slash.table',
     icon: '⊞',
     keywords: ['table', 'biaoge'],
     run: (ctx) => callCommand(ctx, insertTableCommand.key),
@@ -136,7 +118,7 @@ function filterItems(query: string): SlashItem[] {
   const q = query.trim().toLowerCase();
   if (!q) return SLASH_ITEMS;
   return SLASH_ITEMS.filter((it) => {
-    if (it.title.toLowerCase().includes(q)) return true;
+    if (t(it.title).toLowerCase().includes(q)) return true;
     return it.keywords.some((k) => k.includes(q));
   });
 }
@@ -205,8 +187,8 @@ export function configureSlashMenu(ctx: Ctx): {
             >
               <span class="milkdown-slash-item-icon">{item.icon}</span>
               <span class="milkdown-slash-item-body">
-                <span class="milkdown-slash-item-title">{item.title}</span>
-                <span class="milkdown-slash-item-desc">{t(item.desc)}</span>
+                <span class="milkdown-slash-item-title">{t(item.title)}</span>
+                <span class="milkdown-slash-item-desc">{t(item.description)}</span>
               </span>
             </div>
           ))}

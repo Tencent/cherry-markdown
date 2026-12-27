@@ -1,11 +1,11 @@
+import { nextTick } from 'vue';
 import type { MenuItemOptions } from '@tauri-apps/api/menu';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { nextTick } from 'vue';
-import { getUILocale, setUILocale } from '../src/i18n';
-import { installFileMenu, watchTrayLocale } from '../src/services/fileMenu';
 import { afterEach, expect, it, vi } from 'vitest';
 import { listen } from '@tauri-apps/api/event';
-import { useAppEvents } from '../src/composables/useAppEvents';
+import { getUILocale, setUILocale } from '../src/i18n';
+import { installFileMenu, watchTrayLocale } from '../src/services/fileMenu';
+import { useFileMenuEvents } from '../src/composables/useFileMenuEvents';
 
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: vi.fn(() => false), invoke: vi.fn(async () => {}) }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
@@ -71,7 +71,7 @@ it('routes file events and fallback shortcuts once and removes shortcuts on clea
   };
   const openDocument = vi.fn(async (_path: string) => {});
   let enabled = true;
-  const events = useAppEvents({
+  const events = useFileMenuEvents({
     canUseFileMenu: () => enabled,
     openDocument,
     commands: {

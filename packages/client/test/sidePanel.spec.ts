@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
+import { afterEach, expect, it, vi } from 'vitest';
 import { useContextMenu } from '../src/composables/useContextMenu';
 import { useSidePanelState } from '../src/composables/useSidePanelState';
 
@@ -36,9 +36,9 @@ it('cancels pending menu listeners and releases the current listener on disposal
   try {
     const menu = scope.run(useContextMenu)!;
     const event = { preventDefault: vi.fn(), clientX: 3, clientY: 7 };
-    menu.showContextMenu(event, { path: '/a.md' });
+    menu.showContextMenu(event, '/a.md');
     menu.hideContextMenu();
-    menu.showContextMenu(event, { path: '/b.md' });
+    menu.showContextMenu(event, '/b.md');
     vi.runAllTimers();
     expect(menu.contextMenu.value).toEqual({ visible: true, x: 3, y: 7, path: '/b.md' });
     expect(doc.addEventListener).toHaveBeenCalledTimes(1);

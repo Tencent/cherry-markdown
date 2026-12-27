@@ -3,21 +3,21 @@ import { t } from '../i18n';
 import { useFileStore } from '../store';
 import { dismissNotify, notifyAction, notifyWarning, notifyInfo } from '../utils/notifications';
 import type { ClientEditor } from './useEditorAdapter';
-import type { useAppFileOperations } from './useAppFileOperations';
+import type { useDocumentOperations } from './useDocumentOperations';
 import type { useLocalVersioning } from './useLocalVersioning';
 
-type FileOperations = ReturnType<typeof useAppFileOperations>;
+type DocumentOperations = ReturnType<typeof useDocumentOperations>;
 
 export function useDocumentRecovery(
   editor: Pick<ClientEditor, 'run' | 'content' | 'getMarkdown'>,
-  fileOperations: Pick<FileOperations, 'revision' | 'dirty' | 'applyVersion' | 'removeHistory'>,
+  documentOperations: Pick<DocumentOperations, 'revision' | 'dirty' | 'applyVersion' | 'removeHistory'>,
   localVersioning: Pick<ReturnType<typeof useLocalVersioning>, 'checkNewerLocalVersion' | 'flushNow'>,
 ) {
   const fileStore = useFileStore();
   const historyDialogVisible = ref(false);
   let historyRevision = 0;
-  const removeHistory = (version: Parameters<FileOperations['removeHistory']>[0]) =>
-    fileOperations.removeHistory(version, historyRevision);
+  const removeHistory = (version: Parameters<DocumentOperations['removeHistory']>[0]) =>
+    documentOperations.removeHistory(version, historyRevision);
   // 当前“发现更新的本地版本”提示 toast 的 id：切换文件时用于关闭旧提示
   let restoreToastId = -1;
   let disposed = false;
@@ -45,12 +45,17 @@ export function useDocumentRecovery(
    */
   const maybePromptRestore = async (filePath: string): Promise<void> => {
     try {
-      const revision = fileOperations.revision.value;
+      const revision = documentOperations.revision.value;
       const newer = await localVersioning.checkNewerLocalVersion(filePath);
-      if (disposed || !newer || revision !== fileOperations.revision.value || filePath !== fileStore.currentFilePath)
+      if (
+        disposed ||
+        !newer ||
+        revision !== documentOperations.revision.value ||
+        filePath !== fileStore.currentFilePath
+      )
         return;
       // 编辑器会话保留刚载入的原始 Markdown，无需为恢复提示再次读盘。
-      if (fileOperations.dirty.value || editor.content.value === newer.content) return;
+      if (documentOperations.dirty.value || editor.content.value === newer.content) return;
       const { diskMtime } = newer;
       const localLabel = formatShort(newer.updatedAt);
       const diskLabel = diskMtime ? formatShort(diskMtime) : '-';
@@ -72,7 +77,7 @@ export function useDocumentRecovery(
               notifyWarning(t('recovery.changed'));
               return;
             }
-            void fileOperations.applyVersion(versionContent, revision).then((applied) => {
+            void documentOperations.applyVersion(versionContent, revision).then((applied) => {
               if (applied) notifyInfo(t('recovery.applied'));
             });
           },
@@ -87,7 +92,7 @@ export function useDocumentRecovery(
     }
   };
   const handleVersionApply = (content: string) => {
-    void fileOperations.applyVersion(content, historyRevision).then((applied) => {
+    void documentOperations.applyVersion(content, historyRevision).then((applied) => {
       if (!applied) return;
       historyDialogVisible.value = false;
       notifyInfo(t('recovery.historyApplied'));
@@ -97,7 +102,7 @@ export function useDocumentRecovery(
     void editor.run(async () => {
       editor.getMarkdown();
       if (!(await localVersioning.flushNow())) return;
-      historyRevision = fileOperations.revision.value;
+      historyRevision = documentOperations.revision.value;
       historyDialogVisible.value = true;
     });
   };
