@@ -2,7 +2,7 @@ import { createPinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import { saveSettings } from '../src/store/settings';
 import { UI_PREFERENCES_STORAGE_KEY } from '../src/i18n';
-import { IMAGE_BED_STORAGE_KEY } from '../src/store/modal/imageBed';
+import { IMAGE_BED_STORAGE_KEY } from '../src/store/imageBed';
 import { useImageBedStore, usePreferencesStore } from '../src/store';
 
 afterEach(() => vi.unstubAllGlobals());

@@ -15,7 +15,6 @@ function createAdapter() {
     destroy: vi.fn(async () => undefined),
     setMarkdown,
     getMarkdown: () => content,
-    toggleToolbar: vi.fn(),
     scrollPreviewToTop: vi.fn(),
   };
 }

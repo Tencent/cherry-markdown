@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 import type { ImageBedState, UILocale } from '../../store';
-import { testImageBedConnection } from './useImageBedUploader';
+import { testImageBedConnection } from '../../services/imageBed/connection';
 
 type TestResult = Awaited<ReturnType<typeof testImageBedConnection>>;
 

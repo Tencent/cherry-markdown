@@ -12,7 +12,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { toggleStrikethroughCommand } from '@milkdown/kit/preset/gfm';
 import { tooltipFactory, TooltipProvider } from '@milkdown/kit/plugin/tooltip';
-import { currentLocale, t, type MessageKey } from '../../../i18n';
+import { currentLocale, t, type MessageKey } from '../../i18n';
 
 /**
  * 选区工具栏（Selection Tooltip）
@@ -188,7 +188,7 @@ function buildContent(ctx: Ctx): { dom: HTMLElement; refresh: () => void } {
 }
 
 /**
- * 在 milkdownAdapter.mount 内调用此函数：
+ * 在 useMilkdownEditor 的 mount 内调用此函数：
  *  ctx.set(selectionTooltip.key, configureSelectionTooltip(ctx))
  */
 export function configureSelectionTooltip(ctx: Ctx): {

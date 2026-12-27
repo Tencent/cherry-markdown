@@ -8,7 +8,7 @@ import {
   FIXED_WIDTH_MIN,
   FIXED_WIDTH_MAX,
   FIXED_WIDTH_DEFAULT,
-} from '../../../store/modal/preferences';
+} from '../../../store/preferences';
 import SettingsNumberField from './SettingsNumberField';
 import { useSettingsDraft } from './draft';
 export default defineComponent({

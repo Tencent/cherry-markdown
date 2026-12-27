@@ -5,6 +5,7 @@ import EditorTools from './components/EditorTools';
 import SidePanelManager from './components/SidePanelManager';
 import SettingsDialog from './components/ui/SettingsDialog';
 import StatusBar from './components/StatusBar';
+import { provideOpenFile } from './components/composables/useFileManager';
 import { useAppEvents } from './components/composables/useAppEvents';
 import { useAppFileOperations } from './components/composables/useAppFileOperations';
 import { useAppWindowLifecycle } from './components/composables/useAppWindowLifecycle';
@@ -41,10 +42,6 @@ export default defineComponent({
       updateTitle: (path, dirty) => windowLifecycle.updateTitle(path, dirty),
     });
     const windowLifecycle = useAppWindowLifecycle({
-      checkUnsavedChanges: () => {
-        editor.getMarkdown();
-        return fileOperations.dirty.value;
-      },
       prepareClose: fileOperations.prepareClose,
     });
     const ready = ref(false);
@@ -192,28 +189,22 @@ export default defineComponent({
         }
       },
     );
+    provideOpenFile(openDocument);
     const appEvents = useAppEvents({
-      onOpenFileFromSidebar: ({ detail }) => openDocument(detail.filePath, detail.bumpRecent),
       canUseFileMenu: () =>
         ready.value && !fileOperations.closing.value && !settingsDialogVisible.value && !historyDialogVisible.value,
-      tauriHandlers: {
-        onNewFile: newDocument,
-        onOpenFile: () => openDocument(),
-        onOpenFilePath: openDocument,
-        onSave: () => {
-          void fileOperations.saveMarkdown();
-        },
-        onSaveAs: () => {
-          void fileOperations.saveAsNewMarkdown();
-        },
-        onToggleToolbar: editor.toggleToolbar,
+      openDocument,
+      commands: {
+        new_file: newDocument,
+        open_file: () => openDocument(),
+        save: fileOperations.saveMarkdown,
+        save_as: fileOperations.saveAsNewMarkdown,
       },
     });
     onMounted(async () => {
       if (!(await editor.run(editor.initEditor))) return;
       await windowLifecycle.mountWindowLifecycle();
       const restore = fileOperations.restoreInitialFile();
-      appEvents.registerWindowEvents();
       await Promise.all([restore, appEvents.registerTauriEvents()]);
       ready.value = true;
       if (fileStore.currentFilePath) await maybePromptRestore(fileStore.currentFilePath);

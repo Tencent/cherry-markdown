@@ -1,11 +1,13 @@
+import { selectTheme, type Theme } from '../../services/theme';
+import type { ExportType } from '../../services/export/shared';
 import { useViewMode } from './useViewMode';
 import { ref, shallowRef } from 'vue';
-import { usePreferencesStore, type EditorEngine } from '../../store';
+import { usePreferencesStore, type EditorEngine, type EditorMode } from '../../store';
 import { createEditorSession, createSerialQueue } from '../../services/editorSession';
 import { t } from '../../i18n';
 import { notifyError } from '../../utils/notifications';
-import { useCherryEditor } from './useCherryEditor';
-import { useMilkdownEditor } from './milkdownAdapter';
+import { useCherryEditor } from '../../adapters/cherry/useCherryEditor';
+import { useMilkdownEditor } from '../../adapters/milkdown/useMilkdownEditor';
 
 function useEditorSession({ onContentChanged }: { onContentChanged: (content: string) => void }) {
   const preferences = usePreferencesStore();
@@ -59,8 +61,37 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
     activeEngine,
     content,
     switching,
-    cherry: cherry.instance,
-    getMilkdownHTML: milkdown.getHTML,
+    collapseOutline: cherry.collapseOutline,
+    getOutline: milkdown.getOutline,
+    codeSettings: cherry.codeSettings,
+    toggleMobile: cherry.toggleMobile,
+    setTheme: (theme: Theme) => selectTheme(theme, cherry.instance.value),
+    scrollArea: (mode: EditorMode | 'wysiwyg') =>
+      mode === 'wysiwyg' ? document.getElementById('milkdown-editor') : cherry.scrollArea(mode),
+    switchModel: (mode: EditorMode) => cherry.instance.value?.switchModel(mode, preferences.toolbarVisible),
+    refresh: () => cherry.instance.value?.editor?.refresh?.(),
+    exportDocument: (type: ExportType) =>
+      run(async () => {
+        const { runCherryExport, exportMilkdown } = await import('../../services/export');
+        if (cherry.instance.value) return runCherryExport(cherry.instance.value, type);
+        if (type === 'markdown' || type === 'html') {
+          return exportMilkdown(session.capture(), type === 'html' ? milkdown.getHTML() : undefined);
+        }
+        throw new Error(t('export.unknownType', { type }));
+      }),
+    getStatistics() {
+      const text = content.value;
+      const counts = cherry.instance.value?.editor?.wordCount?.(1);
+      if (counts) return counts;
+      return {
+        characters: text.replace(/\s/g, '').length,
+        words:
+          text.match(
+            /[a-zA-Z][a-zA-Z-]*|[\u4e00-\u9fa5\u3001\u3002\uff01\uff0c\uff1b\uff1a\u201c\u201d\u2018\u2019\u300a\u300b\u3008\u3009\u3010\u3011\u300e\u300f\u300c\u300d\uff08\uff09\u2014\u2026\u2013\uff0e]/g,
+          )?.length ?? 0,
+        lines: text.split(/\r\n?|\n/).length,
+      };
+    },
     switchEngine,
     initEditor,
     focus: () => session.current().focus(),
@@ -68,7 +99,6 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
     setMarkdown: session.setMarkdown,
     disposeEditor: session.destroy,
     scrollPreviewToTop: () => session.current().scrollPreviewToTop(),
-    toggleToolbar: () => session.current().toggleToolbar(),
   };
 }
 

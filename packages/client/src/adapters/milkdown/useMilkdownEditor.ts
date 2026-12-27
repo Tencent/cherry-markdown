@@ -19,41 +19,28 @@ import '@milkdown/theme-nord/style.css';
 import 'katex/dist/katex.min.css';
 import '../../styles/milkdown-plugins.css';
 
-import { attachBlockHandle } from './milkdown/blockHandle';
-import { configureSelectionTooltip, selectionTooltip } from './milkdown/selectionTooltip';
-import { configureSlashMenu, slashMenu } from './milkdown/slashMenu';
-import { uploadImageFile } from './useImageBedUploader';
+import { attachBlockHandle } from './blockHandle';
+import { configureSelectionTooltip, selectionTooltip } from './selectionTooltip';
+import { configureSlashMenu, slashMenu } from './slashMenu';
+import { uploadImageFile } from '../../services/imageBed/upload';
 import type { EditorAdapter } from '../editorTypes';
 
-/**
- * Milkdown 真实适配器（完整形态）
- *
- * 已启用的能力：
- *  - preset-commonmark / preset-gfm：CommonMark + 表格 / 删除线 / 任务列表 / 自动链接
- *  - plugin-history：撤销重做（Mod-Z / Mod-Shift-Z）
- *  - plugin-clipboard：Markdown 感知的复制粘贴
- *  - plugin-cursor：块级拖拽指示光标 & gap cursor
- *  - plugin-listener：内容变更事件回传
- *  - plugin-upload：文件拖入/粘贴 → 图床
- *  - plugin-indent：Tab 缩进
- *  - plugin-trailing：末尾自动补一个空段落，避免 caret 走投无路
- *  - plugin-math：$..$ 行内公式、$$..$$ 块公式（katex 渲染）
- *  - plugin-block：段落拖拽把手（内部实现 dragstart/drop 完整流程）
- *  - components/table-block：GFM 表格的交互式 NodeView，hover 显示行/列把手，支持
- *    拖拽行列、对齐方式切换、插入/删除行列（完全所见即所得，底层 markdown 仍为 GFM 表格）
- *  - 自研 selectionTooltip：选区浮动格式化工具栏
- *  - 自研 slashMenu：`/` 命令菜单（h1/h2/h3/ul/ol/quote/code/hr/table）
- *  - 自研 blockHandle：段落把手 + 菜单（转段/转引用/复制/删除）
- *
- * 未接入（后续可加）：
- *  - Mermaid / drawio / ECharts —— 依赖 Cherry 的图形渲染栈，Milkdown 侧需要自研 diagram node
- */
+function readOutline() {
+  const headings = document.querySelectorAll<HTMLElement>(
+    '#milkdown-editor .milkdown-editor-root :is(h1,h2,h3,h4,h5,h6)',
+  );
+  return Array.from(headings, (heading) => ({
+    level: Number(heading.tagName[1]),
+    text: heading.textContent,
+    jump: () => heading.scrollIntoView({ block: 'start' }),
+  }));
+}
 
 export function useMilkdownEditor({
   onContentChanged,
 }: {
   onContentChanged: () => void;
-}): EditorAdapter & { getHTML(): string } {
+}): EditorAdapter & { getHTML(): string; getOutline(): ReturnType<typeof readOutline> } {
   let instance: Editor | null = null;
   let cleanupBlockHandle: (() => void) | null = null;
   let generation = 0;
@@ -95,7 +82,7 @@ export function useMilkdownEditor({
             if (id === generation && instance) onContentChanged();
           });
 
-          // 图床对接：把 ProseMirror 的 FileList → useImageBedUploader → image 节点
+          // 图床对接：把 ProseMirror 的 FileList → uploadImageFile → image 节点
           ctx.update(uploadConfig.key, (prev) => ({
             ...prev,
             uploader: async (files, schema) => {
@@ -214,6 +201,7 @@ export function useMilkdownEditor({
           view.dispatch(view.state.tr.setSelection(Selection.near(point)));
         });
     },
+    getOutline: readOutline,
     getHTML() {
       if (!instance) throw new Error('Milkdown is not mounted');
       return instance.action(getHTML());
@@ -228,9 +216,6 @@ export function useMilkdownEditor({
     },
     scrollPreviewToTop() {
       document.getElementById('milkdown-editor')?.scrollTo({ top: 0 });
-    },
-    toggleToolbar() {
-      /* Milkdown 没有独立工具栏 */
     },
   };
 }

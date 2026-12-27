@@ -28,7 +28,7 @@ function setup(startup = false) {
     );
   }
   const store = useFileStore();
-  if (!startup) store.setCurrentFilePath('/a.md');
+  if (!startup) store.activateFile('/a.md', false);
   const text = ref('before');
   const editor = {
     activeEngine: ref<EditorEngine>('cherry'),
@@ -113,7 +113,7 @@ it.each([
 ])('detaches an unreadable startup file without losing recoverable history: %s', async (reason, keep) => {
   const { operations, store, editor } = setup(true);
   expect(store.currentFilePath).toBeNull();
-  store.addRecentFile('/a.md');
+  store.recentFiles.push({ path: '/a.md', name: 'a.md', lastAccessed: 1 });
   vi.mocked(readTextFile).mockRejectedValueOnce(new Error(reason));
   await operations.restoreInitialFile();
   expect(store.currentFilePath).toBeNull();
@@ -128,7 +128,7 @@ it.each([
 it.each(['render', 'switch'])('detaches the startup path after a failed %s', async (failure) => {
   const { operations, editor, store } = setup(true);
   expect(store.currentFilePath).toBeNull();
-  store.addRecentFile('/a.md');
+  store.recentFiles.push({ path: '/a.md', name: 'a.md', lastAccessed: 1 });
   vi.mocked(readTextFile).mockResolvedValue('x'.repeat(205000));
   if (failure === 'switch') {
     editor.activeEngine.value = 'milkdown';
@@ -307,4 +307,18 @@ it('does not recreate deleted history for clean files or unrelated versions', as
   versions.onContentChanged.mockClear();
   await operations.removeHistory({ id: 'old', content: 'older' }, operations.revision.value);
   expect(versions.onContentChanged).not.toHaveBeenCalled();
+});
+
+it('persists recent files once per open or save as', async () => {
+  const { operations, store } = setup();
+  const persist = vi.spyOn(store, 'saveState');
+  vi.mocked(readTextFile).mockResolvedValue('b');
+  await operations.openFile('/b.md');
+  expect(persist).toHaveBeenCalledTimes(1);
+  vi.mocked(save).mockResolvedValue('/c.md');
+  await operations.saveAsNewMarkdown();
+  expect(persist).toHaveBeenCalledTimes(2);
+  expect(store.recentFiles.map((file) => file.path)).toEqual(['/b.md', '/c.md']);
+  expect(store.currentFilePath).toBe('/c.md');
+  expect(store.recentFiles[1].lastSaved).toEqual(expect.any(Number));
 });

@@ -1,16 +1,11 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useFileStore } from '../../store';
 
-type ClientWindow = Window & {
-  checkUnsavedChanges?: () => boolean;
-};
-
 interface UseAppWindowLifecycleOptions {
-  checkUnsavedChanges: () => boolean;
   prepareClose: () => Promise<boolean>;
 }
 
-export function useAppWindowLifecycle({ checkUnsavedChanges, prepareClose }: UseAppWindowLifecycleOptions) {
+export function useAppWindowLifecycle({ prepareClose }: UseAppWindowLifecycleOptions) {
   const fileStore = useFileStore();
   const appWindow = getCurrentWindow();
   let unlistenCloseRequested: (() => void) | undefined;
@@ -34,7 +29,6 @@ export function useAppWindowLifecycle({ checkUnsavedChanges, prepareClose }: Use
 
   let closing = false;
   const mountWindowLifecycle = async (): Promise<void> => {
-    (window as ClientWindow).checkUnsavedChanges = checkUnsavedChanges;
     document.addEventListener('contextmenu', preventNativeContextMenu);
 
     unlistenCloseRequested = await appWindow.onCloseRequested(async (event) => {
@@ -55,7 +49,6 @@ export function useAppWindowLifecycle({ checkUnsavedChanges, prepareClose }: Use
 
   const cleanupWindowLifecycle = (): void => {
     document.removeEventListener('contextmenu', preventNativeContextMenu);
-    delete (window as ClientWindow).checkUnsavedChanges;
     unlistenCloseRequested?.();
   };
 

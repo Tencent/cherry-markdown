@@ -1,21 +1,21 @@
+import { inject, provide, type InjectionKey } from 'vue';
 import type { FileInfo, DirectoryNode } from '../types';
 import { useFileStore } from '../../store';
-import type { OpenFileFromSidebarDetail } from './useAppEvents';
 import { revealFile } from '../../services/revealFile';
 import { useContextMenu } from './useContextMenu';
-import { WINDOW_EVENTS } from '../../constants/events';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notifications';
 import { t } from '../../i18n';
 
+type OpenFile = (path?: string, bumpRecent?: boolean) => Promise<void>;
+const openFileKey: InjectionKey<OpenFile> = Symbol('openFile');
+
+export function provideOpenFile(open: OpenFile) {
+  provide(openFileKey, open);
+}
+
 export function useFileManager() {
   const fileStore = useFileStore();
-  const openFile = (filePath?: string, bumpRecent = true) => {
-    window.dispatchEvent(
-      new CustomEvent<OpenFileFromSidebarDetail>(WINDOW_EVENTS.OPEN_FILE_FROM_SIDEBAR, {
-        detail: { filePath, bumpRecent },
-      }),
-    );
-  };
+  const openFile = inject(openFileKey)!;
 
   // 从最近文件中移除
   const removeFromRecent = (filePath: string): void => {

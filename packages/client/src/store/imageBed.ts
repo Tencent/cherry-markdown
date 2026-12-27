@@ -83,28 +83,6 @@ const loadFromStorage = (): ImageBedState => {
   }
 };
 
-const saveToStorage = (state: ImageBedState): void => {
-  try {
-    localStorage.setItem(IMAGE_BED_STORAGE_KEY, JSON.stringify(state));
-  } catch (error) {
-    console.warn('保存图床配置失败:', error);
-  }
-};
-
 export const useImageBedStore = defineStore('imageBed', {
   state: (): ImageBedState => loadFromStorage(),
-  actions: {
-    setProvider(provider: ImageBedProvider) {
-      this.provider = provider;
-      saveToStorage(this.$state);
-    },
-    setPicgoConfig(config: Partial<PicgoImageBedConfig>) {
-      this.picgo = { ...this.picgo, ...config };
-      saveToStorage(this.$state);
-    },
-    setCustomConfig(config: Partial<CustomImageBedConfig>) {
-      this.custom = { ...this.custom, ...config };
-      saveToStorage(this.$state);
-    },
-  },
 });

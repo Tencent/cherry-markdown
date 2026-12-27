@@ -3,10 +3,10 @@ import { Button } from 'tdesign-vue-next/es/button';
 import { Popup } from 'tdesign-vue-next/es/popup';
 import { CodeIcon, DownloadIcon, CatalogIcon, MobileIcon, PaletteIcon } from 'tdesign-icons-vue-next';
 import { t } from '../i18n';
-import { buildThemeList, currentTheme, selectTheme } from '../services/theme';
+import { buildThemeList, currentTheme } from '../services/theme';
 import { usePreferencesStore } from '../store';
 import { notifyError } from '../utils/notifications';
-import { exportMilkdown, runCherryExport, type ExportType } from './composables/useCherryExport';
+import type { ExportType } from '../services/export/shared';
 import { useEditorPanels } from './composables/useEditorPanels';
 import type { ClientEditor } from './composables/useEditorAdapter';
 import './editor-tools.css';
@@ -34,44 +34,24 @@ export default defineComponent({
     const { panel, popup } = useEditorPanels();
     const prefs = usePreferencesStore();
     const mobile = ref(false);
-    const headings = shallowRef<HTMLElement[]>([]);
-    watch(
-      () => props.editor.cherry.value,
-      () => {
-        mobile.value = false;
-      },
-    );
+    const headings = shallowRef<ReturnType<ClientEditor['getOutline']>>([]);
+    watch(props.editor.activeEngine, () => {
+      mobile.value = false;
+      panel.value = null;
+    });
     watch(panel, (active) => {
-      headings.value =
-        active === 'outline'
-          ? Array.from(
-              document.querySelectorAll<HTMLElement>('#milkdown-editor .milkdown-editor-root :is(h1,h2,h3,h4,h5,h6)'),
-            )
-          : [];
-      const cherry = props.editor.cherry.value;
-      if (cherry?.wrapperDom?.querySelector('.cherry-flex-toc__full')) cherry.toggleToc('pure');
+      headings.value = active === 'outline' ? props.editor.getOutline() : [];
+      props.editor.collapseOutline();
     });
     const runExport = (type: ExportType) => {
       panel.value = null;
-      const { editor } = props;
-      void editor
-        .run(async () => {
-          if (editor.cherry.value) await runCherryExport(editor.cherry.value, type);
-          else await exportMilkdown(editor.getMarkdown(), type === 'html' ? editor.getMilkdownHTML() : undefined);
-        })
+      void props.editor
+        .exportDocument(type)
         .catch((error) => notifyError(t('export.failed', { error: String(error) })));
     };
     const toggleMobile = () => {
-      const preview = props.editor.cherry.value?.previewer;
-      if (!preview) return;
       panel.value = null;
-      preview.removeScroll();
-      try {
-        preview.changePreviewToMobile(!preview.isMobilePreview);
-        mobile.value = preview.isMobilePreview;
-      } finally {
-        preview.bindScroll();
-      }
+      mobile.value = props.editor.toggleMobile();
     };
     const renderOutline = () => (
       <div class="editor-menu editor-outline">
@@ -80,13 +60,13 @@ export default defineComponent({
               <Button
                 key={i}
                 variant="text"
-                style={{ paddingLeft: `${(Number(el.tagName[1]) - 1) * 12 + 8}px` }}
+                style={{ paddingLeft: `${(el.level - 1) * 12 + 8}px` }}
                 onClick={() => {
-                  el.scrollIntoView({ block: 'start' });
+                  el.jump();
                   panel.value = null;
                 }}
               >
-                {el.textContent}
+                {el.text}
               </Button>
             ))
           : t('tools.noHeadings')}
@@ -100,7 +80,7 @@ export default defineComponent({
             variant="text"
             aria-pressed={className === currentTheme.value}
             onClick={() => {
-              selectTheme(className, props.editor.cherry.value);
+              props.editor.setTheme(className);
               panel.value = null;
             }}
           >
@@ -115,16 +95,16 @@ export default defineComponent({
       return name.replace(/-/g, ' ');
     };
     const renderCode = () => {
-      const cherry = props.editor.cherry.value;
-      if (!cherry) return null;
-      const wrap = cherry.getCodeWrap() === 'wrap';
+      const code = props.editor.codeSettings();
+      if (!code) return null;
+      const { wrap } = code;
       return (
         <div class="editor-menu">
           <Button
             variant="text"
             aria-pressed={wrap}
             onClick={() => {
-              cherry.setCodeWrap(wrap ? 'nowrap' : 'wrap');
+              code.setWrap(!wrap);
               panel.value = null;
             }}
           >
@@ -134,9 +114,9 @@ export default defineComponent({
             <Button
               key={name}
               variant="text"
-              aria-pressed={cherry.wrapperDom?.dataset.codeBlockTheme === name}
+              aria-pressed={code.theme === name}
               onClick={() => {
-                cherry.setCodeBlockTheme(name);
+                code.setTheme(name);
                 panel.value = null;
               }}
             >

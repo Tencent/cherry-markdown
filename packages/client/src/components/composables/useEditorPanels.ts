@@ -12,10 +12,10 @@ export function provideEditorPanels(editor: ClientEditor, dialogOpen: () => bool
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.isComposing || event.repeat || event.defaultPrevented || dialogOpen()) return;
     if (panel.value) panel.value = null;
-    else if (editor.cherry.value?.wrapperDom?.querySelector('.cherry-flex-toc__full')) {
-      editor.cherry.value.toggleToc('pure');
-    } else if (preferences.focusMode) preferences.setFocusMode(false);
-    else return;
+    else if (!editor.collapseOutline()) {
+      if (!preferences.focusMode) return;
+      preferences.setFocusMode(false);
+    }
     event.preventDefault();
   };
   onMounted(() => window.addEventListener('keydown', onKey));

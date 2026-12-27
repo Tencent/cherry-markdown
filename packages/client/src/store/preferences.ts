@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { UI_PREFERENCES_STORAGE_KEY, getUILocale, isUILocale, type UILocale } from '../../i18n';
+import { UI_PREFERENCES_STORAGE_KEY, getUILocale, isUILocale, type UILocale } from '../i18n';
 
 export type EditorMode = 'edit&preview' | 'editOnly' | 'previewOnly';
 export type WidthMode = 'fixed' | 'auto';

@@ -1,10 +1,10 @@
 import { attachOutline } from './useOutline';
 import { applyTheme, currentTheme, isTheme } from '../../services/theme';
 import { shallowRef, watch } from 'vue';
-import { applyCherryLocale, cherryInstance } from '../CherryMarkdown';
+import { applyCherryLocale, createCherry } from './config';
 import { currentLocale } from '../../i18n';
 import type { CherryEditorInstance } from '../editorTypes';
-import { useImageLightbox, setCurrentLightbox, getCurrentLightbox } from './useImageLightbox';
+import { useImageLightbox } from './useImageLightbox';
 import { usePreferencesStore, type EditorMode } from '../../store';
 
 interface UseCherryEditorOptions {
@@ -19,6 +19,7 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     return instance.value;
   };
 
+  let lightbox: ReturnType<typeof useImageLightbox> = null;
   let detachOutline: (() => void) | undefined;
   watch(currentLocale, () => {
     const editor = instance.value;
@@ -39,12 +40,12 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   };
 
   const mount = (content: string) => {
-    const editor = cherryInstance() as unknown as CherryEditorInstance;
+    const editor = createCherry(preferences.editorMode, (image) => lightbox?.open(image) ?? false);
     instance.value = editor;
     detachOutline = attachOutline(editor.wrapperDom);
     editor.on('afterChange', () => {
       if (instance.value !== editor) return;
-      getCurrentLightbox()?.refresh();
+      lightbox?.refresh();
       onContentChanged();
     });
     editor.on('changeMainTheme', (name) => {
@@ -74,7 +75,7 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
       editor.setMarkdown(content);
       editor.clearUndoRedo?.();
     }
-    setCurrentLightbox(useImageLightbox(editor));
+    lightbox = useImageLightbox(editor);
   };
 
   const toggleToolbar = () => {
@@ -87,16 +88,46 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
     detachOutline?.();
     detachOutline = undefined;
     instance.value = null;
-    getCurrentLightbox()?.destroy();
-    setCurrentLightbox(null);
+    lightbox?.destroy();
+    lightbox = null;
     editor?.destroy();
   };
 
   return {
     instance,
+    collapseOutline() {
+      const editor = instance.value;
+      if (!editor?.wrapperDom?.querySelector('.cherry-flex-toc__full')) return false;
+      editor.toggleToc('pure');
+      return true;
+    },
+    scrollArea(mode: EditorMode) {
+      return mode === 'previewOnly'
+        ? instance.value?.previewer.getDomContainer()
+        : instance.value?.wrapperDom?.querySelector<HTMLElement>('.cm-scroller');
+    },
+    toggleMobile() {
+      const preview = getEditor().previewer;
+      preview.removeScroll();
+      try {
+        preview.changePreviewToMobile(!preview.isMobilePreview);
+        return preview.isMobilePreview;
+      } finally {
+        preview.bindScroll();
+      }
+    },
+    codeSettings() {
+      const editor = instance.value;
+      if (!editor) return null;
+      return {
+        wrap: editor.getCodeWrap() === 'wrap',
+        theme: editor.wrapperDom?.dataset.codeBlockTheme,
+        setWrap: (wrap: boolean) => editor.setCodeWrap(wrap ? 'wrap' : 'nowrap'),
+        setTheme: (name: string) => editor.setCodeBlockTheme(name),
+      };
+    },
     mount,
     destroy,
-    toggleToolbar,
     focus: () => getEditor().editor?.focus(),
     rememberCursor: () => {
       const cursor = getEditor().editor?.getCursor();

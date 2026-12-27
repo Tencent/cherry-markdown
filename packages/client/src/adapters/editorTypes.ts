@@ -1,8 +1,8 @@
-import type { CherryLikePreviewer } from './composables/useCherryExport';
+import type { CherryLikePreviewer } from '../services/export/shared';
 
-export type CherryEditorMode = 'previewOnly' | 'edit&preview' | 'editOnly';
+import type { EditorMode } from '../store';
 
-export interface CherryEditorStats {
+interface CherryEditorStats {
   characters?: number;
   words?: number;
   lines?: number;
@@ -45,7 +45,7 @@ export interface CherryEditorInstance {
   setCodeBlockTheme(theme: string): void;
   getMarkdown(): string;
   setMarkdown(markdown: string): void;
-  switchModel(mode: CherryEditorMode, needSyncToolbar?: boolean): void;
+  switchModel(mode: EditorMode, needSyncToolbar?: boolean): void;
   setTheme(theme: string): void;
   setLocale?(locale: string): boolean;
   /**
@@ -71,5 +71,4 @@ export interface EditorAdapter {
   getMarkdown(): string;
   setMarkdown(content: string, resetHistory?: boolean): void;
   scrollPreviewToTop(): void;
-  toggleToolbar(): void;
 }

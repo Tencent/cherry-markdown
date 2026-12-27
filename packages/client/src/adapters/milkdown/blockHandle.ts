@@ -5,7 +5,7 @@ import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { block, BlockProvider } from '@milkdown/kit/plugin/block';
 import { turnIntoTextCommand, wrapInBlockquoteCommand } from '@milkdown/kit/preset/commonmark';
-import { t, type MessageKey } from '../../../i18n';
+import { t, type MessageKey } from '../../i18n';
 
 /**
  * 段落把手（Block Handle）
@@ -210,7 +210,7 @@ function buildHandle(onMenu: (rect: DOMRect) => void): HTMLElement {
 }
 
 /**
- * 在 milkdownAdapter.mount 中调用：
+ * 在 useMilkdownEditor 的 mount 中调用：
  *   const cleanup = attachBlockHandle(ctx)
  *   editor.destroy() 时调用 cleanup()
  *

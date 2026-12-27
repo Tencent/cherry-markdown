@@ -13,36 +13,40 @@ afterEach(() => vi.unstubAllGlobals());
 it('routes file events and fallback shortcuts once and removes shortcuts on cleanup', async () => {
   vi.stubGlobal('window', new EventTarget());
   const calls: string[] = [];
-  const record = (id: string) => () => {
+  const record = (id: string) => async () => {
     calls.push(id);
   };
+  const openDocument = vi.fn(async (_path: string) => {});
+  let enabled = true;
   const events = useAppEvents({
-    canUseFileMenu: () => true,
-    onOpenFileFromSidebar: vi.fn(),
-    tauriHandlers: {
-      onNewFile: record('new_file'),
-      onOpenFile: record('open_file'),
-      onSave: record('save'),
-      onSaveAs: record('save_as'),
-      onOpenFilePath: vi.fn(),
-      onToggleToolbar: vi.fn(),
+    canUseFileMenu: () => enabled,
+    openDocument,
+    commands: {
+      new_file: record('new_file'),
+      open_file: record('open_file'),
+      save: record('save'),
+      save_as: record('save_as'),
     },
   });
   await events.registerTauriEvents();
   const press = (key: string, shiftKey = false) =>
     window.dispatchEvent(Object.assign(new Event('keydown'), { key, shiftKey, ctrlKey: true, metaKey: false }));
   const actions = ['new_file', 'open_file', 'save', 'save_as'];
-  for (const event of actions) {
-    const handler = vi.mocked(listen).mock.calls.find(([name]) => name === event)?.[1];
-    handler?.({ event, id: 1, payload: null });
-  }
+  expect(listen).toHaveBeenCalledTimes(1);
+  const [event, handler] = vi.mocked(listen).mock.calls[0];
+  expect(event).toBe('open_file_path');
+  handler({ event, id: 1, payload: '/test.md' });
+  expect(openDocument).toHaveBeenCalledWith('/test.md');
+  enabled = false;
+  press('s');
+  enabled = true;
   press('n');
   press('o');
   press('s');
   press('S', true);
   await events.cleanupAll();
   press('s');
-  expect(calls).toEqual([...actions, ...actions]);
+  expect(calls).toEqual(actions);
 });
 
 it('updates the tray label on language preview and cancellation', async () => {

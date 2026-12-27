@@ -3,7 +3,7 @@ import { Button } from 'tdesign-vue-next/es/button';
 import { Popup } from 'tdesign-vue-next/es/popup';
 import { ChevronDownIcon } from 'tdesign-icons-vue-next';
 import { usePreferencesStore } from '../../store';
-import { FOCUS_WIDTHS } from '../../store/modal/preferences';
+import { FOCUS_WIDTHS } from '../../store/preferences';
 import { t } from '../../i18n';
 import { useEditorPanels } from '../composables/useEditorPanels';
 

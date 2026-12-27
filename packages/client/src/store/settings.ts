@@ -1,6 +1,6 @@
 import { UI_PREFERENCES_STORAGE_KEY } from '../i18n';
-import { IMAGE_BED_STORAGE_KEY, useImageBedStore, type ImageBedState } from './modal/imageBed';
-import { usePreferencesStore } from './modal/preferences';
+import { IMAGE_BED_STORAGE_KEY, useImageBedStore, type ImageBedState } from './imageBed';
+import { usePreferencesStore } from './preferences';
 
 export function saveSettings(hosting: ImageBedState) {
   const preferences = usePreferencesStore();

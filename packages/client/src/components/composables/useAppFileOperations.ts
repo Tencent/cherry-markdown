@@ -103,15 +103,11 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
         } finally {
           changingPath = false;
         }
-        if (choosePath) {
-          if (target !== previous) {
-            documentId += 1;
-            revision.value += 1;
-          }
-          files.setCurrentFilePath(target);
-          files.addRecentFile(target);
+        if (target !== previous) {
+          documentId += 1;
+          revision.value += 1;
         }
-        files.markSaved(target);
+        files.commitSavedFile(target, choosePath);
 
         if (live === content) setDirty(false);
         else {
@@ -132,8 +128,7 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
     documentId += 1;
     revision.value += 1;
     if (target) {
-      files.setCurrentFilePath(target);
-      if (bumpRecent) files.addRecentFile(target);
+      files.activateFile(target, bumpRecent);
     } else {
       versions.beginDraft();
       files.startUntitledDraft();
@@ -219,7 +214,7 @@ export function useAppFileOperations({ editor, versions, updateTitle }: Options)
       const sameFile = !!launch && normalizePath(launch) === previous;
       if (launch && (await load(launch, true, sameFile))) return;
       if (previous && !sameFile && (await load(previous, false, true))) return;
-      if (previous) files.setCurrentFilePath(null);
+      if (previous) files.activateFile(null);
     });
   // 与关闭和切换文档串行，避免删除完成前就放行离开操作。
   const removeHistory = (version: Pick<VersionRecord, 'id' | 'content'> | null, expectedRevision: number) =>

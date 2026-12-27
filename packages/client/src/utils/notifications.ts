@@ -23,13 +23,6 @@ export const notifySuccess = (message: string): void => {
 };
 
 /**
- * 显示警告通知
- */
-export const notifyWarning = (message: string): void => {
-  toast.warning(message);
-};
-
-/**
  * 显示"加载中"通知（不自动消失）。
  * duration=0 时 useToast 不会启动自动关闭定时器，长任务开始时调用，
  * 结束后必须调用 dismissNotify(id) 主动关闭，避免残留。

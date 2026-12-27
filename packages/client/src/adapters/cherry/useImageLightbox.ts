@@ -123,12 +123,3 @@ export const useImageLightbox = (editor: CherryEditorInstance): LightboxHandle |
 
   return { open, refresh, destroy };
 };
-
-/** 单例句柄，供 onClickPreview 全局访问 */
-let currentLightbox: LightboxHandle | null = null;
-
-export const setCurrentLightbox = (handle: LightboxHandle | null): void => {
-  currentLightbox = handle;
-};
-
-export const getCurrentLightbox = (): LightboxHandle | null => currentLightbox;
