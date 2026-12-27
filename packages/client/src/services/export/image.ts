@@ -1,10 +1,10 @@
+import html2canvas from 'html2canvas';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { dismissNotify, notifyError, notifyLoading, notifySuccess } from '../../utils/notifications';
 import { t } from '../../i18n';
 import { clonePreview, askSavePath, type CherryLikeInstance } from './shared';
 import { inlineImagesAsDataURL } from './inlineImages';
-
-import html2canvas from 'html2canvas';
+import { captureSize } from './captureSize';
 
 const canvasToUint8Array = (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
   new Promise((resolve, reject) => {
@@ -99,60 +99,35 @@ async function renderCapture(clone: HTMLElement, wrapper: HTMLElement) {
   const fullWidth = Math.max(clone.scrollWidth, clone.clientWidth);
   const fullHeight = Math.max(clone.scrollHeight, clone.clientHeight);
 
-  // 分片渲染后拼接为一张 PNG，限制单片尺寸和合成画布的像素总数。
-  const MAX_CANVAS_SIDE = 16384;
-  const MAX_CANVAS_AREA = 250_000_000;
-  const TARGET_SCALE_RAW = Math.max(window.devicePixelRatio || 1, 2);
+  if (!fullWidth || !fullHeight) throw new Error(t('export.captureUnavailable'));
 
-  // 主画布也受面积上限约束：若 fullWidth*fullHeight*scale² 超过 MAX_CANVAS_AREA，
-  // 需要整体压低 scale。宽度还需 ≤ MAX_CANVAS_SIDE。
-  const maxScaleByWidth = MAX_CANVAS_SIDE / fullWidth;
-  const maxScaleByArea = Math.sqrt(MAX_CANVAS_AREA / (fullWidth * fullHeight));
-  const scale = Math.max(1, Math.min(TARGET_SCALE_RAW, maxScaleByWidth, maxScaleByArea));
-
-  // 每片在 CSS 像素下的最大高度：sliceHeight * scale ≤ MAX_CANVAS_SIDE
-  // 留一点余量避免边界舍入；如果单片就够放整个内容则只截一片。
-  const sliceHeight = Math.max(1, Math.floor(MAX_CANVAS_SIDE / scale) - 4);
-  const sliceCount = Math.ceil(fullHeight / sliceHeight);
-
-  // 主 canvas 用来拼接所有片段
-  const mainCanvas = document.createElement('canvas');
-  mainCanvas.width = Math.round(fullWidth * scale);
-  mainCanvas.height = Math.round(fullHeight * scale);
-  const ctx = mainCanvas.getContext('2d');
-  if (!ctx) throw new Error(t('export.noContext'));
-
-  const commonOptions = {
-    // 只克隆导出容器，避免每个分片重复复制编辑器、侧栏和浮层。
-    ignoreElements: (element: Element) => element.parentElement === document.body && element !== wrapper,
-    allowTaint: false,
-    useCORS: true,
-    backgroundColor: null,
-    scale,
-    width: fullWidth,
-    windowWidth: fullWidth,
-    windowHeight: fullHeight,
-    scrollX: 0,
-    scrollY: 0,
-    logging: false,
-  } as const;
-
-  for (let i = 0; i < sliceCount; i += 1) {
-    const y = i * sliceHeight;
-    const h = Math.min(sliceHeight, fullHeight - y);
-    // html2canvas 的 y/height 用于从源 DOM 裁切该段区域，
-    // 每一片单独渲染，output canvas 尺寸约为 fullWidth*scale × h*scale，
-    // 保证在单边上限内。
-    const sliceCanvas = await html2canvas(clone, {
-      ...commonOptions,
-      y,
-      height: h,
+  // 直接在目标尺寸绘制，避免同时持有分片和完整画布。
+  const { width, height, scale } = captureSize(fullWidth, fullHeight, window.devicePixelRatio);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    if (!canvas.getContext('2d')) throw new Error(t('export.noContext'));
+    await html2canvas(clone, {
+      canvas,
+      ignoreElements: (element) => element.parentElement === document.body && element !== wrapper,
+      allowTaint: false,
+      useCORS: true,
+      backgroundColor: null,
+      scale,
+      width: fullWidth,
+      height: fullHeight,
+      windowWidth: fullWidth,
+      windowHeight: fullHeight,
+      scrollX: 0,
+      scrollY: 0,
+      logging: false,
     });
-    // 把片段贴到主 canvas 的对应位置
-    ctx.drawImage(sliceCanvas, 0, Math.round(y * scale));
+    return await canvasToUint8Array(canvas);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  return canvasToUint8Array(mainCanvas);
 }
 
 export const exportScreenShot = async (cherry: CherryLikeInstance, fileName: string): Promise<void> => {

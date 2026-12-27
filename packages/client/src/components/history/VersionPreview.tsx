@@ -1,7 +1,7 @@
-import { computed, defineComponent, ref, type PropType } from 'vue';
+import { defineComponent, ref, shallowRef, watch, type PropType } from 'vue';
 import { RadioButton, RadioGroup } from 'tdesign-vue-next/es/radio';
 import { t } from '../../i18n';
-import { diffLines, summarizeDiff } from '../../utils/diffLines';
+import { diffLines } from '../../utils/diffLines';
 import type { VersionRecord } from '../../services/localVersions';
 
 export default defineComponent({
@@ -13,8 +13,39 @@ export default defineComponent({
   },
   setup(props) {
     const viewMode = ref<'diff' | 'raw'>('diff');
-    const activeDiff = computed(() => (props.version ? diffLines(props.diskContent, props.version.content) : []));
-    const diffSummary = computed(() => summarizeDiff(activeDiff.value));
+    type Preview = ReturnType<typeof diffLines>;
+    const preview = shallowRef<Preview>();
+    const failure = ref('');
+    watch(
+      [() => props.diskContent, () => (viewMode.value === 'diff' ? props.version?.content : undefined)],
+      ([disk, content], _, onCleanup) => {
+        preview.value = undefined;
+        failure.value = '';
+        if (content === undefined) return;
+        if (disk.length + content.length < 4096 || typeof Worker === 'undefined') {
+          preview.value = diffLines(disk, content);
+          return;
+        }
+
+        // 大版本在后台对比，切换版本或关闭弹窗时停止旧任务。
+        try {
+          const worker = new Worker(new URL('./diff.worker.ts', import.meta.url), { type: 'module' });
+          onCleanup(() => worker.terminate());
+          worker.onmessage = ({ data }: MessageEvent<Preview>) => {
+            preview.value = data;
+            worker.terminate();
+          };
+          worker.onerror = (event) => {
+            failure.value = event.message || t('history.diff');
+            worker.terminate();
+          };
+          worker.postMessage([disk, content]);
+        } catch (error) {
+          failure.value = String(error);
+        }
+      },
+      { immediate: true },
+    );
     const renderPreview = () => {
       const { version } = props;
       if (!version) return null;
@@ -25,17 +56,19 @@ export default defineComponent({
             {version.content.length > 20000 ? t('history.truncated') : ''}
           </pre>
         );
-      const lines = activeDiff.value;
+      if (failure.value) return t('history.operationFailed', { error: failure.value });
+      if (!preview.value) return t('history.loading');
+      const { lines, total } = preview.value;
       return (
         <>
           {props.readError && (
             <div class="version-read-error">{t('history.readError', { error: props.readError })}</div>
           )}
-          {lines.slice(0, 5000).map((line, index) => {
+          {lines.map((line, index) => {
             const prefix = { insert: '+', delete: '-', equal: ' ' }[line.type];
             return <div key={index} class={['diff-line', line.type]}>{`${prefix} ${line.text}`}</div>;
           })}
-          {lines.length > 5000 && <div>{t('history.diffLimit', { total: lines.length })}</div>}
+          {total > lines.length && <div>{t('history.diffLimit', { total })}</div>}
         </>
       );
     };
@@ -53,10 +86,10 @@ export default defineComponent({
             <RadioButton value="diff">{t('history.diff')}</RadioButton>
             <RadioButton value="raw">{t('history.raw')}</RadioButton>
           </RadioGroup>
-          {viewMode.value === 'diff' && props.version && (
+          {viewMode.value === 'diff' && preview.value && (
             <span title={t('history.comparison')}>
-              <span class="insert">{`+${diffSummary.value.added}`}</span>{' '}
-              <span class="delete">{`-${diffSummary.value.removed}`}</span>
+              <span class="insert">{`+${preview.value.added}`}</span>{' '}
+              <span class="delete">{`-${preview.value.removed}`}</span>
             </span>
           )}
         </div>
