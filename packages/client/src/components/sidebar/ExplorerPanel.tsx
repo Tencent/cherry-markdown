@@ -1,14 +1,14 @@
 import { computed, defineComponent, nextTick } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import { useDirectoryStore, useFileStore } from '../../store';
-import { notifyInfo, notifyError } from '../../utils/notifications';
-import { t } from '../../i18n';
-import { extractFileName } from '../../utils/normalizePath';
-import { openDirectoryDialog } from '../../services/fileSystem';
-import { useSidebarFileActions } from '../../composables/useSidebarFileActions';
+import { useDirectoryStore, useFileStore } from '@/store';
+import { notifyInfo, notifyError } from '@/utils/notifications';
+import { t } from '@/i18n';
+import { extractFileName } from '@/utils/normalizePath';
+import { openDirectoryDialog } from '@/services/fileSystem';
+import { useSidebarFileActions } from '@/composables/useSidebarFileActions';
 import FileContextMenu from './FileContextMenu';
 import DirectoryTree from './DirectoryTree';
-import { useDirectoryTree } from '../../composables/useDirectoryTree';
+import { useDirectoryTree } from '@/composables/useDirectoryTree';
 import './panels.css';
 
 const cssEscape = (value: string): string => {

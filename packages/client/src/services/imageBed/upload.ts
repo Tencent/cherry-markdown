@@ -1,4 +1,4 @@
-import { useImageBedStore, type ImageBedProvider } from '../../store';
+import { useImageBedStore, type ImageBedProvider } from '@/store';
 import { uploadAsBase64 } from './base64';
 import { uploadViaPicgo } from './picgo';
 import { uploadViaCustom } from './custom';

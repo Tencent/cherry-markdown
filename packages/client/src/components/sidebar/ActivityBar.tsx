@@ -2,7 +2,7 @@ import { defineComponent, type PropType } from 'vue';
 import { Tooltip } from 'tdesign-vue-next/es/tooltip';
 import { Button } from 'tdesign-vue-next/es/button';
 import { SettingIcon, MenuFoldIcon, MenuUnfoldIcon } from 'tdesign-icons-vue-next';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import type { ActivityPanelDefinition } from './types';
 
 // Left-side activity bar: collapse control and panels at the top, settings and version at the bottom.

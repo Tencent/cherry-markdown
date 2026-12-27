@@ -1,6 +1,6 @@
 import { save } from '@tauri-apps/plugin-dialog';
-import { nativeFileName } from '../../utils/normalizePath';
-import { useFileStore } from '../../store';
+import { nativeFileName } from '@/utils/normalizePath';
+import { useFileStore } from '@/store';
 
 export type ExportType = 'pdf' | 'screenShot' | 'markdown' | 'html' | 'word';
 

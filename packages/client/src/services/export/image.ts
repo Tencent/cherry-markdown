@@ -1,7 +1,7 @@
 import html2canvas from 'html2canvas';
 import { writeFile } from '@tauri-apps/plugin-fs';
-import { dismissNotify, notifyError, notifyLoading, notifySuccess } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { dismissNotify, notifyError, notifyLoading, notifySuccess } from '@/utils/notifications';
+import { t } from '@/i18n';
 import { clonePreview, askSavePath, type CherryLikeInstance } from './shared';
 import { inlineImagesAsDataURL } from './inlineImages';
 import { captureSize } from './captureSize';

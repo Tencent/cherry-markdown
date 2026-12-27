@@ -1,6 +1,6 @@
 import { defineComponent, onMounted, ref, useId } from 'vue';
 import { InputNumber } from 'tdesign-vue-next/es/input-number';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 
 export default defineComponent({
   name: 'SettingsNumberField',

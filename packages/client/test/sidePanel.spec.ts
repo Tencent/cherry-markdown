@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, ref } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useContextMenu } from '../src/composables/useContextMenu';
-import { useSidePanelState } from '../src/composables/useSidePanelState';
+import { useContextMenu } from '@/composables/useContextMenu';
+import { useSidePanelState } from '@/composables/useSidePanelState';
 
 afterEach(() => vi.unstubAllGlobals());
 it.each([

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createEditorSession, createSerialQueue } from '../src/services/editorSession';
+import { createEditorSession, createSerialQueue } from '@/services/editorSession';
 
 function createAdapter() {
   let content = '';

@@ -1,13 +1,13 @@
 import { computed, ref, shallowRef } from 'vue';
-import { selectTheme, type Theme } from '../services/theme';
+import { selectTheme, type Theme } from '@/services/theme';
 import { useViewMode } from './useViewMode';
-import { usePreferencesStore, type EditorEngine, type EditorMode } from '../store';
-import { createEditorSession, createSerialQueue } from '../services/editorSession';
-import { t } from '../i18n';
-import { notifyError } from '../utils/notifications';
-import { useCherryEditor } from '../adapters/cherry/useCherryEditor';
-import { useMilkdownEditor } from '../adapters/milkdown/useMilkdownEditor';
-import type { ExportType } from '../services/export/shared';
+import { usePreferencesStore, type EditorEngine, type EditorMode } from '@/store';
+import { createEditorSession, createSerialQueue } from '@/services/editorSession';
+import { t } from '@/i18n';
+import { notifyError } from '@/utils/notifications';
+import { useCherryEditor } from '@/adapters/cherry/useCherryEditor';
+import { useMilkdownEditor } from '@/adapters/milkdown/useMilkdownEditor';
+import type { ExportType } from '@/services/export/shared';
 
 const exportFormatsByEngine: Record<EditorEngine, readonly ExportType[]> = {
   cherry: ['markdown', 'html', 'pdf', 'screenShot', 'word'],
@@ -79,7 +79,7 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
     exportFormats,
     exportDocument: (type: ExportType) =>
       run(async () => {
-        const { runCherryExport, exportMilkdown } = await import('../services/export');
+        const { runCherryExport, exportMilkdown } = await import('@/services/export');
         if (cherry.instance.value) return runCherryExport(cherry.instance.value, type);
         if (exportFormatsByEngine.milkdown.includes(type)) {
           return exportMilkdown(session.capture(), type === 'html' ? milkdown.getHTML() : undefined);

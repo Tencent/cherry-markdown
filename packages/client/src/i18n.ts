@@ -1,10 +1,10 @@
 import { ref } from 'vue';
 
-import zh_CN from './locales/zh_CN';
-import en_US, { singular } from './locales/en_US';
+import zh_CN from '@/locales/zh_CN';
+import en_US, { singular } from '@/locales/en_US';
 
-import { isUILocale, readPreferences, type UILocale } from './store/preferenceStorage';
-export type { UILocale } from './store/preferenceStorage';
+import { isUILocale, readPreferences, type UILocale } from '@/store/preferenceStorage';
+export type { UILocale } from '@/store/preferenceStorage';
 
 export const LOCALE_OPTIONS: Array<{ value: UILocale; label: string }> = [
   { value: 'zh_CN', label: '中文' },

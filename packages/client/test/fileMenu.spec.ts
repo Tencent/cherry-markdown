@@ -3,9 +3,9 @@ import type { MenuItemOptions } from '@tauri-apps/api/menu';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { listen } from '@tauri-apps/api/event';
-import { getUILocale, setUILocale } from '../src/i18n';
-import { installFileMenu, watchTrayLocale } from '../src/services/fileMenu';
-import { useFileMenuEvents } from '../src/composables/useFileMenuEvents';
+import { getUILocale, setUILocale } from '@/i18n';
+import { installFileMenu, watchTrayLocale } from '@/services/fileMenu';
+import { useFileMenuEvents } from '@/composables/useFileMenuEvents';
 
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: vi.fn(() => false), invoke: vi.fn(async () => {}) }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));

@@ -1,7 +1,7 @@
 import { defineComponent, Teleport, TransitionGroup } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import { toasts, dismissNotify } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { toasts, dismissNotify } from '@/utils/notifications';
+import { t } from '@/i18n';
 import './toast.css';
 
 export default defineComponent({

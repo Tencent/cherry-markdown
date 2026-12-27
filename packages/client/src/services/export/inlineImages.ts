@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 
 /**
  * 把 Blob 读成 data URL（base64），用于替换跨域 <img> 的 src。

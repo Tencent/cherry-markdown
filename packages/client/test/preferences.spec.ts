@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, nextTick, ref } from 'vue';
-import type { EditorSession } from '../src/composables/useEditorAdapter';
-import { useViewMode } from '../src/composables/useViewMode';
+import type { EditorSession } from '@/composables/useEditorAdapter';
+import { useViewMode } from '@/composables/useViewMode';
 import { afterEach, expect, it, vi } from 'vitest';
-import { saveSettings } from '../src/store/settings';
-import { UI_PREFERENCES_STORAGE_KEY } from '../src/store/preferenceStorage';
-import { IMAGE_BED_STORAGE_KEY } from '../src/store/imageBed';
-import { useImageBedStore, usePreferencesStore } from '../src/store';
+import { saveSettings } from '@/store/settings';
+import { UI_PREFERENCES_STORAGE_KEY } from '@/store/preferenceStorage';
+import { IMAGE_BED_STORAGE_KEY } from '@/store/imageBed';
+import { useImageBedStore, usePreferencesStore } from '@/store';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -126,7 +126,7 @@ it('restores focus width after the editor container first renders', async () => 
     getElementById.mockImplementation((id) => (id === 'markdown-editor' ? { classList } : null));
     await nextTick();
     expect(classList.toggle).toHaveBeenCalledWith('fixed-width', true);
-    expect(style.setProperty).toHaveBeenCalledWith('--fixed-content-width', '760px');
+    expect(style.setProperty).toHaveBeenCalledWith('--client-fixed-content-width', '760px');
     usePreferencesStore().editorMode = 'edit&preview';
     await nextTick();
     expect(classList.toggle).toHaveBeenCalledWith('fixed-width', false);

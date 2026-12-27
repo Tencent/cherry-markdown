@@ -1,11 +1,11 @@
 import { attachOutline } from './useOutline';
-import { applyTheme, currentTheme, isTheme } from '../../services/theme';
+import { applyTheme, currentTheme, isTheme } from '@/services/theme';
 import { shallowRef, watch } from 'vue';
 import { applyCherryLocale, createCherry } from './config';
-import { currentLocale } from '../../i18n';
-import type { CherryEditorInstance } from '../editorTypes';
+import { currentLocale } from '@/i18n';
+import type { CherryEditorInstance } from '@/adapters/editorTypes';
 import { useImageLightbox } from './useImageLightbox';
-import { usePreferencesStore, type EditorMode } from '../../store';
+import { usePreferencesStore, type EditorMode } from '@/store';
 
 interface UseCherryEditorOptions {
   onContentChanged: () => void;

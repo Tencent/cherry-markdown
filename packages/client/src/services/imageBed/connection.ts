@@ -1,6 +1,6 @@
 import { postPicgo } from './picgo';
-import { t } from '../../i18n';
-import type { ImageBedState } from '../../store';
+import { t } from '@/i18n';
+import type { ImageBedState } from '@/store';
 
 /** Test connectivity for the given provider; returns { ok, message } */
 export async function testImageBedConnection(

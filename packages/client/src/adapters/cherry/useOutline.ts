@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 
 const POSITION_KEY = 'cherry-client-outline-position';
 
@@ -12,14 +12,14 @@ export function attachOutline(wrapper?: HTMLElement) {
   const observer = new ResizeObserver(() => {
     const height = `${toolbar?.offsetHeight ?? 0}px`;
     wrapper.style.setProperty('--client-toolbar-height', height);
-    wrapper.closest<HTMLElement>('.editor-container')?.style.setProperty('--tools-top', height);
+    wrapper.closest<HTMLElement>('.editor-container')?.style.setProperty('--client-tools-top', height);
   });
   if (toolbar) observer.observe(toolbar);
   if (!outline || !head) return () => observer.disconnect();
   const scope = new AbortController();
   const options = { signal: scope.signal };
   const move = (ratio: number) => {
-    outline.style.setProperty('--outline-y', `${Math.min(1, Math.max(0, ratio)) * 100}%`);
+    outline.style.setProperty('--client-outline-y', `${Math.min(1, Math.max(0, ratio)) * 100}%`);
   };
   try {
     const stored = localStorage.getItem(POSITION_KEY);
@@ -82,7 +82,7 @@ export function attachOutline(wrapper?: HTMLElement) {
     'dblclick',
     (event) => {
       if (event.target === expand || event.target === collapse) return;
-      outline.style.removeProperty('--outline-y');
+      outline.style.removeProperty('--client-outline-y');
       try {
         localStorage.removeItem(POSITION_KEY);
       } catch {

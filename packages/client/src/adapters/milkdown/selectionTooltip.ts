@@ -13,7 +13,7 @@ import {
 import { toggleStrikethroughCommand } from '@milkdown/kit/preset/gfm';
 import { tooltipFactory, TooltipProvider } from '@milkdown/kit/plugin/tooltip';
 import { createCommandRunner } from './commands';
-import { currentLocale, t, type MessageKey } from '../../i18n';
+import { currentLocale, t, type MessageKey } from '@/i18n';
 
 /**
  * 选区工具栏（Selection Tooltip）

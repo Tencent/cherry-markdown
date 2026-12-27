@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { applyTheme, currentTheme, DEFAULT_THEME, initTheme, selectTheme } from '../src/services/theme';
+import { applyTheme, currentTheme, DEFAULT_THEME, initTheme, selectTheme } from '@/services/theme';
 
 const setProperty = vi.fn();
 const setAttribute = vi.fn();

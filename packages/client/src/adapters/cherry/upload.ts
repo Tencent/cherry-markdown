@@ -1,5 +1,5 @@
-import { t } from '../../i18n';
-import { getCurrentProvider, uploadImageFile } from '../../services/imageBed/upload';
+import { t } from '@/i18n';
+import { getCurrentProvider, uploadImageFile } from '@/services/imageBed/upload';
 
 /**
  * Cherry file upload callback signature: (file, cb) => void.

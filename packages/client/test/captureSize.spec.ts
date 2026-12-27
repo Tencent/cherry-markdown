@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { captureSize } from '../src/services/export/captureSize';
+import { captureSize } from '@/services/export/captureSize';
 
 it('keeps normal screenshots at least double density', () => {
   expect(captureSize(800, 600, 1)).toEqual({ width: 1600, height: 1200, scale: 2 });

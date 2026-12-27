@@ -17,13 +17,13 @@ import { nord } from '@milkdown/theme-nord';
 import { getHTML, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import '@milkdown/theme-nord/style.css';
 import 'katex/dist/katex.min.css';
-import '../../styles/milkdown-plugins.css';
+import '@/styles/milkdown-plugins.css';
 
 import { attachBlockHandle } from './blockHandle';
 import { configureSelectionTooltip, selectionTooltip } from './selectionTooltip';
 import { configureSlashMenu, slashMenu } from './slashMenu';
-import { uploadImageFile } from '../../services/imageBed/upload';
-import type { EditorAdapter } from '../editorTypes';
+import { uploadImageFile } from '@/services/imageBed/upload';
+import type { EditorAdapter } from '@/adapters/editorTypes';
 
 function readOutline() {
   const headings = document.querySelectorAll<HTMLElement>(

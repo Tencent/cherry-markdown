@@ -1,6 +1,6 @@
 import Viewer from 'viewerjs';
 import 'viewerjs/dist/viewer.css';
-import type { CherryEditorInstance } from '../editorTypes';
+import type { CherryEditorInstance } from '@/adapters/editorTypes';
 
 /**
  * 判断当前编辑器是否处于"纯预览"模式

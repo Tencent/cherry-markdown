@@ -1,4 +1,4 @@
-import type { FileIcon } from '../icons';
+import type { FileIcon } from '@/components/icons';
 
 export interface ActivityPanelDefinition {
   id: string;

@@ -1,9 +1,9 @@
 import Cherry from 'cherry-markdown';
 import type { CherryOptions } from 'cherry-markdown/types/cherry';
-import type { CherryEditorInstance } from '../editorTypes';
-import type { EditorMode } from '../../store';
-import { buildThemeList, DEFAULT_THEME } from '../../services/theme';
-import { t, getUILocale } from '../../i18n';
+import type { CherryEditorInstance } from '@/adapters/editorTypes';
+import type { EditorMode } from '@/store';
+import { buildThemeList, DEFAULT_THEME } from '@/services/theme';
+import { t, getUILocale } from '@/i18n';
 import { createImageBedFileUpload, createImageBedOnPaste } from './upload';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';

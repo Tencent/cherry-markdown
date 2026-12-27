@@ -1,9 +1,9 @@
 .context-menu {
   position: fixed;
-  background: var(--color-bg, #fff);
-  border: 1px solid var(--color-border, #e9ecef);
-  border-radius: var(--radius-md, 8px);
-  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.18));
+  background: var(--client-color-bg, #fff);
+  border: 1px solid var(--client-color-border, #e9ecef);
+  border-radius: var(--client-radius-md, 8px);
+  box-shadow: var(--client-shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.18));
   z-index: 1000;
   min-width: 180px;
   padding: 6px;
@@ -19,11 +19,11 @@
   transition:
     background 0.15s ease,
     color 0.15s ease;
-  color: var(--color-text, #495057);
-  border-radius: var(--radius-sm, 6px);
+  color: var(--client-color-text, #495057);
+  border-radius: var(--client-radius-sm, 6px);
 }
 
 .context-menu .menu-item:hover {
-  background: var(--color-accent-soft, #f8f9fa);
-  color: var(--color-accent-strong, #007bff);
+  background: var(--client-color-accent-soft, #f8f9fa);
+  color: var(--client-color-accent-strong, #007bff);
 }

@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, watchPostEffect } from 'vue';
-import { usePreferencesStore, type EditorMode } from '../store';
+import { usePreferencesStore, type EditorMode } from '@/store';
 import type { EditorSession } from './useEditorAdapter';
 
 export type ViewMode = EditorMode | 'wysiwyg';
@@ -36,7 +36,7 @@ export function useViewMode(editor: EditorSession) {
   watchPostEffect(() => {
     const { widthMode, fixedWidthValue } = preferences.display;
     document.body.classList.toggle('cherry-focus-mode', focusMode.value);
-    document.body.style.setProperty('--fixed-content-width', `${fixedWidthValue}px`);
+    document.body.style.setProperty('--client-fixed-content-width', `${fixedWidthValue}px`);
     const active = editor.activeEngine.value === 'cherry' ? 'markdown-editor' : 'milkdown-editor';
     for (const id of containers) {
       const classes = document.getElementById(id)?.classList;
@@ -49,7 +49,7 @@ export function useViewMode(editor: EditorSession) {
 
   onScopeDispose(() => {
     document.body.classList.remove('cherry-focus-mode');
-    document.body.style.removeProperty('--fixed-content-width');
+    document.body.style.removeProperty('--client-fixed-content-width');
     for (const id of containers) document.getElementById(id)?.classList.remove('fixed-width', 'auto-width');
   });
 

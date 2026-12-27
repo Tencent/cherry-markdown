@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import { fileToBase64, uploadAsBase64 } from './base64';
 
 export const postPicgo = (endpoint: string, dataUrl: string, signal?: AbortSignal) =>

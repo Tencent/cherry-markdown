@@ -1,5 +1,5 @@
-import { notifyError } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { notifyError } from '@/utils/notifications';
+import { t } from '@/i18n';
 import { clonePreview, type CherryLikeInstance } from './shared';
 
 /**

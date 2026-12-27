@@ -1,9 +1,9 @@
 import { computed, defineComponent, ref, watch } from 'vue';
-import { nativeFileName } from '../../utils/normalizePath';
-import { revealFile } from '../../services/revealFile';
+import { nativeFileName } from '@/utils/normalizePath';
+import { revealFile } from '@/services/revealFile';
 import { stat } from '@tauri-apps/plugin-fs';
-import { useFileStore } from '../../store';
-import { t } from '../../i18n';
+import { useFileStore } from '@/store';
+import { t } from '@/i18n';
 import { formatFullTime } from './time';
 
 export default defineComponent({

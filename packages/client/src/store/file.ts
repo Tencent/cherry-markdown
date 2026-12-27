@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
-import { t } from '../i18n';
-import { normalizePath, extractFileName } from '../utils/normalizePath';
+import { t } from '@/i18n';
+import { normalizePath, extractFileName } from '@/utils/normalizePath';
 
-import type { FileInfo } from '../types/file';
+import type { FileInfo } from '@/types/file';
 
 interface FileState {
   // 启动时只记录待恢复的路径，编辑器载入成功前不允许直接覆盖该文件。

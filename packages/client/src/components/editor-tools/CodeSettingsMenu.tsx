@@ -1,7 +1,7 @@
 import { defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import { t } from '../../i18n';
-import type { ClientEditor } from '../../composables/useEditorAdapter';
+import { t } from '@/i18n';
+import type { ClientEditor } from '@/composables/useEditorAdapter';
 
 type CodeSettings = NonNullable<ReturnType<ClientEditor['codeSettings']>>;
 

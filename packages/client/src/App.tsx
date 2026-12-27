@@ -1,23 +1,23 @@
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import EditorTools from './components/editor-tools/EditorTools';
-import Sidebar from './components/sidebar/Sidebar';
-import StatusBar from './components/status-bar/StatusBar';
-import SettingsDialog from './components/settings/SettingsDialog';
-import ToastContainer from './components/common/ToastContainer';
-import VersionHistoryDialog from './components/history/VersionHistoryDialog';
-import { useFileMenuEvents } from './composables/useFileMenuEvents';
-import { useDocumentOperations } from './composables/useDocumentOperations';
-import { useWindowLifecycle } from './composables/useWindowLifecycle';
-import { useDocumentRecovery } from './composables/useDocumentRecovery';
-import { useEditorAdapter } from './composables/useEditorAdapter';
-import { useEditorFocus } from './composables/useEditorFocus';
-import { provideEditorPanels } from './composables/useEditorPanels';
-import { provideOpenFile } from './composables/useSidebarFileActions';
-import { useLocalVersioning } from './composables/useLocalVersioning';
+import EditorTools from '@/components/editor-tools/EditorTools';
+import Sidebar from '@/components/sidebar/Sidebar';
+import StatusBar from '@/components/status-bar/StatusBar';
+import SettingsDialog from '@/components/settings/SettingsDialog';
+import ToastContainer from '@/components/common/ToastContainer';
+import VersionHistoryDialog from '@/components/history/VersionHistoryDialog';
+import { useFileMenuEvents } from '@/composables/useFileMenuEvents';
+import { useDocumentOperations } from '@/composables/useDocumentOperations';
+import { useWindowLifecycle } from '@/composables/useWindowLifecycle';
+import { useDocumentRecovery } from '@/composables/useDocumentRecovery';
+import { useEditorAdapter } from '@/composables/useEditorAdapter';
+import { useEditorFocus } from '@/composables/useEditorFocus';
+import { provideEditorPanels } from '@/composables/useEditorPanels';
+import { provideOpenFile } from '@/composables/useSidebarFileActions';
+import { useLocalVersioning } from '@/composables/useLocalVersioning';
 import { setUILocale, t } from './i18n';
-import { useFileStore, usePreferencesStore } from './store';
-import './styles/app.css';
+import { useFileStore, usePreferencesStore } from '@/store';
+import '@/styles/app.css';
 
 export default defineComponent({
   name: 'App',
@@ -114,7 +114,7 @@ export default defineComponent({
           <div
             id="milkdown-editor"
             inert={editor.switching.value}
-            style={{ '--empty-editor-hint': JSON.stringify(t('editor.placeholder')) }}
+            style={{ '--client-empty-editor-hint': JSON.stringify(t('editor.placeholder')) }}
           />
           {ready.value &&
             !editor.switching.value &&

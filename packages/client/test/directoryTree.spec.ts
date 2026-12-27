@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope, nextTick } from 'vue';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useDirectoryTree } from '../src/composables/useDirectoryTree';
-import { useDirectoryStore, usePreferencesStore } from '../src/store';
-import type { DirectoryNode, DirectoryStructureResult } from '../src/types/directory';
+import { useDirectoryTree } from '@/composables/useDirectoryTree';
+import { useDirectoryStore, usePreferencesStore } from '@/store';
+import type { DirectoryNode, DirectoryStructureResult } from '@/types/directory';
 
 const folder = (path: string): DirectoryNode => ({ path, name: path, type: 'directory' });
 const file = (path: string): DirectoryNode => ({ path, name: path, type: 'file' });

@@ -1,10 +1,10 @@
 import { computed, ref, watch } from 'vue';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
-import { t } from '../../i18n';
-import { DRAFT_KEY, listVersions, type VersionRecord } from '../../services/localVersions';
-import { errorMessage } from '../../utils/errorMessage';
-import { notifyError } from '../../utils/notifications';
+import { t } from '@/i18n';
+import { DRAFT_KEY, listVersions, type VersionRecord } from '@/services/localVersions';
+import { errorMessage } from '@/utils/errorMessage';
+import { notifyError } from '@/utils/notifications';
 
 interface HistoryOptions {
   visible: boolean;

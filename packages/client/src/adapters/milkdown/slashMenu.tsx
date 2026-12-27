@@ -13,7 +13,7 @@ import {
 import { insertTableCommand } from '@milkdown/kit/preset/gfm';
 import { slashFactory, SlashProvider } from '@milkdown/kit/plugin/slash';
 import { createCommandRunner } from './commands';
-import { currentLocale, t, type MessageKey } from '../../i18n';
+import { currentLocale, t, type MessageKey } from '@/i18n';
 
 /**
  * 斜杠菜单（Slash Menu）

@@ -6,7 +6,7 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { block, BlockProvider } from '@milkdown/kit/plugin/block';
 import { turnIntoTextCommand, wrapInBlockquoteCommand } from '@milkdown/kit/preset/commonmark';
 import { createCommandRunner } from './commands';
-import { t, type MessageKey } from '../../i18n';
+import { t, type MessageKey } from '@/i18n';
 
 /**
  * 段落把手（Block Handle）

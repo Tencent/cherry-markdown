@@ -2,7 +2,7 @@
   padding: 16px 0;
 }
 .settings-dialog {
-  --settings-height: min(328px, calc(100vh - 208px));
+  --client-settings-height: min(328px, calc(100vh - 208px));
   display: flex;
   -webkit-user-select: none;
   user-select: none;
@@ -41,7 +41,7 @@
   min-width: 0;
 }
 .settings-dialog .t-tab-panel {
-  height: var(--settings-height);
+  height: var(--client-settings-height);
   overflow-y: auto;
   padding: 10px 12px 8px 24px;
   box-sizing: border-box;

@@ -1,5 +1,5 @@
 import { listen } from '@tauri-apps/api/event';
-import { installFileMenu, type FileCommand } from '../services/fileMenu';
+import { installFileMenu, type FileCommand } from '@/services/fileMenu';
 
 interface FileMenuHandlers {
   canUseFileMenu: () => boolean;

@@ -10,11 +10,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
-  background: var(--color-surface-panel);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
+  background: var(--client-color-surface-panel);
+  border-top: 1px solid var(--client-color-border);
+  color: var(--client-color-text-secondary);
   font-size: 12px;
-  font-family: var(--font-sans);
+  font-family: var(--client-font-sans);
   user-select: none;
 }
 
@@ -46,13 +46,13 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-text-muted);
+  background: var(--client-color-text-muted);
   flex-shrink: 0;
   transition: background 0.2s ease;
 }
 
 .save-dot.dirty {
-  background: var(--color-danger);
+  background: var(--client-color-danger);
 }
 
 .status-bar .file-name {
@@ -60,7 +60,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--client-color-text);
   max-width: 320px;
 }
 
@@ -70,7 +70,7 @@
 }
 
 .status-bar .file-name.clickable:hover {
-  color: var(--color-accent-strong);
+  color: var(--client-color-accent-strong);
   text-decoration: underline;
 }
 
@@ -87,7 +87,7 @@
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--client-color-text-secondary);
   font-size: 12px;
   font-family: inherit;
   line-height: 1;
@@ -98,12 +98,12 @@
 }
 
 .status-action:hover {
-  background: var(--color-surface-hover, rgba(127, 127, 127, 0.12));
-  color: var(--color-text);
+  background: var(--client-color-surface-hover, rgba(127, 127, 127, 0.12));
+  color: var(--client-color-text);
 }
 
 .status-action:focus-visible {
-  outline: 1px solid var(--color-accent-strong);
+  outline: 1px solid var(--client-color-accent-strong);
   outline-offset: 1px;
 }
 
@@ -119,8 +119,8 @@
   display: none;
 }
 .status-bar .status-action[aria-pressed=true] {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
+  color: var(--client-color-accent-strong);
+  background: var(--client-color-accent-soft);
 }
 .stats-detail {
   display: grid;
@@ -139,4 +139,10 @@
   .status-bar .status-action { padding: 0 4px; }
   .status-view-segment .t-radio-button { padding: 0 7px; }
   .status-left { gap: 4px; }
+}
+
+.status-bar .status-action .t-button__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }

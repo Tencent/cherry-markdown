@@ -1,5 +1,5 @@
-import { t } from '../../i18n';
-import type { ImageBedState } from '../../store';
+import { t } from '@/i18n';
+import type { ImageBedState } from '@/store';
 import { uploadAsBase64 } from './base64';
 
 /** Extract a nested value from an object by dot-path, e.g. "data.url" or "result.0.url". */

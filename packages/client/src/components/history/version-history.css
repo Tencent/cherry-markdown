@@ -68,7 +68,7 @@
 .version-preview-body {
   overflow: auto;
   padding: 4px 0;
-  font: 12px/1.6 var(--font-mono, monospace);
+  font: 12px/1.6 var(--client-font-mono, monospace);
 }
 .version-preview-body pre,
 .version-preview .diff-line {

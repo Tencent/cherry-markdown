@@ -1,14 +1,14 @@
 import { defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import FocusWidth from './FocusWidth';
-import { FocusIcon } from '../icons';
-import { t } from '../../i18n';
-import { usePreferencesStore } from '../../store';
+import { FocusIcon } from '@/components/icons';
+import { t } from '@/i18n';
+import { usePreferencesStore } from '@/store';
 import DocumentStats from './DocumentStats';
 import FileStatus from './FileStatus';
 import VersionStatus from './VersionStatus';
 import ViewControls from './ViewControls';
-import type { ClientEditor } from '../../composables/useEditorAdapter';
+import type { ClientEditor } from '@/composables/useEditorAdapter';
 import './status-bar.css';
 
 export default defineComponent({

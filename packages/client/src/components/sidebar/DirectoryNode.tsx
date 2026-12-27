@@ -1,8 +1,8 @@
 import { defineComponent, type PropType, type VNode } from 'vue';
 import { LoadingIcon } from 'tdesign-icons-vue-next';
-import { t } from '../../i18n';
-import { ArrowIcon, FileIcon, FolderIcon } from '../icons';
-import type { DirectoryNode as DirectoryNodeType } from '../../types/directory';
+import { t } from '@/i18n';
+import { ArrowIcon, FileIcon, FolderIcon } from '@/components/icons';
+import type { DirectoryNode as DirectoryNodeType } from '@/types/directory';
 
 export const directoryTreeEmits = {
   toggleDirectory: (_path: string) => true,

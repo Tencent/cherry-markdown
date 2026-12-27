@@ -1,12 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { readDir } from '@tauri-apps/plugin-fs';
 import { open } from '@tauri-apps/plugin-dialog';
-import { errorMessage } from '../utils/errorMessage';
-import { SUPPORTED_FILE_EXTENSIONS } from '../constants/files';
-import { t } from '../i18n';
-import { normalizePath } from '../utils/normalizePath';
-import type { DirectoryNode, DirectoryStructureResult, PathFailure } from '../types/directory';
-import type { FileOperationResult } from '../types/file';
+import { errorMessage } from '@/utils/errorMessage';
+import { SUPPORTED_FILE_EXTENSIONS } from '@/constants/files';
+import { t } from '@/i18n';
+import { normalizePath } from '@/utils/normalizePath';
+import type { DirectoryNode, DirectoryStructureResult, PathFailure } from '@/types/directory';
+import type { FileOperationResult } from '@/types/file';
 
 /**
  * The path separator used to join paths.

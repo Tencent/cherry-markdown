@@ -1,6 +1,6 @@
 import { computed, defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import './file-context-menu.css';
 
 export default defineComponent({

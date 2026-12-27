@@ -1,6 +1,6 @@
 import { inject, provide, reactive, watch, type InjectionKey } from 'vue';
-import { useImageBedStore, usePreferencesStore } from '../../store';
-import { saveSettings } from '../../store/settings';
+import { useImageBedStore, usePreferencesStore } from '@/store';
+import { saveSettings } from '@/store/settings';
 
 function readSettings() {
   const prefs = usePreferencesStore();

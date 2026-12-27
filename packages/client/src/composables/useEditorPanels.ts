@@ -1,6 +1,6 @@
 import { inject, onMounted, onScopeDispose, provide, ref, type InjectionKey, type Ref } from 'vue';
 import type { ClientEditor } from './useEditorAdapter';
-import { usePreferencesStore } from '../store';
+import { usePreferencesStore } from '@/store';
 
 type Panel = 'view' | 'width' | 'stats' | 'theme' | 'code' | 'export' | 'outline';
 const panelKey: InjectionKey<Ref<Panel | null>> = Symbol('editorPanels');

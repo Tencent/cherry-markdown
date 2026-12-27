@@ -1,10 +1,10 @@
 import { inject, provide, type InjectionKey } from 'vue';
-import { errorMessage } from '../utils/errorMessage';
-import { useFileStore } from '../store';
-import { revealFile } from '../services/revealFile';
+import { errorMessage } from '@/utils/errorMessage';
+import { useFileStore } from '@/store';
+import { revealFile } from '@/services/revealFile';
 import { useContextMenu } from './useContextMenu';
-import { notifyError, notifyInfo, notifySuccess } from '../utils/notifications';
-import { t } from '../i18n';
+import { notifyError, notifyInfo, notifySuccess } from '@/utils/notifications';
+import { t } from '@/i18n';
 
 type OpenFile = (path?: string, bumpRecent?: boolean) => Promise<void>;
 const openFileKey: InjectionKey<OpenFile> = Symbol('openFile');

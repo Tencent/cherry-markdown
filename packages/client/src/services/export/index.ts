@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import { preparePreviewer, inferFileName, type CherryLikeInstance, type ExportType } from './shared';
 import { exportHtml } from './html';
 import { exportMarkdown } from './markdown';

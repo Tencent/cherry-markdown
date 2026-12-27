@@ -3,16 +3,16 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--color-bg);
+  background: var(--client-color-bg);
   overflow: hidden;
 }
 
 .explorer-panel .path-bar {
   min-height: 38px;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--client-color-border);
+  background: var(--client-color-surface);
+  color: var(--client-color-text-secondary);
   font-size: 12px;
   display: flex;
   align-items: center;
@@ -26,7 +26,7 @@
 }
 
 .explorer-panel .path-placeholder {
-  color: var(--color-text-muted);
+  color: var(--client-color-text-muted);
 }
 
 .explorer-panel .tree-wrapper {
@@ -44,7 +44,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--color-text-muted);
+  color: var(--client-color-text-muted);
   font-size: 13px;
   padding: 24px;
   text-align: center;
@@ -73,7 +73,7 @@
 
 .explorer-panel .draft-section {
   padding: 8px 8px 6px 8px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--client-color-border);
 }
 
 .recent-panel .recent-group-title,
@@ -83,7 +83,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 8px;
-  color: var(--color-text-muted);
+  color: var(--client-color-text-muted);
   font-size: 11px;
   font-weight: 600;
 }
@@ -102,33 +102,33 @@
 .explorer-panel .draft-file {
   position: relative;
   padding: 7px 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--client-radius-sm);
   cursor: pointer;
   transition:
     background 0.18s ease,
     color 0.18s ease;
-  color: var(--color-text);
+  color: var(--client-color-text);
 }
 
 .recent-panel .recent-list li:hover {
-  background: var(--color-surface-hover);
+  background: var(--client-color-surface-hover);
 }
 
 .explorer-panel .draft-file {
-  color: var(--color-text);
+  color: var(--client-color-text);
   cursor: default;
 }
 
 .recent-panel .recent-list li.draft,
 .explorer-panel .draft-file {
-  border: 1px dashed var(--color-border-strong);
-  background: var(--color-surface);
+  border: 1px dashed var(--client-color-border-strong);
+  background: var(--client-color-surface);
 }
 
 .recent-panel .recent-list li.active,
 .explorer-panel .draft-file.active {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
+  background: var(--client-color-accent-soft);
+  color: var(--client-color-accent-strong);
 }
 
 .recent-panel .recent-list li.active::before,
@@ -139,7 +139,7 @@
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background: var(--color-accent);
+  background: var(--client-color-accent);
 }
 
 .recent-panel .file-row,
@@ -166,7 +166,7 @@
 .explorer-panel .file-time {
   margin-left: auto;
   font-size: 11px;
-  color: var(--color-text-muted);
+  color: var(--client-color-text-muted);
   flex-shrink: 0;
 }
 
@@ -174,7 +174,7 @@
 .explorer-panel .file-path {
   margin-top: 3px;
   font-size: 11px;
-  color: var(--color-text-muted);
+  color: var(--client-color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -184,5 +184,5 @@
 .recent-panel .recent-list li.active .file-path,
 .explorer-panel .draft-file.active .file-time,
 .explorer-panel .draft-file.active .file-path {
-  color: var(--color-accent-strong);
+  color: var(--client-color-accent-strong);
 }

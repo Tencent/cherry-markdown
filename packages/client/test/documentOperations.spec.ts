@@ -3,19 +3,19 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { useDocumentRecovery } from '../src/composables/useDocumentRecovery';
-import { notifyAction, dismissNotify } from '../src/utils/notifications';
-import { useFileStore, type EditorEngine } from '../src/store';
-import { clearFile, deleteVersion } from '../src/services/localVersions';
-import { createSnapshotQueue } from '../src/services/snapshotQueue';
-import { createSerialQueue } from '../src/services/editorSession';
-import { useDocumentOperations } from '../src/composables/useDocumentOperations';
+import { useDocumentRecovery } from '@/composables/useDocumentRecovery';
+import { notifyAction, dismissNotify } from '@/utils/notifications';
+import { useFileStore, type EditorEngine } from '@/store';
+import { clearFile, deleteVersion } from '@/services/localVersions';
+import { createSnapshotQueue } from '@/services/snapshotQueue';
+import { createSerialQueue } from '@/services/editorSession';
+import { useDocumentOperations } from '@/composables/useDocumentOperations';
 
-vi.mock('../src/services/localVersions', () => ({ clearFile: vi.fn(), deleteVersion: vi.fn() }));
+vi.mock('@/services/localVersions', () => ({ clearFile: vi.fn(), deleteVersion: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: vi.fn(), writeTextFile: vi.fn() }));
-vi.mock('../src/utils/notifications', () => ({
+vi.mock('@/utils/notifications', () => ({
   notifyAction: vi.fn(),
   dismissNotify: vi.fn(),
   notifyInfo: vi.fn(),

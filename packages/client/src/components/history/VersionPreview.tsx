@@ -1,8 +1,8 @@
 import { defineComponent, ref, shallowRef, watch, type PropType } from 'vue';
 import { RadioButton, RadioGroup } from 'tdesign-vue-next/es/radio';
-import { t } from '../../i18n';
-import { diffLines } from '../../utils/diffLines';
-import type { VersionRecord } from '../../services/localVersions';
+import { t } from '@/i18n';
+import { diffLines } from '@/utils/diffLines';
+import type { VersionRecord } from '@/services/localVersions';
 
 export default defineComponent({
   name: 'VersionPreview',

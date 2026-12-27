@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 
 export const fileToBase64 = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {

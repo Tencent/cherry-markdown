@@ -1,8 +1,8 @@
 .side-panel {
   display: flex;
   height: 100vh;
-  background: var(--color-surface);
-  box-shadow: inset -1px 0 var(--color-border);
+  background: var(--client-color-surface);
+  box-shadow: inset -1px 0 var(--client-color-border);
   transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   flex-shrink: 0;
@@ -24,8 +24,8 @@
 
 .activity-bar {
   width: 64px;
-  background: var(--color-bar-bg);
-  color: var(--color-bar-fg);
+  background: var(--client-color-bar-bg);
+  color: var(--client-color-bar-fg);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -47,7 +47,7 @@
   width: 44px;
   height: 44px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--client-radius-md);
   background: transparent;
   color: inherit;
   display: flex;
@@ -71,11 +71,11 @@
   bottom: -9px;
   width: 28px;
   height: 1px;
-  background: var(--color-bar-fg);
+  background: var(--client-color-bar-fg);
   opacity: 0.24;
 }
 .activity-bar .activity-btn:focus-visible {
-  outline: 2px solid var(--color-bar-fg);
+  outline: 2px solid var(--client-color-bar-fg);
 }
 .activity-footer {
   gap: 4px;
@@ -102,8 +102,8 @@
 }
 
 .activity-btn:hover {
-  background: var(--color-bar-bg-hover);
-  color: var(--color-bar-fg-active);
+  background: var(--client-color-bar-bg-hover);
+  color: var(--client-color-bar-fg-active);
 }
 
 .activity-btn:active {
@@ -111,8 +111,8 @@
 }
 
 .activity-btn.active {
-  background: var(--color-bar-bg-active);
-  color: var(--color-bar-fg-active);
+  background: var(--client-color-bar-bg-active);
+  color: var(--client-color-bar-fg-active);
 }
 
 .activity-btn.active::before {
@@ -124,13 +124,13 @@
   width: 3px;
   height: 22px;
   border-radius: 0 3px 3px 0;
-  background: var(--color-accent);
+  background: var(--client-color-accent);
 }
 
 .version-text {
   font-size: 10px;
   margin-top: 4px;
-  color: var(--color-bar-fg);
+  color: var(--client-color-bar-fg);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
@@ -157,11 +157,11 @@
   }
 }
 .panel-surface {
-  background: var(--color-surface-panel);
+  background: var(--client-color-surface-panel);
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-left: 1px solid var(--color-border-strong);
+  border-left: 1px solid var(--client-color-border-strong);
   flex-shrink: 0;
 }
 
@@ -170,8 +170,8 @@
   display: flex;
   align-items: center;
   padding: 8px 12px 8px 16px;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text);
+  border-bottom: 1px solid var(--client-color-border);
+  color: var(--client-color-text);
   gap: 10px;
   flex-shrink: 0;
 }
@@ -203,9 +203,9 @@
   width: 30px;
   height: 30px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--client-radius-sm);
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--client-color-text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -218,8 +218,8 @@
 }
 
 .header-action:hover:not(:disabled) {
-  background: var(--color-surface-hover);
-  color: var(--color-accent-strong);
+  background: var(--client-color-surface-hover);
+  color: var(--client-color-accent-strong);
 }
 
 .header-action:disabled {
@@ -256,5 +256,5 @@
 .resize-handle:focus-visible::after,
 .resize-handle:hover::after,
 .side-panel.resizing .resize-handle::after {
-  background: var(--color-accent);
+  background: var(--client-color-accent);
 }

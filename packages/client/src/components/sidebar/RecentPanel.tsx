@@ -1,10 +1,10 @@
 import { computed, defineComponent } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import { useFileStore } from '../../store';
-import { t } from '../../i18n';
+import { useFileStore } from '@/store';
+import { t } from '@/i18n';
 import FileContextMenu from './FileContextMenu';
-import { useSidebarFileActions } from '../../composables/useSidebarFileActions';
-import type { FileInfo } from '../../types/file';
+import { useSidebarFileActions } from '@/composables/useSidebarFileActions';
+import type { FileInfo } from '@/types/file';
 import './panels.css';
 
 const formatTime = (time: FileInfo['lastAccessed']): string => {

@@ -1,8 +1,8 @@
 import { defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Dialog } from 'tdesign-vue-next/es/dialog';
-import { t } from '../../i18n';
-import { formatVersionLabel, type VersionRecord } from '../../services/localVersions';
+import { t } from '@/i18n';
+import { formatVersionLabel, type VersionRecord } from '@/services/localVersions';
 import { useVersionHistory } from './useVersionHistory';
 import VersionPreview from './VersionPreview';
 import './version-history.css';

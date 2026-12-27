@@ -2,10 +2,10 @@ import { defineComponent, toRef } from 'vue';
 import { Input } from 'tdesign-vue-next/es/input';
 import { Button } from 'tdesign-vue-next/es/button';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import { useSettingsDraft } from './useSettingsSession';
-import { useImageBedConnection } from '../../composables/useImageBedConnection';
-import type { ImageBedProvider } from '../../store';
+import { useImageBedConnection } from '@/composables/useImageBedConnection';
+import type { ImageBedProvider } from '@/store';
 
 const providerHints = {
   none: 'settings.inlineHint',

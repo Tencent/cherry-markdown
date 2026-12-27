@@ -1,7 +1,7 @@
 import { writeFile } from '@tauri-apps/plugin-fs';
-import { errorMessage } from '../../utils/errorMessage';
-import { dismissNotify, notifyError, notifyInfo, notifyLoading, notifySuccess } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { errorMessage } from '@/utils/errorMessage';
+import { dismissNotify, notifyError, notifyInfo, notifyLoading, notifySuccess } from '@/utils/notifications';
+import { t } from '@/i18n';
 import { askSavePath, type CherryLikeInstance } from './shared';
 import { buildFullHtmlDocument } from './html';
 import { inlineImagesAsDataURL } from './inlineImages';

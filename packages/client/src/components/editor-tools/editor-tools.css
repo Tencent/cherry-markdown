@@ -1,7 +1,7 @@
 .editor-tools {
   position: absolute;
   right: 8px;
-  top: calc(var(--tools-top, 0px) + 8px);
+  top: calc(var(--client-tools-top, 0px) + 8px);
   display: flex;
   flex-direction: column;
   z-index: 12;
@@ -12,13 +12,13 @@
   top: 10px;
 }
 .editor-tools .t-button {
-  color: var(--color-text-secondary);
+  color: var(--client-color-text-secondary);
 }
 .editor-tools .t-button:hover,
 .editor-tools [aria-pressed='true'],
 .editor-menu [aria-pressed='true'] {
-  color: var(--color-accent-strong);
-  background: var(--color-accent-soft);
+  color: var(--client-color-accent-strong);
+  background: var(--client-color-accent-soft);
 }
 .editor-menu {
   display: flex;

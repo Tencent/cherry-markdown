@@ -1,9 +1,9 @@
 import { computed, ref, shallowReactive, watch, onScopeDispose } from 'vue';
-import { useDirectoryStore, usePreferencesStore } from '../store';
-import { notifyError } from '../utils/notifications';
-import { loadDirectoryStructure } from '../services/fileSystem';
-import { normalizePath } from '../utils/normalizePath';
-import type { DirectoryNode, PathFailure } from '../types/directory';
+import { useDirectoryStore, usePreferencesStore } from '@/store';
+import { notifyError } from '@/utils/notifications';
+import { loadDirectoryStructure } from '@/services/fileSystem';
+import { normalizePath } from '@/utils/normalizePath';
+import type { DirectoryNode, PathFailure } from '@/types/directory';
 
 export function useDirectoryTree(read = loadDirectoryStructure) {
   const store = useDirectoryStore();

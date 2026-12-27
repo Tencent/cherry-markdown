@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
 import { watch } from 'vue';
-import { currentLocale, t } from '../i18n';
+import { currentLocale, t } from '@/i18n';
 
 const FILE_COMMANDS = [
   { id: 'new_file', label: 'menu.new', key: 'N' },

@@ -1,6 +1,6 @@
 import { writeTextFile } from '@tauri-apps/plugin-fs';
-import { dismissNotify, notifyLoading, notifySuccess } from '../../utils/notifications';
-import { t } from '../../i18n';
+import { dismissNotify, notifyLoading, notifySuccess } from '@/utils/notifications';
+import { t } from '@/i18n';
 import { askSavePath, type CherryLikeInstance } from './shared';
 
 /**

@@ -1,6 +1,6 @@
-import type { CherryLikePreviewer } from '../services/export/shared';
+import type { CherryLikePreviewer } from '@/services/export/shared';
 
-import type { EditorMode } from '../store';
+import type { EditorMode } from '@/store';
 
 interface CherryEditorStats {
   characters?: number;

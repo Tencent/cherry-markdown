@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { getUILocale } from '../i18n';
+import { getUILocale } from '@/i18n';
 import {
   UI_PREFERENCES_STORAGE_KEY,
   isUILocale,

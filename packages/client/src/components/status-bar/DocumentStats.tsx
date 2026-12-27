@@ -1,9 +1,9 @@
 import { computed, defineComponent, type PropType } from 'vue';
 import { Popup } from 'tdesign-vue-next/es/popup';
 import { Button } from 'tdesign-vue-next/es/button';
-import { useEditorPanels } from '../../composables/useEditorPanels';
-import { t } from '../../i18n';
-import type { ClientEditor } from '../../composables/useEditorAdapter';
+import { useEditorPanels } from '@/composables/useEditorPanels';
+import { t } from '@/i18n';
+import type { ClientEditor } from '@/composables/useEditorAdapter';
 
 export default defineComponent({
   name: 'DocumentStats',

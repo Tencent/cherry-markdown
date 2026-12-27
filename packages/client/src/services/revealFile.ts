@@ -1,7 +1,7 @@
 import { openPath, revealItemInDir } from '@tauri-apps/plugin-opener';
-import { errorMessage } from '../utils/errorMessage';
-import { notifyError, notifyInfo } from '../utils/notifications';
-import { t } from '../i18n';
+import { errorMessage } from '@/utils/errorMessage';
+import { notifyError, notifyInfo } from '@/utils/notifications';
+import { t } from '@/i18n';
 
 export const revealFile = async (path: string): Promise<void> => {
   if (!path) return;

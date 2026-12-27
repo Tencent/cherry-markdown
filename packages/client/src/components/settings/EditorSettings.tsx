@@ -1,6 +1,6 @@
 import { defineComponent } from 'vue';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import {
   CONTENT_FONT_SIZE_MIN,
   CONTENT_FONT_SIZE_MAX,
@@ -8,7 +8,7 @@ import {
   FIXED_WIDTH_MIN,
   FIXED_WIDTH_MAX,
   FIXED_WIDTH_DEFAULT,
-} from '../../store/preferences';
+} from '@/store/preferences';
 import SettingsNumberField from './SettingsNumberField';
 import { useSettingsDraft } from './useSettingsSession';
 

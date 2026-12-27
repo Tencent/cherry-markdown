@@ -1,7 +1,7 @@
 import { defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
-import { t } from '../../i18n';
-import type { ExportType } from '../../services/export/shared';
+import { t } from '@/i18n';
+import type { ExportType } from '@/services/export/shared';
 
 export default defineComponent({
   name: 'ExportMenu',

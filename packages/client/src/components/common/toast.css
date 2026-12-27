@@ -16,12 +16,12 @@
   justify-content: space-between;
   padding: 12px 16px;
   border-radius: 6px;
-  background: var(--color-bg);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--toast-accent);
+  background: var(--client-color-bg);
+  color: var(--client-color-text);
+  border: 1px solid var(--client-color-border);
+  border-left: 3px solid var(--client-toast-accent);
   font-size: 14px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--client-shadow-md);
   pointer-events: auto;
   cursor: default;
 }
@@ -31,19 +31,19 @@
 }
 
 .toast-info {
-  --toast-accent: var(--color-accent);
+  --client-toast-accent: var(--client-color-accent);
 }
 
 .toast-success {
-  --toast-accent: var(--color-success);
+  --client-toast-accent: var(--client-color-success);
 }
 
 .toast-warning {
-  --toast-accent: var(--color-warning);
+  --client-toast-accent: var(--client-color-warning);
 }
 
 .toast-error {
-  --toast-accent: var(--color-danger);
+  --client-toast-accent: var(--client-color-danger);
 }
 
 .toast-message {
@@ -56,8 +56,8 @@
 }
 
 .toast-action {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  background: var(--client-color-surface);
+  border: 1px solid var(--client-color-border-strong);
   color: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -72,8 +72,8 @@
 }
 
 .toast-action:hover {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
+  background: var(--client-color-accent-soft);
+  border-color: var(--client-color-accent);
 }
 
 .toast-close {

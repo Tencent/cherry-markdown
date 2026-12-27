@@ -1,9 +1,9 @@
 import { defineComponent } from 'vue';
 import { Switch } from 'tdesign-vue-next/es/switch';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
-import { useDirectoryStore } from '../../store';
+import { useDirectoryStore } from '@/store';
 import { useSettingsDraft } from './useSettingsSession';
-import { LOCALE_OPTIONS, t } from '../../i18n';
+import { LOCALE_OPTIONS, t } from '@/i18n';
 
 export default defineComponent({
   name: 'GeneralSettings',

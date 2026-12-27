@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { diffLines } from '../src/utils/diffLines';
+import { diffLines } from '@/utils/diffLines';
 
 it('shows disk deletions before version insertions and preserves unchanged lines', () => {
   expect(diffLines('a\nold\nb\nc', 'a\nnew\nb\nextra\nc')).toEqual({

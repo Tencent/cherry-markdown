@@ -1,7 +1,7 @@
 import { onScopeDispose, ref, watch } from 'vue';
-import { t } from '../i18n';
-import { useFileStore } from '../store';
-import { dismissNotify, notifyAction, notifyWarning, notifyInfo } from '../utils/notifications';
+import { t } from '@/i18n';
+import { useFileStore } from '@/store';
+import { dismissNotify, notifyAction, notifyWarning, notifyInfo } from '@/utils/notifications';
 import type { ClientEditor } from './useEditorAdapter';
 import type { useDocumentOperations } from './useDocumentOperations';
 import type { useLocalVersioning } from './useLocalVersioning';

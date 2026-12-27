@@ -1,10 +1,18 @@
 import { computed, defineComponent, shallowRef, watchEffect } from 'vue';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import ExplorerPanel from './ExplorerPanel';
 import RecentPanel from './RecentPanel';
-import { FileIcon, FolderIcon, LocateIcon, NewFileIcon, OpenFileIcon, OpenFolderIcon, RefreshIcon } from '../icons';
-import { useSidePanelState } from '../../composables/useSidePanelState';
-import { useFileStore, usePreferencesStore } from '../../store';
+import {
+  FileIcon,
+  FolderIcon,
+  LocateIcon,
+  NewFileIcon,
+  OpenFileIcon,
+  OpenFolderIcon,
+  RefreshIcon,
+} from '@/components/icons';
+import { useSidePanelState } from '@/composables/useSidePanelState';
+import { useFileStore, usePreferencesStore } from '@/store';
 import ActivityBar from './ActivityBar';
 import PanelHeader from './PanelHeader';
 import type { ActivityPanelDefinition, PanelHeaderAction } from './types';

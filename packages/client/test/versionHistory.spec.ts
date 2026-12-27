@@ -1,11 +1,11 @@
 import { effectScope, reactive } from 'vue';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { expect, it, vi } from 'vitest';
-import { useVersionHistory } from '../src/components/history/useVersionHistory';
+import { useVersionHistory } from '@/components/history/useVersionHistory';
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: async (path: string) => path }));
-vi.mock('../src/services/localVersions', () => ({
+vi.mock('@/services/localVersions', () => ({
   listVersions: async (path: string) => [{ id: path, content: 'snapshot' }],
 }));
 

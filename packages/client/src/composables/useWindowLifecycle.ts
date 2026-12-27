@@ -1,6 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { nativeFileName } from '../utils/normalizePath';
-import { useFileStore } from '../store';
+import { nativeFileName } from '@/utils/normalizePath';
+import { useFileStore } from '@/store';
 
 interface WindowLifecycleOptions {
   prepareClose: () => Promise<boolean>;

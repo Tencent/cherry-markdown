@@ -1,0 +1,64 @@
+/* 编辑器、应用外壳及挂载到 body 的浮层共用当前 Cherry 主题。 */
+body[data-cherry-theme] {
+  color-scheme: light;
+  --client-color-bg: var(--client-base-editor-bg, #fff);
+  --client-color-surface-panel: var(--client-toolbar-bg, #fafbfc);
+  --client-color-text: var(--client-base-font-color, #343a40);
+  --client-color-accent: var(--client-primary-color, #c05040);
+  --client-color-accent-strong: color-mix(in srgb, var(--client-color-accent) 82%, black);
+  --client-color-accent-soft: color-mix(in srgb, var(--client-color-accent) 11%, var(--client-color-bg));
+  --client-color-surface: color-mix(in srgb, var(--client-color-text) 5%, var(--client-color-bg));
+  --client-color-surface-hover: color-mix(in srgb, var(--client-color-text) 9%, var(--client-color-bg));
+  --client-color-text-secondary: color-mix(in srgb, var(--client-color-text) 82%, var(--client-color-bg));
+  --client-color-text-muted: color-mix(in srgb, var(--client-color-text) 70%, var(--client-color-bg));
+  --client-color-border: color-mix(in srgb, var(--client-color-text) 14%, var(--client-color-bg));
+  --client-color-border-strong: color-mix(in srgb, var(--client-color-text) 24%, var(--client-color-bg));
+  --client-color-bar-bg: color-mix(in srgb, var(--client-color-text) 42%, #181b20);
+  --client-color-bar-bg-hover: color-mix(in srgb, white 7%, var(--client-color-bar-bg));
+  --client-color-bar-bg-active: color-mix(in srgb, var(--client-color-accent) 28%, var(--client-color-bar-bg));
+  --client-color-bar-fg: color-mix(in srgb, white 68%, var(--client-color-bar-bg));
+  --client-color-success: var(--td-success-color);
+  --client-color-danger: var(--td-error-color);
+  --client-color-warning: var(--td-warning-color);
+  background: var(--client-color-bg);
+  color: var(--client-color-text);
+
+  --td-brand-color: var(--client-color-accent);
+  --td-brand-color-hover: var(--client-color-accent-strong);
+  --td-brand-color-active: var(--client-color-accent-strong);
+  --td-brand-color-light: var(--client-color-accent-soft);
+  --td-brand-color-focus: color-mix(in srgb, var(--client-color-accent) 24%, transparent);
+  --td-brand-color-disabled: color-mix(in srgb, var(--client-color-accent) 45%, var(--client-color-bg));
+  --td-bg-color-container: var(--client-color-bg);
+  --td-bg-color-container-hover: var(--client-color-surface-hover);
+  --td-bg-color-container-active: var(--client-color-accent-soft);
+  --td-bg-color-container-select: var(--client-color-accent-soft);
+  --td-bg-color-secondarycontainer: var(--client-color-surface);
+  --td-bg-color-secondarycontainer-hover: var(--client-color-surface-hover);
+  --td-bg-color-secondarycontainer-active: var(--client-color-border);
+  --td-bg-color-component: var(--client-color-border-strong);
+  --td-text-color-primary: var(--client-color-text);
+  --td-text-color-secondary: var(--client-color-text-secondary);
+  --td-text-color-placeholder: var(--client-color-text-muted);
+  --td-component-stroke: var(--client-color-border);
+  --td-component-border: var(--client-color-border-strong);
+  --td-border-level-1-color: var(--client-color-border);
+  --td-border-level-2-color: var(--client-color-border-strong);
+}
+
+body[data-cherry-theme='dark'] {
+  color-scheme: dark;
+  --client-color-bg: var(--client-base-editor-bg, #212529);
+  --client-color-text: var(--client-base-font-color, #dee2e6);
+  --client-color-accent: var(--client-primary-color, #ff922b);
+  --client-color-accent-strong: color-mix(in srgb, var(--client-color-accent) 82%, white);
+  --client-color-accent-contrast: var(--client-color-bg);
+  --client-color-surface-panel: color-mix(in srgb, var(--client-toolbar-bg, #495057) 30%, var(--client-color-bg));
+  --client-color-bar-bg: color-mix(in srgb, var(--client-color-bg) 76%, black);
+  --client-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+/* 仅主色实底按钮需要主题反色，保留其他语义按钮的文字颜色。 */
+.t-button--theme-primary.t-button--variant-base {
+  --td-text-color-anti: var(--client-color-accent-contrast);
+}
