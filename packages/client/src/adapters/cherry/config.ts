@@ -161,7 +161,11 @@ export function applyCherryLocale(editor: CherryEditorInstance) {
     options.locale = locale;
     if (options.themeSettings) options.themeSettings.themeList = buildThemeList();
   }
+  // setLocale 重建目录时只移除了旧 DOM，旧实例的延迟刷新和滚动监听仍需释放。
+  const previousToc = editor.toc;
   editor.setLocale?.(locale);
+  if (previousToc && previousToc !== editor.toc) previousToc.destroy();
+
   const placeholder = editor.wrapperDom?.querySelector('.cm-placeholder');
   if (placeholder) placeholder.textContent = t('editor.placeholder');
 }

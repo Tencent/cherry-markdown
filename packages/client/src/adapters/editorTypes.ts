@@ -39,6 +39,7 @@ export interface CherryEditorInstance {
     editor?: { codemirror?: { placeholder?: string } };
     themeSettings?: { themeList?: Array<{ className: string; label: string }> };
   };
+  toc?: false | { destroy(): void };
   toggleToc(mode: 'full' | 'pure'): void;
   getCodeWrap(): string;
   setCodeWrap(mode: 'wrap' | 'nowrap'): void;
