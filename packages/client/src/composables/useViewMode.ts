@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, watch } from 'vue';
+import { computed, onScopeDispose, watchPostEffect } from 'vue';
 import { usePreferencesStore, type EditorMode } from '../store';
 import type { EditorSession } from './useEditorAdapter';
 
@@ -10,7 +10,6 @@ export function useViewMode(editor: EditorSession) {
     editor.activeEngine.value === 'milkdown' ? 'wysiwyg' : preferences.editorMode,
   );
   const focusMode = computed(() => preferences.focusMode);
-  const widthMode = computed(() => preferences.display.widthMode);
   const containers = ['markdown-editor', 'milkdown-editor'];
 
   const applyViewMode = (mode: ViewMode) => {
@@ -33,21 +32,20 @@ export function useViewMode(editor: EditorSession) {
 
   const showFocusWidth = computed(() => focusMode.value && activeViewMode.value !== 'edit&preview');
 
-  watch(
-    [focusMode, showFocusWidth, widthMode, editor.activeEngine, () => preferences.display.fixedWidthValue],
-    ([focus, singleColumn, width, engine, px]) => {
-      document.body.classList.toggle('cherry-focus-mode', focus);
-      document.body.style.setProperty('--fixed-content-width', `${px}px`);
-      const active = engine === 'cherry' ? 'markdown-editor' : 'milkdown-editor';
-      for (const id of containers) {
-        const classes = document.getElementById(id)?.classList;
-        classes?.toggle('fixed-width', singleColumn && active === id && width === 'fixed');
-        classes?.toggle('auto-width', singleColumn && active === id && width === 'auto');
-      }
-      editor.refresh();
-    },
-    { immediate: true, flush: 'post' },
-  );
+  // 首次恢复专注模式时也要等两个编辑器容器渲染完成。
+  watchPostEffect(() => {
+    const { widthMode, fixedWidthValue } = preferences.display;
+    document.body.classList.toggle('cherry-focus-mode', focusMode.value);
+    document.body.style.setProperty('--fixed-content-width', `${fixedWidthValue}px`);
+    const active = editor.activeEngine.value === 'cherry' ? 'markdown-editor' : 'milkdown-editor';
+    for (const id of containers) {
+      const classes = document.getElementById(id)?.classList;
+      const enabled = showFocusWidth.value && active === id;
+      classes?.toggle('fixed-width', enabled && widthMode === 'fixed');
+      classes?.toggle('auto-width', enabled && widthMode === 'auto');
+    }
+    editor.refresh();
+  });
 
   onScopeDispose(() => {
     document.body.classList.remove('cherry-focus-mode');
