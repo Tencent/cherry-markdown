@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createSnapshotQueue } from '../src/services/snapshotQueue';
+import { createSnapshotQueue } from '@/services/snapshotQueue';
 
 afterEach(() => {
   vi.useRealTimers();

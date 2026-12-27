@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createEditorSession, createSerialQueue } from '../src/services/editorSession';
+import { createEditorSession, createSerialQueue } from '@/services/editorSession';
 
 function createAdapter() {
   let content = '';
@@ -15,7 +15,6 @@ function createAdapter() {
     destroy: vi.fn(async () => undefined),
     setMarkdown,
     getMarkdown: () => content,
-    toggleToolbar: vi.fn(),
     scrollPreviewToTop: vi.fn(),
   };
 }

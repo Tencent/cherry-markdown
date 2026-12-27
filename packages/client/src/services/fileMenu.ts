@@ -1,14 +1,13 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
 import { watch } from 'vue';
-import { TAURI_EVENTS } from '../constants/events';
-import { currentLocale, t } from '../i18n';
+import { currentLocale, t } from '@/i18n';
 
-export const FILE_COMMANDS = [
-  { id: TAURI_EVENTS.NEW_FILE, label: 'menu.new', key: 'N' },
-  { id: TAURI_EVENTS.OPEN_FILE, label: 'menu.open', key: 'O' },
-  { id: TAURI_EVENTS.SAVE, label: 'menu.save', key: 'S' },
-  { id: TAURI_EVENTS.SAVE_AS, label: 'menu.saveAs', key: 'Shift+S' },
+const FILE_COMMANDS = [
+  { id: 'new_file', label: 'menu.new', key: 'N' },
+  { id: 'open_file', label: 'menu.open', key: 'O' },
+  { id: 'save', label: 'menu.save', key: 'S' },
+  { id: 'save_as', label: 'menu.saveAs', key: 'Shift+S' },
 ] as const;
 
 export type FileCommand = (typeof FILE_COMMANDS)[number]['id'];

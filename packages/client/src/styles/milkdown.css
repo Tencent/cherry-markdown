@@ -1,0 +1,46 @@
+/* Nord 的代码块和表格默认跟随系统外观，统一使用应用主题。 */
+#milkdown-editor .milkdown-theme-nord {
+  --color-nord8: var(--client-color-accent);
+  --color-nord10: var(--client-color-accent-strong);
+  --color-gray-50: var(--client-color-surface);
+  --color-gray-900: var(--client-color-surface);
+  --color-gray-100: var(--client-color-surface);
+  --color-gray-800: var(--client-color-surface);
+  --color-gray-200: var(--client-color-border);
+  --color-gray-600: var(--client-color-border);
+  --color-gray-700: var(--client-color-border);
+  color: var(--client-color-text);
+}
+
+#milkdown-editor .milkdown-theme-nord a {
+  color: var(--client-color-accent-strong);
+}
+
+#milkdown-editor .milkdown {
+  min-height: 100%;
+}
+
+#milkdown-editor .milkdown-editor-root {
+  padding: 32px 48px 96px;
+  max-width: 900px;
+  margin: 0 auto;
+  outline: none;
+  min-height: 100%;
+  box-sizing: border-box;
+  font-size: var(--client-content-font-size, 16px);
+}
+
+#milkdown-editor:is(.fixed-width, .auto-width) .milkdown-editor-root {
+  max-width: none;
+  padding-inline: var(--client-reading-gutter);
+}
+
+/* 不在文档模型里插入占位文字，避免参与统计、复制和导出。 */
+#milkdown-editor .milkdown-editor-root.is-empty > p:first-child::before {
+  content: var(--client-empty-editor-hint);
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  color: var(--client-color-text-muted);
+  font-style: normal;
+}

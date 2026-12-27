@@ -1,17 +1,16 @@
-import { UI_PREFERENCES_STORAGE_KEY } from '../i18n';
-import { IMAGE_BED_STORAGE_KEY, useImageBedStore, type ImageBedState } from './modal/imageBed';
-import { usePreferencesStore } from './modal/preferences';
+import { UI_PREFERENCES_STORAGE_KEY, serializePreferences } from './preferenceStorage';
+import { IMAGE_BED_STORAGE_KEY, useImageBedStore, type ImageBedState } from './imageBed';
+import { usePreferencesStore } from './preferences';
 
 export function saveSettings(hosting: ImageBedState) {
   const preferences = usePreferencesStore();
   const imageBed = useImageBedStore();
-  const { preview, ...current } = preferences.$state;
-  if (!preview) throw new Error('No active settings preview');
+  if (!preferences.preview) throw new Error('No active settings preview');
 
   const { display } = preferences;
   const previous = localStorage.getItem(IMAGE_BED_STORAGE_KEY);
   const next = JSON.stringify(hosting);
-  const updated = JSON.stringify({ ...current, ...display });
+  const updated = serializePreferences(preferences.$state, display);
 
   // 两项配置都写入成功后再更新正式状态，失败时保留弹窗中的预览供重试。
   if (previous !== next) localStorage.setItem(IMAGE_BED_STORAGE_KEY, next);

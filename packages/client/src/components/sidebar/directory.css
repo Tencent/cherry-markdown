@@ -1,0 +1,150 @@
+.directory-tree {
+  min-width: 100%;
+  padding: 6px 8px;
+
+}
+
+.directory-node {
+  margin-bottom: 2px;
+}
+
+.directory-node .directory-item {
+  margin-bottom: 2px;
+}
+
+.directory-node :is(.directory-header, .file-item) {
+  width: 100%;
+  min-width: 130px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  font: inherit;
+}
+.directory-node :is(.directory-header, .file-item):focus-visible {
+  outline: 2px solid var(--client-color-accent);
+  outline-offset: -2px;
+}
+.directory-empty {
+  display: block;
+  padding: 6px 10px 6px 30px;
+  color: var(--client-color-text-muted);
+  font-size: 12px;
+}
+.directory-node .directory-header {
+  display: flex;
+  align-items: center;
+  padding: 7px 10px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+  gap: 8px;
+  border-radius: var(--client-radius-sm);
+}
+
+.directory-node .directory-header:hover {
+  background: var(--client-color-surface-hover);
+}
+
+.directory-node .directory-item.hidden > .directory-header {
+  opacity: 0.58;
+}
+
+.directory-node .directory-item.hidden > .directory-header:hover {
+  opacity: 0.72;
+}
+
+.directory-node .directory-icon {
+  flex-shrink: 0;
+  color: var(--client-color-accent-strong);
+  display: flex;
+  align-items: center;
+}
+
+.directory-node .directory-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--client-color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.directory-node .directory-arrow {
+  flex-shrink: 0;
+  color: var(--client-color-text-muted);
+  display: flex;
+  width: 12px;
+}
+
+.directory-node .directory-item.expanded .directory-arrow {
+  color: var(--client-color-text-secondary);
+}
+
+.directory-node .directory-children {
+  margin-left: 12px;
+  border-left: 1px solid var(--client-color-border);
+  padding-left: 3px;
+}
+
+.directory-node .file-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 7px 10px 7px 30px;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+  gap: 8px;
+  border-radius: var(--client-radius-sm);
+  color: var(--client-color-text);
+  user-select: none;
+}
+
+.directory-node .file-item:hover {
+  background: var(--client-color-surface-hover);
+}
+
+.directory-node .file-item.hidden {
+  opacity: 0.58;
+}
+
+.directory-node .file-item.hidden:hover,
+.directory-node .file-item.hidden.active {
+  opacity: 0.72;
+}
+
+.directory-node .file-item.active {
+  background: var(--client-color-accent-soft);
+  color: var(--client-color-accent-strong);
+  user-select: text;
+}
+
+.directory-node .file-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background: var(--client-color-accent);
+}
+
+.directory-node .file-icon {
+  flex-shrink: 0;
+  color: var(--client-color-text-muted);
+  display: flex;
+  align-items: center;
+}
+
+.directory-node .file-item.active .file-icon {
+  color: var(--client-color-accent-strong);
+}
+
+.directory-node .file-name {
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
