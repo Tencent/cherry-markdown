@@ -1,12 +1,12 @@
 # Cherry Markdown 工作流导航
 
-本目录有 **24 个工作流**。17 个由事件触发，另外 7 个通过 `workflow_call` 复用，共有 17 个 Job 调用这些复用工作流。下表按排查入口分组，同一个文件只计一次。
+本目录有 **26 个工作流**。19 个由事件触发，另外 7 个通过 `workflow_call` 复用，共有 18 个 Job 调用这些复用工作流。下表按排查入口分组，同一个文件只计一次。
 
 | 从哪里开始 | 入口数 | 去哪里看 |
 | --- | ---: | --- |
-| PR 检查失败，或 `main`、`dev` 推送后 CI 失败 | 5 | [代码检查与测试](#pr-检查) |
+| PR 检查失败，或 `main`、`dev` 推送后 CI 失败 | 6 | [代码检查与测试](#pr-检查) |
 | 预览站点、安装包或 PR 评论没有更新 | 6 | [三个构建入口和三个独立下游](#产品预览) |
-| 测试 npm 包、发布正式版本或同步仓库 | 6 | [包预览、发布与同步](#包预览发布与同步) |
+| 预热构建缓存、测试 npm 包、发布正式版本或同步仓库 | 7 | [包预览、发布与同步](#包预览发布与同步) |
 | 查找多个入口共用的实现 | — | [复用工作流及调用次数](#复用工作流) |
 
 ## PR 检查
@@ -16,6 +16,7 @@
 | [`pr-ci.yml`](./pr-ci.yml) | PR 和推送到 main、dev 时，在 Node `22.18.0`、`24.15.0` 和 `lts/*` 上分别执行工具链检查、lint、类型检查、构建及产物测试。 |
 | [`pr-test.yml`](./pr-test.yml) | 目标为 main 或 dev 且命中路径时运行单元测试与 Milkdown 浏览器测试。由 milkdown-browser-consumer 汇总两个任务的结果。 |
 | [`pr-changeset-check.yml`](./pr-changeset-check.yml) | 检查 Changeset。添加或移除标签也会触发。 |
+| [`pr-labeler.yml`](./pr-labeler.yml) | 根据 PR 变更路径更新标签。 |
 | [`pr-spell-check.yml`](./pr-spell-check.yml) | 调用 TDesign 共享拼写检查，例外词和排除路径见 [`typos-config.toml`](./typos-config.toml)。 |
 | [`pr-compressed-size.yml`](./pr-compressed-size.yml) | PR 打开或更新时比较压缩体积。 |
 
@@ -57,6 +58,10 @@ flowchart TD
 | [`pr-preview-vscode.yml`](./pr-preview-vscode.yml) | [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 涉及 `packages/cherry-markdown/**`、`packages/vscodePlugin/**` 或本行两个工作流文件。 |
 
 例如只修改本 README 时，三个产品中仅触发 Playground。修改核心包时三个都触发。Client 的 5 个构建目标由 GitHub Actions 按可用 Runner 调度。macOS 和 Windows 各有 arm64、x64 两个目标，Linux 有 x64 一个目标。每个目标上传两种格式，分别为 macOS 的 DMG 和 APP、Windows 的 MSI 和 EXE、Linux 的 AppImage 和 DEB。
+
+Client 每次运行先在 Linux 构建一次核心包，五个目标从当前运行的 `cherry-core-dist` 读取 `dist/` 和公开类型声明。该中间产物不进入下载评论或 Release。任务摘要记录环境准备、安装依赖、主包构建或下载、Tauri 构建耗时。
+
+PR 只读复用 VP 和 Rust 缓存。预热任务按 Rust 目标三元组隔离缓存，精确命中时跳过编译，未命中时使用 `--no-bundle` 编译，不生成安装包。正式发布继续独立编译 Rust。
 
 三个构建入口的权限均为 `contents: read`，不传入部署或评论令牌。站点部署由下面的独立工作流负责。
 
@@ -101,6 +106,7 @@ PR 站点部署到 Surge。正式示例站由 [GitHub Pages](https://tencent.git
 
 | 入口文件 | 触发范围与下游 |
 | --- | --- |
+| [`client-cache.yml`](./client-cache.yml) | dev 上的工具链、锁文件或构建配置更新时预热 Client 缓存。Rust stable 更新或缓存过期后，可在 dev 手动运行。 |
 | [`pr-preview-pkg.yml`](./pr-preview-pkg.yml) | 面向 main 或 dev 的 PR，通过 pkg-pr-new 发布核心包、小程序和 Milkdown 预览包。 |
 | [`pr-npm-dev-preview.yml`](./pr-npm-dev-preview.yml) | 匹配路径的 PR 调用 [`reusable-npm-dev-preview.yml`](./reusable-npm-dev-preview.yml)，执行 npm 发布预演。 |
 | [`merge-dev-preview.yml`](./merge-dev-preview.yml) | 涉及核心包的 PR 合入 dev 后调用 [`reusable-npm-dev-preview.yml`](./reusable-npm-dev-preview.yml)，发布 `@cherry-markdown/cherry-markdown-dev` 并更新安装说明。 |
@@ -114,7 +120,7 @@ PR 站点部署到 Surge。正式示例站由 [GitHub Pages](https://tencent.git
 
 | 文件 | 调用次数 | 调用方 | 具体职责 |
 | --- | ---: | --- | --- |
-| [`reusable-client-build.yml`](./reusable-client-build.yml) | 2 | `pr-preview-client.yml`、`release.yml` | 按平台和架构构建 Tauri 客户端。预览上传 Actions 产物，正式发布上传到 GitHub Release。 |
+| [`reusable-client-build.yml`](./reusable-client-build.yml) | 3 | `pr-preview-client.yml`、`release.yml`、`client-cache.yml` | 按平台和架构构建 Tauri 客户端。预览上传 Actions 产物，正式发布上传到 GitHub Release。 |
 | [`reusable-vscode-plugin.yml`](./reusable-vscode-plugin.yml) | 2 | `pr-preview-vscode.yml`、`release.yml` | 构建、测试和打包 VSIX。预览上传插件包，正式发布到 Visual Studio Marketplace 和 Open VSX。 |
 | [`reusable-npm-dev-preview.yml`](./reusable-npm-dev-preview.yml) | 2 | `pr-npm-dev-preview.yml`、`merge-dev-preview.yml` | 生成核心包的开发版本号，执行 npm 发布预演或发布开发版并评论安装说明。 |
 | [`reusable-npm-release.yml`](./reusable-npm-release.yml) | 3 | `release.yml` 的核心包、小程序和 Milkdown 任务 | 按调用方传入的包名和版本构建正式包，按配置发布到 npm，并向 GitHub Release 上传打包产物。 |
