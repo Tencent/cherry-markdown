@@ -1,9 +1,12 @@
-import { createPinia } from 'pinia';
+import { createPinia, setActivePinia } from 'pinia';
+import { effectScope, nextTick, ref } from 'vue';
+import type { EditorSession } from '@/composables/useEditorAdapter';
+import { useViewMode } from '@/composables/useViewMode';
 import { afterEach, expect, it, vi } from 'vitest';
-import { saveSettings } from '../src/store/settings';
-import { UI_PREFERENCES_STORAGE_KEY } from '../src/i18n';
-import { IMAGE_BED_STORAGE_KEY } from '../src/store/modal/imageBed';
-import { useImageBedStore, usePreferencesStore } from '../src/store';
+import { saveSettings } from '@/store/settings';
+import { UI_PREFERENCES_STORAGE_KEY } from '@/store/preferenceStorage';
+import { IMAGE_BED_STORAGE_KEY } from '@/store/imageBed';
+import { useImageBedStore, usePreferencesStore } from '@/store';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -106,4 +109,28 @@ it('starts at 960px and keeps the last fixed width when switching to adaptive', 
   expect(usePreferencesStore(createPinia()).display).toMatchObject({ widthMode: 'auto', fixedWidthValue: 1200 });
   prefs.setFocusWidth(760);
   expect(prefs.display).toMatchObject({ widthMode: 'fixed', fixedWidthValue: 760 });
+});
+
+it('restores focus width after the editor container first renders', async () => {
+  const saved = { focusMode: true, editorMode: 'editOnly', widthMode: 'fixed', fixedWidthValue: 760 };
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(saved) });
+  const style = { setProperty: vi.fn(), removeProperty: vi.fn() };
+  const classList = { toggle: vi.fn(), remove: vi.fn() };
+  const getElementById = vi.fn();
+  vi.stubGlobal('document', { body: { style, classList }, getElementById });
+  setActivePinia(createPinia());
+  const scope = effectScope();
+  try {
+    const editor = { activeEngine: ref('cherry'), refresh: vi.fn() };
+    scope.run(() => useViewMode(editor as EditorSession));
+    getElementById.mockImplementation((id) => (id === 'markdown-editor' ? { classList } : null));
+    await nextTick();
+    expect(classList.toggle).toHaveBeenCalledWith('fixed-width', true);
+    expect(style.setProperty).toHaveBeenCalledWith('--client-fixed-content-width', '760px');
+    usePreferencesStore().editorMode = 'edit&preview';
+    await nextTick();
+    expect(classList.toggle).toHaveBeenCalledWith('fixed-width', false);
+  } finally {
+    scope.stop();
+  }
 });

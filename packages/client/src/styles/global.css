@@ -1,262 +1,45 @@
-/**
- * Global design tokens and base styles for the Cherry Markdown client.
- * Provides a cohesive, modern look shared across all components.
- */
-
-:root {
-  /* Brand / accent */
-  --color-accent-contrast: #ffffff;
-
-  --color-bar-fg-active: #ffffff;
-
-  /* Radii & shadows */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 4px 14px rgba(16, 24, 40, 0.1);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
-
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
-
-  /* Monospace stack: prefers popular programming fonts if user has them installed,
-     then falls back to system monospace on macOS / Windows / Linux, and finally
-     to CJK fonts so mixed Chinese-English text still looks aligned. */
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code',
-    'SF Mono', Menlo, Monaco, Consolas,
-    'Liberation Mono', 'Courier New',
-    'PingFang SC', 'Microsoft YaHei', monospace;
-}
-
-* {
-  box-sizing: border-box;
-}
+@import './tokens.css';
+@import './theme.css';
+@import './cherry.css';
+@import './milkdown.css';
 
 html,
 body {
-  font-family: var(--font-sans);
+  font-family: var(--client-font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* App-wide slim, modern scrollbars */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+/* 仅应用到客户端布局和浮层，编辑器及导出副本保留各自的盒模型。 */
+:where(.app-container, .editor-container, .side-panel, .status-bar, .editor-tools, .editor-menu,
+  .context-menu, .t-dialog__ctx, .toast-container),
+:where(.side-panel, .status-bar, .editor-tools, .editor-menu, .context-menu, .t-dialog__ctx, .toast-container) * {
+  box-sizing: border-box;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--color-border-strong);
-  border: 3px solid transparent;
-  border-radius: 8px;
-  background-clip: padding-box;
-  transition: background 0.2s ease;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
-  border: 3px solid transparent;
-  background-clip: padding-box;
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Firefox */
-* {
+:where(.tree-wrapper, .recent-list, .editor-menu, .settings-dialog .t-tab-panel,
+  .version-list, .version-preview, .version-preview-body) {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border-strong) transparent;
-}
+  scrollbar-color: var(--client-color-border-strong) transparent;
 
-/* Reusable scroll container */
-.scroll-area {
-  overflow-y: auto;
-  overflow-x: hidden;
-}
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
 
-#markdown-editor .cherry .cherry-previewer img {
-  max-width: 80%;
-  height: auto;
-}
+  &::-webkit-scrollbar-thumb {
+    background: var(--client-color-border-strong);
+    border: 3px solid transparent;
+    border-radius: 8px;
+    background-clip: padding-box;
+  }
 
-#markdown-editor .cherry .cherry-toolbar-button {
-  border-radius: 8px;
-}
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--client-color-text-muted);
+  }
 
-#markdown-editor .cherry {
-  --drag-border-color: var(--color-border-strong);
-}
-
-#markdown-editor .cherry-editor,
-#markdown-editor .cherry-previewer {
-  --height-toolbar: var(--client-toolbar-height, 48px);
-}
-#markdown-editor .cherry-flex-toc {
-  --outline-start: calc(var(--client-toolbar-height, 48px) + 144px + 8px);
-  --outline-top: clamp(var(--outline-start), var(--outline-y, 32%), calc(100% - 112px));
-  top: var(--outline-top);
-  height: auto;
-  max-height: min(46%, calc(100% - var(--outline-top) - 12px));
-  display: flex;
-  flex-direction: column;
-  transition: background-color 150ms, box-shadow 150ms;
-}
-#markdown-editor .cherry-flex-toc:not(:has(.cherry-toc-one-a)) {
-  display: none;
-}
-#markdown-editor .cherry-flex-toc .cherry-toc-head {
-  flex: none;
-  cursor: ns-resize;
-  touch-action: none;
-}
-#markdown-editor .cherry-flex-toc .cherry-toc-head i:focus-visible {
-  outline: 2px solid var(--color-accent);
-}
-#markdown-editor .cherry-flex-toc.cherry-flex-toc__full {
-  width: min(204px, 46%);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-md);
-}
-#markdown-editor .cherry-flex-toc.cherry-flex-toc__pure {
-  width: 30px;
-  opacity: 0.75;
-}
-#markdown-editor .cherry-flex-toc.cherry-flex-toc__pure:is(:hover, :focus-within) {
-  opacity: 1;
-}
-#markdown-editor .cherry-flex-toc:not(.cherry-flex-toc__pure) {
-  background: var(--color-surface-panel);
-  color: var(--color-text);
-}
-
-#markdown-editor .cherry-flex-toc:not(.cherry-flex-toc__pure) .cherry-toc-head {
-  border-bottom-color: var(--color-border-strong);
-}
-
-#markdown-editor .cherry-flex-toc .cherry-toc-one-a {
-  color: var(--color-text-secondary);
-  border-left-color: var(--color-border-strong);
-}
-
-#markdown-editor .cherry-flex-toc .cherry-toc-one-a:is(.current, :hover),
-#markdown-editor .cherry-flex-toc .cherry-toc-head i:hover {
-  color: var(--color-accent-strong);
-  border-left-color: var(--color-accent);
-}
-
-#markdown-editor .cherry-flex-toc .cherry-toc-list {
-  min-height: 0;
-  height: auto;
-  padding-block: 6px;
-}
-
-#markdown-editor .cm-editor .cm-scroller {
-  padding: 0 35px;
-}
-
-/* Monospace for CodeMirror editing area (content + line-number gutter). */
-#markdown-editor .cm-editor .cm-content,
-#markdown-editor .cm-editor .cm-gutters {
-  font-family: var(--font-mono) !important;
-}
-
-/* Monospace for code snippets in the Cherry preview pane. */
-#markdown-editor .cherry .cherry-previewer code,
-#markdown-editor .cherry .cherry-previewer pre,
-#markdown-editor .cherry .cherry-previewer kbd,
-#markdown-editor .cherry .cherry-previewer samp {
-  font-family: var(--font-mono) !important;
-}
-
-#markdown-editor:is(.fixed-width, .auto-width) .cherry-previewer--full,
-#markdown-editor:is(.fixed-width, .auto-width) .cherry-editor--full .cm-editor .cm-scroller {
-  padding-inline: var(--reading-gutter);
-  border-left: none;
-}
-
-#markdown-editor .cm-editor .cm-scroller .cm-content {
-  padding: 15px 2px 15px 5px;
-}
-
-#markdown-editor .cherry-previewer .cherry-echarts-wrapper {
-  box-sizing: content-box;
-}
-
-/* 编辑器、应用外壳及挂载到 body 的浮层共用当前 Cherry 主题。 */
-body[data-cherry-theme] {
-  color-scheme: light;
-  --color-bg: var(--client-base-editor-bg, #fff);
-  --color-surface-panel: var(--client-toolbar-bg, #fafbfc);
-  --color-text: var(--client-base-font-color, #343a40);
-  --color-accent: var(--client-primary-color, #c05040);
-  --color-accent-strong: color-mix(in srgb, var(--color-accent) 82%, black);
-  --color-accent-soft: color-mix(in srgb, var(--color-accent) 11%, var(--color-bg));
-  --color-surface: color-mix(in srgb, var(--color-text) 5%, var(--color-bg));
-  --color-surface-hover: color-mix(in srgb, var(--color-text) 9%, var(--color-bg));
-  --color-text-secondary: color-mix(in srgb, var(--color-text) 82%, var(--color-bg));
-  --color-text-muted: color-mix(in srgb, var(--color-text) 70%, var(--color-bg));
-  --color-border: color-mix(in srgb, var(--color-text) 14%, var(--color-bg));
-  --color-border-strong: color-mix(in srgb, var(--color-text) 24%, var(--color-bg));
-  --color-bar-bg: color-mix(in srgb, var(--color-text) 42%, #181b20);
-  --color-bar-bg-hover: color-mix(in srgb, white 7%, var(--color-bar-bg));
-  --color-bar-bg-active: color-mix(in srgb, var(--color-accent) 28%, var(--color-bar-bg));
-  --color-bar-fg: color-mix(in srgb, white 68%, var(--color-bar-bg));
-  --color-success: var(--td-success-color);
-  --color-danger: var(--td-error-color);
-  --color-warning: var(--td-warning-color);
-  background: var(--color-bg);
-  color: var(--color-text);
-
-  --td-brand-color: var(--color-accent);
-  --td-brand-color-hover: var(--color-accent-strong);
-  --td-brand-color-active: var(--color-accent-strong);
-  --td-brand-color-light: var(--color-accent-soft);
-  --td-brand-color-focus: color-mix(in srgb, var(--color-accent) 24%, transparent);
-  --td-brand-color-disabled: color-mix(in srgb, var(--color-accent) 45%, var(--color-bg));
-  --td-bg-color-container: var(--color-bg);
-  --td-bg-color-container-hover: var(--color-surface-hover);
-  --td-bg-color-container-active: var(--color-accent-soft);
-  --td-bg-color-container-select: var(--color-accent-soft);
-  --td-bg-color-secondarycontainer: var(--color-surface);
-  --td-bg-color-secondarycontainer-hover: var(--color-surface-hover);
-  --td-bg-color-secondarycontainer-active: var(--color-border);
-  --td-bg-color-component: var(--color-border-strong);
-  --td-text-color-primary: var(--color-text);
-  --td-text-color-secondary: var(--color-text-secondary);
-  --td-text-color-placeholder: var(--color-text-muted);
-  --td-component-stroke: var(--color-border);
-  --td-component-border: var(--color-border-strong);
-  --td-border-level-1-color: var(--color-border);
-  --td-border-level-2-color: var(--color-border-strong);
-}
-
-body[data-cherry-theme='dark'] {
-  color-scheme: dark;
-  --color-bg: var(--client-base-editor-bg, #212529);
-  --color-text: var(--client-base-font-color, #dee2e6);
-  --color-accent: var(--client-primary-color, #ff922b);
-  --color-accent-strong: color-mix(in srgb, var(--color-accent) 82%, white);
-  --color-accent-contrast: var(--color-bg);
-  --color-surface-panel: color-mix(in srgb, var(--client-toolbar-bg, #495057) 30%, var(--color-bg));
-  --color-bar-bg: color-mix(in srgb, var(--color-bg) 76%, black);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.4);
-}
-
-/* 仅主色实底按钮需要主题反色，保留其他语义按钮的文字颜色。 */
-.t-button--theme-primary.t-button--variant-base {
-  --td-text-color-anti: var(--color-accent-contrast);
-}
-
-.status-bar .status-action .t-button__text {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }

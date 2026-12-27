@@ -1,8 +1,8 @@
 import { computed } from 'vue';
 import { afterEach, expect, it } from 'vitest';
-import { getUILocale, setUILocale, t, type MessageKey } from '../src/i18n';
-import en, { singular } from '../src/locales/en_US';
-import zh from '../src/locales/zh_CN';
+import { getUILocale, setUILocale, t, type MessageKey } from '@/i18n';
+import en, { singular } from '@/locales/en_US';
+import zh from '@/locales/zh_CN';
 
 const initialLocale = getUILocale();
 afterEach(() => setUILocale(initialLocale));

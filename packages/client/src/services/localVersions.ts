@@ -19,9 +19,9 @@
  *   “最后一次编辑的精确时刻”，与磁盘 mtime 比较的语义保持不变。
  */
 
-export const LOCAL_VERSIONS_DB = 'cherry-markdown-versions';
-export const LOCAL_VERSIONS_DB_VERSION = 1;
-export const VERSIONS_STORE = 'versions';
+const LOCAL_VERSIONS_DB = 'cherry-markdown-versions';
+const LOCAL_VERSIONS_DB_VERSION = 1;
+const VERSIONS_STORE = 'versions';
 export const DRAFT_KEY = '__draft__untitled';
 
 export type VersionKind = 'minute' | 'hour' | 'day';
@@ -53,7 +53,7 @@ export interface VersionRecord {
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-export const MINUTE_BUCKET_MS = 5 * MINUTE;
+const MINUTE_BUCKET_MS = 5 * MINUTE;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -112,7 +112,7 @@ const bucketStart = (ts: number, kind: VersionKind): number => {
  *  - 3 天内（昨天/前天/大前天，非今天）→ hour
  *  - 3 天之前 → day
  */
-export const classifyKind = (ts: number, now: number = Date.now()): VersionKind => {
+const classifyKind = (ts: number, now: number = Date.now()): VersionKind => {
   const todayStart = startOfDay(now);
   if (ts >= todayStart) return 'minute';
   const threeDaysAgoStart = todayStart - 3 * DAY;
@@ -260,7 +260,7 @@ export async function clearFile(filePath: string): Promise<void> {
  * 懒 compact：把已过期粒度的版本折叠到当前应属于的粒度。
  * 规则：把每个 (kind, bucket) 组内的所有条目合并为一条（保留 createdAt 最大的内容）。
  */
-export async function compactVersions(filePath: string, now: number = Date.now()): Promise<void> {
+async function compactVersions(filePath: string, now: number = Date.now()): Promise<void> {
   const db = await openDB();
   const tx = db.transaction(VERSIONS_STORE, 'readwrite');
   const store = tx.objectStore(VERSIONS_STORE);
