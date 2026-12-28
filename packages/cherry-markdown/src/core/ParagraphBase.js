@@ -327,14 +327,16 @@ export default class ParagraphBase extends SyntaxBase {
    * @param {string} str 渲染后的内容
    * @param {string} sign 签名
    * @param {number} lineCount md原文的行数
+   * @param {string} [source] 被占位符替换的原文，用于追踪图片
    * @return {string} cacheKey ~~C0I0_L1$
    */
-  pushCache(str, sign = '', lineCount = 0) {
+  pushCache(str, sign = '', lineCount = 0, source = '') {
     if (!this.needCache) {
       return;
     }
     const $sign = sign || this.$engine.hash(str);
     const key = `${this.cacheKey}I${$sign}_L${lineCount}$`;
+    if (source) this.$engine?.imageSource?.recordPlaceholder(key, source);
     this.cache.set($sign, {
       content: str,
       key,

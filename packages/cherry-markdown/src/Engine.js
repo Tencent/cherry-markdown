@@ -16,6 +16,7 @@
 import HookCenter from './core/HookCenter';
 import hooksConfig from './core/HooksConfig';
 import NestedError, { $expectTarget, $expectInherit, $expectInstance } from './utils/error';
+import { ImageSource, stripImageMarkers } from './utils/imageSource';
 import { hashHex } from './utils/hash';
 import SyntaxBase from './core/SyntaxBase';
 import ParagraphBase from './core/ParagraphBase';
@@ -93,7 +94,7 @@ export default class Engine {
   }
 
   urlProcessor(url, srcType) {
-    this.urlDependencyVersion++;
+    this.urlDependencyVersion += 1;
     const key = `${srcType}_${url}`;
     if (this.urlProcessorMap[key]) {
       return this.urlProcessorMap[key];
@@ -297,7 +298,7 @@ export default class Engine {
     const cached = this.hashCache.get(sign);
     if (cached !== undefined) {
       // 缓存只存 HTML，无法区分哪条结果使用了 URL。已有 URL 时，命中也按可能依赖处理。
-      if (this.urlDependencyVersion > 0) this.urlDependencyVersion++;
+      if (this.urlDependencyVersion > 0) this.urlDependencyVersion += 1;
       return { sign, html: cached };
     }
     const html = func(str);
@@ -522,17 +523,34 @@ export default class Engine {
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
     $md = this.$encodeReservedKeywords($md);
     $md = this.$cacheBigData($md);
+    // 仅编辑预览需要来源信息。缓存占位符仍沿用原值，不把源码偏移写入缓存。
+    this.imageSource = this.$cherry.editor && md.includes('![') ? new ImageSource(md) : null;
     $md = this.$beforeMakeHtml($md);
+    // 禁用脚注时没有重排，在预处理结束后直接记录。
+    this.imageSource?.finish($md);
     $md = this.$dealParagraph($md);
     $md = this.$afterMakeHtml($md);
     this.$fireHookAction($md, 'paragraph', '$cleanCache');
     $md = this.$deCacheBigData($md);
     $md = this.$clearFlowSessionCursorCache($md, forceNoCursor);
+    // 只有对应预览接收本次结果时才使用内部标记，独立渲染与公共回调始终返回干净的 HTML。
+    const marked = $md;
+    if (this.imageSource) $md = stripImageMarkers(marked);
+    this.previewImages = this.imageSource?.valid ? { html: $md, marked, source: this.imageSource } : null;
+    this.imageSource = null;
     this.$completeMakeHtml($md);
     if (returnType === 'object') {
       return htmlparser2.parseDocument($md.replace(/\n/g, ''));
     }
     return $md;
+  }
+
+  // 只交付与当次预览匹配的结果，避免独立调用 makeHtml 覆盖正在展示的来源。
+  $takePreviewImages(html) {
+    if (!this.previewImages || this.previewImages.html !== html) return;
+    const pending = this.previewImages;
+    this.previewImages = null;
+    return pending;
   }
 
   makeHtmlForMe(md, name) {

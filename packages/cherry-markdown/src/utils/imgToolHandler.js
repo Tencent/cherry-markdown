@@ -238,19 +238,8 @@ const imgToolHandler = {
     }, 120);
   },
   refreshTarget() {
-    if (!this.isMermaid || !this.previewerDom) {
-      return;
-    }
-    if (typeof this.resolveTarget === 'function') {
-      const resolved = this.resolveTarget();
-      if (resolved) {
-        this.img = resolved;
-        return;
-      }
-    }
-    if (this.img && this.previewerDom.contains(this.img)) {
-      return;
-    }
+    if (!this.previewerDom || (!this.isMermaid && this.previewerDom.contains(this.img))) return;
+    this.img = this.resolveTarget?.() ?? this.img;
   },
   remove() {
     this.$clearPreviewUpdateTimer();

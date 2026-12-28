@@ -140,7 +140,9 @@ export default class MathBlock extends ParagraphBase {
     }
 
     const appendCursor = hasCursor ? 'CHERRYFLOWSESSIONCURSOR' : '';
-    return leadingChar + this.getCacheWithSpace(this.pushCache(result, sign, lines), wholeMatch) + appendCursor;
+    return (
+      leadingChar + this.getCacheWithSpace(this.pushCache(result, sign, lines, wholeMatch), wholeMatch) + appendCursor
+    );
   }
 
   isSelfClosing() {

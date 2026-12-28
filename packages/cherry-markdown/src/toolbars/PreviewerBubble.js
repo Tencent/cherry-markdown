@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+import { findImageAltRange } from '@/core/hooks/Image';
+import { imageDescription } from '@/utils/image';
+import { imagePatterns } from '@/shared/image-patterns';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
 import MermaidBubbleSession from '@/toolbars/MermaidBubbleSession';
@@ -22,7 +25,7 @@ import TableHandler from '@/utils/tableContentHandler';
 import FootnoteHoverHandler from '@/utils/footnoteHoverHandler';
 import CodeHandler from '@/utils/codeBlockContentHandler';
 import { drawioDialog } from '@/utils/dialog';
-import { imgDrawioReg, getValueWithoutCode } from '@/utils/regexp';
+import { getInlineCodeReg, getValueWithoutCode, imgDrawioReg } from '@/utils/regexp';
 import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
@@ -49,6 +52,36 @@ const getCheckboxLabel = ({ parentElement }) => {
   return getPlainText(range.toString());
 };
 
+const markdownImages = (dom) =>
+  Array.from(dom.querySelectorAll('img[data-cherryimg]')).filter((image) =>
+    /^[0-9a-f]{16}$/.test(image.dataset.cherryimg),
+  );
+
+// 仅在编辑图片时等长遮蔽行内代码中的 #，避免选中或改写代码里的指令。
+function editableAlt(raw, inlineCode) {
+  return inlineCode ? raw.replace(getInlineCodeReg(), (code) => code.replace(/#/g, '.')) : raw;
+}
+
+function imageAltRange({ editor, previewer, previewerDom, $cherry }, image) {
+  const key = image.dataset.cherryimg;
+  if (!key) return;
+  const note = image.closest('.one-footnote');
+  const images = markdownImages(previewerDom);
+  const nodes = images.filter((node) => node.closest('.one-footnote') === note);
+  const index = nodes.indexOf(image);
+  if (index < 0) return;
+  const { doc } = editor.editor.view.state;
+  const source = doc.toString();
+  // 编辑器变更到预览更新之间有延迟，不能用旧节点的顺序定位新文档。
+  if (source !== $cherry.lastMarkdownText) return;
+  const inlineCode = $cherry.options?.engine?.syntax?.codeBlock !== false;
+  const target = previewer.imageSource?.get(source, note?.dataset.index, nodes, index);
+  if (!target) return;
+  const description = imageDescription(image.alt);
+  const range = findImageAltRange(source, target, { description, inlineCode });
+  if (range) return { ...range, doc, image, inlineCode, description, key, index: images.indexOf(image) };
+}
+
 /**
  * 预览区域的响应式工具栏
  */
@@ -63,6 +96,8 @@ export default class PreviewerBubble {
      * @type {import('../Previewer').default}
      */
     this.previewer = previewer;
+    /** @private 仅在图片工具栏打开期间保留目标范围。 */
+    this.imageRange = null;
     /**
      * @property
      * @type {import('../Editor').default|null}
@@ -141,6 +176,10 @@ export default class PreviewerBubble {
     this.previewer.options.afterUpdateCallBack.push(() => {
       // 检查表格处理器是否需要重新创建
       this.$checkAndRecreateTableHandlers();
+      // 撤销和外部编辑不经过图片工具栏的范围映射，预览更新时关闭旧工具栏。
+      if (this.imageRange && this.imageRange.doc !== this.editor.editor.view.state.doc) {
+        this.$removeImgPreviewerBubbles();
+      }
 
       if (this.mermaidSession.isActive()) {
         this.mermaidSession.onPreviewUpdate();
@@ -153,10 +192,27 @@ export default class PreviewerBubble {
       this.$checkAndRemoveInvalidImgHandlers();
       this.mermaidSession.clearSelfEditingIfReady();
     });
-    // 预览隐藏时 afterUpdate 不会刷新 DOM，仅在此时做兜底校验
+    // 异步 URL 刷新会整体替换预览 DOM，跳过常规的 afterUpdate。
     this.$bindedOnAfterChange = () => {
       if (this.previewer?.isPreviewerHidden?.()) {
         this.$checkAndRemoveInvalidImgHandlers();
+      } else if (
+        this.bubbleHandler.click === imgSizeHandler &&
+        !imgSizeHandler.isMermaid &&
+        !imgSizeHandler.img?.isConnected
+      ) {
+        imgSizeHandler.refreshTarget();
+        imgToolHandler.refreshTarget();
+        const target = imgSizeHandler.img;
+        if (!this.previewerDom.contains(target)) return this.$removeImgPreviewerBubbles();
+        // 新地址加载前尺寸可能为零，等解码完成再检查位置。旧请求不能影响后续选区。
+        const update = () => {
+          if (this.bubbleHandler.click !== imgSizeHandler || imgSizeHandler.img !== target) return;
+          imgSizeHandler.emit('previewUpdate');
+          this.bubbleHandler.imgTool?.emit('previewUpdate');
+        };
+        if (target.complete) update();
+        else target.decode().then(update, update);
       }
     };
     this.$cherry.$event.on('afterChange', this.$bindedOnAfterChange);
@@ -865,30 +921,42 @@ export default class PreviewerBubble {
     if (!this.$hasEditor()) {
       return;
     }
-    this.$createPreviewerBubbles('click', 'img-handler');
-    const list = Array.from(this.previewerDom.querySelectorAll('img'));
-    this.totalImgs = list.length;
-    this.imgIndex = list.indexOf(htmlElement);
     if (!this.beginChangeImgValue(htmlElement)) {
       return { emit: () => {} };
     }
+    this.$createPreviewerBubbles('click', 'img-handler');
 
-    const onInvalidTarget = () => this.$removeImgPreviewerBubbles();
-    const validateTarget = () => this.$isImgHandlerValid();
+    const { view } = this.editor.editor;
+    const options = {
+      onInvalidTarget: () => this.$removeImgPreviewerBubbles(),
+      validateTarget: () => this.$isImgHandlerValid(),
+      resolveTarget: () => {
+        const range = this.imageRange;
+        if (!range || range.doc !== view.state.doc) return;
+        const next = markdownImages(this.previewerDom)[range.index];
+        if (next?.dataset.cherryimg !== range.key || imageDescription(next.alt) !== range.description) return;
+        range.image = next;
+        return next;
+      },
+    };
 
     const imgSizeDiv = document.createElement('div');
     imgSizeDiv.className = 'cherry-previewer-img-size-handler';
     this.bubble.click.appendChild(imgSizeDiv);
-    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, { onInvalidTarget, validateTarget });
+    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, options);
     imgSizeHandler.bindChange(this.changeImgSize.bind(this));
 
     const imgToolDiv = document.createElement('div');
     imgToolDiv.className = 'cherry-previewer-img-tool-handler';
     this.bubble.click.appendChild(imgToolDiv);
-    imgToolHandler.showBubble(htmlElement, imgToolDiv, this.previewerDom, event, this.previewer.$cherry.getLocales(), {
-      onInvalidTarget,
-      validateTarget,
-    });
+    imgToolHandler.showBubble(
+      htmlElement,
+      imgToolDiv,
+      this.previewerDom,
+      event,
+      this.previewer.$cherry.getLocales(),
+      options,
+    );
     imgToolHandler.bindChange(this.changeImgStyle.bind(this));
 
     // 订阅编辑器大小变化事件
@@ -897,6 +965,7 @@ export default class PreviewerBubble {
     // 工具实例会被下一个预览器复用，移除时恢复原方法。
     const originalRemove = imgSizeHandler.remove;
     imgSizeHandler.remove = () => {
+      this.imageRange = null;
       imgSizeHandler.remove = originalRemove;
       this.$cherry.$event.off('editor.size.change', updateHandler);
       // 调用原始的remove方法
@@ -935,7 +1004,6 @@ export default class PreviewerBubble {
   }
 
   /**
-   * TODO: beginChangeDrawioImg 和 beginChangeImgValue 代码高度重合，后面有时间重构下，抽成一个可以复用的，可以避开代码块、行内代码影响的通用方法
    * 修改draw.io图片时选中编辑区域的对应文本
    * @param {*} htmlElement 图片node
    */
@@ -990,73 +1058,34 @@ export default class PreviewerBubble {
     return false;
   }
 
-  /**
-   * 选中图片对应的MD语法
-   * @param {*} htmlElement 图片node
-   * @returns {boolean}
-   */
-  beginChangeImgValue(htmlElement) {
-    const content = getValueWithoutCode(this.editor.editor.view.state.doc.toString());
-    const src = htmlElement.getAttribute('src');
-    const imgReg = /(!\[[^\n]*?\]\([^)]+\))/g;
-    const contentImgs = content.match(imgReg);
-    const testSrc = contentImgs[this.imgIndex]
-      ? contentImgs[this.imgIndex].replace(/^!\[.*?\]\((.*?)\)/, '$1').trim()
-      : '';
-    if (contentImgs.length === this.totalImgs || src === testSrc) {
-      // 如果图片语法数量和预览区域的一样多
-      // 暂时不需要考虑手动输入img标签的场景 和 引用图片的场景
-      const totalValue = content.split(imgReg);
-      const imgDecoReg = /(#border|#B|#shadow|#S|#radius|#R)/g;
-      const imgAlignReg = /(#center|#right|#left|#float-right|#float-left)/g;
-      const imgSizeReg = /^!\[.*?((?:(?:#[0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto) *)+).*?\].*$/;
-      let line = 0;
-      let beginCh = 0;
-      let endCh = 0;
-      let testIndex = 0;
-      for (let i = 0; i < totalValue.length; i++) {
-        const targetString = totalValue[i];
-        if (targetString === contentImgs[testIndex]) {
-          // 如果找到目标代码
-          if (testIndex === this.imgIndex) {
-            this.imgDeco = imgDecoReg.test(targetString) ? targetString.match(imgDecoReg).join(' ') : '';
-            this.imgAlign = imgAlignReg.test(targetString) ? targetString.match(imgAlignReg).join(' ') : '';
-            this.imgSize = imgSizeReg.test(targetString) ? targetString.replace(imgSizeReg, '$1') : '';
-            beginCh += targetString.replace(/^(!\[[^#\]]*).*$/, '$1').length;
-            endCh = beginCh + targetString.replace(/^(!\[[^#\]]*)([^\]]*?)\].*$/, '$2').length;
-            // CodeMirror 6 中设置选区
-            const { doc } = this.editor.editor.view.state;
-            const fromPos = doc.line(line + 1).from + beginCh;
-            const toPos = doc.line(line + 1).from + endCh;
-            this.editor.editor.view.dispatch({
-              selection: { anchor: fromPos, head: toPos },
-              annotations: Transaction.userEvent.of('api'),
-            });
-            // 记录扩展参数的位置范围，供 changeImgValue 多次调用时正确替换
-            // fromPos 包含前导空格，imgExtendFrom 不含前导空格（用于精确替换扩展参数）
-            const hasExtend = fromPos !== toPos;
-            this.imgExtendFrom = fromPos;
-            this.imgExtendTo = toPos;
-            this.imgHasExtend = hasExtend;
-            // 记录前导空格的位置（清除所有扩展参数时需要一并移除）
-            this.imgLeadingSpacePos = hasExtend ? fromPos - 1 : -1;
-            // 记录当前文档状态，用于后续位置映射追踪
-            this.imgChangeBaseState = this.editor.editor.view.state;
-            return true;
-          }
-          testIndex += 1;
-        }
-        line += targetString.match(/\n/g)?.length ?? 0;
-        if (/\n/.test(targetString)) {
-          // 如果有换行，则开始位置的字符计数从最后一个换行开始计数
-          beginCh = targetString.replace(/^[\w\W]*\n([^\n]*)$/, '$1').length;
-        } else {
-          // 如果没有换行，则继续按上次的beginCh为起始开始计数
-          beginCh += targetString.length;
-        }
-      }
+  beginChangeImgValue(image) {
+    this.imageRange = imageAltRange(this, image);
+    if (!this.imageRange) return false;
+    const { doc, from, to } = this.imageRange;
+    const raw = doc.sliceString(from, to);
+    const alt = editableAlt(raw, this.imageRange.inlineCode);
+    const indices = Object.values(imagePatterns).map((pattern) => alt.search(pattern));
+    const start = Math.min(alt.length, ...indices.filter((index) => index >= 0));
+    const attrs = alt.slice(start);
+    // 现有工具栏整体替换属性后缀，混有描述时不能安全写回。
+    if (imageDescription(attrs)) {
+      this.imageRange = null;
+      return false;
     }
-    return false;
+    this.imgSize = (attrs.match(imagePatterns.size) || []).join(' ');
+    this.imgDeco = (attrs.match(imagePatterns.decoration) || []).join(' ');
+    this.imgAlign = (attrs.match(imagePatterns.alignment) || []).join(' ');
+    this.imgExtendFrom = from + start;
+    this.imgExtendTo = to;
+    this.imgHasExtend = this.imgExtendFrom !== to;
+    this.imgLeadingSpacePos = start && raw[start - 1] === ' ' ? this.imgExtendFrom - 1 : -1;
+    const { view } = this.editor.editor;
+    view.dispatch({
+      selection: { anchor: this.imgExtendFrom, head: to },
+      annotations: Transaction.userEvent.of('api'),
+    });
+    this.imgChangeBaseState = view.state;
+    return true;
   }
 
   /**
@@ -1065,6 +1094,7 @@ export default class PreviewerBubble {
    * @param {Object} style 图片的属性（宽高）
    */
   changeImgSize(htmlElement, style) {
+    if (this.imageRange?.image !== htmlElement || this.imageRange.doc !== this.editor.editor.view.state.doc) return;
     this.imgSize = `#${Math.round(style.width)}px #${Math.round(style.height)}px`;
     this.changeImgValue();
   }
@@ -1075,6 +1105,7 @@ export default class PreviewerBubble {
    * @param {Object} type 图片的属性（边框、阴影、圆角、对齐方式）
    */
   changeImgStyle(htmlElement, type) {
+    if (this.imageRange?.image !== htmlElement || this.imageRange.doc !== this.editor.editor.view.state.doc) return;
     switch (type) {
       case 'border':
       case 'shadow':
@@ -1178,6 +1209,7 @@ export default class PreviewerBubble {
     }
     // 更新基准状态为当前 state，下次 changeImgValue 调用时基于此映射
     this.imgChangeBaseState = view.state;
+    if (this.imageRange) this.imageRange.doc = view.state.doc;
   }
 
   /**
