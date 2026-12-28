@@ -110,11 +110,11 @@ export default class ListHandler {
     let contentsLiCount = 0; // 编辑器中是列表的数量
     let targetLine = -1; // 行
     let targetCh = -1; // 列
-    const targetContent = []; // 当前点击的li的内容
+    let targetLineCount = 0;
     for (let lineIdx = 0; lineIdx < contents.length; lineIdx++) {
       const lineContent = contents[lineIdx];
       if (!lineContent || lineContent === '/n') {
-        if (targetContent.length <= 0) {
+        if (targetLineCount === 0) {
           continue;
         } else {
           break;
@@ -123,27 +123,24 @@ export default class ListHandler {
       // 匹配是否符合列表的正则
       const regRes = this.regList.exec(lineContent);
       if (regRes !== null) {
-        if (targetContent.length > 0) {
+        if (targetLineCount > 0) {
           break;
         }
-        const [, indent, identifier, checkbox, content] = regRes;
+        const [, indent, , checkbox, content] = regRes;
         if (contentsLiCount === targetLiIdx && indent !== undefined) {
           targetLine = lineIdx;
 
-          targetContent.push(content); // 这里只取一个没必要解构
-          targetCh = lineContent.indexOf(content);
-          // 1. 这种需要特殊处理，需要跳过一个空格位，否则层级会错乱
-          if (identifier?.endsWith('.')) {
-            targetCh += 1;
-          }
+          // 编号和复选框后的空格属于列表前缀，不参与正文替换。
+          targetCh = lineContent.length - content.trimStart().length;
+          targetLineCount = 1;
           // checkbox 编辑的元素内以选中的checkbox开头时需要去掉，否则会被解析
           if (checkbox) {
             this.isCheckbox = true;
           }
         }
         contentsLiCount += 1;
-      } else if (targetContent.length > 0) {
-        targetContent.push(lineContent);
+      } else if (targetLineCount > 0) {
+        targetLineCount += 1;
       }
     }
 
@@ -160,14 +157,14 @@ export default class ListHandler {
     }
 
     const fromPos = doc.line(lineNumber).from + targetCh;
-    const toLineEnd = targetLine + targetContent.length;
+    const toLineEnd = targetLine + targetLineCount;
 
     // 确保结束行号也在有效范围内
     if (toLineEnd < 1 || toLineEnd > doc.lines) {
       return; // 结束行号超出范围
     }
 
-    const toPos = doc.line(toLineEnd).from + targetCh + (targetContent[targetContent.length - 1]?.length || 0);
+    const toPos = doc.line(toLineEnd).to;
 
     this.editor.editor.view.dispatch({
       selection: { anchor: fromPos, head: toPos },
@@ -203,11 +200,8 @@ export default class ListHandler {
     event.preventDefault();
     if (event.target instanceof HTMLParagraphElement) {
       if (this.input) {
-        if (!this.insertLineBreak) {
-          const replaceHtml = !this.isCheckbox
-            ? event.target.innerHTML
-            : event.target.innerHTML.replace(/<span class="ch-icon ch-icon-(square|check)"><\/span>/, '');
-          const md = this.editor.$cherry.engine.makeMarkdown(replaceHtml);
+        if (!this.insertLineBreak && this.range.length) {
+          const md = this.toMarkdown(event.target.innerHTML);
           const [from, to] = this.range;
           this.editor.editor.view.dispatch({
             changes: { from, to, insert: md },
@@ -222,40 +216,45 @@ export default class ListHandler {
     }
   }
 
+  /** @param {string} html */
+  toMarkdown(html) {
+    const content = this.isCheckbox ? html.replace(/<span class="ch-icon ch-icon-(square|check)"><\/span>/, '') : html;
+    return this.editor.$cherry.engine.makeMarkdown(content, 'preview');
+  }
+
+  /** @param {HTMLParagraphElement} target */
+  splitItem(target) {
+    const selection = target.ownerDocument.getSelection();
+    if (!selection?.rangeCount || !target.contains(selection.anchorNode)) {
+      const [before, ...after] = target.innerText.split('\n');
+      return [before, after.join('')];
+    }
+    // 回车后光标在新行开头。分别克隆两侧内容，跨光标的格式在两边都能保留。
+    const cursor = selection.getRangeAt(0);
+    const left = cursor.cloneRange();
+    const right = cursor.cloneRange();
+    left.setStart(target, 0);
+    right.setEnd(target, target.childNodes.length);
+    const container = target.ownerDocument.createElement('div');
+    return [left, right].map((range) => {
+      container.replaceChildren(range.cloneContents());
+      return this.toMarkdown(container.innerHTML);
+    });
+  }
+
   /**
    * @param {InputEvent} event
    */
   handleInsertLineBreak(event) {
-    /** @type {Array<string>} */
-    let splitInnerText = [];
-    // @ts-ignore
-    if ('innerText' in event.target && typeof event.target.innerText === 'string') {
-      // @ts-ignore
-      splitInnerText = event.target.innerText.split('\n');
-    }
-    // 只有第一段是换行,后面的换行都应该认为是另一行
-    const [before, ...after] = splitInnerText;
-    // 获取当前光标位置
-    const cursor = this.editor.editor.view.state.selection.main.head;
+    const target = event.target;
+    if (!(target instanceof HTMLParagraphElement) || !this.range.length) return;
+
+    const [before, after] = this.splitItem(target);
+    const [replaceFrom, replaceTo] = this.range;
     const { doc } = this.editor.editor.view.state;
-    const cursorLine = doc.lineAt(cursor);
-    const lineContent = cursorLine.text;
-    const regRes = this.regList.exec(lineContent);
-    let insertContent = '\n- ';
-    if (regRes !== null) {
-      // 存在选中的checkbox则替换为未选中的checkbox，其他的保持原样
-      insertContent = `\n${regRes[1]}${regRes[2]?.replace('[x]', '[ ] ')}`;
-    }
-    insertContent += after?.join('') ?? '';
-
-    // 计算替换范围
-    const lineStart = cursorLine.from;
-    const replaceFrom = lineStart + (regRes[2]?.length ?? 0);
-    const replaceTo = lineStart + lineContent.length;
-
-    // 执行替换操作
-    // 将两个操作合并为一个完整的替换，避免位置映射问题
-    const fullInsert = (before ?? '') + insertContent;
+    const prefix = doc.sliceString(doc.lineAt(replaceFrom).from, replaceFrom);
+    // 保留缩进、编号和分隔空格，新任务从未勾选状态开始。
+    const fullInsert = `${before}\n${prefix.replace('[x]', '[ ]')}${after}`;
     const newCursorPos = replaceFrom + fullInsert.length;
 
     this.editor.editor.view.dispatch({

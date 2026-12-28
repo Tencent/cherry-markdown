@@ -225,6 +225,21 @@ describe('Previewer layout and modes', () => {
     expect(wrapperDom.querySelector('.cherry-suggester-panel')).toBeNull();
   });
 
+  it('cancels pending editor measurements on destroy', () => {
+    const { previewer, previewerDom } = createPreviewer();
+    const { editorDom, requestMeasure } = attachEditor(previewer);
+    setLayoutRects(editorDom, previewerDom);
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    previewer.editOnly();
+    previewer.recoverPreviewer();
+    previewer.destroy();
+    vi.runOnlyPendingTimers();
+
+    expect(requestMeasure).not.toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
+  });
+
   it('uses an existing edit cache and tolerates editor measurement failures', () => {
     const { previewer, previewerDom } = createPreviewer();
     const { editorDom } = attachEditor(previewer);

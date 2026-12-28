@@ -1,7 +1,7 @@
-export { useFileStore } from './modal/file';
-export { useDirectoryStore } from './modal/directory';
-export { usePreferencesStore } from './modal/preferences';
-export type { EditorMode, WidthMode, EditorEngine } from './modal/preferences';
-export type { UILocale } from '../i18n';
-export { useImageBedStore } from './modal/imageBed';
-export type { ImageBedProvider, ImageBedState, CustomImageBedConfig, PicgoImageBedConfig } from './modal/imageBed';
+export { useFileStore } from './file';
+export { useDirectoryStore } from './directory';
+export { usePreferencesStore } from './preferences';
+export type { EditorMode, WidthMode, EditorEngine } from './preferences';
+export type { UILocale } from '@/i18n';
+export { useImageBedStore } from './imageBed';
+export type { ImageBedProvider, ImageBedState, CustomImageBedConfig, PicgoImageBedConfig } from './imageBed';
