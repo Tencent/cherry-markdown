@@ -14,11 +14,19 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce } from '@/utils/sanitize';
-import imgAltHelper from '@/utils/image';
-import { compileRegExp, isLookbehindSupported, NOT_ALL_WHITE_SPACES_INLINE } from '@/utils/regexp';
+import {
+  escapeHTMLSpecialCharOnce as $e,
+  encodeURIOnce,
+  unescapeHTMLSpecialChar,
+  convertHTMLNumberToName,
+} from '@/utils/sanitize';
+import imgAltHelper, { imageDescription } from '@/utils/image';
+import { replaceInlineCode } from '@/shared/inline-code';
+import { getImageRule, isLookbehindSupported, PUNCTUATION } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import UrlCache from '@/UrlCache';
+import { imageKey } from '@/utils/imageSource';
+import { restoreLinkEscapes } from './LinkFormatter';
 
 /**
  * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
@@ -28,6 +36,17 @@ import UrlCache from '@/UrlCache';
  */
 function joinAltLines(alt) {
   return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
+}
+
+const escapedPunctuation = new RegExp(`\\\\(${PUNCTUATION})`, 'g');
+
+// 来源由当前预览提供，写入前复核图片描述。
+export function findImageAltRange(source, target, { description, inlineCode }) {
+  const alt = source.slice(target.from, target.to);
+  let text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n'));
+  if (inlineCode) text = replaceInlineCode(text, (code, width) => '<code>' + code.slice(width, -width) + '</code>');
+  const renderedAlt = unescapeHTMLSpecialChar(convertHTMLNumberToName(text.replace(escapedPunctuation, '$1')));
+  if (imageDescription(renderedAlt) === description) return { from: target.from, to: target.to };
 }
 
 // 清理 HTML 会去掉属性末尾空白。保留成对的反斜杠，避免后续标点转义吞掉 alt 的结束引号。
@@ -116,7 +135,14 @@ export default class Image extends SyntaxBase {
             .replace(/[{}]/g, '')
             .replace(/([^=\s]+)=([^\s]+)/g, (match, key, value) => `${key}="${$e(value)}"`)
         : '';
-      return `${leadingChar}<img ${srcProp}="${UrlCache.set(
+      // CommentReference 用内部链接展开引用。只为源码直接写入地址的图片开启编辑。
+      let marker = '';
+      if (this.$engine.$cherry.editor && !UrlCache.isInnerLink(link)) {
+        const original = restoreLinkEscapes(this.$engine.$deCacheBigData(link));
+        const key = imageKey(this.$engine.$decodeReservedKeywords(original));
+        marker = ` data-cherryimg="${key}"`;
+      }
+      return `${leadingChar}<img${marker} ${srcProp}="${UrlCache.set(
         encodeURIOnce(this.$engine.urlProcessor(srcValue, 'image')),
       )}" ${style} ${classes} alt="${escapeImageAlt(alt || '')}"${attrs} ${extendAttrStr}/>`;
     }
@@ -159,36 +185,6 @@ export default class Image extends SyntaxBase {
   }
 
   rule(extendMedia) {
-    const ret = {
-      // lookbehind启用分组是为了和不兼容lookbehind的场景共用一个回调
-      begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
-      content: [
-        // ?<alt> 单行时保持原规则；跨行（软换行）时与链接文字相同：最多 3 行、不跨空行、alt 内不能再有 [ ]
-        '\\[([^\\n]*?|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]',
-        '[ \\t]*', // any spaces
-        `${
-          '(?:' +
-          '\\(' +
-          '((?:[^\\s()]*\\([^\\s()]*\\)[^\\s()]*)+|(?:[^"][^\\s]+?))' + // ?<link> url
-          '(?:[ \\t]((?:".*?")|(?:\'.*?\')))?' + // ?<title> optional
-          '\\)' +
-          '|' + // or
-          '\\[('
-        }${NOT_ALL_WHITE_SPACES_INLINE})\\]` + // ?<ref> global ref
-          ')',
-      ].join(''),
-      end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
-    };
-    if (extendMedia) {
-      const extend = { ...ret };
-      // TODO: 支持Lookbehind
-      extend.begin = isLookbehindSupported()
-        ? `((?<!\\\\))!(${extendMedia.tag.join('|')})`
-        : `(^|[^\\\\])!(${extendMedia.tag.join('|')})`;
-      extend.end = '({poster=(.*)})?';
-      ret.regExtend = compileRegExp(extend, 'g');
-    }
-    ret.reg = compileRegExp(ret, 'g');
-    return ret;
+    return getImageRule({ extendMedia });
   }
 }

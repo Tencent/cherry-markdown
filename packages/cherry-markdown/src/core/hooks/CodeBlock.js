@@ -20,6 +20,7 @@ import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
 import {
   getTableRule,
   getCodeBlockRule,
+  getInlineCodeReg,
   scanCodeFences,
   INDENTED_CODE_REG,
   getCodeBlockLanguage,
@@ -365,7 +366,7 @@ export default class CodeBlock extends ParagraphBase {
         code.replace(/\n( {4}|\t)/g, '\n'),
       )}</code></pre>`;
       // return this.getCacheWithSpace(this.pushCache(html), match, true);
-      return prependLineFeedForParagraph(match, this.pushCache(html, sign, lineCount));
+      return prependLineFeedForParagraph(match, this.pushCache(html, sign, lineCount, match));
     });
   }
 
@@ -436,7 +437,7 @@ export default class CodeBlock extends ParagraphBase {
     // 恢复引用前缀后，> 所在行已由外层计数，缓存只补充折叠掉的后续行。
     const cacheLines = leadingContentBlockQuote ? lines - 1 : lines;
     const cacheFence = (html) => {
-      const result = this.getCacheWithSpace(this.pushCache(html, sign, cacheLines), match);
+      const result = this.getCacheWithSpace(this.pushCache(html, sign, cacheLines, match), match);
       return leadingContentBlockQuote ? result.replace(/^\n*/, (space) => space + leadingContentBlockQuote) : result;
     };
     let cacheCode = this.cacheData[sign];
@@ -608,7 +609,9 @@ export default class CodeBlock extends ParagraphBase {
 
         const sign = this.$engine.hash(html);
         CodeBlock.inlineCodeCache[sign] = html;
-        return `~~CODE${sign}$`;
+        const key = `~~CODE${sign}$`;
+        this.$engine.imageSource?.recordPlaceholder(key, match);
+        return key;
       });
       $str = $str.replace(/~~not~inlineCode/g, '\\`');
     }

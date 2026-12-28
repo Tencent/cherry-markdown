@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { findImageAltRange } from '@/core/hooks/Image';
+import { imageDescription } from '@/utils/image';
 import { imagePatterns, editableAlt, imageChanges } from '@/shared/image-patterns';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
@@ -27,6 +29,11 @@ import { getValueWithoutCode, imgDrawioReg } from '@/utils/regexp';
 import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
+
+const markdownImages = (dom) =>
+  Array.from(dom.querySelectorAll('img[data-cherryimg]')).filter((image) =>
+    /^[0-9a-f]{16}$/.test(image.dataset.cherryimg),
+  );
 
 // 去掉 HTML 标签（保留 `<https://...>` 这类自动链接）、链接地址、空白和 ASCII 标点（含加粗等语法符号），并忽略大小写，便于比较源码与预览的文本
 const getPlainText = (text) =>
@@ -50,20 +57,24 @@ const getCheckboxLabel = ({ parentElement }) => {
   return getPlainText(range.toString());
 };
 
-function imageAltRange({ editor, previewerDom, $cherry }, image) {
+function imageAltRange({ editor, previewer, previewerDom, $cherry }, image) {
+  const key = image.dataset.cherryimg;
+  if (!key) return;
+  const note = image.closest('.one-footnote');
+  const images = markdownImages(previewerDom);
+  const nodes = images.filter((node) => node.closest('.one-footnote') === note);
+  const index = nodes.indexOf(image);
+  if (index < 0) return;
   const { doc } = editor.editor.view.state;
-  const content = getValueWithoutCode(doc.toString());
-  const images = Array.from(previewerDom.querySelectorAll('img'));
-  const matches = Array.from(content.matchAll(/!\[([^\n]*?)\]\(([^)]+)\)/g));
-  const match = matches[images.indexOf(image)];
-  if (!match || (matches.length !== images.length && match[2].trim() !== image.getAttribute('src'))) return;
-
-  // 代码块遮蔽保留行数，按原文行首还原描述位置。
-  const before = content.slice(0, match.index);
-  const line = doc.line(before.split('\n').length);
-  const from = line.from + before.length - before.lastIndexOf('\n') - 1 + 2;
+  const source = doc.toString();
+  // 编辑器变更到预览更新之间有延迟，不能用旧节点的顺序定位新文档。
+  if (source !== $cherry.lastMarkdownText) return;
   const inlineCode = $cherry.options?.engine?.syntax?.codeBlock !== false;
-  return { image, doc, from, to: from + match[1].length, inlineCode };
+  const target = previewer.imageSource?.get(source, note?.dataset.index, nodes, index);
+  if (!target) return;
+  const description = imageDescription(image.alt);
+  const range = findImageAltRange(source, target, { description, inlineCode });
+  if (range) return { ...range, doc, image, inlineCode, description, key, index: images.indexOf(image) };
 }
 
 /**
@@ -168,10 +179,27 @@ export default class PreviewerBubble {
       this.$checkAndRemoveInvalidImgHandlers();
       this.mermaidSession.clearSelfEditingIfReady();
     });
-    // 预览隐藏时 afterUpdate 不会刷新 DOM，仅在此时做兜底校验
+    // 异步 URL 刷新会整体替换预览 DOM，跳过常规的 afterUpdate。
     this.$bindedOnAfterChange = () => {
       if (this.previewer?.isPreviewerHidden?.()) {
         this.$checkAndRemoveInvalidImgHandlers();
+      } else if (
+        this.bubbleHandler.click === imgSizeHandler &&
+        !imgSizeHandler.isMermaid &&
+        !imgSizeHandler.img?.isConnected
+      ) {
+        imgSizeHandler.refreshTarget();
+        imgToolHandler.refreshTarget();
+        const target = imgSizeHandler.img;
+        if (!this.previewerDom.contains(target)) return this.$removeImgPreviewerBubbles();
+        // 新地址加载前尺寸可能为零，等解码完成再检查位置。旧请求不能影响后续选区。
+        const update = () => {
+          if (this.bubbleHandler.click !== imgSizeHandler || imgSizeHandler.img !== target) return;
+          imgSizeHandler.emit('previewUpdate');
+          this.bubbleHandler.imgTool?.emit('previewUpdate');
+        };
+        if (target.complete) update();
+        else target.decode().then(update, update);
       }
     };
     this.$cherry.$event.on('afterChange', this.$bindedOnAfterChange);
@@ -885,22 +913,37 @@ export default class PreviewerBubble {
     }
     this.$createPreviewerBubbles('click', 'img-handler');
 
-    const onInvalidTarget = () => this.$removeImgPreviewerBubbles();
-    const validateTarget = () => this.$isImgHandlerValid();
+    const { view } = this.editor.editor;
+    const options = {
+      onInvalidTarget: () => this.$removeImgPreviewerBubbles(),
+      validateTarget: () => this.imageRange?.doc === view.state.doc && this.$isImgHandlerValid(),
+      resolveTarget: () => {
+        const range = this.imageRange;
+        if (!range || range.doc !== view.state.doc) return;
+        const next = markdownImages(this.previewerDom)[range.index];
+        if (next?.dataset.cherryimg !== range.key || imageDescription(next.alt) !== range.description) return;
+        range.image = next;
+        return next;
+      },
+    };
 
     const imgSizeDiv = document.createElement('div');
     imgSizeDiv.className = 'cherry-previewer-img-size-handler';
     this.bubble.click.appendChild(imgSizeDiv);
-    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, { onInvalidTarget, validateTarget });
+    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, options);
     imgSizeHandler.bindChange(this.changeImgSize.bind(this));
 
     const imgToolDiv = document.createElement('div');
     imgToolDiv.className = 'cherry-previewer-img-tool-handler';
     this.bubble.click.appendChild(imgToolDiv);
-    imgToolHandler.showBubble(htmlElement, imgToolDiv, this.previewerDom, event, this.previewer.$cherry.getLocales(), {
-      onInvalidTarget,
-      validateTarget,
-    });
+    imgToolHandler.showBubble(
+      htmlElement,
+      imgToolDiv,
+      this.previewerDom,
+      event,
+      this.previewer.$cherry.getLocales(),
+      options,
+    );
     imgToolHandler.bindChange(this.changeImgStyle.bind(this));
 
     // 订阅编辑器大小变化事件

@@ -106,6 +106,13 @@ describe('core/hooks/Image', () => {
     expect(render(hook, 'plain text')).toBe('plain text');
   });
 
+  it('保留单行描述中右括号之后的嵌套图片文字和标题', () => {
+    const { hook } = createImage();
+    const html = render(hook, '![a [b] ![c] d](photo(1).png "caption")');
+    expect(html).toContain('alt="a [b] ![c] d"');
+    expect(html).toContain('title="caption"');
+  });
+
   it('renders empty image alt text without adding optional attributes', () => {
     const { hook } = createImage();
     const html = render(hook, '![](image.png)');

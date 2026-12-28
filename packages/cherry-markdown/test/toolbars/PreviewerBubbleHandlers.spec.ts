@@ -99,7 +99,7 @@ vi.mock('../../src/toolbars/MermaidBubbleSession', () => ({
 
 function enableHandlerContext() {
   const fixture = createPreviewerBubble();
-  const editor = { editor: { view: {} } };
+  const editor = { editor: { view: { state: { doc: {} } } } };
   Reflect.set(fixture.bubble, 'editor', editor);
   Reflect.set(fixture.previewer, 'editor', editor);
   Reflect.set(fixture.cherry, 'getLocales', () => ({ copy: 'Copy' }));
