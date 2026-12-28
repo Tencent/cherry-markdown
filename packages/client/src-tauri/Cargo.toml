@@ -1,6 +1,6 @@
 [package]
 name = "cherry-markdown-client"
-version = "0.5.6"
+version = "0.6.0"
 description = "Cherry Markdown"
 authors = ["Cherry OTeam"]
 edition = "2021"
