@@ -879,7 +879,11 @@ export default class PreviewerBubble {
     const imgSizeDiv = document.createElement('div');
     imgSizeDiv.className = 'cherry-previewer-img-size-handler';
     this.bubble.click.appendChild(imgSizeDiv);
-    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, { onInvalidTarget, validateTarget });
+    imgSizeHandler.showBubble(htmlElement, imgSizeDiv, this.previewerDom, {
+      onInvalidTarget,
+      // 拖动期间文档可能已被外部修改，旧选区不能再用于写回尺寸。
+      validateTarget: () => this.imgChangeBaseState?.doc === this.editor.editor.view.state.doc && validateTarget(),
+    });
     imgSizeHandler.bindChange(this.changeImgSize.bind(this));
 
     const imgToolDiv = document.createElement('div');

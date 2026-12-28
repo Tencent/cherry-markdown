@@ -1,12 +1,26 @@
-import { EditorState, type TransactionSpec } from '@codemirror/state';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { history, redo, undo } from '@codemirror/commands';
+import { EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
+import { createRect } from '../helpers/previewer';
 import { createPreviewerBubble } from '../helpers/previewerBubble';
 
+let fixture: ReturnType<typeof createPreviewerBubble>;
+
+beforeEach(() => {
+  fixture = createPreviewerBubble();
+});
+
+afterEach(() => {
+  fixture.bubble.destroy();
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
 function attachEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble'], markdown: string) {
-  let state = EditorState.create({ doc: markdown });
+  let state = EditorState.create({ doc: markdown, extensions: [history()] });
   const dispatch = vi.fn((spec: TransactionSpec) => {
-    state = state.update(spec).state;
+    state = spec instanceof Transaction ? spec.state : state.update(spec).state;
   });
   const view = {
     get state() {
@@ -18,19 +32,24 @@ function attachEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble']
     editor: { view },
     dealSpecialWords: vi.fn(),
   };
+  Reflect.set(bubble.$cherry, 'lastMarkdownText', markdown);
   Reflect.set(bubble, 'editor', editor);
   Reflect.set(bubble.previewer, 'editor', editor);
   return { editor, view, dispatch, getMarkdown: () => state.doc.toString() };
 }
 
-describe('toolbars/PreviewerBubble checkbox editing', () => {
-  afterEach(() => {
-    document.body.innerHTML = '';
-    vi.restoreAllMocks();
-  });
+function renderEditor(bubble: ReturnType<typeof createPreviewerBubble>['bubble'], markdown: string) {
+  const editor = attachEditor(bubble, markdown);
+  const engine = new CherryEngine({});
+  Reflect.set(bubble.$cherry, 'engine', engine);
+  Object.assign(engine.$cherry, { editor: editor.editor });
+  bubble.previewer.refresh(engine.makeHtml(markdown));
+  return { ...editor, engine };
+}
 
+describe('toolbars/PreviewerBubble checkbox editing', () => {
   it('toggles the matching unchecked checkbox through real CodeMirror state', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     const editor = attachEditor(bubble, '- [ ] first\n- [x] second');
     previewerDom.innerHTML = [
       '<ul>',
@@ -47,7 +66,7 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
   });
 
   it('toggles the matching checked checkbox off and ignores unmatched DOM checkboxes', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     const editor = attachEditor(bubble, '- [ ] first\n- [x] second');
     previewerDom.innerHTML = [
       '<ul>',
@@ -67,11 +86,8 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
   });
 
   it('ignores inline prose checkbox icons when mapping click index to markdown', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
-    const editor = attachEditor(
-      bubble,
-      '说明：本单使用可勾选复选框（- [ ]）记录\n- [ ] first\n- [ ] second',
-    );
+    const { bubble, previewerDom } = fixture;
+    const editor = attachEditor(bubble, '说明：本单使用可勾选复选框（- [ ]）记录\n- [ ] first\n- [ ] second');
     previewerDom.innerHTML = [
       '<p>说明：本单使用可勾选复选框（- <i class="ch-icon ch-icon-square"></i> ）记录</p>',
       '<ul>',
@@ -83,9 +99,7 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
 
     bubble.$dealCheckboxClick({ target: firstListCheckbox });
 
-    expect(editor.getMarkdown()).toBe(
-      '说明：本单使用可勾选复选框（- [ ]）记录\n- [x] first\n- [ ] second',
-    );
+    expect(editor.getMarkdown()).toBe('说明：本单使用可勾选复选框（- [ ]）记录\n- [x] first\n- [ ] second');
   });
 
   // taskLines: the source line (from 0) of each checkbox in the rendered preview, -1 if the click changes nothing
@@ -131,7 +145,7 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
     ['short link and indented code with its text', 'text\n\n    * [ ] Read a.example now\n\n- [ ] Read https://a.example now', [4], { engine: { syntax: { autoLink: { enableShortLink: true } } } }],
     ['footnote', 'text[^1]\n\n[^1]: note\n* [ ] note task\n\n- [ ] next\n- [ ] last', [5, 6, 3]],
   ])('changes only the source line of the clicked checkbox: %s', (_name, markdown, taskLines, options) => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     previewerDom.innerHTML = new CherryEngine(options ?? {}).makeHtml(markdown);
     const checkboxes = previewerDom.querySelectorAll('li .ch-icon-square, li .ch-icon-check');
 
@@ -151,13 +165,8 @@ describe('toolbars/PreviewerBubble checkbox editing', () => {
 });
 
 describe('toolbars/PreviewerBubble image Markdown selection', () => {
-  afterEach(() => {
-    document.body.innerHTML = '';
-    vi.restoreAllMocks();
-  });
-
   it('finds image extension syntax and records its exact editor range', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     const editor = attachEditor(bubble, 'before\n![alt #100px #border #center](photo.png)\nafter');
     previewerDom.innerHTML = '<img src="photo.png" alt="alt">';
     const image = previewerDom.querySelector('img');
@@ -176,7 +185,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   });
 
   it('records an empty extension range and rejects a mismatched image', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     attachEditor(bubble, '![alt](photo.png)');
     previewerDom.innerHTML = '<img src="photo.png"><img src="other.png">';
     bubble.totalImgs = 1;
@@ -191,7 +200,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   });
 
   it('skips earlier image syntax while selecting a later image', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     const editor = attachEditor(bubble, '![first](one.png)\n![second #80px](two.png)');
     previewerDom.innerHTML = '<img src="one.png"><img src="two.png">';
     bubble.totalImgs = 2;
@@ -202,12 +211,36 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(editor.view.state.selection.main.to).toBeGreaterThan(editor.view.state.selection.main.from);
   });
 
+  it('拖动图片只在松手时写回，支持一步撤销和重做', () => {
+    const { bubble, cherry, previewerDom, wrapperDom } = fixture;
+    document.body.append(wrapperDom);
+    Reflect.set(cherry, 'getLocales', () => ({}));
+    const markdown = '![dog](photo.png)';
+    const editor = renderEditor(bubble, markdown);
+    const image = previewerDom.querySelector('img')!;
+    vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(createRect(0, 0, 120, 90));
+    bubble.$showImgPreviewerBubbles(image, new MouseEvent('click'));
+    const point = wrapperDom.querySelector('.cherry-previewer-img-size-handler__points-rightBottom')!;
+    point.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    for (const clientX of [20, 40]) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX }));
+      expect(editor.getMarkdown()).toBe(markdown);
+    }
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    const resized = '![dog #160px #120px](photo.png)';
+    expect(editor.getMarkdown()).toBe(resized);
+    expect(undo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(markdown);
+    expect(redo(editor.view)).toBe(true);
+    expect(editor.getMarkdown()).toBe(resized);
+  });
+
   it('selects draw.io payloads and requests special-word refresh', () => {
     const markdown = [
       'prefix',
       '![diagram](data:image/png;base64,AAAA){data-type=drawio data-xml=%3CmxGraphModel%3E}',
     ].join('\n');
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     const editor = attachEditor(bubble, markdown);
     previewerDom.innerHTML = '<img data-type="drawio" src="data:image/png;base64,AAAA" data-xml="%3CmxGraphModel%3E">';
 
@@ -218,7 +251,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   });
 
   it('returns false when a draw.io preview has no matching Markdown payload', () => {
-    const { bubble, previewerDom } = createPreviewerBubble();
+    const { bubble, previewerDom } = fixture;
     attachEditor(bubble, '![diagram](data:image/png;base64,AAAA){data-type=drawio data-xml=one}');
     previewerDom.innerHTML = [
       '<img data-type="drawio" src="different">',
@@ -230,13 +263,8 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
 });
 
 describe('toolbars/PreviewerBubble image Markdown updates', () => {
-  afterEach(() => {
-    document.body.innerHTML = '';
-    vi.restoreAllMocks();
-  });
-
   it('replaces and then clears an existing extension selection', () => {
-    const { bubble } = createPreviewerBubble();
+    const { bubble } = fixture;
     const editor = attachEditor(bubble, '![alt #border](photo.png)');
     bubble.imgExtendFrom = 6;
     bubble.imgExtendTo = 13;
@@ -258,7 +286,7 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
   });
 
   it('inserts extension syntax when the image has no existing extension', () => {
-    const { bubble } = createPreviewerBubble();
+    const { bubble } = fixture;
     const editor = attachEditor(bubble, '![alt](photo.png)');
     bubble.imgExtendFrom = 5;
     bubble.imgExtendTo = 5;
@@ -274,7 +302,7 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
   });
 
   it('clears an extension using its range when no leading-space position is recorded', () => {
-    const { bubble } = createPreviewerBubble();
+    const { bubble } = fixture;
     const editor = attachEditor(bubble, '![alt #B](photo.png)');
     bubble.imgExtendFrom = 6;
     bubble.imgExtendTo = 8;
