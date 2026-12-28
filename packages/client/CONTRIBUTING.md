@@ -13,31 +13,31 @@ The repository-wide contribution flow, branch conventions, Changesets, and Vite+
 
 ---
 
-Install dependencies from the repository root with Yarn; do not create a separate pnpm lockfile for this workspace.
+Install dependencies from the repository root with pnpm; do not create a separate pnpm lockfile for this workspace.
 
 ```shell
-yarn install
+pnpm install
 ```
 
-The client is a workspace managed by Vite+. `yarn dev:client` invokes `tauri dev` and opens the native desktop client; use the package-level `dev` script only when you need the standalone web server.
+The client is a workspace managed by Vite+. `pnpm dev:client` invokes `tauri dev` and opens the native desktop client; use the package-level `dev` script only when you need the standalone web server.
 
 ### Development
 
 - Start the native Tauri client in development mode.
 
 ```shell
-yarn dev:client
+pnpm dev:client
 
 ```
 
 - Build the current Cherry Markdown package, then build the client frontend.
 
 ```shell
-yarn build:core
-yarn build:client
+pnpm build:core
+pnpm build:client
 ```
 
-`yarn dev:client` runs the package `tauri:dev` script through Vite+ and starts the native window and configured Vite dev server. `yarn build:client` runs the client `build` script, which checks types and builds frontend assets; it does not build the Cherry package or create a native installer. Build Cherry first when its current source is needed.
+`pnpm dev:client` runs the package `tauri:dev` script through Vite+ and starts the native window and configured Vite dev server. `pnpm build:client` runs the client `build` script, which checks types and builds frontend assets; it does not build the Cherry package or create a native installer. Build Cherry first when its current source is needed.
 
 After installing Rust and the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/), build Cherry first if needed, then create the native Tauri bundle:
 

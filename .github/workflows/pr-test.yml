@@ -14,13 +14,14 @@ on:
     paths:
       - 'packages/client/**'
       - 'packages/milkdown/**'
+      - 'packages/miniProgram/**'
       - 'packages/cherry-markdown/**'
       # 共享依赖、构建输入和包元数据也会影响测试。
       - 'package.json'
-      - 'yarn.lock'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.node-version'
       - '.npmrc'
-      - '.yarnrc*'
       - 'tsconfig*.json'
       - 'vite.config.*'
       - 'build/**'
@@ -75,7 +76,7 @@ jobs:
           vp run -F cherry-markdown build
           vp run -F @cherry-markdown/milkdown build:demo:prepared
       - name: Install Chromium
-        run: vp exec playwright install --with-deps chromium
+        run: pnpm --filter @cherry-markdown/milkdown exec playwright install --with-deps chromium
       - name: Browser interactions
         run: vp run -F @cherry-markdown/milkdown test:e2e --fully-parallel --workers=2
         env:

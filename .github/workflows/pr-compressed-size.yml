@@ -35,4 +35,10 @@ jobs:
       - uses: preactjs/compressed-size-action@f322c295dde06a1cb7ccaef105732dd8a726d1d9 # 2.10.0
         with:
           pattern: './packages/{{cherry-markdown,miniProgram,milkdown}/dist/**/*.{js,css,d.ts},milkdown/styles.css}'
-          install-script: 'vp install'
+          # The action checks out the base in place. Yarn cannot link packages
+          # into the isolated pnpm tree left by the PR build.
+          install-script: >-
+            bash -ec "if [[ -f yarn.lock && -f node_modules/.modules.yaml ]]; then
+            rm -rf -- node_modules packages/*/node_modules examples/*/node_modules;
+            fi;
+            vp install"
