@@ -22,6 +22,7 @@ jobs:
     uses: ./.github/workflows/reusable-preview-pr-id.yml
 
   client:
+    cache-mode: read
     uses: ./.github/workflows/reusable-client-build.yml
     with:
       mode: preview

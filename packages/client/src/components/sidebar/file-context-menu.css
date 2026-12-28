@@ -1,0 +1,29 @@
+.context-menu {
+  position: fixed;
+  background: var(--client-color-bg, #fff);
+  border: 1px solid var(--client-color-border, #e9ecef);
+  border-radius: var(--client-radius-md, 8px);
+  box-shadow: var(--client-shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.18));
+  z-index: 1000;
+  min-width: 180px;
+  padding: 6px;
+  overflow: hidden;
+  backdrop-filter: blur(6px);
+}
+
+.context-menu .menu-item {
+  justify-content: flex-start;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  color: var(--client-color-text, #495057);
+  border-radius: var(--client-radius-sm, 6px);
+}
+
+.context-menu .menu-item:hover {
+  background: var(--client-color-accent-soft, #f8f9fa);
+  color: var(--client-color-accent-strong, #007bff);
+}

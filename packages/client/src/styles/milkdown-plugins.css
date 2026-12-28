@@ -1,29 +1,3 @@
-﻿/* Milkdown 交互增强插件的公共样式 —— 与 Cherry 主题变量（--fg / --bg / --primary 等）对齐。*/
-
-:root {
-  --mkd-panel-bg: #ffffff;
-  --mkd-panel-fg: #1f2328;
-  --mkd-panel-fg-muted: #6b7280;
-  --mkd-panel-border: rgba(0, 0, 0, 0.08);
-  --mkd-panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-  --mkd-panel-hover-bg: rgba(99, 102, 241, 0.08);
-  --mkd-panel-active-bg: rgba(99, 102, 241, 0.16);
-  --mkd-panel-accent: #6366f1;
-  --mkd-panel-radius: 8px;
-  --mkd-panel-icon-radius: 6px;
-}
-
-body[data-cherry-theme='dark'] {
-  --mkd-panel-bg: #22252d;
-  --mkd-panel-fg: #e5e7eb;
-  --mkd-panel-fg-muted: #9ca3af;
-  --mkd-panel-border: rgba(255, 255, 255, 0.08);
-  --mkd-panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-  --mkd-panel-hover-bg: rgba(129, 140, 248, 0.16);
-  --mkd-panel-active-bg: rgba(129, 140, 248, 0.28);
-  --mkd-panel-accent: #a5b4fc;
-}
-
 /* ------------------------------------------------------------------ */
 /* 1. 选区工具栏 (SelectionTooltip)                                     */
 /* ------------------------------------------------------------------ */
@@ -34,11 +8,11 @@ body[data-cherry-theme='dark'] {
   align-items: center;
   gap: 2px;
   padding: 4px;
-  background: var(--mkd-panel-bg);
-  color: var(--mkd-panel-fg);
-  border: 1px solid var(--mkd-panel-border);
-  border-radius: var(--mkd-panel-radius);
-  box-shadow: var(--mkd-panel-shadow);
+  background: var(--client-color-bg);
+  color: var(--client-color-text);
+  border: 1px solid var(--client-color-border);
+  border-radius: var(--client-radius-md);
+  box-shadow: var(--client-shadow-md);
   font-size: 14px;
   opacity: 0;
   transform: translateY(2px);
@@ -59,7 +33,7 @@ body[data-cherry-theme='dark'] {
   background: transparent;
   color: inherit;
   border: none;
-  border-radius: var(--mkd-panel-icon-radius);
+  border-radius: var(--client-radius-sm);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
@@ -70,19 +44,19 @@ body[data-cherry-theme='dark'] {
 }
 
 .milkdown-selection-tooltip button:hover {
-  background: var(--mkd-panel-hover-bg);
+  background: var(--client-color-surface-hover);
 }
 
 .milkdown-selection-tooltip button[data-active='true'] {
-  background: var(--mkd-panel-active-bg);
-  color: var(--mkd-panel-accent);
+  background: var(--client-color-accent-soft);
+  color: var(--client-color-accent);
 }
 
 .milkdown-selection-tooltip .mkd-divider {
   width: 1px;
   height: 18px;
   margin: 0 2px;
-  background: var(--mkd-panel-border);
+  background: var(--client-color-border);
 }
 
 /* ------------------------------------------------------------------ */
@@ -95,11 +69,11 @@ body[data-cherry-theme='dark'] {
   max-height: 320px;
   overflow-y: auto;
   padding: 6px;
-  background: var(--mkd-panel-bg);
-  color: var(--mkd-panel-fg);
-  border: 1px solid var(--mkd-panel-border);
-  border-radius: var(--mkd-panel-radius);
-  box-shadow: var(--mkd-panel-shadow);
+  background: var(--client-color-bg);
+  color: var(--client-color-text);
+  border: 1px solid var(--client-color-border);
+  border-radius: var(--client-radius-md);
+  box-shadow: var(--client-shadow-md);
   font-size: 14px;
   opacity: 0;
   transform: translateY(-2px);
@@ -115,7 +89,7 @@ body[data-cherry-theme='dark'] {
 
 .milkdown-slash-menu-empty {
   padding: 12px;
-  color: var(--mkd-panel-fg-muted);
+  color: var(--client-color-text-secondary);
   font-size: 13px;
   text-align: center;
 }
@@ -125,7 +99,7 @@ body[data-cherry-theme='dark'] {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: var(--mkd-panel-icon-radius);
+  border-radius: var(--client-radius-sm);
   cursor: pointer;
   user-select: none;
   transition: background-color 0.08s ease;
@@ -133,19 +107,19 @@ body[data-cherry-theme='dark'] {
 
 .milkdown-slash-item:hover,
 .milkdown-slash-item[data-active='true'] {
-  background: var(--mkd-panel-hover-bg);
+  background: var(--client-color-surface-hover);
 }
 
 .milkdown-slash-item[data-active='true'] {
-  background: var(--mkd-panel-active-bg);
+  background: var(--client-color-accent-soft);
 }
 
 .milkdown-slash-item-icon {
   flex: 0 0 28px;
   height: 28px;
   border-radius: 6px;
-  background: var(--mkd-panel-hover-bg);
-  color: var(--mkd-panel-accent);
+  background: var(--client-color-surface-hover);
+  color: var(--client-color-accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -162,13 +136,13 @@ body[data-cherry-theme='dark'] {
 
 .milkdown-slash-item-title {
   font-weight: 500;
-  color: var(--mkd-panel-fg);
+  color: var(--client-color-text);
   line-height: 1.3;
 }
 
 .milkdown-slash-item-desc {
   font-size: 12px;
-  color: var(--mkd-panel-fg-muted);
+  color: var(--client-color-text-secondary);
   line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
@@ -187,7 +161,7 @@ body[data-cherry-theme='dark'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--mkd-panel-fg-muted);
+  color: var(--client-color-text-secondary);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -201,9 +175,9 @@ body[data-cherry-theme='dark'] {
 }
 
 .milkdown-block-handle:hover {
-  background: var(--mkd-panel-hover-bg);
-  color: var(--mkd-panel-accent);
-  border-color: var(--mkd-panel-border);
+  background: var(--client-color-surface-hover);
+  color: var(--client-color-accent);
+  border-color: var(--client-color-border);
 }
 
 .milkdown-block-handle:active {
@@ -230,11 +204,11 @@ body[data-cherry-theme='dark'] {
   z-index: 1001;
   min-width: 180px;
   padding: 6px;
-  background: var(--mkd-panel-bg);
-  color: var(--mkd-panel-fg);
-  border: 1px solid var(--mkd-panel-border);
-  border-radius: var(--mkd-panel-radius);
-  box-shadow: var(--mkd-panel-shadow);
+  background: var(--client-color-bg);
+  color: var(--client-color-text);
+  border: 1px solid var(--client-color-border);
+  border-radius: var(--client-radius-md);
+  box-shadow: var(--client-shadow-md);
   font-size: 13px;
   opacity: 0;
   transform: translateY(-4px);
@@ -250,25 +224,25 @@ body[data-cherry-theme='dark'] {
 
 .milkdown-block-menu-item {
   padding: 7px 10px;
-  border-radius: var(--mkd-panel-icon-radius);
+  border-radius: var(--client-radius-sm);
   cursor: pointer;
   user-select: none;
   transition: background-color 0.08s ease;
 }
 
 .milkdown-block-menu-item:hover {
-  background: var(--mkd-panel-hover-bg);
+  background: var(--client-color-surface-hover);
 }
 
 .milkdown-block-menu-item[data-danger='true']:hover {
-  background: rgba(239, 68, 68, 0.14);
-  color: #ef4444;
+  background: var(--td-error-color-1);
+  color: var(--client-color-danger);
 }
 
 .milkdown-block-menu-divider {
   height: 1px;
   margin: 4px 0;
-  background: var(--mkd-panel-border);
+  background: var(--client-color-border);
 }
 
 /* 拖拽期间给 ProseMirror dom 一点视觉提示 */
@@ -324,7 +298,7 @@ body[data-cherry-theme='dark'] {
 
 .milkdown .table-wrapper th,
 .milkdown .table-wrapper td {
-  border: 1px solid var(--mkd-panel-border);
+  border: 1px solid var(--client-color-border);
   padding: 8px 12px;
   min-width: 60px;
   vertical-align: top;
@@ -333,7 +307,7 @@ body[data-cherry-theme='dark'] {
 }
 
 .milkdown .table-wrapper th {
-  background: var(--mkd-panel-hover-bg);
+  background: var(--client-color-surface-hover);
   font-weight: 600;
 }
 
@@ -356,9 +330,9 @@ body[data-cherry-theme='dark'] {
 /* =============== cell-handle：6-dot 把手 =============== */
 .milkdown .milkdown-table-block .handle.cell-handle {
   display: none;
-  color: var(--mkd-panel-fg-muted);
-  background: var(--mkd-panel-bg);
-  border: 1px solid var(--mkd-panel-border);
+  color: var(--client-color-text-secondary);
+  background: var(--client-color-bg);
+  border: 1px solid var(--client-color-border);
   border-radius: 4px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
   cursor: grab;
@@ -366,8 +340,8 @@ body[data-cherry-theme='dark'] {
 }
 
 .milkdown .milkdown-table-block .handle.cell-handle:hover {
-  color: var(--mkd-panel-accent);
-  background: var(--mkd-panel-hover-bg);
+  color: var(--client-color-accent);
+  background: var(--client-color-surface-hover);
 }
 
 .milkdown .milkdown-table-block .handle.cell-handle:active {
@@ -413,11 +387,11 @@ body[data-cherry-theme='dark'] {
   display: none;
   gap: 2px;
   padding: 4px;
-  background: var(--mkd-panel-bg);
-  color: var(--mkd-panel-fg);
-  border: 1px solid var(--mkd-panel-border);
-  border-radius: var(--mkd-panel-radius);
-  box-shadow: var(--mkd-panel-shadow);
+  background: var(--client-color-bg);
+  color: var(--client-color-text);
+  border: 1px solid var(--client-color-border);
+  border-radius: var(--client-radius-md);
+  box-shadow: var(--client-shadow-md);
   white-space: nowrap;
   z-index: 4;
 }
@@ -447,16 +421,16 @@ body[data-cherry-theme='dark'] {
   width: 26px;
   height: 26px;
   background: transparent;
-  color: var(--mkd-panel-fg);
+  color: var(--client-color-text);
   border: none;
-  border-radius: var(--mkd-panel-icon-radius);
+  border-radius: var(--client-radius-sm);
   cursor: pointer;
   transition: background-color 0.08s ease, color 0.08s ease;
 }
 
 .milkdown .milkdown-table-block .handle.cell-handle .button-group button:hover {
-  background: var(--mkd-panel-hover-bg);
-  color: var(--mkd-panel-accent);
+  background: var(--client-color-surface-hover);
+  color: var(--client-color-accent);
 }
 
 .ProseMirror-selectednode {
@@ -517,7 +491,7 @@ body[data-cherry-theme='dark'] {
 .milkdown .milkdown-table-block .handle.line-handle[data-display-type='tool']::before {
   content: '';
   position: absolute;
-  background: var(--mkd-panel-accent);
+  background: var(--client-color-accent);
   opacity: 0.35;
   border-radius: 2px;
   pointer-events: none;
@@ -550,7 +524,7 @@ body[data-cherry-theme='dark'] {
 .milkdown .milkdown-table-block .handle.line-handle[data-display-type='indicator']::before {
   content: '';
   position: absolute;
-  background: var(--mkd-panel-accent);
+  background: var(--client-color-accent);
   opacity: 0.9;
   border-radius: 2px;
   pointer-events: none;
@@ -580,9 +554,9 @@ body[data-cherry-theme='dark'] {
   justify-content: center;
   width: 18px;
   height: 18px;
-  background: var(--mkd-panel-bg);
-  color: var(--mkd-panel-fg-muted);
-  border: 1px solid var(--mkd-panel-border);
+  background: var(--client-color-bg);
+  color: var(--client-color-text-secondary);
+  border: 1px solid var(--client-color-border);
   border-radius: 50%;
   cursor: pointer;
   padding: 0;
@@ -592,9 +566,9 @@ body[data-cherry-theme='dark'] {
 }
 
 .milkdown .milkdown-table-block .handle.line-handle .add-button:hover {
-  background: var(--mkd-panel-accent);
-  color: #fff;
-  border-color: var(--mkd-panel-accent);
+  background: var(--client-color-accent);
+  color: var(--client-color-accent-contrast);
+  border-color: var(--client-color-accent);
 }
 
 .milkdown .milkdown-table-block .handle.line-handle .add-button svg {
@@ -618,7 +592,7 @@ body[data-cherry-theme='dark'] {
   opacity: 0.7;
   border-radius: 4px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-  background: var(--mkd-panel-bg);
+  background: var(--client-color-bg);
   overflow: hidden;
 }
 
@@ -632,7 +606,7 @@ body[data-cherry-theme='dark'] {
 
 .milkdown .milkdown-table-block .drag-preview th,
 .milkdown .milkdown-table-block .drag-preview td {
-  border: 1px solid var(--mkd-panel-border);
+  border: 1px solid var(--client-color-border);
   padding: 8px 12px;
 }
 
