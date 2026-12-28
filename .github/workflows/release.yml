@@ -127,6 +127,7 @@ jobs:
       publish_npm: ${{ needs.release.outputs.publishedMilkdownVersion != '0.0.1' }}
 
   build-client-release:
+    cache-mode: none
     permissions:
       contents: write
     needs: release

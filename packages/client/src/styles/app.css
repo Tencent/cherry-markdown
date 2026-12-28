@@ -13,64 +13,19 @@
   position: relative;
 }
 
-#markdown-editor {
-  height: 100%;
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-}
-
-/* Milkdown 容器：与 #markdown-editor 共享 flex 布局 */
+#markdown-editor,
 #milkdown-editor {
   height: 100%;
   width: 100%;
   flex: 1;
   min-height: 0;
+}
+
+#milkdown-editor {
   /* 只允许纵向滚动；横向禁用，避免 table-block 的 line-handle 定位到负 x
      坐标（如 -20px）时触发横向滚动条闪现。宽表格内部自身可滚动。 */
   overflow-x: hidden;
   overflow-y: auto;
-}
-
-/* Milkdown 编辑区内边距与阅读宽度（MVP 阶段与 Cherry 的 fixed-width 视觉近似） */
-/* Nord 的代码块和表格默认跟随系统外观，统一使用应用主题。 */
-#milkdown-editor .milkdown-theme-nord {
-  --color-nord8: var(--color-accent);
-  --color-nord10: var(--color-accent-strong);
-  --color-gray-50: var(--color-surface);
-  --color-gray-900: var(--color-surface);
-  --color-gray-100: var(--color-surface);
-  --color-gray-800: var(--color-surface);
-  --color-gray-200: var(--color-border);
-  --color-gray-600: var(--color-border);
-  --color-gray-700: var(--color-border);
-  color: var(--color-text);
-}
-
-#milkdown-editor .milkdown-theme-nord a {
-  color: var(--color-accent-strong);
-}
-
-#milkdown-editor .milkdown {
-  min-height: 100%;
-}
-
-#milkdown-editor .milkdown-editor-root {
-  padding: 32px 48px 96px;
-  max-width: 900px;
-  margin: 0 auto;
-  outline: none;
-  min-height: 100%;
-  box-sizing: border-box;
-  font-size: var(--client-content-font-size, 16px);
-}
-
-/* 正文字号设置：Cherry 编辑区、预览区与 Milkdown 共用同一个 CSS 变量 */
-#markdown-editor .cm-editor {
-  --font-size-md: var(--client-content-font-size, 16px);
-}
-#markdown-editor .cherry-previewer {
-  font-size: var(--client-content-font-size, 16px);
 }
 
 /* 引擎切换：仅显示当前激活引擎对应的容器 */
@@ -84,31 +39,12 @@ body.engine-milkdown #markdown-editor {
 
 /* 宽度按正文计算，左右留白不计入设置值。 */
 .cherry-focus-mode .editor-container {
-  --reading-gutter: max(40px, calc((100% - var(--fixed-content-width, 960px)) / 2));
+  --client-reading-gutter: max(40px, calc((100% - var(--client-fixed-content-width, 960px)) / 2));
 }
 .cherry-focus-mode .editor-container .auto-width {
-  --reading-gutter: max(40px, 5%);
-}
-#milkdown-editor:is(.fixed-width, .auto-width) .milkdown-editor-root {
-  max-width: none;
-  padding-inline: var(--reading-gutter);
-}
-.cherry-focus-mode #markdown-editor .cherry-toolbar {
-  display: none;
+  --client-reading-gutter: max(40px, 5%);
 }
 
-/* 不在文档模型里插入占位文字，避免参与统计、复制和导出。 */
-#milkdown-editor .milkdown-editor-root.is-empty > p:first-child::before {
-  content: var(--empty-editor-hint);
-  position: absolute;
-  pointer-events: none;
-  user-select: none;
-}
-#milkdown-editor .milkdown-editor-root.is-empty > p:first-child::before,
-#markdown-editor .cm-placeholder {
-  color: var(--color-text-muted);
-  font-style: normal;
-}
 .empty-preview {
   position: absolute;
   inset: 0 0 34px;
@@ -116,7 +52,7 @@ body.engine-milkdown #markdown-editor {
   place-content: center;
   justify-items: center;
   gap: 12px;
-  color: var(--color-text-muted);
+  color: var(--client-color-text-muted);
   font-size: 14px;
   pointer-events: none;
 }

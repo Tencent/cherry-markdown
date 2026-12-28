@@ -2,7 +2,7 @@ import { HistoryIcon } from 'tdesign-icons-vue-next';
 import { defineComponent, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Tooltip } from 'tdesign-vue-next/es/tooltip';
-import { t } from '../../i18n';
+import { t } from '@/i18n';
 import { formatFullTime } from './time';
 
 export default defineComponent({
