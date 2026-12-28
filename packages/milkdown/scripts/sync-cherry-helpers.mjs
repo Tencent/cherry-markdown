@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import ts from 'typescript';
 import { format } from 'prettier';
-import { inlineRules } from '../../cherry-markdown/src/shared/inline-rules.js';
+import { inlineRules } from '../../cherry-markdown/src/utils/regexp.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cherry = resolve(root, '../cherry-markdown/src');
@@ -40,10 +40,6 @@ function methodBody(path, name) {
   if (!body) throw new Error(`Missing Cherry method ${name} in ${path}`);
   return body;
 }
-const rules = {};
-for (const [name, { begin, content, end }] of Object.entries(inlineRules)) {
-  rules[name] = { begin, content, end };
-}
 const imagePath = resolve(cherry, 'utils/image.js');
 const imagePatterns = {};
 for (const [key, method] of Object.entries({
@@ -70,7 +66,7 @@ const outputs = {
     bundle.outputFiles[0].text,
   'cherry-syntax.ts':
     banner +
-    `export const cherryInlineRules = ${JSON.stringify(rules)} as const;\nexport const cherryImagePatterns = {${Object.entries(
+    `export const cherryInlineRules = ${JSON.stringify(inlineRules)} as const;\nexport const cherryImagePatterns = {${Object.entries(
       imagePatterns,
     )
       .map(([name, regex]) => `${name}: ${regex}`)

@@ -6,8 +6,20 @@ import Sub from '../../../src/core/hooks/Sub';
 import Sup from '../../../src/core/hooks/Sup';
 
 vi.mock('../../../src/utils/regexp', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../src/utils/regexp')>();
-  return { ...actual, isLookbehindSupported: () => false };
+  // 模块初始化时就会根据后行断言的支持情况生成行内规则。
+  const RegExpWithoutLookbehind = new Proxy(RegExp, {
+    construct(target, args) {
+      if (args[0] === '(?<=.)') throw new SyntaxError('Lookbehind unsupported');
+      return Reflect.construct(target, args);
+    },
+  });
+  vi.stubGlobal('RegExp', RegExpWithoutLookbehind);
+  try {
+    const actual = await importOriginal<typeof import('../../../src/utils/regexp')>();
+    return { ...actual, isLookbehindSupported: () => false };
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('core/hooks typography lookbehind fallback', () => {
