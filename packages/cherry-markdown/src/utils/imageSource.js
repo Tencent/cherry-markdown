@@ -1,0 +1,119 @@
+/**
+ * Copyright (C) 2021 Tencent.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { hashHex } from './hash';
+import { convertHTMLNumberToName, unescapeHTMLSpecialChar } from './sanitize';
+import { getImageRule } from './regexp';
+
+// Cherry 在预处理前转义了用户输入的 ~ 和 $。只消费本轮实际登记的替换键，
+// 不解析 Hook 编号、签名、嵌套类型或行数。
+const tokens = /~~[^~$\s]+\$|!\[/g;
+
+// 原始地址只留摘要，回调改写 URL 后仍能校验渲染顺序。
+export function imageKey(url) {
+  return hashHex(unescapeHTMLSpecialChar(convertHTMLNumberToName(url)));
+}
+
+export const stripImageMarkers = (html) => html.replace(/(<img\b[^>]*?) data-cherryimg="[^"]*"/gi, '$1');
+
+export class ImageSource {
+  constructor(source) {
+    this.source = source;
+    this.hidden = new Map();
+    this.cursor = 0;
+    this.notes = new Map();
+  }
+
+  recordPlaceholder(key, text) {
+    if (this.ranges || (!text.includes('![') && !text.includes('~~'))) return;
+    let count = 0;
+    for (const [token] of text.matchAll(tokens)) count += token === '![' ? 1 : this.hidden.get(token) || 0;
+    if (count) this.hidden.set(key, count);
+  }
+
+  // 在脚注重排前对齐源码起点。偏移仅保存在本次渲染中，不进入 HTML 缓存。
+  capture(text) {
+    if (this.ranges) return;
+    this.ranges = [];
+    this.beforeNotes = text;
+    const positions = new Map();
+    const starts = this.source.matchAll(/!\[/g);
+    for (const { 0: token, index } of text.matchAll(tokens)) {
+      if (token === '![') {
+        const start = starts.next().value;
+        if (!start) return;
+        positions.set(start.index, index);
+      } else {
+        const count = this.hidden.get(token) || 0;
+        for (let i = 0; i < count; i += 1) if (starts.next().done) return;
+      }
+    }
+    if (!starts.next().done) return;
+    // 只允许实际通过预处理的起点参与图片规则，不用行内代码正则再扫全文。
+    const content = this.source.replace(/!\[/g, (value, from) => (positions.has(from) ? value : '..'));
+    for (const match of content.matchAll(getImageRule({ source: true }).reg)) {
+      const [, prefix, alt, url] = match;
+      if (url === undefined) continue;
+      const start = match.index + prefix.length;
+      const from = start + 2;
+      this.ranges.push({ offset: positions.get(start), from, to: from + alt.length, key: imageKey(url) });
+    }
+    this.hidden.clear();
+    this.valid = true;
+  }
+
+  finish(text) {
+    this.capture(text);
+    this.beforeNotes = null;
+    this.notes.clear();
+  }
+
+  // 优先使用引用 Hook 已删除的区间。脚注重排改变了偏移时，才在重排前的文本上复用同一规则。
+  excludeReferences(text, definitions, rule) {
+    this.capture(text);
+    this.cursor = 0;
+    const matches = text === this.beforeNotes ? definitions : this.beforeNotes.matchAll(new RegExp(rule));
+    for (const { index, 0: match } of matches) {
+      this.define(undefined, index, index + match.length);
+    }
+  }
+
+  // 定义区间不属于正文。仅脚注会重新渲染，保留最后一次定义用于编号。
+  define(key, from, to) {
+    const ranges = [];
+    while (this.cursor < this.ranges.length && this.ranges[this.cursor].offset < to) {
+      const item = this.ranges[this.cursor];
+      this.cursor += 1;
+      if (item.offset >= from && !item.note) {
+        item.note = true;
+        ranges.push(item);
+      }
+    }
+    if (key !== undefined) this.notes.set(key, ranges);
+  }
+
+  number(key, num) {
+    for (const item of this.notes.get(key) || []) item.note = String(num);
+  }
+
+  get(source, number, nodes, index) {
+    if (!this.valid || this.source !== source) return;
+    const ranges = this.ranges.filter((item) => item.note === number);
+    // 范围与实际渲染的整组图片逐项核对，不能仅凭同地址图片的数量推断。
+    if (ranges.length !== nodes.length || ranges.some((range, i) => range.key !== nodes[i].dataset.cherryimg)) return;
+    return ranges[index];
+  }
+}

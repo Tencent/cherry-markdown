@@ -37,6 +37,13 @@ describe('core/hooks/CommentReference', () => {
     expect(hook.getCommentReferenceCache('docs')).toBeNull();
   });
 
+  it('只在地址完整时跳过同名图片引用，保留引用后的括号说明', () => {
+    const hook = createCommentReference();
+    const text = '![dog] (see notes) ![dog] (b.png) ![dog](broken';
+    const result = hook.beforeMakeHtml(text + '\n\n[dog]: a.png');
+    expect(hook.afterMakeHtml(result)).toContain('![dog](a.png) (see notes) ![dog] (b.png) ![dog](a.png)(broken');
+  });
+
   it('expands full and collapsed references and removes their definitions', () => {
     const hook = createCommentReference();
     const markdown =

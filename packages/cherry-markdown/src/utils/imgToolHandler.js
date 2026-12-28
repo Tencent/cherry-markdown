@@ -91,12 +91,14 @@ const imgToolHandler = {
     const alignDiv = document.createElement('div');
     alignDiv.className = 'img-tool-group';
     this.container.appendChild(alignDiv);
-    alignList.forEach((align, index) => {
+    // Cherry 图片的浮动 class 与指令方向相反，按钮按实际渲染结果初始化。
+    const floatClass = { 'float-left': 'float-right', 'float-right': 'float-left' };
+    alignList.forEach((align) => {
       if (this.isMermaid) {
         // mermaid figure 的对齐通过 class 标记
         align.active = this.img.classList.contains(`cherry-mermaid-align-${align.type}`);
       } else {
-        align.active = this.img.className.match(`cherry-img-align-${align.type}`);
+        align.active = this.img.classList.contains(`cherry-img-align-${floatClass[align.type] || align.type}`);
       }
       const div = document.createElement('div');
       const icon = document.createElement('i');
@@ -238,19 +240,8 @@ const imgToolHandler = {
     }, 120);
   },
   refreshTarget() {
-    if (!this.isMermaid || !this.previewerDom) {
-      return;
-    }
-    if (typeof this.resolveTarget === 'function') {
-      const resolved = this.resolveTarget();
-      if (resolved) {
-        this.img = resolved;
-        return;
-      }
-    }
-    if (this.img && this.previewerDom.contains(this.img)) {
-      return;
-    }
+    if (!this.previewerDom || (!this.isMermaid && this.previewerDom.contains(this.img))) return;
+    this.img = this.resolveTarget?.() ?? this.img;
   },
   remove() {
     this.$clearPreviewUpdateTimer();

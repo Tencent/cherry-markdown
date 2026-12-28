@@ -1,3 +1,5 @@
+import { closeHistory } from '@milkdown/kit/prose/history';
+import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { NodeSelection, Plugin } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import { isValidScheme } from '#engine';
@@ -15,7 +17,11 @@ import {
 } from './contextual-ui.js';
 
 interface ResizeSession {
+  doc: ProseNode;
   position: number;
+  pointerId: number;
+  originalWidth: string;
+  originalHeight: string;
   target: HTMLImageElement;
   handle: string;
   startX: number;
@@ -205,6 +211,19 @@ export const cherryImageControls = $prose((ctx) => {
           targetObserver.observe(target);
         }
       };
+      const cancelResize = () => {
+        if (!resize) return;
+        const { target, originalWidth, originalHeight, doc, position } = resize;
+        resize = undefined;
+        // A replaced NodeView may reuse the same DOM with fresh presentation.
+        if (
+          doc !== view.state.doc &&
+          (position >= view.state.doc.content.size || view.state.doc.nodeAt(position) !== doc.nodeAt(position))
+        )
+          return;
+        target.style.width = originalWidth;
+        target.style.height = originalHeight;
+      };
       const hide = () => {
         uploadSession += 1;
         uploadController?.abort();
@@ -214,7 +233,7 @@ export const cherryImageControls = $prose((ctx) => {
         activePosition = -1;
         activeTarget = undefined;
         sourceOpen = false;
-        resize = undefined;
+        cancelResize();
         frame.hidden = true;
         toolbar.hidden = true;
         form.hidden = true;
@@ -276,6 +295,12 @@ export const cherryImageControls = $prose((ctx) => {
         else if (dom instanceof Element) setActiveTarget(dom.querySelector('img') ?? undefined);
         else setActiveTarget(undefined);
         if (!activeTarget) return hide();
+        if (
+          resize &&
+          (resize.doc !== view.state.doc || resize.position !== activePosition || resize.target !== activeTarget)
+        ) {
+          cancelResize();
+        }
         syncActions();
         if (!sourceOpen) schedulePlace();
       };
@@ -283,7 +308,10 @@ export const cherryImageControls = $prose((ctx) => {
         const node = activeNode();
         if (node?.type.name !== 'image') return;
         const alt = updateImageLayout(String(node.attrs.alt ?? ''), change);
-        const transaction = view.state.tr.setNodeMarkup(activePosition, undefined, { ...node.attrs, alt });
+        if (alt === node.attrs.alt) return;
+        const transaction = closeHistory(
+          view.state.tr.setNodeMarkup(activePosition, undefined, { ...node.attrs, alt }),
+        );
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, activePosition)));
         view.focus();
       };
@@ -409,51 +437,60 @@ export const cherryImageControls = $prose((ctx) => {
       const beginResize = (event: PointerEvent) => {
         const target = event.target instanceof HTMLElement ? event.target : null;
         const handle = target?.dataset.resizeHandle;
-        if (!handle || !activeTarget) return;
+        if (!handle || !activeTarget || resize || event.button !== 0) return;
+        const { width, height } = activeTarget.getBoundingClientRect();
+        if (!width || !height) return;
         event.preventDefault();
-        const rect = activeTarget.getBoundingClientRect();
         resize = {
+          doc: view.state.doc,
           position: activePosition,
+          pointerId: event.pointerId,
+          originalWidth: activeTarget.style.width,
+          originalHeight: activeTarget.style.height,
           target: activeTarget,
           handle,
           startX: event.clientX,
           startY: event.clientY,
-          width: rect.width,
-          height: rect.height,
-          nextWidth: rect.width,
-          nextHeight: rect.height,
+          width,
+          height,
+          nextWidth: width,
+          nextHeight: height,
         };
         target.setPointerCapture(event.pointerId);
       };
       const moveResize = (event: PointerEvent) => {
-        if (!resize) return;
+        if (!resize || event.pointerId !== resize.pointerId) return;
         event.preventDefault();
-        const dx = event.clientX - resize.startX;
-        const dy = event.clientY - resize.startY;
-        let horizontal = 0;
-        let vertical = 0;
-        if (resize.handle.startsWith('left')) horizontal = -dx;
-        else if (resize.handle.startsWith('right')) horizontal = dx;
-        if (resize.handle.endsWith('Top')) vertical = -dy;
-        else if (resize.handle.endsWith('Bottom')) vertical = dy;
-        if (horizontal) {
-          resize.nextWidth = Math.max(16, resize.width + horizontal);
-          resize.nextHeight = Math.max(16, resize.height * (resize.nextWidth / resize.width));
-        } else if (vertical) {
-          resize.nextHeight = Math.max(16, resize.height + vertical);
-          resize.nextWidth = Math.max(16, resize.width * (resize.nextHeight / resize.height));
-        }
-        resize.target.style.width = `${resize.nextWidth}px`;
-        resize.target.style.height = `${resize.nextHeight}px`;
+        const { width, height, handle, startX, startY, target } = resize;
+        const dx = (event.clientX - startX) * (handle.startsWith('left') ? -1 : 1);
+        const dy = (event.clientY - startY) * (handle.endsWith('Top') ? -1 : 1);
+        const scale = Math.max(
+          1 / Math.min(width, height),
+          1 + (handle.startsWith('middle') ? dy / height : dx / width),
+        );
+        resize.nextWidth = width * scale;
+        resize.nextHeight = height * scale;
+        target.style.width = resize.nextWidth + 'px';
+        target.style.height = resize.nextHeight + 'px';
         place();
       };
-      const finishResize = () => {
-        if (!resize) return;
-        const finished = resize;
+      const finishResize = (event: PointerEvent) => {
+        if (!resize || event.pointerId !== resize.pointerId) return;
+        const { doc, target, position, width, height, nextWidth, nextHeight } = resize;
+        if (
+          event.type !== 'pointerup' ||
+          doc !== view.state.doc ||
+          position !== activePosition ||
+          target !== activeTarget ||
+          !target.isConnected ||
+          (Math.round(width) === Math.round(nextWidth) && Math.round(height) === Math.round(nextHeight))
+        ) {
+          cancelResize();
+          schedulePlace();
+          return;
+        }
         resize = undefined;
-        activePosition = finished.position;
-        setActiveTarget(finished.target);
-        commitLayout({ width: finished.nextWidth, height: finished.nextHeight });
+        commitLayout({ width: nextWidth, height: nextHeight });
       };
       const onOutside = (event: PointerEvent) => {
         const path = event.composedPath();
@@ -464,7 +501,10 @@ export const cherryImageControls = $prose((ctx) => {
       const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
-        if (sourceOpen) closeSource();
+        if (resize) {
+          cancelResize();
+          schedulePlace();
+        } else if (sourceOpen) closeSource();
         else hide();
       };
       const onViewportChange = () => {
@@ -476,7 +516,10 @@ export const cherryImageControls = $prose((ctx) => {
       actions.forEach(({ button }) => button.addEventListener('click', onAction, { signal: lifetime.signal }));
       frame.addEventListener('pointerdown', beginResize, { signal: lifetime.signal });
       document.addEventListener('pointermove', moveResize, { capture: true, signal: lifetime.signal });
-      document.addEventListener('pointerup', finishResize, { capture: true, signal: lifetime.signal });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+        document.addEventListener(type, finishResize, { capture: true, signal: lifetime.signal });
+      }
+      document.defaultView!.addEventListener('blur', cancelResize, { signal: lifetime.signal });
       document.addEventListener('pointerdown', onOutside, { capture: true, signal: lifetime.signal });
       document.addEventListener('keydown', onKeyDown, { capture: true, signal: lifetime.signal });
       const releaseLayout = watchContextLayout(host, {
@@ -493,6 +536,7 @@ export const cherryImageControls = $prose((ctx) => {
       return {
         update,
         destroy: () => {
+          cancelResize();
           lifetime.abort();
           uploadSession += 1;
           uploadController?.abort();

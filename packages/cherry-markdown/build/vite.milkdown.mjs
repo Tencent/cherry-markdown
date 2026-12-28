@@ -1,25 +1,16 @@
-import { fileURLToPath } from 'node:url';
-import { createLibraryBuild } from '../../../build/library.mjs';
-import { prismLanguagePlugin } from './prism.plugin.js';
-import { getBuildVersion } from './revision.js';
+import { resolve } from 'node:path';
+import { mainConfig } from './library-config.js';
+import { mainEntries, root, src } from './entries.js';
 
-const root = fileURLToPath(new URL('../../milkdown/', import.meta.url));
-const src = fileURLToPath(new URL('../src', import.meta.url));
-
-// 单独为 Milkdown 生成私有模块，避免把分词接口加入 Cherry 的公开入口。
-export default createLibraryBuild(
-  { root, entry: src + '/shared/index.js', file: 'cherry/engine.js', format: 'es' },
+// Reuse the browser Engine target, keeping the editable token API package-private.
+const config = mainConfig(
   {
-    plugins: [prismLanguagePlugin()],
-    resolve: { alias: { '@': src, '@cherry': src } },
-    define: {
-      BUILD_ENV: JSON.stringify('production'),
-      'process.env.BUILD_VERSION': JSON.stringify(getBuildVersion()),
-      'process.env.NODE_ENV': JSON.stringify('production'),
-    },
-    build: {
-      license: { fileName: 'cherry/THIRD-PARTY-LICENSES.md' },
-      rolldownOptions: { external: ['jsdom', 'mermaid'], treeshake: false },
-    },
+    ...mainEntries.find(({ id }) => id === 'engine-core-esm'),
+    root: resolve(root, '../milkdown'),
+    entry: resolve(src, 'shared/index.js'),
+    file: 'cherry/engine.js',
   },
+  { isolatedPrism: true },
 );
+config.build.license = { fileName: 'cherry/THIRD-PARTY-LICENSES.md' };
+export default config;

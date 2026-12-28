@@ -553,6 +553,89 @@ describe('addons/EChartsTableEngine', () => {
     expect(inferredGroup.series[0].name).toBe('系列1');
   });
 
+  it('escapes table-derived text in all tooltip formatters (stored XSS regression)', () => {
+    const environment = createEnvironment();
+    environment.echarts.getMap.mockReturnValue({});
+    Object.assign(window, { echarts: environment.echarts });
+    const renderer = new EChartsTableEngine({
+      echarts: environment.echarts,
+      cherry: environment.cherry,
+      renderer: 'canvas',
+    });
+    renderer.$buildEchartsThemeFromCss(environment.root);
+
+    const payload = `A &amp; B <img src=x onerror="window.PWNED='XSS'">`;
+    const assertSafeTooltip = (html: string, expectedCount: number, structure: string[]) => {
+      const tooltip = document.createElement('div');
+      tooltip.innerHTML = html;
+      expect(tooltip.querySelector('img')).toBeNull();
+      expect(tooltip.textContent.split(payload)).toHaveLength(expectedCount + 1);
+      structure.forEach((fragment) => expect(html).toContain(fragment));
+    };
+
+    const axis = renderer.$generateChartOptions('bar', { header: ['Category', 'Value'], rows: [[payload, '1']] }, {});
+    assertSafeTooltip(
+      axis.tooltip.formatter([{ axisValueLabel: payload, seriesName: payload, color: '#f00', value: payload }]),
+      3,
+      ['<div style="margin-bottom:4px;font-weight:bold;">', '<span style="font-weight:bold;">'],
+    );
+
+    const radar = renderer.$generateChartOptions('radar', { header: ['Name', payload], rows: [[payload, '5']] }, {});
+    assertSafeTooltip(radar.tooltip.formatter({ color: '#f00', name: payload, value: [payload] }), 3, [
+      '<span style="display:inline-block;',
+      '<div style="margin:2px 0;">',
+    ]);
+
+    const heatmap = renderer.$generateChartOptions('heatmap', { header: ['Row', payload], rows: [[payload, '5']] }, {});
+    assertSafeTooltip(heatmap.tooltip.formatter({ color: '#f00', data: [0, 0, 5] }), 2, [
+      '<br/>',
+      '<strong>5</strong>',
+    ]);
+
+    const pie = renderer.$generateChartOptions('pie', { header: ['Name', 'Value'], rows: [[payload, '1']] }, {});
+    assertSafeTooltip(
+      pie.tooltip.formatter({ color: '#f00', seriesName: payload, name: payload, value: 1, percent: 50 }),
+      2,
+      ['<br/>', '(50%)'],
+    );
+
+    const scatter = renderer.$generateChartOptions(
+      'scatter',
+      { header: ['Name', 'X', 'Y'], rows: [[payload, '1', '2']] },
+      {},
+    );
+    assertSafeTooltip(
+      scatter.tooltip.formatter({ color: '#f00', seriesName: payload, name: payload, value: [payload, 1, 2] }),
+      3,
+      ['<br/>x: <strong>', '<br/>y: <strong>1</strong>'],
+    );
+
+    const map = renderer.$generateChartOptions(
+      'map',
+      { header: ['Province', 'Value'], rows: [['北京', '10']] },
+      { mapDataSource: 'china' },
+    );
+    assertSafeTooltip(map.tooltip.formatter({ name: payload, value: 0 }), 1, [': 0']);
+  });
+
+  it('escapes error messages in the chart render error UI', () => {
+    vi.useFakeTimers();
+    const environment = createEnvironment();
+    const renderer = new EChartsTableEngine({ echarts: environment.echarts, cherry: environment.cherry });
+    const payload = `A &amp; B <img src=x onerror="window.PWNED='XSS'">`;
+    vi.spyOn(renderer, 'createChart').mockImplementation(() => {
+      throw new Error(payload);
+    });
+
+    const html = renderer.render('bar', {}, { header: ['Category', 'Q1'], rows: [['Alpha', '1']] }, environment.cherry);
+    environment.previewerDom.innerHTML = html;
+    vi.advanceTimersByTime(50);
+
+    const container = environment.previewerDom.querySelector('.cherry-echarts-wrapper');
+    expect(container?.querySelector('img')).toBeNull();
+    expect(container?.textContent).toContain(payload);
+  });
+
   it.each(['global', 'injected', 'both'])('uses the selected ECharts instance for maps (%s)', (mode) => {
     const environment = createEnvironment();
     const globalEcharts = { getMap: vi.fn(), registerMap: vi.fn() };

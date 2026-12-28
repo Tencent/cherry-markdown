@@ -16,7 +16,6 @@
 /**
  * 用于在图片四周画出调整图片尺寸的边框
  */
-import imgAltHelper from './image.js';
 
 const imgSizeHandler = {
   mouseResize: {},
@@ -32,8 +31,9 @@ const imgSizeHandler = {
       );
       alignment = alignMatch ? alignMatch[1] : '';
     } else {
-      const alt = this.img.getAttribute('alt') || '';
-      alignment = imgAltHelper.$getAlignment(alt);
+      // DOM 的 alt 已经去掉转义符，拖拽只使用实际渲染的对齐状态。
+      if (this.img.classList.contains('cherry-img-align-center')) alignment = 'center';
+      else if (this.img.classList.contains('cherry-img-align-right')) alignment = 'right';
     }
 
     return {
@@ -108,7 +108,10 @@ const imgSizeHandler = {
       case 'mousedown':
         return this.resizeBegin(event);
       case 'mouseup':
-        return this.resizeStop(event);
+        return this.resizeStop();
+      case 'keyup':
+        if (event.key === 'Escape') this.resizeStop(true);
+        return;
       case 'mousemove':
         return this.resizeWorking(event);
       case 'scroll':
@@ -168,19 +171,8 @@ const imgSizeHandler = {
     }, 120);
   },
   refreshTarget() {
-    if (!this.isMermaid || !this.previewerDom) {
-      return;
-    }
-    if (typeof this.resolveTarget === 'function') {
-      const resolved = this.resolveTarget();
-      if (resolved) {
-        this.img = resolved;
-        return;
-      }
-    }
-    if (this.img && this.previewerDom.contains(this.img)) {
-      return;
-    }
+    if (!this.previewerDom || (!this.isMermaid && this.previewerDom.contains(this.img))) return;
+    this.img = this.resolveTarget?.() ?? this.img;
   },
   drawBubbleButs() {
     if (this.butsLayout) {
@@ -203,6 +195,7 @@ const imgSizeHandler = {
     return this.updateBubbleButs();
   },
   remove() {
+    this.resizeStop(true);
     this.$clearPreviewUpdateTimer();
     this.butsLayout = false;
     this.butsPoints = null;
@@ -265,90 +258,96 @@ const imgSizeHandler = {
       this.buts.style.marginLeft = `${position.left - this.buts.position.left}px`;
     }
   },
-  initMouse() {
-    return { left: 0, top: 0, resize: false, name: '' };
-  },
   resizeBegin(event) {
     const point = event.target;
-    if (!point.classList.contains('cherry-previewer-img-size-handler__points')) {
+    if (
+      this.$isResizing() ||
+      !point.classList.contains('cherry-previewer-img-size-handler__points') ||
+      !this.container.contains(point)
+    ) {
       return false;
     }
-    this.mouseResize.left = event.clientX;
-    this.mouseResize.top = event.clientY;
-    this.mouseResize.resize = true;
-    this.mouseResize.name = point.getAttribute('data-name');
+    const { width, height } = this.buts.position;
+    if (![width, height].every((size) => Number.isFinite(size) && size > 0)) return false;
+
+    const { img } = this;
+    const svg = this.isMermaid ? img.querySelector('svg') : null;
+    const cancel = () => this.resizeStop(true);
+    this.mouseResize = {
+      left: event.clientX,
+      top: event.clientY,
+      resize: true,
+      name: point.dataset.name,
+      cancel,
+      img,
+      draggable: img.getAttribute('draggable'),
+      style: { ...this.buts.style },
+      width: img.style.width,
+      height: img.style.height,
+      svg,
+      svgAttrs: svg && ['width', 'height', 'style'].map((key) => [key, svg.getAttribute(key)]),
+    };
+    window.addEventListener('blur', cancel);
     this.previewerDom.classList.add('doing-resize-img');
-
-    // 禁用图片拖拽功能，避免误触
-    this.originalDraggable = this.img.draggable;
-    this.img.draggable = false;
-
-    // mermaid figure 开始拖拽时，移除内部 SVG 的固定宽高，让 viewBox 接管缩放
-    if (this.isMermaid) {
-      const svg = this.img.querySelector('svg');
-      if (svg) {
-        svg.removeAttribute('width');
-        svg.removeAttribute('height');
-        svg.style.width = '100%';
-        svg.style.height = '100%';
-      }
+    img.draggable = false;
+    if (svg) {
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.style.width = '100%';
+      svg.style.height = '100%';
     }
   },
-  resizeStop(event, buts, editor, menu) {
-    if (!this.$isResizing()) {
-      return false;
-    }
-    this.img.style.width = `${this.buts.style.width}px`;
-    this.img.style.height = `${this.buts.style.height}px`;
-    this.buts.style.marginTop = 0;
-    this.buts.style.marginLeft = 0;
-    this.updateBubbleButs();
-    this.mouseResize.resize = false;
+  resizeStop(cancelled = false) {
+    if (!this.$isResizing()) return;
+    const drag = this.mouseResize;
+    this.mouseResize = {};
+    window.removeEventListener('blur', drag.cancel);
     this.previewerDom.classList.remove('doing-resize-img');
+    if (drag.draggable === null) drag.img.removeAttribute('draggable');
+    else drag.img.setAttribute('draggable', drag.draggable);
 
-    // 恢复图片拖拽功能
-    this.img.draggable = this.originalDraggable !== undefined ? this.originalDraggable : true;
+    if (!cancelled) this.refreshTarget();
+    const valid = !cancelled && this.$isTargetValid();
+    if (!valid || !drag.changed) {
+      // 保留百分比、auto 及未显式指定的尺寸。
+      drag.img.style.width = drag.width;
+      drag.img.style.height = drag.height;
+      drag.svgAttrs?.forEach(([key, value]) => {
+        if (value === null) drag.svg.removeAttribute(key);
+        else drag.svg.setAttribute(key, value);
+      });
+      this.buts.style = drag.style;
+      this.updateBubbleButs();
+      if (!cancelled && !valid) this.onInvalidTarget?.();
+      return;
+    }
     this.change();
     this.updatePosition();
   },
-  resizeWorking(event, buts) {
-    if (!this.$isResizing()) {
-      return;
-    }
-    const changeX = event.clientX - this.mouseResize.left;
-    const changeY = event.clientY - this.mouseResize.top;
-    const { position: originalPosition } = this.buts;
-    const { width: originalWidth, left: originalLeft, alignment } = originalPosition;
+  resizeWorking(event) {
+    if (!this.$isResizing()) return;
+    const { left, top, name } = this.mouseResize;
+    const { width: originalWidth, height: originalHeight, left: originalLeft, alignment } = this.buts.position;
+    const dx = event.clientX - left;
+    const dy = event.clientY - top;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
 
-    let change = {};
-    switch (this.mouseResize.name) {
-      case 'leftTop':
-      case 'leftBottom':
-      case 'leftMiddle':
-        change = this.$getChange(changeX, changeY, 'x');
-        this.buts.style.width = originalWidth - change.changeX;
-        if (this.mouseResize.name !== 'leftMiddle') {
-          this.buts.style.height = this.buts.position.height - change.changeY;
-        }
-        break;
-      case 'rightTop':
-      case 'rightBottom':
-      case 'rightMiddle':
-        change = this.$getChange(changeX, changeY, 'x');
-        this.buts.style.width = originalWidth + change.changeX;
-        if (this.mouseResize.name !== 'rightMiddle') {
-          this.buts.style.height = this.buts.position.height + change.changeY;
-        }
-        break;
-      case 'middleTop':
-        change = this.$getChange(changeX, changeY, 'y');
-        this.buts.style.height = this.buts.position.height - change.changeY;
-        break;
-      case 'middleBottom':
-        change = this.$getChange(changeX, changeY, 'y');
-        this.buts.style.height = this.buts.position.height + change.changeY;
-        break;
+    const { style } = this.buts;
+    if (name === 'middleTop' || name === 'middleBottom') {
+      style.height = Math.max(1, originalHeight + (name === 'middleTop' ? -dy : dy));
+    } else {
+      const width = originalWidth + (name.startsWith('left') ? -dx : dx);
+      if (name.endsWith('Middle')) {
+        style.width = Math.max(1, width);
+      } else {
+        // 四角等比缩放，短边至少保留一个像素。
+        const scale = Math.max(width / originalWidth, 1 / Math.min(originalWidth, originalHeight));
+        style.width = originalWidth * scale;
+        style.height = originalHeight * scale;
+      }
     }
+    this.mouseResize.changed =
+      Math.round(style.width) !== Math.round(originalWidth) || Math.round(style.height) !== Math.round(originalHeight);
     const deltaWidth = this.buts.style.width - originalWidth;
 
     if (alignment === 'center') {
@@ -361,41 +360,15 @@ const imgSizeHandler = {
     // 左对齐 (left): 均不需要移动 left
 
     this.updateBubbleButs();
-    // mermaid figure 拖拽过程中实时更新元素尺寸，使缩放可见
-    if (this.isMermaid) {
-      this.img.style.width = `${this.buts.style.width}px`;
-      this.img.style.height = `${this.buts.style.height}px`;
-    }
-    if (!this.isMermaid) {
-      this.change();
-    }
+    // 拖动时只更新预览，松手后由 resizeStop 一次写回，保证一次撤销恢复原尺寸。
+    this.img.style.width = `${this.buts.style.width}px`;
+    this.img.style.height = `${this.buts.style.height}px`;
   },
   change() {
     this.emitChange(this.img, { width: this.buts.style.width, height: this.buts.style.height });
   },
   bindChange(func) {
     this.emitChange = func;
-  },
-  /**
-   * 根据宽（x）或高（y）来进行等比例缩放
-   * @param {number} x 宽度
-   * @param {number} y 高度
-   * @param {string} type 类型，以宽/高为基准做等比例缩放
-   * @returns
-   */
-  $getChange(x, y, type) {
-    const ret = { changeX: 0, changeY: 0 };
-    switch (type) {
-      case 'y':
-        ret.changeY = y;
-        ret.changeX = (y * this.buts.position.width) / this.buts.position.height;
-        break;
-      default:
-        ret.changeX = x;
-        ret.changeY = (x * this.buts.position.height) / this.buts.position.width;
-        break;
-    }
-    return ret;
   },
   /**
    * 更新图片大小处理器的位置

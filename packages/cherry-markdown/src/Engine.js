@@ -16,6 +16,7 @@
 import HookCenter from './core/HookCenter';
 import hooksConfig from './core/HooksConfig';
 import NestedError, { $expectTarget, $expectInherit, $expectInstance } from './utils/error';
+import { ImageSource, stripImageMarkers } from './utils/imageSource';
 import { hashHex } from './utils/hash';
 import SyntaxBase from './core/SyntaxBase';
 import ParagraphBase from './core/ParagraphBase';
@@ -55,6 +56,8 @@ export default class Engine {
     // 使用LRU缓存替代普通对象
     this.hashCache = new LRUCache(20000); // 缓存最多20000个渲染结果
     this.hashStrMap = new LRUCache(2000); // 缓存最多2000个哈希值
+    /** @type {Map<string, string> | undefined} */
+    this.paragraphPlaceholders = undefined;
     this.cachedBigData = {};
     this.urlProcessorMap = {};
     // 0 表示行内缓存自清空后尚未处理 URL。段落可对比解析前后的版本，判断是否可能依赖 URL。
@@ -91,7 +94,7 @@ export default class Engine {
   }
 
   urlProcessor(url, srcType) {
-    this.urlDependencyVersion++;
+    this.urlDependencyVersion += 1;
     const key = `${srcType}_${url}`;
     if (this.urlProcessorMap[key]) {
       return this.urlProcessorMap[key];
@@ -295,7 +298,7 @@ export default class Engine {
     const cached = this.hashCache.get(sign);
     if (cached !== undefined) {
       // 缓存只存 HTML，无法区分哪条结果使用了 URL。已有 URL 时，命中也按可能依赖处理。
-      if (this.urlDependencyVersion > 0) this.urlDependencyVersion++;
+      if (this.urlDependencyVersion > 0) this.urlDependencyVersion += 1;
       return { sign, html: cached };
     }
     const html = func(str);
@@ -501,6 +504,18 @@ export default class Engine {
    */
   makeHtml(md, returnType = 'string', forceNoCursor = false) {
     this.$prepareMakeHtml(md);
+    // 一次渲染用到的占位符必须全部保留，不能随跨文档复用的 LRU 缓存一起淘汰。
+    const previous = this.paragraphPlaceholders;
+    this.paragraphPlaceholders = new Map();
+    try {
+      return this.$renderDocument(md, returnType, forceNoCursor);
+    } finally {
+      this.paragraphPlaceholders = previous;
+    }
+  }
+
+  /** @private */
+  $renderDocument(md, returnType, forceNoCursor) {
     this.cachedBigData = {};
     let $md = this.$setFlowSessionCursorCache(md, forceNoCursor);
     // 必须在 $cacheBigData 之前执行 $encodeReservedKeywords：
@@ -508,17 +523,34 @@ export default class Engine {
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
     $md = this.$encodeReservedKeywords($md);
     $md = this.$cacheBigData($md);
+    // 仅编辑预览需要来源信息。缓存占位符仍沿用原值，不把源码偏移写入缓存。
+    this.imageSource = this.$cherry.editor && md.includes('![') ? new ImageSource(md) : null;
     $md = this.$beforeMakeHtml($md);
+    // 禁用脚注时没有重排，在预处理结束后直接记录。
+    this.imageSource?.finish($md);
     $md = this.$dealParagraph($md);
     $md = this.$afterMakeHtml($md);
     this.$fireHookAction($md, 'paragraph', '$cleanCache');
     $md = this.$deCacheBigData($md);
     $md = this.$clearFlowSessionCursorCache($md, forceNoCursor);
+    // 只有对应预览接收本次结果时才使用内部标记，独立渲染与公共回调始终返回干净的 HTML。
+    const marked = $md;
+    if (this.imageSource) $md = stripImageMarkers(marked);
+    this.previewImages = this.imageSource?.valid ? { html: $md, marked, source: this.imageSource } : null;
+    this.imageSource = null;
     this.$completeMakeHtml($md);
     if (returnType === 'object') {
       return htmlparser2.parseDocument($md.replace(/\n/g, ''));
     }
     return $md;
+  }
+
+  // 只交付与当次预览匹配的结果，避免独立调用 makeHtml 覆盖正在展示的来源。
+  $takePreviewImages(html) {
+    if (!this.previewImages || this.previewImages.html !== html) return;
+    const pending = this.previewImages;
+    this.previewImages = null;
+    return pending;
   }
 
   makeHtmlForMe(md, name) {

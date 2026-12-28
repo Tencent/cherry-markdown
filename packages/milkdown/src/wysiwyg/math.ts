@@ -5,7 +5,7 @@ import { InputRule } from '@milkdown/kit/prose/inputrules';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import type { NodeSchema } from '@milkdown/kit/transformer';
-import { $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
+import { type $Remark, $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
 import remarkMath from 'remark-math';
 import type { CherryMilkdownMathliveOptions } from '../types.js';
 import { cherryWysiwygConfigCtx } from './config.js';
@@ -89,6 +89,11 @@ function mathSchemaSpec(inline: boolean): NodeSchema {
 
 export const cherryMathInlineSchema = $nodeSchema('cherry_math_inline', () => mathSchemaSpec(true));
 export const cherryMathBlockSchema = $nodeSchema('cherry_math_block', () => mathSchemaSpec(false));
+// Keep generated declarations on the public Kit and remark-math entrypoints.
+export const cherryRemarkMath: $Remark<'cherryRemarkMath', Parameters<typeof remarkMath>[0]> = $remark(
+  'cherryRemarkMath',
+  () => remarkMath,
+);
 export const cherryLabelledMathSchema = $nodeSchema('cherry_labelled_math', () => ({
   group: 'block',
   content: 'paragraph cherry_math_block',
@@ -105,7 +110,6 @@ export const cherryLabelledMathSchema = $nodeSchema('cherry_labelled_math', () =
     runner: (state, node) => state.openNode('cherryLabelledMath').next(node.content).closeNode(),
   },
 }));
-export const cherryRemarkMath = $remark('cherryRemarkMath', () => remarkMath);
 
 function createMathView(
   node: ProseNode,

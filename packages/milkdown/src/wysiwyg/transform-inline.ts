@@ -257,6 +257,14 @@ export function transformInline(node: MarkdownNode, source: string, root = false
       node.alertMarker = marker;
     }
   }
+  if (node.type === 'image') {
+    const range = nodeRange(node);
+    const raw = range && /^!\[((?:\\.|[^\\[\]\n])*)\]/.exec(source.slice(range.from, range.to))?.[1];
+    // Layout edits use the authored label. MDAST has already stripped marks
+    // and decoded entities, which can turn literal text into Cherry directives.
+    if (raw !== undefined) node.alt = raw;
+    return;
+  }
   if (node.type === 'table') {
     const firstCell = node.children?.[0]?.children?.[0];
     const first = firstCell?.children?.[0];

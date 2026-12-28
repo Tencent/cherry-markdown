@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { createInlineRule } from '@/shared/inline-rules';
+import { createInlineRule } from '@/utils/regexp';
 
 export default class Underline extends SyntaxBase {
   static HOOK_NAME = 'underline';

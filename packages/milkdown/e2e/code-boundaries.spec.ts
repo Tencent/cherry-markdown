@@ -1,4 +1,4 @@
-import { test, expect, markdown, setMarkdown } from './fixtures';
+import { test, expect, markdown, openEditor, setMarkdown } from './fixtures';
 
 test('reference links keep document context across native blocks and code examples', async ({ page }) => {
   await page.goto('/test.html');
@@ -33,3 +33,37 @@ for (const [label, source] of [
     await expect(code).toHaveText('[[toc]] literal');
   });
 }
+
+test('private Prism leaves host grammars intact while highlighting aliases', async ({ page }) => {
+  await page.addInitScript(() => {
+    const host = { languages: { custom: {} } };
+    Object.assign(window, { Prism: host, originalPrism: host });
+  });
+  await openEditor(page, '~~~golang\npackage demo\n~~~');
+  await expect(page.locator('code.language-go .token.keyword')).toHaveText('package');
+  expect(await page.evaluate(() => Reflect.get(window, 'Prism') === Reflect.get(window, 'originalPrism'))).toBe(true);
+  expect(await page.evaluate(() => Object.keys(Reflect.get(window, 'Prism').languages))).toEqual(['custom']);
+});
+
+test('typing a C++ fence uses the same grammar as importing it', async ({ page }) => {
+  await openEditor(page, '');
+  await page.locator('.ProseMirror').click();
+  await page.keyboard.type('```c++ namespace demo');
+  await expect(page.locator('code.language-cpp .token.keyword')).toHaveText('namespace');
+  expect(await page.evaluate(() => 'Prism' in window)).toBe(false);
+});
+
+test('fallback highlighting keeps the original fence language and explicit plain text', async ({ page }) => {
+  const source = ['', 'unknown-language', 'text'].map((lang) => '~~~' + lang + '\nconst x = 1;\n~~~').join('\n\n');
+  await openEditor(page, source);
+  const blocks = page.locator('.cherry-milkdown-code-block');
+  for (const [index, lang] of ['', 'unknown-language', 'text'].entries()) {
+    const block = blocks.nth(index);
+    await expect(block).toHaveAttribute('data-lang', lang);
+    await expect(block.locator('select')).toHaveValue(lang);
+    const grammar = lang === 'text' ? 'text' : 'javascript';
+    await expect(block.locator(`pre.language-${grammar} > code.language-${grammar}`)).toHaveText('const x = 1;');
+    await expect(block.locator('.token.keyword')).toHaveCount(lang === 'text' ? 0 : 1);
+  }
+  expect(await markdown(page)).toBe(source);
+});

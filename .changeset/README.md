@@ -26,7 +26,7 @@ Changeset 描述首行使用类型前缀，插件会在 `Major Changes`、`Minor
 fix(editor): 修复选区恢复后的光标定位。
 ```
 
-提交改动时继续运行 `yarn changeset`。Release 工作流通过现有的 `yarn changeset-version` 执行标准 `changeset version`，生成分组日志。
+提交改动时运行 `pnpm changeset`。根脚本通过 `pnpm dlx` 调用固定版本的 Changesets CLI，首次使用或缓存未命中时需要访问 npm registry。Release 工作流通过现有的 `pnpm changeset-version` 执行标准 `changeset version`，生成分组日志。
 
 
 ## 内部依赖联动发布
@@ -37,4 +37,4 @@ Client 和 VSCode 插件均在 `dependencies` 中声明 `cherry-markdown`，核�
 
 该配置对整个仓库生效，包括 Milkdown 等符合规则的内部依赖方；仅在 `devDependencies` 中声明的依赖不会触发依赖方升版
 
-Release 工作流继续调用 `yarn changeset-version`，直接执行标准 `changeset version`，不需要自定义升版脚本
+Release 工作流继续调用 `pnpm changeset-version`，直接执行标准 `changeset version`，不需要自定义升版脚本

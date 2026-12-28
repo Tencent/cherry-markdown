@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { createInlineRule } from '@/shared/inline-rules';
+import { createInlineRule } from '@/utils/regexp';
 import SyntaxBase from '../SyntaxBase.js';
 
 export default class HighLight extends SyntaxBase {

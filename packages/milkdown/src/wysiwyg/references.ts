@@ -1,7 +1,8 @@
 import type { Ctx } from '@milkdown/kit/ctx';
 import { parserCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
-import { Plugin } from '@milkdown/kit/prose/state';
+import { ReplaceStep } from '@milkdown/kit/prose/transform';
+import { Plugin, type EditorState, type Transaction } from '@milkdown/kit/prose/state';
 import { imageSchema, linkSchema } from '@milkdown/kit/preset/commonmark';
 import { $prose } from '@milkdown/kit/utils';
 import { createDocumentUpdate, EXTERNAL_MARKDOWN_UPDATE, withEditableTail } from '../document-update.js';
@@ -75,6 +76,29 @@ function definitions(doc: ProseNode) {
   return { sources, values: readLinkDefinitions(sources.join('\n\n')) };
 }
 
+// Non-inclusive links end at the caret. Only carry a mark through typing
+// that replaces text within one link, until the selection moves.
+function preserveLinkLabel(edit: Transaction, before: EditorState, state: EditorState) {
+  const [step] = edit.steps;
+  if (!edit.isGeneric || edit.steps.length !== 1 || !(step instanceof ReplaceStep)) return;
+  const { from, to, slice } = step;
+  const text = slice.content.firstChild;
+  if (slice.content.childCount !== 1 || !text?.isText) return;
+  const link = state.schema.marks.link;
+  const end = from + slice.size;
+  if (from === to) {
+    const stored = link.isInSet(before.storedMarks ?? []);
+    if (stored?.isInSet(text.marks) && state.selection.from === end) return state.tr.addStoredMark(stored);
+    return;
+  }
+  if (link.isInSet(text.marks) || !before.doc.resolve(from).sameParent(before.doc.resolve(to))) return;
+  const removed = before.doc.slice(from, to).content;
+  const mark = link.isInSet(removed.firstChild?.marks ?? []);
+  if (!mark || !removed.content.every((node) => node.isText && mark.isInSet(node.marks))) return;
+  const tr = state.tr.addMark(from, end, mark);
+  return state.selection.empty && state.selection.from === end ? tr.addStoredMark(mark) : tr;
+}
+
 /** Derived URL changes join the defining edit's native history transaction. */
 export const cherryReferences = $prose(
   (ctx) =>
@@ -83,6 +107,10 @@ export const cherryReferences = $prose(
         if (!transactions.some((transaction) => transaction.docChanged)) return;
         // External values already passed through the complete document parser.
         if (transactions.some((transaction) => transaction.getMeta(EXTERNAL_MARKDOWN_UPDATE))) return;
+        if (transactions.length === 1) {
+          const replacement = preserveLinkLabel(transactions[0], before, state);
+          if (replacement) return replacement;
+        }
         const old = definitions(before.doc);
         const next = definitions(state.doc);
         if (

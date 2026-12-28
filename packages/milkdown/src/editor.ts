@@ -14,6 +14,8 @@ import { indent } from '@milkdown/kit/plugin/indent';
 import { trailing } from '@milkdown/kit/plugin/trailing';
 import {
   commonmark,
+  docSchema,
+  remarkCjkFriendlyPlugin,
   createCodeBlockInputRule,
   hardbreakAttr,
   hardbreakSchema,
@@ -159,6 +161,11 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
         const spec = getSchema(schemaCtx);
         return { ...spec, attrs: { level: spec.attrs!.level } };
       });
+      // Front matter is an optional document prefix, never a nested block.
+      ctx.update(docSchema.key, (getSchema) => (schemaCtx) => ({
+        ...getSchema(schemaCtx),
+        content: 'cherry_frontmatter? block+',
+      }));
       configureHardbreak(ctx);
       // Keep typing at the end of an inline code span inside the span.
       ctx.update(inlineCodeSchema.key, (getSchema) => (schemaCtx) => ({
@@ -237,6 +244,7 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
       ),
     )
     .use(gfm)
+    .use(remarkCjkFriendlyPlugin)
     .use(history)
     .use(clipboard)
     .use(cherryNativeSelection)

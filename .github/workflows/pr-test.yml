@@ -8,13 +8,13 @@ on:
     paths:
       - 'packages/client/**'
       - 'packages/milkdown/**'
-      - 'packages/cherry-markdown/**'
       - 'packages/miniProgram/**'
+      - 'packages/cherry-markdown/**'
       - 'package.json'
-      - 'yarn.lock'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - '.node-version'
       - '.npmrc'
-      - '.yarnrc*'
       - 'tsconfig*.json'
       - 'vite.config.*'
       - 'build/**'
@@ -66,7 +66,7 @@ jobs:
               # Shared Engine, styles, addons and package entry points. MenuBase is exported by Engine.
               - &cherrySource 'packages/cherry-markdown/src/{*.js,toolbars/MenuBase.js,core/**,shared/**,addons/**,sass/**,libs/**,locales/**,utils/**}'
               - &cherryBuild 'packages/cherry-markdown/{build/**,package.json,tsconfig*.json}'
-              - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
+              - '{package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.node-version,.npmrc,tsconfig*.json,vite.config.*}'
               - 'build/**'
               - 'examples/**'
               - '.github/workflows/pr-test.yml'
@@ -75,14 +75,14 @@ jobs:
               - 'packages/milkdown/src/wysiwyg/{index,editor-dom,native-selection,config,contextual-ui,render-lifecycle,node-view-utils,clipboard,plugin,transform*,markdown-*,syntax-policy,input-rule-utils}.ts'
               - 'packages/milkdown/src/wysiwyg/nodes/node-schemas.ts'
               - 'packages/milkdown/scripts/**'
-              - 'packages/milkdown/src/generated/**'
+              - 'packages/milkdown/src/cherry/**'
               - 'packages/milkdown/test/**'
               - 'packages/milkdown/e2e/**'
               - 'packages/milkdown/styles.css'
               - 'packages/milkdown/{package.json,tsconfig*.json,playwright.config.ts,vitest.config.ts,vite.demo.config.mjs}'
               - *cherrySource
               - *cherryBuild
-              - '{package.json,yarn.lock,.node-version,.npmrc,.yarnrc*,tsconfig*.json,vite.config.*}'
+              - '{package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.node-version,.npmrc,tsconfig*.json,vite.config.*}'
               - 'build/**'
               - 'examples/**'
               - '.github/workflows/pr-test.yml'
@@ -102,7 +102,7 @@ jobs:
           COVERAGE_THRESHOLDS: ${{ steps.changes.outputs.full == 'true' && '1' || '' }}
       - name: Install Chromium
         if: steps.changes.outputs.milkdown == 'true'
-        run: vp exec playwright install --with-deps chromium
+        run: pnpm --filter @cherry-markdown/milkdown exec playwright install --with-deps chromium
       - name: Browser interactions
         if: steps.changes.outputs.milkdown == 'true'
         env:

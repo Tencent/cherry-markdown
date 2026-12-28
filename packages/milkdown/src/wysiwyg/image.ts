@@ -1,3 +1,4 @@
+import { image as cherryImage } from '#engine';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { parserCtx } from '@milkdown/kit/core';
 import { InputRule } from '@milkdown/kit/prose/inputrules';
@@ -23,7 +24,9 @@ export const cherryImageInputRule = $inputRule(
 );
 
 function imageMarkdown(node: ProseNode) {
-  const alt = String(node.attrs.alt ?? '').replace(/[\r\n[\]\\]/g, (character) => `&#${character.charCodeAt(0)};`);
+  const alt = cherryImage
+    .editableAlt(String(node.attrs.alt ?? ''))
+    .replace(/[\r\n[\]\\`]/g, (character) => `&#${character.charCodeAt(0)};`);
   // These are decoded ProseMirror attributes, not Markdown source. Encode
   // destination delimiters for Cherry's parser without changing the document
   // or skipping its URL processor / beforeImageMounted callback.

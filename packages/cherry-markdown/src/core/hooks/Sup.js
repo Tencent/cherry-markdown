@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { createInlineRule } from '@/shared/inline-rules';
-import { isLookbehindSupported } from '@/utils/regexp';
+import { createInlineRule, isLookbehindSupported } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 
 export default class Sup extends SyntaxBase {

@@ -6,23 +6,31 @@
 
 ## React 最小接入
 
+编辑器根入口和 `/echarts` 在加载时需要浏览器 DOM。使用服务端渲染（SSR）时，请在客户端挂载后动态导入所需入口。类型可以在文件顶部用 `import type` 引入。
+
 ```tsx
+'use client';
+
 import { useEffect, useRef } from 'react';
-import { cherryMilkdown } from '@cherry-markdown/milkdown';
+import type { CherryMilkdownInstance } from '@cherry-markdown/milkdown';
 
 export function Editor() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let disposed = false;
-    let instance: Awaited<ReturnType<typeof cherryMilkdown>> | undefined;
-    void cherryMilkdown({
-      root: root.current!,
-      value: '# Hello',
-      onChange: ({ markdown }) => console.log(markdown),
-    }).then((editor) => {
+    let instance: CherryMilkdownInstance | undefined;
+    async function mount() {
+      const { cherryMilkdown } = await import('@cherry-markdown/milkdown');
+      if (disposed || !root.current) return;
+      const editor = await cherryMilkdown({
+        root: root.current,
+        value: '# Hello',
+        onChange: ({ markdown }) => console.log(markdown),
+      });
       if (disposed) return editor.destroy();
       instance = editor;
-    });
+    }
+    void mount().catch(console.error);
     return () => {
       disposed = true;
       void instance?.destroy();

@@ -1,14 +1,6 @@
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import type { SerializerState } from '@milkdown/kit/transformer';
-import { $node, $nodeSchema } from '@milkdown/kit/utils';
-import { docSchema } from '@milkdown/kit/preset/commonmark';
-
-// Metadata is a document prefix, not an ordinary block that may be nested or
-// placed after a heading. A required source attribute prevents auto-filling it.
-export const cherryDocumentSchema = $node('doc', () => ({
-  ...docSchema.schema,
-  content: 'cherry_frontmatter? block+',
-}));
+import { $nodeSchema } from '@milkdown/kit/utils';
 
 function sourceAttr() {
   return { default: '', validate: 'string' as const };

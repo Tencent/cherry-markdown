@@ -118,13 +118,13 @@ test(
 );
 
 test('saving an image preserves literal hashtags and untouched layout syntax', async ({ page }) => {
-  const value = '![dog#Blue#RIGHT #100px #B #right](assets/images/demo-dog.png)';
+  const value = '![狗#Blue#RIGHT#left中文#B猫#100px宽 #100px #B #right](assets/images/demo-dog.png)';
   await openEditor(page, value);
   const image = page.locator('.ProseMirror img[src]');
   await image.click();
   await page.getByRole('button', { name: '编辑图片', exact: true }).click();
   const form = page.getByRole('dialog', { name: '编辑图片' });
-  await expect(form.getByLabel('图片替代文本')).toHaveValue('dog#Blue#RIGHT');
+  await expect(form.getByLabel('图片替代文本')).toHaveValue('狗#Blue#RIGHT#left中文#B猫#100px宽');
   await form.getByRole('button', { name: '保存', exact: true }).click();
   await expect(form).toBeHidden();
   expect(await markdown(page)).toBe(value);
@@ -182,6 +182,23 @@ test('image source validation preserves the document and accepts a corrected add
   await expect(page.locator('.ProseMirror img[src]')).toHaveAttribute('src', 'https://example.com/corrected.png');
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => markdown(page)).toBe(original);
+});
+
+test('link boundary keeps new text outside and replacement typing inside', async ({ page }) => {
+  await openEditor(page, '[link](https://example.org)');
+  const paragraph = page.locator('.ProseMirror p').first();
+  await paragraph.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' next');
+  expect(await markdown(page)).toBe('[link](https://example.org) next');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(paragraph).toHaveText('link');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.type('ks');
+  expect(await markdown(page)).toBe('[links](https://example.org)');
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await markdown(page)).toBe('[link](https://example.org)');
 });
 
 test('editing and unlinking a formatted link always affect the whole link', { tag: '@smoke' }, async ({ page }) => {
@@ -289,4 +306,61 @@ test('a block math trigger before existing paragraph text cannot consume that co
   await setMarkdown(page, saved);
   await expect(page.locator('[data-cherry-math="block"]')).toHaveCount(0);
   await expect(paragraph.locator('strong')).toHaveText('效果校验');
+});
+
+test('CJK marks and escaped image directives survive a toolbar edit', async ({ page }) => {
+  const value = 'x**注意：**后文\n\n![**dog** \\#B &#35;S](https://example.com/dog.png)';
+  await openEditor(page, value);
+  await expect(page.locator('.ProseMirror strong')).toHaveText('注意：');
+  const image = page.locator('.ProseMirror img[src]');
+  await expect(image).not.toHaveClass(/cherry-img-deco-(border|shadow)/);
+  await image.click();
+  await page.getByRole('button', { name: '边框', exact: true }).click();
+  expect(await markdown(page)).toBe(value.replace('](https', '#B](https'));
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await markdown(page)).toBe(value);
+});
+
+test('image resize restores percentages on cancellation and only edits the selected duplicate', async ({ page }) => {
+  const source = '![dog#30%#auto](https://example.com/dog.png)';
+  const value = source + ' ' + source;
+  await openEditor(page, value);
+  const image = page.locator('.ProseMirror img[src]').nth(1);
+  await image.click();
+  await expect(image).toHaveClass(/ProseMirror-selectednode/);
+  const handle = page.locator('[data-resize-handle="rightMiddle"]');
+  const start = async () => {
+    await handle.hover();
+    const box = (await handle.boundingBox())!;
+    await page.mouse.down();
+    return (dx: number) => page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2);
+  };
+  for (const action of ['click', 'back', 'escape', 'blur', 'pointercancel']) {
+    const move = await start();
+    if (action !== 'click') await move(36);
+    if (action === 'back') await move(0);
+    if (action === 'escape') await page.keyboard.press('Escape');
+    if (action === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    if (action === 'pointercancel') await handle.dispatchEvent('pointercancel', { pointerId: 1 });
+    await page.mouse.up();
+    expect(await markdown(page)).toBe(value);
+    await expect.poll(() => image.evaluate((img) => img.style.width)).toBe('30%');
+  }
+  const move = await start();
+  await move(50);
+  expect(await markdown(page)).toBe(value);
+  await page.mouse.up();
+  const resized = await markdown(page);
+  expect(resized.startsWith(source + ' ![dog#')).toBe(true);
+  expect(resized).toMatch(/#\d+px#\d+px\]/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => markdown(page)).toBe(value);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect.poll(() => markdown(page)).toBe(resized);
+  await image.click();
+  const stale = await start();
+  await stale(30);
+  await setMarkdown(page, source);
+  await page.mouse.up();
+  expect(await markdown(page)).toBe(source);
 });

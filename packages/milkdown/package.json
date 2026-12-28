@@ -54,7 +54,7 @@
     "build": "node ./scripts/sync-configuration.mjs --check && rimraf ./dist && tsc --project tsconfig.build.json && vp build --config ../cherry-markdown/build/vite.milkdown.mjs && node ./scripts/build-shadow-style.mjs",
     "build:demo": "vp run build:cherry-runtime && vp run build:demo:prepared",
     "build:demo:prepared": "vp run build && vp build --config vite.demo.config.mjs",
-    "build:cherry-runtime": "node ../cherry-markdown/build/run-iconfont.js && NODE_ENV=production node ../cherry-markdown/build/styles.build.js && node ../cherry-markdown/build/addons.build.js --targets=advance/cherry-table-echarts-plugin,advance/cherry-codeblock-echarts-plugin --formats=es",
+    "build:cherry-runtime": "vp run -F cherry-markdown styles && vp run -F cherry-markdown engine-runtime",
     "dev:demo": "vp run build:cherry-runtime && vp run build && vp dev --config vite.demo.config.mjs",
     "test": "vp run build:cherry-runtime && vp run build && vp run test:prepared",
     "test:e2e": "playwright test --config playwright.config.ts",
@@ -97,13 +97,12 @@
     "rimraf": "^3.0.2"
   },
   "dependencies": {
-    "@milkdown/kit": "7.23.0",
-    "cherry-markdown": "0.11.16",
+    "@milkdown/kit": "7.28.1",
+    "cherry-markdown": "0.11.17",
     "prosemirror-drop-indicator": "^0.1.0",
     "remark-math": "^6.0.0"
   },
   "engines": {
-    "node": ">=22",
-    "yarn": ">=1.22.18"
+    "node": ">=22"
   }
 }

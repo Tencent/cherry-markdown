@@ -32,9 +32,7 @@ yarn-error.log*
 
 # Lock files
 package-lock.json
-pnpm-lock.yaml
-
-packages/**/yarn.lock
+yarn.lock
 
 # config
 examples/cherry-markdown-publish/src/common/config/*.yaml

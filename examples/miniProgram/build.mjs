@@ -18,12 +18,11 @@ await build({
       formats: ['cjs'],
       fileName: () => 'index.js',
     },
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         format: 'cjs',
         entryFileNames: 'index.js',
         codeSplitting: false,
-        manualChunks: undefined,
         exports: 'named',
       },
     },

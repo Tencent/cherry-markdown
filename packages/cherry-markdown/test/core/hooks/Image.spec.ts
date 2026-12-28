@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Image from '../../../src/core/hooks/Image';
-import { imageLayoutState } from '../../../src/shared';
 import UrlCache from '../../../src/UrlCache';
 
 interface ImageConfig {
@@ -49,17 +48,24 @@ describe('core/hooks/Image', () => {
 
   it('keeps descriptive hashtags separate from layout directives', () => {
     const { hook } = createImage();
-    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide';
-    expect(imageLayoutState(alt)).toEqual({ alignment: '', border: false, shadow: false, radius: false });
+    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide#right-aligned#left中文#B猫#100px宽';
     expect(render(hook, `![${alt}](image.png)`)).not.toMatch(/cherry-img-(deco|align)|width:100px/);
+  });
+
+  it('recognizes adjacent layout directives after a descriptive hashtag', () => {
+    const { hook } = createImage();
+    const html = render(hook, '![dog#centered#left#B#100px#200px](image.png)');
+    expect(html).toContain('cherry-img-align-left');
+    expect(html).toContain('cherry-img-deco-border');
+    expect(html).toContain('width:100px;height:200px;');
   });
 
   it('renders size, decoration, alignment, and explicit attributes', () => {
     const { hook } = createImage();
-    const alt = 'preview #300px #200px #border #shadow #radius #center';
-    const html = render(hook, `![${alt}](image.png){loading=lazy width=50 data-name=a&b}`);
-
-    expect(imageLayoutState(alt)).toEqual({ alignment: 'center', border: true, shadow: true, radius: true });
+    const html = render(
+      hook,
+      '![preview #300px #200px #border #shadow #radius #center](image.png){loading=lazy width=50 data-name=a&b}',
+    );
 
     expect(html).toContain('style="width:300px;height:200px;');
     expect(html).toContain('border:1px solid #888888');
@@ -98,6 +104,13 @@ describe('core/hooks/Image', () => {
     expect(render(hook, '![missing][reference]')).toBe('![missing][reference]');
     expect(render(hook, '\\![escaped](image.png)')).toBe('\\![escaped](image.png)');
     expect(render(hook, 'plain text')).toBe('plain text');
+  });
+
+  it('保留单行描述中右括号之后的嵌套图片文字和标题', () => {
+    const { hook } = createImage();
+    const html = render(hook, '![a [b] ![c] d](photo(1).png "caption")');
+    expect(html).toContain('alt="a [b] ![c] d"');
+    expect(html).toContain('title="caption"');
   });
 
   it('renders empty image alt text without adding optional attributes', () => {

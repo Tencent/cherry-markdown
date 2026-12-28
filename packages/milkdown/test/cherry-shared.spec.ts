@@ -1,10 +1,33 @@
 import { editorShadow } from './helpers/create-editor';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { copyToClip, isValidScheme } from '#engine';
+import CherryEngine, { copyToClip, isValidScheme, highlightLanguage, tokenizeCode } from '#engine';
 import { imageLayoutState, imageAltText, replaceImageAltText } from '../src/native-layout';
 import { findCherryInlineMatches } from '../src/wysiwyg/transform';
 
 describe('shared Cherry behavior', () => {
+  it.each([
+    ['', 'javascript', 'const'],
+    ['unknown-language', 'javascript', 'const'],
+    ['c++', 'cpp', 'namespace'],
+    ['c#', 'csharp', 'namespace'],
+    ['golang', 'go', 'package'],
+  ])('uses the same grammar for %s in Engine HTML and editable tokens', (alias, language, keyword) => {
+    const source = keyword + ' demo';
+    expect(highlightLanguage(alias)).toBe(language);
+    expect(tokenizeCode(source, alias)[0]).toMatchObject({ type: 'keyword', content: keyword });
+    const html = new CherryEngine({}).makeHtml(['~~~' + alias, source, '~~~'].join('\n'));
+    expect(html).toContain(`<code class="language-${language}">`);
+    expect(html).toContain(`<span class="token keyword">${keyword}</span>`);
+  });
+
+  it.each([
+    ['!!red !!!yellow nested!!!!!', '!!!yellow nested!!!', { color: 'red' }],
+    ['!!!yellow !!red nested!!!!!', '!!red nested!!', { color: 'yellow' }],
+    [' {中文|zhongwen} ', '中文', { annotation: 'zhongwen' }],
+  ] as const)('maps Cherry captures to editable text and attributes in %s', (source, text, attrs) => {
+    expect(findCherryInlineMatches(source)).toMatchObject([{ text, attrs }]);
+  });
+
   it.each([
     'javascript:alert(1)',
     'j&#97;vascript:alert(1)',

@@ -9,6 +9,16 @@ import { insertPoint } from '@milkdown/kit/prose/transform';
 export function configureMarkdownClipboard(ctx: Ctx) {
   ctx.update(editorViewOptionsCtx, (previous) => ({
     ...previous,
+    // Keep rich HTML and structured blocks with Milkdown. Inline text is
+    // copied as displayed, without Markdown delimiters or Ruby annotations.
+    clipboardTextSerializer(slice) {
+      const { content, openStart, openEnd } = slice;
+      const inline =
+        openStart && openEnd && content.childCount === 1 && content.firstChild?.isTextblock
+          ? content.firstChild.content
+          : content;
+      return inline.content.every((node) => node.isText) ? inline.textBetween(0, inline.size) : '';
+    },
     handlePaste(view, event, preprocessed) {
       if (previous.handlePaste?.(view, event, preprocessed)) return true;
       const data = event.clipboardData;

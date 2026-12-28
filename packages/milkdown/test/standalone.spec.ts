@@ -662,6 +662,28 @@ describe('standalone contracts', () => {
     expect(instance.getMarkdown()).toBe(value);
   });
 
+  it.each([
+    ['x \\#B', false, 'x \\#B#B'],
+    ['x \\\\#B', true, 'x \\\\ '],
+    ['x \\#left #B', true, 'x \\#left'],
+    ['x `#B`', false, 'x `#B`#B'],
+    ['x \\`#B`', true, 'x \\``'],
+    ['x #B#Blue', true, 'x #Blue'],
+    ['**dog** \\#B', false, '**dog** \\#B#B'],
+    ['dog &#35;B', false, 'dog &#35;B#B'],
+    ['**dog**#B', true, '**dog**'],
+  ] as const)('keeps escaped alt text and button state in sync for %s', async (alt, active, expected) => {
+    const instance = await create(`![${alt}](dog.png)`);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
+    const button = editorShadow().querySelector<HTMLButtonElement>('[data-image-action="border"]')!;
+    const image = editorShadow().querySelector('img.ProseMirror-selectednode')!;
+    expect(image.classList.contains('cherry-img-deco-border')).toBe(active);
+    expect(button.getAttribute('aria-pressed')).toBe(String(active));
+    button.click();
+    expect(instance.getMarkdown().trimEnd()).toBe(`![${expected}](dog.png)`);
+  });
+
   it('aborts an in-flight image upload when its editor closes', async () => {
     let uploadSignal: AbortSignal | undefined;
     let completeUpload: ((url: string) => void) | undefined;

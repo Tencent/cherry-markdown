@@ -6,23 +6,31 @@ Requires Node.js 22+. Cherry and Milkdown Kit are exact internal dependencies ma
 
 ## Minimal React setup
 
+The main entry and `/echarts` both access the browser DOM at import time. For server-side rendering (SSR), dynamically import each entry you use after the component mounts in the browser. Top-level type-only imports are safe.
+
 ```tsx
+'use client';
+
 import { useEffect, useRef } from 'react';
-import { cherryMilkdown } from '@cherry-markdown/milkdown';
+import type { CherryMilkdownInstance } from '@cherry-markdown/milkdown';
 
 export function Editor() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let disposed = false;
-    let instance: Awaited<ReturnType<typeof cherryMilkdown>> | undefined;
-    void cherryMilkdown({
-      root: root.current!,
-      value: '# Hello',
-      onChange: ({ markdown }) => console.log(markdown),
-    }).then((editor) => {
+    let instance: CherryMilkdownInstance | undefined;
+    async function mount() {
+      const { cherryMilkdown } = await import('@cherry-markdown/milkdown');
+      if (disposed || !root.current) return;
+      const editor = await cherryMilkdown({
+        root: root.current,
+        value: '# Hello',
+        onChange: ({ markdown }) => console.log(markdown),
+      });
       if (disposed) return editor.destroy();
       instance = editor;
-    });
+    }
+    void mount().catch(console.error);
     return () => {
       disposed = true;
       void instance?.destroy();

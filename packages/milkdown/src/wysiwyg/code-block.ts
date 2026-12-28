@@ -6,7 +6,7 @@ import { NodeSelection, Plugin, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView, NodeView, ViewMutationRecord } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose, $view } from '@milkdown/kit/utils';
-import { codePreviewLanguages, copyToClip, resolveCodeLanguage, tokenizeCode, type CodeToken } from '#engine';
+import { codePreviewLanguages, copyToClip, highlightLanguage, tokenizeCode, type CodeToken } from '#engine';
 import { editorSelectionBackward, editorSelectionRange } from './editor-dom.js';
 
 const codeLanguages = ['', ...codePreviewLanguages];
@@ -70,7 +70,7 @@ function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => nu
   for (const value of codeLanguages) {
     const option = document.createElement('option');
     option.value = value;
-    option.textContent = value || '纯文本';
+    option.textContent = value || '默认';
     languageSelect.append(option);
   }
   languageSelect.addEventListener('change', updateLanguage, { signal: lifetime.signal });
@@ -110,7 +110,7 @@ function createCodeBlockView(node: ProseNode, view: EditorView, getPos: () => nu
         languageSelect.add(new Option(language, language, false, true));
       }
       dom.dataset.lang = language;
-      const languageClass = `language-${resolveCodeLanguage(language) || language || 'text'}`;
+      const languageClass = `language-${highlightLanguage(language)}`;
       pre.className = languageClass;
       contentDOM.className = `cherry-milkdown-code-block__content ${languageClass}`;
     }
@@ -241,7 +241,7 @@ export const cherryCodeBlockView = $view(
 
 const cherryCodeBlockInputRule = $inputRule((ctx) => {
   const type = codeBlockSchema.type(ctx);
-  return new InputRule(/^```(?<language>[a-z]*)?[\s\n]$/, (state, match, start, end) => {
+  return new InputRule(/^```(?<language>[a-z0-9+#-]*)[\s\n]$/, (state, match, start, end) => {
     const $start = state.doc.resolve(start);
     // A fence shortcut replaces the complete paragraph. Text after the caret,
     // including text on a soft-wrapped line, belongs to the existing document.

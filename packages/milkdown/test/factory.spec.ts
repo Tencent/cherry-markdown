@@ -469,6 +469,16 @@ describe('cherryMilkdown WYSIWYG', () => {
     expect(view.state.doc.eq(edited)).toBe(true);
   });
 
+  it('keeps trailing text outside reference links and supports undo', async () => {
+    const value = '[label][ref]\n\n[ref]: https://example.org';
+    const instance = await cherryMilkdown({ el: root(), value });
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)).insertText(' next'));
+    expect(instance.getMarkdown()).toBe(value.replace('[label][ref]', '[label][ref] next'));
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(instance.getMarkdown()).toBe(value);
+  });
+
   it('preserves full-manual source when editing a reference link after a TOC and before a code definition', async () => {
     const marker = '\n## 注释/说明';
     const reference =

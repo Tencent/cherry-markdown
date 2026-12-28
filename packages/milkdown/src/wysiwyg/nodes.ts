@@ -2,7 +2,6 @@
 // own their schemas and views without importing this assembly entrypoint.
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
 import {
-  cherryDocumentSchema,
   cherryCompoundItemSchema,
   cherryPanelSchema,
   cherryDetailSchema,
@@ -70,7 +69,6 @@ export {
 };
 
 export const cherryStructureSchemas = [
-  cherryDocumentSchema,
   cherryCompoundItemSchema,
   cherryPanelSchema,
   cherryDetailSchema,

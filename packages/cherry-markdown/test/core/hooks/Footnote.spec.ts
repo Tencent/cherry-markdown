@@ -227,6 +227,20 @@ describe('core/hooks/Footnote', () => {
     expect(html).toContain('class="one-footnote "');
   });
 
+  it('keeps adjacent definitions separate without losing continuation lines', () => {
+    const hook = createFootnote();
+    const markdown = 'A[^one] B[^two] C[^one]\n\n[^one]: first\n  continuation\n[^two]: second';
+    const prepared = hook.beforeMakeHtml(markdown);
+    const html = hook.afterMakeHtml(prepared);
+
+    expect(prepared.match(/\0~fn#0#\0/g)).toHaveLength(2);
+    expect(prepared.match(/\0~fn#1#\0/g)).toHaveLength(1);
+    expect(html).toContain('first\n  continuation');
+    expect(html).toContain('second');
+    expect(html).not.toContain('[^two]');
+    expect(html.match(/class="one-footnote /g)).toHaveLength(2);
+  });
+
   it('removes a single-line definition without introducing a newline', () => {
     const hook = createFootnote();
 

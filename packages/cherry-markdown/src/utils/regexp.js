@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getInlineCodeReg } from '../shared/inline-code.js';
+
 export function compileRegExp(obj, flags, allowExtendedFlags) {
   let source = obj.begin + obj.content + obj.end;
   if (allowExtendedFlags) {
@@ -32,6 +34,41 @@ export function isLookbehindSupported() {
     return true;
   } catch {}
   return false;
+}
+
+// 跳过转义的起始标记。支持后行断言时首个捕获组为空，否则捕获前导字符，保证后续组号一致。
+const inlinePrefix = isLookbehindSupported() ? '((?<!\\\\))' : '(^|[^\\\\])';
+
+/**
+ * @param {string} begin 起始标记及其匹配条件
+ * @param {string} content 正文及可选属性的匹配规则
+ * @param {string} end 结束标记及其匹配条件
+ */
+const inlineRule = (begin, content, end) => Object.freeze({ begin, content, end });
+const inlineBody = '([\\w\\W]+?)';
+
+/**
+ * Cherry Hook 和 Milkdown 同步脚本共用的内部语法定义。
+ * 调整捕获组顺序或含义时，需同时检查 Cherry 的渲染回调和 Milkdown 的解析逻辑。
+ */
+export const inlineRules = Object.freeze({
+  Color: inlineRule(`${inlinePrefix}!!`, `(#[0-9a-zA-Z]{3,6}|[a-z]{3,20})[\\s]${inlineBody}`, '!!'),
+  BackgroundColor: inlineRule(`${inlinePrefix}!!!`, `(#[0-9a-zA-Z]{3,6}|[a-z]{3,10})[\\s]${inlineBody}`, '!!!'),
+  Size: inlineRule(`${inlinePrefix}!`, '([0-9]{1,2})[\\s]([\\w\\W]*?)', '!'),
+  Sub: inlineRule(`${inlinePrefix}\\^\\^`, inlineBody, '\\^\\^'),
+  Sup: inlineRule(`${inlinePrefix}\\^`, inlineBody, '\\^'),
+  Ruby: inlineRule('(^| )\\{', '([^\n]+?)\\|([^\n]+?)', '\\}( |$)'),
+  Underline: inlineRule('(^| )\\/', '([^\\n]+?)', '\\/( |$)'),
+  HighLight: inlineRule('(^| )==', '([^\\n]+?)', '==( |$|\\n)'),
+});
+
+/**
+ * 每个 Hook 单独创建正则，避免共享全局匹配的 lastIndex。
+ * @param {keyof typeof inlineRules} name 行内语法名称
+ */
+export function createInlineRule(name) {
+  const definition = inlineRules[name];
+  return { ...definition, reg: compileRegExp(definition) };
 }
 
 export const HORIZONTAL_WHITESPACE = '[ \\t\\u00a0]';
@@ -587,6 +624,43 @@ export const createUrlReg = (minLength) => {
   return [new RegExp(protocolUrlPattern, 'g'), new RegExp(wwwUrlPattern, 'g')];
 };
 
+// 引用展开和图片渲染共用完整的地址及可选标题。
+const imageDestination = /\(((?:[^\s()]*\([^\s()]*\)[^\s()]*)+|(?:[^"][^\s]+?))(?:[ \t]((?:".*?")|(?:'.*?')))?\)/
+  .source;
+export const imageDestinationAfterAlt = new RegExp(`^[ \\t]*${imageDestination}`);
+
+/**
+ * 图片渲染和源码定位共用捕获组：前导字符、原始描述、地址、标题、引用名、扩展属性。
+ * @param {{ extendMedia?: { tag: string[] }, source?: boolean }} [options]
+ */
+export function getImageRule({ extendMedia, source = false } = {}) {
+  // 渲染时引用已经展开。原始 Markdown 中的 ![ref] 和 ![ref][] 不能吞掉下一张图片。
+  const singleLineAlt = source ? /[^\]\n]*(?:\](?:[^!\n]|!(?!\[))*?)??/.source : /[^\n]*?/.source;
+  const reference = source ? /[^\]\n]*/.source : NOT_ALL_WHITE_SPACES_INLINE;
+  const ret = {
+    // lookbehind启用分组是为了和不兼容lookbehind的场景共用一个回调
+    begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
+    // 软换行最多三行，不跨空行。
+    content: [
+      `\\[(${singleLineAlt}|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]`,
+      '[ \\t]*',
+      `(?:${imageDestination}|\\[(${reference})\\])`,
+    ].join(''),
+    end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
+  };
+  if (extendMedia) {
+    const extend = { ...ret };
+    // TODO: 支持Lookbehind
+    extend.begin = isLookbehindSupported()
+      ? `((?<!\\\\))!(${extendMedia.tag.join('|')})`
+      : `(^|[^\\\\])!(${extendMedia.tag.join('|')})`;
+    extend.end = '({poster=(.*)})?';
+    ret.regExtend = compileRegExp(extend, 'g');
+  }
+  ret.reg = compileRegExp(ret, 'g');
+  return ret;
+}
+
 // 匹配图片{}里的data-xml属性
 export const imgDrawioXmlReg = /(!\[[^\n]*?\]\([^)]+\)\{[^}]* data-xml=)([^}]+)\}/g;
 
@@ -604,14 +678,8 @@ export const imgDrawioReg =
  */
 export const getValueWithoutCode = (value = '') =>
   value
-    .replace(getCodeBlockRule().reg, (whole) => {
-      // 把代码块里的内容干掉
-      return whole.replace(/^.*$/gm, '/n');
-    })
-    .replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
-      // 把行内代码的符号去掉
-      return whole.replace(/[![\]()]/g, '.');
-    });
+    .replace(getCodeBlockRule().reg, (whole) => whole.replace(/^.*$/gm, '/n'))
+    .replace(getInlineCodeReg(), (whole) => whole.replace(/[![\]()]/g, '.'));
 
 /**
  * 超长行熔断工具：防止 getLinkRule() 等正则对单行过长的异常输入触发 ReDoS 回溯放大。

@@ -178,6 +178,11 @@ export function reconcileSerializedMarkdown(
     if (rawIndex >= 0) {
       const candidate = propose(rawIndex, changedBefore.length, changedAfter);
       if (candidate !== undefined) return candidate;
+      // remark 在 # 前会额外转义反斜杠。移除图片指令时也尝试保留原文的反斜杠，仍须整篇回读一致。
+      if (changedBefore.startsWith('\\#') && previous[from - 1] === '\\') {
+        const preserved = propose(rawIndex + 1, changedBefore.length - 1, changedAfter);
+        if (preserved !== undefined) return preserved;
+      }
     }
   }
   // Formatting or deletion can change a contiguous span of complete blocks.

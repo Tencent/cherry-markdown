@@ -90,6 +90,7 @@ export default class Svg extends ParagraphBase {
         `<div data-sign="${sign}" data-lines="${lineCount}">${svg}</div>`,
         sign,
         lineCount,
+        source,
       );
       return { start, text: prependLineFeedForParagraph(match, placeHolder) };
     }
@@ -98,7 +99,7 @@ export default class Svg extends ParagraphBase {
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, source),
     };
   }
 

@@ -1,5 +1,21 @@
 # Change Log
 
+## 0.11.17
+
+### Patch Changes
+
+#### 🐛 Bug 修复
+
+- fix(footnote): 修复相邻脚注定义之间没有空行时，后一条定义被合入前一条内容、导致引用无法解析的问题。 [@cdzdd](https://github.com/cdzdd)([#2086](https://github.com/Tencent/cherry-markdown/pull/2086))([`9be3981`](https://github.com/Tencent/cherry-markdown/commit/9be398100095a8e7c08aa6bd4ca23fb3bede785c))
+
+- fix(htmlparser): preserve boolean and mixed-quote attributes, and avoid emitting undefined for img/video tags without src [@Sqhao-O](https://github.com/Sqhao-O)([#2081](https://github.com/Tencent/cherry-markdown/pull/2081))([`eb02ae7`](https://github.com/Tencent/cherry-markdown/commit/eb02ae78067b7fc4c451ae28719abf4a42b47c2a))
+
+- fix(front-matter): 空元数据块后包含冒号的正文不再被识别为元数据，保留正文和后续分隔线。 [@cdzdd](https://github.com/cdzdd)([#2082](https://github.com/Tencent/cherry-markdown/pull/2082))([`ca58dc7`](https://github.com/Tencent/cherry-markdown/commit/ca58dc792264901e5d51ef71a2487be14ca74863))
+
+- fix(emoji): 修复 `:-1:`、`:e-mail:` 等名称中带连字符的 emoji 无法渲染的问题。 [@ZainnQureshii](https://github.com/ZainnQureshii)([#2078](https://github.com/Tencent/cherry-markdown/pull/2078))([`423a32f`](https://github.com/Tencent/cherry-markdown/commit/423a32f4e2e78d66cc21f6bdee85dc8d0472e33c))
+
+- fix(table-echarts): 转义 tooltip 中的表格文本以修复存储型 XSS [@RSS1102](https://github.com/RSS1102)([#2091](https://github.com/Tencent/cherry-markdown/pull/2091))([`7157105`](https://github.com/Tencent/cherry-markdown/commit/7157105a8df5a498158b264cdddbac07632250eb))
+
 ## 0.11.16
 
 ### Patch Changes

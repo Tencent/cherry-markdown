@@ -8,18 +8,23 @@ declare module '#engine' {
     readonly begin: string;
     readonly content: string;
     readonly end: string;
-    readonly nestedContent?: string;
-    readonly groups: Readonly<{ leading: number; text: number; attribute?: number; trailing?: number }>;
   }
   export const inlineRules: Readonly<
     Record<'Color' | 'BackgroundColor' | 'Size' | 'Sub' | 'Sup' | 'Ruby' | 'Underline' | 'HighLight', InlineRule>
   >;
-  export const imagePatterns: Readonly<{ size: string; decoration: string; alignment: string }>;
-  export function imageLayoutState(source: string): {
-    alignment: string;
-    border: boolean;
-    shadow: boolean;
-    radius: boolean;
+  export const imagePatterns: Readonly<{ size: RegExp; decoration: RegExp; alignment: RegExp }>;
+  export const image: {
+    editableAlt(raw: string, inlineCode?: boolean): string;
+    imageChanges(
+      alt: string,
+      kind: 'size' | 'alignment' | 'decoration',
+      value: string,
+      longName?: string,
+      separator?: string,
+    ): { from: number; to: number; insert: string }[];
+    processExtendAttributesInAlt(alt: string): string;
+    processExtendStyleInAlt(alt: string): { extendStyles: string; extendClasses: string };
+    $getAlignment(alt: string): string;
   };
   export function isValidScheme(url: string): boolean;
   export function copyToClip(text?: string, html?: string): Promise<void>;
@@ -30,7 +35,7 @@ declare module '#engine' {
     chartRenderError: string;
     [key: string]: unknown;
   }>;
-  export function resolveCodeLanguage(language: string): string | undefined;
+  export function highlightLanguage(language: string): string;
   export const codePreviewLanguages: readonly string[];
   export type CodeToken = string | { type: string; alias?: string | string[]; content: CodeToken | CodeToken[] };
   export function tokenizeCode(source: string, language?: string): CodeToken[];

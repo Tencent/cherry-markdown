@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { createInlineRule } from '@/shared/inline-rules';
+import { createInlineRule } from '@/utils/regexp';
 
 // 拼音语法
 export default class Ruby extends SyntaxBase {
