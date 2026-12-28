@@ -1,6 +1,6 @@
-# Cherry-Markdown Client
+# Cherry Markdown
 
-This is a markdown client developed based on cherry markdown.
+The desktop app for Cherry Markdown.
 
 ### base model
 
