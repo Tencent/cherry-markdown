@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite-plus';
 import vue from '@vitejs/plugin-vue';
+import vueJsx from '@vitejs/plugin-vue-jsx';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
@@ -10,7 +11,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
-  plugins: [vue()],
+  plugins: [vue(), vueJsx()],
+  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
