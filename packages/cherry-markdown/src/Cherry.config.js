@@ -464,6 +464,8 @@ const defaultConfig = {
         strict: false,
       },
       htmlBlock: {
+        // 按 CommonMark §4.6 识别原始 HTML 块；关闭后沿用旧版混排规则。
+        commonMark: true,
         /**
          * 是否过滤html标签中的style属性
          *    true：过滤style属性
