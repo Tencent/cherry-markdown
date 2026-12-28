@@ -174,6 +174,10 @@ describe('toolbars/PreviewerBubble handler integration', () => {
     image.src = 'photo.png';
     vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(createRect(0, 0, 120, 80));
     previewerDom.appendChild(image);
+    const state = { doc: {} };
+    const view = { state };
+    Reflect.set(bubble, 'editor', { editor: { view } });
+    Reflect.set(bubble, 'imgChangeBaseState', state);
     vi.spyOn(bubble, 'beginChangeImgValue').mockReturnValue(true);
     const removeImageBubbles = vi.spyOn(bubble, '$removeImgPreviewerBubbles').mockImplementation(() => {});
     Reflect.set(imgSizeHandler, 'img', image);
@@ -189,6 +193,8 @@ describe('toolbars/PreviewerBubble handler integration', () => {
 
     const sizeOptions = vi.mocked(imgSizeHandler.showBubble).mock.calls[0][3];
     expect(sizeOptions.validateTarget()).toBe(true);
+    view.state = { doc: {} };
+    expect(sizeOptions.validateTarget()).toBe(false);
     sizeOptions.onInvalidTarget();
     expect(removeImageBubbles).toHaveBeenCalledOnce();
 
