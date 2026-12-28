@@ -3,7 +3,7 @@
  *
  * 数据模型：
  *   store `versions` —— keyPath = id (`${filePath}::${kind}::${bucket}`), 索引 by_file (filePath, createdAt)
- *                       同一 (filePath, kind, bucket) 的唯一性由 id 天然保证（put 同 id 即覆盖）
+ *                       未命名草稿另附 draftId，旧记录仍使用原 id
  *
  * 版本分级：
  *   - minute : 当天每 5 分钟一个 bucket
@@ -19,9 +19,9 @@
  *   “最后一次编辑的精确时刻”，与磁盘 mtime 比较的语义保持不变。
  */
 
-export const LOCAL_VERSIONS_DB = 'cherry-markdown-versions';
-export const LOCAL_VERSIONS_DB_VERSION = 1;
-export const VERSIONS_STORE = 'versions';
+const LOCAL_VERSIONS_DB = 'cherry-markdown-versions';
+const LOCAL_VERSIONS_DB_VERSION = 1;
+const VERSIONS_STORE = 'versions';
 export const DRAFT_KEY = '__draft__untitled';
 
 export type VersionKind = 'minute' | 'hour' | 'day';
@@ -42,6 +42,7 @@ export interface VersionRecord {
   id: string;
   filePath: string;
   kind: VersionKind;
+  draftId?: string;
   /** 归属桶（毫秒时间戳，桶起始时刻） */
   bucket: number;
   content: string;
@@ -52,7 +53,7 @@ export interface VersionRecord {
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-export const MINUTE_BUCKET_MS = 5 * MINUTE;
+const MINUTE_BUCKET_MS = 5 * MINUTE;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -67,17 +68,30 @@ const openDB = (): Promise<IDBDatabase> => {
         store.createIndex('by_file', ['filePath', 'createdAt']);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
+  });
+  void dbPromise.catch(() => {
+    dbPromise = null;
   });
   return dbPromise;
 };
 
 const promisifyTransaction = (tx: IDBTransaction): Promise<void> =>
   new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    tx.addEventListener('complete', () => resolve(), { once: true });
+    tx.addEventListener('error', () => reject(tx.error), { once: true });
+    tx.addEventListener('abort', () => reject(tx.error), { once: true });
   });
 
 const startOfDay = (ts: number): number => {
@@ -98,7 +112,7 @@ const bucketStart = (ts: number, kind: VersionKind): number => {
  *  - 3 天内（昨天/前天/大前天，非今天）→ hour
  *  - 3 天之前 → day
  */
-export const classifyKind = (ts: number, now: number = Date.now()): VersionKind => {
+const classifyKind = (ts: number, now: number = Date.now()): VersionKind => {
   const todayStart = startOfDay(now);
   if (ts >= todayStart) return 'minute';
   const threeDaysAgoStart = todayStart - 3 * DAY;
@@ -106,7 +120,8 @@ export const classifyKind = (ts: number, now: number = Date.now()): VersionKind 
   return 'day';
 };
 
-const genId = (filePath: string, kind: VersionKind, bucket: number): string => `${filePath}::${kind}::${bucket}`;
+const genId = (filePath: string, kind: VersionKind, bucket: number, draftId?: string): string =>
+  [filePath, kind, bucket, ...(draftId ? [draftId] : [])].join('::');
 
 /**
  * 保存一次自动保存快照，同时触发一次懒 compact。
@@ -115,7 +130,7 @@ const genId = (filePath: string, kind: VersionKind, bucket: number): string => `
  * 名称保留为 saveLatest 是历史沿用（对应“最新自动保存”这一语义），
  * 实际存储上不再有独立的 latest 记录。
  */
-export async function saveLatest(filePath: string, content: string): Promise<number> {
+export async function saveLatest(filePath: string, content: string, draftId?: string): Promise<number> {
   const db = await openDB();
   const now = Date.now();
   const size = content.length;
@@ -127,7 +142,8 @@ export async function saveLatest(filePath: string, content: string): Promise<num
   const kind: VersionKind = 'minute';
   const bucket = bucketStart(now, kind);
   const version: VersionRecord = {
-    id: genId(filePath, kind, bucket),
+    id: genId(filePath, kind, bucket, draftId),
+    draftId,
     filePath,
     kind,
     bucket,
@@ -244,7 +260,7 @@ export async function clearFile(filePath: string): Promise<void> {
  * 懒 compact：把已过期粒度的版本折叠到当前应属于的粒度。
  * 规则：把每个 (kind, bucket) 组内的所有条目合并为一条（保留 createdAt 最大的内容）。
  */
-export async function compactVersions(filePath: string, now: number = Date.now()): Promise<void> {
+async function compactVersions(filePath: string, now: number = Date.now()): Promise<void> {
   const db = await openDB();
   const tx = db.transaction(VERSIONS_STORE, 'readwrite');
   const store = tx.objectStore(VERSIONS_STORE);
@@ -271,19 +287,18 @@ export async function compactVersions(filePath: string, now: number = Date.now()
   for (const v of all) {
     const targetKind = classifyKind(v.createdAt, now);
     const targetBucket = bucketStart(v.createdAt, targetKind);
-    const key = `${targetKind}::${targetBucket}`;
+    const key = genId(filePath, targetKind, targetBucket, v.draftId);
     const arr = groups.get(key);
     if (arr) arr.push(v);
     else groups.set(key, [v]);
   }
 
   // 对每组：保留 createdAt 最大者，其余删除；若 kind 变了，重新写一条并删除原记录
-  for (const [key, arr] of groups) {
-    const [targetKind, bucketStr] = key.split('::') as [VersionKind, string];
-    const targetBucket = Number(bucketStr);
+  for (const [survivorId, arr] of groups) {
     arr.sort((a, b) => b.createdAt - a.createdAt);
     const survivor = arr[0];
-    const survivorId = genId(filePath, targetKind, targetBucket);
+    const targetKind = classifyKind(survivor.createdAt, now);
+    const targetBucket = bucketStart(survivor.createdAt, targetKind);
 
     // 删除组内其他条目
     for (let i = 1; i < arr.length; i++) {
