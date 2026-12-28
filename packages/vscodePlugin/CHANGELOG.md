@@ -1,5 +1,14 @@
 # Change Log
 
+## 0.4.3
+
+### Patch Changes
+
+#### 📦 依赖更新
+
+- Updated dependencies [[`9be3981`](https://github.com/Tencent/cherry-markdown/commit/9be398100095a8e7c08aa6bd4ca23fb3bede785c), [`eb02ae7`](https://github.com/Tencent/cherry-markdown/commit/eb02ae78067b7fc4c451ae28719abf4a42b47c2a), [`ca58dc7`](https://github.com/Tencent/cherry-markdown/commit/ca58dc792264901e5d51ef71a2487be14ca74863), [`423a32f`](https://github.com/Tencent/cherry-markdown/commit/423a32f4e2e78d66cc21f6bdee85dc8d0472e33c), [`7157105`](https://github.com/Tencent/cherry-markdown/commit/7157105a8df5a498158b264cdddbac07632250eb)]:
+  - cherry-markdown@0.11.17
+
 ## 0.4.2
 
 ### Patch Changes

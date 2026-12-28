@@ -1,5 +1,33 @@
 # @cherry-markdown/client
 
+## 0.6.0
+
+### Minor Changes
+
+#### ✨ 新功能
+
+- feat(client): 统一客户端与编辑器主题，支持设置实时预览和独立切换专注模式 [@RSS1102](https://github.com/RSS1102)([#2079](https://github.com/Tencent/cherry-markdown/pull/2079))([`ee1f92f`](https://github.com/Tencent/cherry-markdown/commit/ee1f92f1006ce8da0303fc96b890428e5b7eec6c))
+
+  - **新功能** 在编辑器右侧选择主题，侧栏、状态栏、目录、弹窗和所见即所得编辑器同步切换配色。
+  - **新功能** 设置按通用、编辑器和图床分组。语言、隐藏文件显示、正文字号和专注模式宽度可即时预览，取消后恢复原设置。
+  - **新功能** 原生文件菜单支持新建、打开、保存和另存为及对应快捷键，保存成功或失败时显示提示。
+  - **交互优化** 进入或退出专注模式时保留当前编辑视图。所见即所得模式也能使用右侧面板。
+  - **交互优化** 资源管理器按需加载目录，保留展开状态和滚动位置。改进失效路径提示、窄窗口下的状态栏和浮动目录交互。
+  - **问题修复** 切换文件或关闭窗口前等待本地快照写入。重复打开当前文件时保留未保存的内容和撤销历史。
+  - **问题修复** 防止切换文档时保存到错误文件，避免另存为期间的新编辑写入原文档历史。未命名草稿首次编辑后也可查看历史版本。
+  - **问题修复** 修复所见即所得模式重启后主题未恢复、切换语言后部分提示未更新及图床连接状态过期的问题。
+
+### Patch Changes
+
+#### 🐛 Bug 修复
+
+- fix(client): 修复长截图导出可能卡住的问题，按需加载截图和 Word 导出模块，减少打开和另存文件时的重复写入，并移除无法打开的 Draw.io 菜单项。 [@RSS1102](https://github.com/RSS1102)([#2087](https://github.com/Tencent/cherry-markdown/pull/2087))([`5dfdcad`](https://github.com/Tencent/cherry-markdown/commit/5dfdcad704709f68e9b38ea8674d882a8b03b5fb))
+
+#### 📦 依赖更新
+
+- Updated dependencies [[`9be3981`](https://github.com/Tencent/cherry-markdown/commit/9be398100095a8e7c08aa6bd4ca23fb3bede785c), [`eb02ae7`](https://github.com/Tencent/cherry-markdown/commit/eb02ae78067b7fc4c451ae28719abf4a42b47c2a), [`ca58dc7`](https://github.com/Tencent/cherry-markdown/commit/ca58dc792264901e5d51ef71a2487be14ca74863), [`423a32f`](https://github.com/Tencent/cherry-markdown/commit/423a32f4e2e78d66cc21f6bdee85dc8d0472e33c), [`7157105`](https://github.com/Tencent/cherry-markdown/commit/7157105a8df5a498158b264cdddbac07632250eb)]:
+  - cherry-markdown@0.11.17
+
 ## 0.5.6
 
 ### Patch Changes

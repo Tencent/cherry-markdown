@@ -18,6 +18,9 @@ import { escapeHTMLSpecialCharOnce as _e } from '@/utils/sanitize';
 import { compileRegExp } from '@/utils/regexp';
 import { gfmUnicode } from './Emoji.config';
 
+// 只匹配已知的带连字符的名称，否则 `10:30-11:smile:` 中的 `:30-11:` 会占用 `:smile:` 的起始冒号
+const HYPHENATED_NAMES = Object.keys(gfmUnicode.emojis).filter((name) => name.includes('-'));
+
 // ref: https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/String/fromCodePoint
 function fromCodePoint(...args) {
   const codeUnits = [];
@@ -83,7 +86,18 @@ export default class Emoji extends SyntaxBase {
     if (!this.test(str)) {
       return str;
     }
-    return str.replace(this.RULE.reg, (match, emojiKey) => {
+    // 名称与前面的 `/`、`=` 或 `](` 之间没有空白时，名称属于地址，保持原样；整段只扫描一次
+    let scanned = 0;
+    let inAddress = false;
+    return str.replace(this.RULE.reg, (match, emojiKey, offset) => {
+      if (emojiKey.includes('-')) {
+        for (; scanned < offset; scanned += 1) {
+          inAddress = !/\s/.test(str[scanned]) && (inAddress || /^(?:[/=]|\]\()/.test(str.slice(scanned, scanned + 2)));
+        }
+        if (inAddress) {
+          return match;
+        }
+      }
       // 先走自定义渲染逻辑
       if (this.options.customHandled && typeof this.options.customRenderer === 'function') {
         return this.options.customRenderer(emojiKey);
@@ -109,7 +123,7 @@ export default class Emoji extends SyntaxBase {
     const ret = {
       // ?<left>
       begin: ':',
-      content: '([a-zA-Z0-9+_]+?)',
+      content: `([a-zA-Z0-9+_]+?|${HYPHENATED_NAMES.join('|')})`,
       // ?<right>
       end: ':',
     };
