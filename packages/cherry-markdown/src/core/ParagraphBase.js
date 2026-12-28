@@ -339,6 +339,12 @@ export default class ParagraphBase extends SyntaxBase {
       content: str,
       key,
     });
+    return this.$keepPlaceholder(key, str);
+  }
+
+  /** @private */
+  $keepPlaceholder(key, content) {
+    this.$engine?.paragraphPlaceholders?.set(key, content);
     return key;
   }
 
@@ -350,10 +356,8 @@ export default class ParagraphBase extends SyntaxBase {
   }
 
   testHasCache(sign) {
-    if (!this.needCache || !this.cache.get(sign)) {
-      return false;
-    }
-    return this.cache.get(sign)?.key;
+    const hit = this.needCache && this.cache.get(sign);
+    return hit ? this.$keepPlaceholder(hit.key, hit.content) : false;
   }
 
   // 当缓存全部被消费后，调用此方法清理多大的缓存
@@ -368,8 +372,11 @@ export default class ParagraphBase extends SyntaxBase {
       `${this.cacheKey}I((?:${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+)\\$`,
       'g',
     );
-    const $html = html.replace(regex, (match, cacheSign) => this.popCache(cacheSign.replace(/_L\d+$/, '')));
-    return $html;
+    return html.replace(
+      regex,
+      (match, cacheSign) =>
+        this.popCache(cacheSign.replace(/_L\d+$/, '')) || this.$engine?.paragraphPlaceholders?.get(match) || '',
+    );
   }
 
   /**
@@ -379,10 +386,11 @@ export default class ParagraphBase extends SyntaxBase {
   checkCache(wholeMatch, sentenceMakeFunc, lineCount = 0) {
     this.sign = this.$engine.hash(wholeMatch);
     // miss cache
-    if (!this.cache.get(this.sign)) {
+    const hit = this.cache.get(this.sign);
+    if (!hit) {
       return this.toHtml(wholeMatch, sentenceMakeFunc);
     }
-    return `${this.cacheKey}I${this.sign}_L${lineCount}$`;
+    return this.$keepPlaceholder(`${this.cacheKey}I${this.sign}_L${lineCount}$`, hit.content);
   }
 
   mounted() {
