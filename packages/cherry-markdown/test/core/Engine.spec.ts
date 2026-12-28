@@ -127,6 +127,42 @@ describe('core/Engine', () => {
     expect(render).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps all headings until the current render has restored them', () => {
+    const engine = createEngine();
+    const header = (engine.hooks.paragraph as ParagraphBase[]).find((hook) => hook.getName() === 'header')!;
+    header.cache.capacity = 3;
+    const md = '### first\n### second\n### third\n### fourth';
+    const html = String(engine.makeHtml(md));
+    expect([...html.matchAll(/<h3 id="([^"]+)"/g)].map(([, id]) => id)).toEqual(['first', 'second', 'third', 'fourth']);
+    expect(header.cache.size).toBeLessThanOrEqual(header.cache.capacity);
+  });
+
+  it.each([
+    ['list', '- '],
+    ['blockquote', '> '],
+  ])('keeps reused %s blocks when later blocks evict them', (name, prefix) => {
+    const engine = createEngine();
+    const hook = (engine.hooks.paragraph as ParagraphBase[]).find((item) => item.getName() === name)!;
+    hook.cache.capacity = 2;
+    const blocks = ['first', 'second', 'third'].map((text) => prefix + text);
+    const separator = '\n\n---\n\n';
+    engine.makeHtml(blocks.slice(0, 2).join(separator));
+    const html = String(engine.makeHtml(blocks.join(separator)));
+    expect(html.match(/first|second|third/g)).toEqual(['first', 'second', 'third']);
+    expect(hook.cache.size).toBeLessThanOrEqual(hook.cache.capacity);
+  });
+
+  it('releases placeholders when a render fails', () => {
+    const engine = createEngine();
+    vi.spyOn(engine, '$dealParagraph').mockImplementationOnce(() => {
+      throw new Error('render failed');
+    });
+    expect(() => engine.makeHtml('# first')).toThrow('render failed');
+    expect(engine.paragraphPlaceholders).toBeUndefined();
+    expect(engine.makeHtml('# next')).toContain('>next</h1>');
+    expect(engine.paragraphPlaceholders).toBeUndefined();
+  });
+
   it('retains URL-independent blocks only on URL refresh', () => {
     const engine = createEngine();
     engine.makeHtml('<svg width="12"><rect width="12"/></svg>\n\n- item');

@@ -55,6 +55,8 @@ export default class Engine {
     // 使用LRU缓存替代普通对象
     this.hashCache = new LRUCache(20000); // 缓存最多20000个渲染结果
     this.hashStrMap = new LRUCache(2000); // 缓存最多2000个哈希值
+    /** @type {Map<string, string> | undefined} */
+    this.paragraphPlaceholders = undefined;
     this.cachedBigData = {};
     this.urlProcessorMap = {};
     // 0 表示行内缓存自清空后尚未处理 URL。段落可对比解析前后的版本，判断是否可能依赖 URL。
@@ -501,6 +503,18 @@ export default class Engine {
    */
   makeHtml(md, returnType = 'string', forceNoCursor = false) {
     this.$prepareMakeHtml(md);
+    // 一次渲染用到的占位符必须全部保留，不能随跨文档复用的 LRU 缓存一起淘汰。
+    const previous = this.paragraphPlaceholders;
+    this.paragraphPlaceholders = new Map();
+    try {
+      return this.$renderDocument(md, returnType, forceNoCursor);
+    } finally {
+      this.paragraphPlaceholders = previous;
+    }
+  }
+
+  /** @private */
+  $renderDocument(md, returnType, forceNoCursor) {
     this.cachedBigData = {};
     let $md = this.$setFlowSessionCursorCache(md, forceNoCursor);
     // 必须在 $cacheBigData 之前执行 $encodeReservedKeywords：
