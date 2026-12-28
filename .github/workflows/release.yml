@@ -52,7 +52,7 @@ jobs:
           version: pnpm run changeset-version
           title: 'chore: release'
           commit: 'chore: release'
-          publish: pnpm exec changeset tag
+          publish: pnpm run changeset tag
         env:
           GITHUB_TOKEN: ${{ secrets.BOT_TOKEN }}
 

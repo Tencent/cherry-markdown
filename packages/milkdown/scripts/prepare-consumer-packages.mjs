@@ -1,10 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { npm, workspaceRoot } from './consumer-artifacts.mjs';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-
-const workspaceRequire = createRequire(join(workspaceRoot, 'package.json'));
+import { dirname, join } from 'node:path';
 
 // Apply the real Changesets version command in a disposable workspace. Only
 // changelog network access and commits are disabled; dependency/version rules
@@ -28,9 +25,8 @@ export function prepareConsumerPackages(fixture, env) {
   const configPath = join(stagedRoot, '.changeset/config.json');
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
   writeFileSync(configPath, JSON.stringify({ ...config, changelog: false, commit: false }));
-  const cliManifest = workspaceRequire.resolve('@changesets/cli/package.json');
-  const cli = resolve(dirname(cliManifest), workspaceRequire(cliManifest).bin.changeset);
-  execFileSync(process.execPath, [cli, 'version'], { cwd: stagedRoot, env, stdio: 'inherit' });
+  // Use the same pinned CLI as release, without running the client's version sync.
+  execSync('pnpm run changeset version', { cwd: stagedRoot, env, stdio: 'inherit' });
 
   const packages = {};
   for (const directory of ['cherry-markdown', 'milkdown']) {

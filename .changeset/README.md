@@ -26,7 +26,7 @@ Changeset 描述首行使用类型前缀，插件会在 `Major Changes`、`Minor
 fix(editor): 修复选区恢复后的光标定位。
 ```
 
-提交改动时继续运行 `pnpm changeset`。Release 工作流通过现有的 `pnpm changeset-version` 执行标准 `changeset version`，生成分组日志。
+提交改动时运行 `pnpm changeset`。根脚本通过 `pnpm dlx` 调用固定版本的 Changesets CLI，首次使用或缓存未命中时需要访问 npm registry。Release 工作流通过现有的 `pnpm changeset-version` 执行标准 `changeset version`，生成分组日志。
 
 
 ## 内部依赖联动发布
