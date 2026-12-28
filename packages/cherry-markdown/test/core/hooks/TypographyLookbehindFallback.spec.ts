@@ -11,6 +11,18 @@ vi.mock('../../../src/utils/regexp', async (importOriginal) => {
 });
 
 describe('core/hooks typography lookbehind fallback', () => {
+  it.each([
+    [Color, '!!red text!!', ['red', 'text']],
+    [BackgroundColor, '!!!blue text!!!', ['blue', 'text']],
+    [Size, '!18 text!', ['18', 'text']],
+    [Sub, '^^down^^', ['down']],
+    [Sup, '^up^', ['up']],
+  ] as const)('captures the leading character and skips escaped %s markers', (Hook, source, groups) => {
+    const hook = new Hook({});
+    expect(hook.makeHtml(`x\\${source}`)).toBe(`x\\${source}`);
+    expect(hook.RULE.reg.exec(`x${source}`)?.slice(1)).toEqual(['x', ...groups]);
+  });
+
   it('renders colors and sizes without native lookbehind support', () => {
     const color = new Color({});
     const background = new BackgroundColor({});
