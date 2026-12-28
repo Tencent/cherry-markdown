@@ -42,54 +42,34 @@ function a(e, t) {
 	if (t !== void 0) return t;
 	if (i()) return window[e];
 }
-// \0@oxc-project+runtime@0.155.0/helpers/esm/objectWithoutPropertiesLoose.js
-function o(e, t) {
-	if (e == null) return {};
-	var n = {};
-	for (var r in e) if ({}.hasOwnProperty.call(e, r)) {
-		if (t.includes(r)) continue;
-		n[r] = e[r];
-	}
-	return n;
-}
-// \0@oxc-project+runtime@0.155.0/helpers/esm/objectWithoutProperties.js
-function s(e, t) {
-	if (e == null) return {};
-	var n, r, i = o(e, t);
-	if (Object.getOwnPropertySymbols) {
-		var a = Object.getOwnPropertySymbols(e);
-		for (r = 0; r < a.length; r++) n = a[r], t.includes(n) || {}.propertyIsEnumerable.call(e, n) && (i[n] = e[n]);
-	}
-	return i;
-}
 // \0@oxc-project+runtime@0.155.0/helpers/esm/typeof.js
-function c(e) {
+function o(e) {
 	"@babel/helpers - typeof";
-	return c = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+	return o = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
 		return typeof e;
 	} : function(e) {
 		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
-	}, c(e);
+	}, o(e);
 }
 // \0@oxc-project+runtime@0.155.0/helpers/esm/toPrimitive.js
-function l(e, t) {
-	if (c(e) != "object" || !e) return e;
+function s(e, t) {
+	if (o(e) != "object" || !e) return e;
 	var n = e[Symbol.toPrimitive];
 	if (n !== void 0) {
 		var r = n.call(e, t || "default");
-		if (c(r) != "object") return r;
+		if (o(r) != "object") return r;
 		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
 	return (t === "string" ? String : Number)(e);
 }
 // \0@oxc-project+runtime@0.155.0/helpers/esm/toPropertyKey.js
-function u(e) {
-	var t = l(e, "string");
-	return c(t) == "symbol" ? t : t + "";
+function c(e) {
+	var t = s(e, "string");
+	return o(t) == "symbol" ? t : t + "";
 }
 // \0@oxc-project+runtime@0.155.0/helpers/esm/defineProperty.js
-function d(e, t, n) {
-	return (t = u(t)) in e ? Object.defineProperty(e, t, {
+function l(e, t, n) {
+	return (t = c(t)) in e ? Object.defineProperty(e, t, {
 		value: n,
 		enumerable: !0,
 		configurable: !0,
@@ -97,7 +77,7 @@ function d(e, t, n) {
 	}) : e[t] = n, e;
 }
 // \0@oxc-project+runtime@0.155.0/helpers/esm/objectSpread2.js
-function f(e, t) {
+function u(e, t) {
 	var n = Object.keys(e);
 	if (Object.getOwnPropertySymbols) {
 		var r = Object.getOwnPropertySymbols(e);
@@ -107,19 +87,299 @@ function f(e, t) {
 	}
 	return n;
 }
-function p(e) {
+function d(e) {
 	for (var t = 1; t < arguments.length; t++) {
 		var n = arguments[t] == null ? {} : arguments[t];
-		t % 2 ? f(Object(n), !0).forEach(function(t) {
-			d(e, t, n[t]);
-		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : f(Object(n)).forEach(function(t) {
+		t % 2 ? u(Object(n), !0).forEach(function(t) {
+			l(e, t, n[t]);
+		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : u(Object(n)).forEach(function(t) {
 			Object.defineProperty(e, t, Object.getOwnPropertyDescriptor(n, t));
 		});
 	}
 	return e;
 }
+// src/utils/sanitize.js
+var f = {
+	"<": "&lt;",
+	">": "&gt;",
+	"&": "&amp;",
+	"\"": "&quot;",
+	"'": "&#x27;"
+}, p = d(d(d(d(d(d({}, {
+	34: "&quot;",
+	38: "&amp;",
+	39: "&apos;",
+	60: "&lt;",
+	62: "&gt;"
+}), {
+	192: "&Agrave;",
+	193: "&Aacute;",
+	194: "&Acirc;",
+	195: "&Atilde;",
+	196: "&Auml;",
+	197: "&Aring;",
+	198: "&AElig;",
+	199: "&Ccedil;",
+	200: "&Egrave;",
+	201: "&Eacute;",
+	202: "&Ecirc;",
+	203: "&Euml;",
+	204: "&Igrave;",
+	205: "&Iacute;",
+	206: "&Icirc;",
+	207: "&Iuml;",
+	208: "&ETH;",
+	209: "&Ntilde;",
+	210: "&Ograve;",
+	211: "&Oacute;",
+	212: "&Ocirc;",
+	213: "&Otilde;",
+	214: "&Ouml;",
+	216: "&Oslash;",
+	217: "&Ugrave;",
+	218: "&Uacute;",
+	219: "&Ucirc;",
+	220: "&Uuml;",
+	221: "&Yacute;",
+	222: "&THORN;",
+	223: "&szlig;",
+	224: "&agrave;",
+	225: "&aacute;",
+	226: "&acirc;",
+	227: "&atilde;",
+	228: "&auml;",
+	229: "&aring;",
+	230: "&aelig;",
+	231: "&ccedil;",
+	232: "&egrave;",
+	233: "&eacute;",
+	234: "&ecirc;",
+	235: "&euml;",
+	236: "&igrave;",
+	237: "&iacute;",
+	238: "&icirc;",
+	239: "&iuml;",
+	240: "&eth;",
+	241: "&ntilde;",
+	242: "&ograve;",
+	243: "&oacute;",
+	244: "&ocirc;",
+	245: "&otilde;",
+	246: "&ouml;",
+	248: "&oslash;",
+	249: "&ugrave;",
+	250: "&uacute;",
+	251: "&ucirc;",
+	252: "&uuml;",
+	253: "&yacute;",
+	254: "&thorn;",
+	255: "&yuml;"
+}), {
+	160: "&nbsp;",
+	161: "&iexcl;",
+	162: "&cent;",
+	163: "&pound;",
+	164: "&curren;",
+	165: "&yen;",
+	166: "&brvbar;",
+	167: "&sect;",
+	168: "&uml;",
+	169: "&copy;",
+	170: "&ordf;",
+	171: "&laquo;",
+	172: "&not;",
+	173: "&shy;",
+	174: "&reg;",
+	175: "&macr;",
+	176: "&deg;",
+	177: "&plusmn;",
+	178: "&sup2;",
+	179: "&sup3;",
+	180: "&acute;",
+	181: "&micro;",
+	182: "&para;",
+	184: "&cedil;",
+	185: "&sup1;",
+	186: "&ordm;",
+	187: "&raquo;",
+	188: "&frac14;",
+	189: "&frac12;",
+	190: "&frac34;",
+	191: "&iquest;",
+	215: "&times;",
+	247: "&divide;"
+}), {
+	8704: "&forall;",
+	8706: "&part;",
+	8707: "&exist;",
+	8709: "&empty;",
+	8711: "&nabla;",
+	8712: "&isin;",
+	8713: "&notin;",
+	8715: "&ni;",
+	8719: "&prod;",
+	8721: "&sum;",
+	8722: "&minus;",
+	8727: "&lowast;",
+	8730: "&radic;",
+	8733: "&prop;",
+	8734: "&infin;",
+	8736: "&ang;",
+	8743: "&and;",
+	8744: "&or;",
+	8745: "&cap;",
+	8746: "&cup;",
+	8747: "&int;",
+	8756: "&there4;",
+	8764: "&sim;",
+	8773: "&cong;",
+	8776: "&asymp;",
+	8800: "&ne;",
+	8801: "&equiv;",
+	8804: "&le;",
+	8805: "&ge;",
+	8834: "&sub;",
+	8835: "&sup;",
+	8836: "&nsub;",
+	8838: "&sube;",
+	8839: "&supe;",
+	8853: "&oplus;",
+	8855: "&otimes;",
+	8869: "&perp;",
+	8901: "&sdot;"
+}), {
+	913: "&Alpha;",
+	914: "&Beta;",
+	915: "&Gamma;",
+	916: "&Delta;",
+	917: "&Epsilon;",
+	918: "&Zeta;",
+	919: "&Eta;",
+	920: "&Theta;",
+	921: "&Iota;",
+	922: "&Kappa;",
+	923: "&Lambda;",
+	924: "&Mu;",
+	925: "&Nu;",
+	926: "&Xi;",
+	927: "&Omicron;",
+	928: "&Pi;",
+	929: "&Rho;",
+	931: "&Sigma;",
+	932: "&Tau;",
+	933: "&Upsilon;",
+	934: "&Phi;",
+	935: "&Chi;",
+	936: "&Psi;",
+	937: "&Omega;",
+	945: "&alpha;",
+	946: "&beta;",
+	947: "&gamma;",
+	948: "&delta;",
+	949: "&epsilon;",
+	950: "&zeta;",
+	951: "&eta;",
+	952: "&theta;",
+	953: "&iota;",
+	954: "&kappa;",
+	955: "&lambda;",
+	956: "&mu;",
+	957: "&nu;",
+	958: "&xi;",
+	959: "&omicron;",
+	960: "&pi;",
+	961: "&rho;",
+	962: "&sigmaf;",
+	963: "&sigma;",
+	964: "&tau;",
+	965: "&upsilon;",
+	966: "&phi;",
+	967: "&chi;",
+	968: "&psi;",
+	969: "&omega;",
+	977: "&thetasym;",
+	978: "&upsih;",
+	982: "&piv;"
+}), {
+	338: "&OElig;",
+	339: "&oelig;",
+	352: "&Scaron;",
+	353: "&scaron;",
+	376: "&Yuml;",
+	402: "&fnof;",
+	710: "&circ;",
+	732: "&tilde;",
+	8194: "&ensp;",
+	8195: "&emsp;",
+	8201: "&thinsp;",
+	8204: "&zwnj;",
+	8205: "&zwj;",
+	8206: "&lrm;",
+	8207: "&rlm;",
+	8211: "&ndash;",
+	8212: "&mdash;",
+	8216: "&lsquo;",
+	8217: "&rsquo;",
+	8218: "&sbquo;",
+	8220: "&ldquo;",
+	8221: "&rdquo;",
+	8222: "&bdquo;",
+	8224: "&dagger;",
+	8225: "&Dagger;",
+	8226: "&bull;",
+	8230: "&hellip;",
+	8240: "&permil;",
+	8242: "&prime;",
+	8243: "&Prime;",
+	8249: "&lsaquo;",
+	8250: "&rsaquo;",
+	8254: "&oline;",
+	8364: "&euro;",
+	8482: "&trade;",
+	8592: "&larr;",
+	8593: "&uarr;",
+	8594: "&rarr;",
+	8595: "&darr;",
+	8596: "&harr;",
+	8629: "&crarr;",
+	8968: "&lceil;",
+	8969: "&rceil;",
+	8970: "&lfloor;",
+	8971: "&rfloor;",
+	9674: "&loz;",
+	9824: "&spades;",
+	9827: "&clubs;",
+	9829: "&hearts;",
+	9830: "&diams;"
+});
+Object.keys(p).map((e) => p[e].replace(/^&(\w+);$/g, (e, t) => t.toLowerCase()));
+var m = "h1|h2|h3|h4|h5|h6|ul|ol|li|dd|dl|dt|table|thead|tbody|tfoot|col|colgroup|th|td|tr|div|article|section|footer|aside|details|summary|code|audio|video|canvas|figure|address|center|cite|p|pre|blockquote|marquee|caption|figcaption|track|source|output|svg";
+RegExp(`^(${m}|span|a|link|b|s|i|del|u|em|strong|sup|sub|kbd|nav|font|bdi|samp|map|area|small|time|bdo|var|wbr|meter|dfn|ruby|rt|rp|mark|q|progress|input|textarea|select|ins|br|img|hr)( |$|/)`, "i"), RegExp(`<(${m})[^>]*>`, "i");
+function h(e, t) {
+	return typeof e == "string" ? t ? e.replace(/[<>&]/g, (e) => f[e] || e) : e.replace(/[<>&"']/g, (e) => f[e] || e) : "";
+}
+// \0@oxc-project+runtime@0.155.0/helpers/esm/objectWithoutPropertiesLoose.js
+function g(e, t) {
+	if (e == null) return {};
+	var n = {};
+	for (var r in e) if ({}.hasOwnProperty.call(e, r)) {
+		if (t.includes(r)) continue;
+		n[r] = e[r];
+	}
+	return n;
+}
+// \0@oxc-project+runtime@0.155.0/helpers/esm/objectWithoutProperties.js
+function _(e, t) {
+	if (e == null) return {};
+	var n, r, i = g(e, t);
+	if (Object.getOwnPropertySymbols) {
+		var a = Object.getOwnPropertySymbols(e);
+		for (r = 0; r < a.length; r++) n = a[r], t.includes(n) || {}.propertyIsEnumerable.call(e, n) && (i[n] = e[n]);
+	}
+	return i;
+}
 // \0@oxc-project+runtime@0.155.0/helpers/esm/asyncToGenerator.js
-function m(e, t, n, r, i, a, o) {
+function v(e, t, n, r, i, a, o) {
 	try {
 		var s = e[a](o), c = s.value;
 	} catch (e) {
@@ -128,27 +388,27 @@ function m(e, t, n, r, i, a, o) {
 	}
 	s.done ? t(c) : Promise.resolve(c).then(r, i);
 }
-function h(e) {
+function y(e) {
 	return function() {
 		var t = this, n = arguments;
 		return new Promise(function(r, i) {
 			var a = e.apply(t, n);
 			function o(e) {
-				m(a, r, i, o, s, "next", e);
+				v(a, r, i, o, s, "next", e);
 			}
 			function s(e) {
-				m(a, r, i, o, s, "throw", e);
+				v(a, r, i, o, s, "throw", e);
 			}
 			o(void 0);
 		});
 	};
 }
 // src/addons/advance/cherry-table-echarts-plugin.js
-var g = [
+var b = [
 	"echarts",
 	"cherryOptions",
 	"cherry"
-], _ = {
+], x = (e) => h(String(e)), S = {
 	color: {
 		tooltipTextLight: "#333",
 		tooltipTextDark: "#ddd",
@@ -164,11 +424,11 @@ var g = [
 		small: 10,
 		title: 16
 	}
-}, v = {
+}, C = {
 	renderer: "svg",
 	width: 500,
 	height: 300
-}, y = class e {
+}, w = class e {
 	static install(t, ...a) {
 		i() ? n(t, { engine: { syntax: { table: {
 			enableChart: !0,
@@ -177,8 +437,8 @@ var g = [
 		} } } }) : (r.warn("echarts-table-engine only works in browser."), n(t, { engine: { syntax: { table: { enableChart: !1 } } } }));
 	}
 	constructor(e = {}) {
-		let { echarts: t, cherryOptions: n, cherry: r } = e, i = s(e, g), o = a("echarts"), c = t || o;
-		c ? (this.options = p(p({}, v), i || {}), this.echartsRef = c, this.dom = null, this.cherryOptions = n, this.cherry = r, this.instances = /* @__PURE__ */ new Set(), this.themeObservers = /* @__PURE__ */ new Map(), this.themeRuntime = null, this.themeCache = /* @__PURE__ */ new Map(), this.exportObservers = /* @__PURE__ */ new Map(), this.$enableLocaleObserver()) : (console.warn("table-echarts-plugin[init]: Package echarts not found."), this.echartsRef = !1);
+		let { echarts: t, cherryOptions: n, cherry: r } = e, i = _(e, b), o = a("echarts"), s = t || o;
+		s ? (this.options = d(d({}, C), i || {}), this.echartsRef = s, this.dom = null, this.cherryOptions = n, this.cherry = r, this.instances = /* @__PURE__ */ new Set(), this.themeObservers = /* @__PURE__ */ new Map(), this.themeRuntime = null, this.themeCache = /* @__PURE__ */ new Map(), this.exportObservers = /* @__PURE__ */ new Map(), this.$enableLocaleObserver()) : (console.warn("table-echarts-plugin[init]: Package echarts not found."), this.echartsRef = !1);
 	}
 	isValid() {
 		return !!this.echartsRef;
@@ -241,7 +501,7 @@ var g = [
 		return t;
 	}
 	$grid(e = {}) {
-		return p({
+		return d({
 			containLabel: !0,
 			left: "8%",
 			right: "8%",
@@ -250,7 +510,7 @@ var g = [
 		}, e);
 	}
 	$axis(e = "value", t = {}) {
-		return p({
+		return d({
 			type: e,
 			axisLine: { lineStyle: { color: this.$theme().color.text } },
 			axisLabel: {
@@ -277,7 +537,7 @@ var g = [
 			start: 0,
 			end: 100,
 			height: 20
-		}), n.map((e) => p(p({}, e), t));
+		}), n.map((e) => d(d({}, e), t));
 	}
 	$num(e) {
 		let t = parseFloat(String(e == null ? "" : e).replace(/,/g, ""));
@@ -343,7 +603,7 @@ var g = [
 			pie: { type: "pie" },
 			sankey: { type: "sankey" }
 		};
-		return p(p(p(p({}, r), i[e]), n), t);
+		return d(d(d(d({}, r), i[e]), n), t);
 	}
 	$dot(e) {
 		return `<span style="display:inline-block;margin-right:5px;border-radius:10px;width:10px;height:10px;background-color:${e};"></span>`;
@@ -400,7 +660,7 @@ var g = [
 			this.themeRuntime = e.runtime;
 			return;
 		}
-		let i = this.$readCssVar(t, "--primary-color", _.color.primary), a = this.$readCssVar(t, "--base-previewer-bg", this.$readCssVar(t, "--base-editor-bg", "transparent")), o = this.$readCssVar(t, "--base-font-color", _.color.text), s = this.$readCssVar(t, "--md-table-border", _.color.border), c = this.$readCssVar(t, "--md-hr-border", _.color.border), l = (() => {
+		let i = this.$readCssVar(t, "--primary-color", S.color.primary), a = this.$readCssVar(t, "--base-previewer-bg", this.$readCssVar(t, "--base-editor-bg", "transparent")), o = this.$readCssVar(t, "--base-font-color", S.color.text), s = this.$readCssVar(t, "--md-table-border", S.color.border), c = this.$readCssVar(t, "--md-hr-border", S.color.border), l = (() => {
 			let e = String(a || "").toLowerCase();
 			return e.includes("#0") || e.includes("#1") || e.includes("#2") || e.includes("#3");
 		})(), u = {
@@ -409,16 +669,16 @@ var g = [
 				border: s,
 				borderHover: s,
 				text: o,
-				tooltipText: l ? _.color.tooltipTextDark : _.color.tooltipTextLight,
+				tooltipText: l ? S.color.tooltipTextDark : S.color.tooltipTextLight,
 				lineSplit: c,
 				backgroundColor: a,
 				tooltipBg: l ? a : "white",
-				emphasis: _.color.emphasis
+				emphasis: S.color.emphasis
 			},
-			shadow: p({}, _.shadow),
-			fontSize: p({}, _.fontSize)
+			shadow: d({}, S.shadow),
+			fontSize: d({}, S.fontSize)
 		};
-		n(u, _), this.themeRuntime = u, this.themeCache.set(r, { runtime: u });
+		n(u, S), this.themeRuntime = u, this.themeCache.set(r, { runtime: u });
 	}
 	$theme() {
 		return this.themeRuntime;
@@ -537,16 +797,16 @@ var g = [
 	}
 	$generateChartOptions(e, t, n) {
 		let r = {
-			bar: w,
-			line: C,
-			radar: T,
-			map: N,
-			heatmap: E,
-			pie: D,
-			scatter: O,
-			sankey: k
+			bar: k,
+			line: O,
+			radar: A,
+			map: R,
+			heatmap: j,
+			pie: M,
+			scatter: N,
+			sankey: P
 		}[e];
-		return n.engine = this, r ? I(r, t, n) : {};
+		return n.engine = this, r ? V(r, t, n) : {};
 	}
 	$chartOptionsFromDataset(e) {
 		let t = e.getAttribute("data-chart-type"), n = e.getAttribute("data-table-data"), r = e.getAttribute("data-chart-options"), i = e.getAttribute("id"), a = null, o = {};
@@ -624,7 +884,7 @@ var g = [
 				} catch (e) {
 					t.innerHTML = r.options.engine.syntax.global.flowSessionContext ? "drawing..." : `<div style="text-align: center; color: red; transform: translateY(125px);">
               <div style="font-size: ${this.$theme().fontSize.title}px; color: ${this.$theme().color.error};">${this.cherry.locale.chartRenderError}</div>
-              <div style="font-size: ${this.$theme().fontSize.base}px; color: ${this.$theme().color.text}; opacity: 0.7;">${e.message}</div>
+              <div style="font-size: ${this.$theme().fontSize.base}px; color: ${this.$theme().color.text}; opacity: 0.7;">${x(e.message)}</div>
             </div>`;
 				}
 			}), this.cleanupInvalidInstances());
@@ -658,7 +918,7 @@ var g = [
 			e && !e.isDisposed() && e.dispose(), this.dom = null;
 		}
 	}
-}, b = {
+}, T = {
 	components: [{ options(e, t) {
 		return t.title ? { title: {
 			text: t.title.replace(/\s*,\s*$/, ""),
@@ -703,7 +963,7 @@ var g = [
 			}
 		};
 	}
-}, x = { options(e, t) {
+}, E = { options(e, t) {
 	let { engine: n } = t;
 	return { legend: {
 		type: "scroll",
@@ -722,8 +982,8 @@ var g = [
 			borderColor: n.$theme().color.border
 		}
 	} };
-} }, S = {
-	components: [b, x],
+} }, D = {
+	components: [T, E],
 	options(e, t) {
 		let { engine: n } = t, r = [], i = [];
 		return e.rows.forEach((e) => {
@@ -740,9 +1000,9 @@ var g = [
 				},
 				formatter: (e) => {
 					var t, r;
-					let i = `<div style="margin-bottom:4px;font-weight:bold;">${(t = e == null || (r = e[0]) == null ? void 0 : r.axisValueLabel) == null ? "" : t}</div>`;
+					let i = `<div style="margin-bottom:4px;font-weight:bold;">${x((t = e == null || (r = e[0]) == null ? void 0 : r.axisValueLabel) == null ? "" : t)}</div>`;
 					return e.forEach((e) => {
-						i += "<div style=\"margin:2px 0;\">", i += `${n.$dot(e.color)}`, i += `<span style="font-weight:bold;">${e.seriesName}</span>`, i += `<span style="float:right;margin-left:20px;font-weight:bold;">${e.value}</span>`, i += "</div>";
+						i += "<div style=\"margin:2px 0;\">", i += `${n.$dot(e.color)}`, i += `<span style="font-weight:bold;">${x(e.seriesName)}</span>`, i += `<span style="float:right;margin-left:20px;font-weight:bold;">${x(e.value)}</span>`, i += "</div>";
 					}), i;
 				}
 			},
@@ -769,8 +1029,8 @@ var g = [
 			dataZoom: n.$dataZoom(e.header.length > 8)
 		};
 	}
-}, C = {
-	components: [S],
+}, O = {
+	components: [D],
 	options(e, t) {
 		let { engine: n } = t;
 		return {
@@ -778,8 +1038,8 @@ var g = [
 			"series.$item": n.$baseSeries("line")
 		};
 	}
-}, w = {
-	components: [S],
+}, k = {
+	components: [D],
 	options(e, t) {
 		let { engine: n } = t;
 		return {
@@ -787,8 +1047,8 @@ var g = [
 			"series.$item": n.$baseSeries("bar")
 		};
 	}
-}, T = {
-	components: [b, x],
+}, A = {
+	components: [T, E],
 	options(e, t) {
 		let { engine: n } = t, r = e.header.slice(1).map((t) => {
 			let r = Math.max(...e.rows.map((r) => {
@@ -808,9 +1068,9 @@ var g = [
 		}));
 		return {
 			"tooltip.formatter"(e) {
-				let t = `<div style="margin-bottom:4px;font-weight:bold;">${n.$dot(e.color)}${e.name}</div>`;
+				let t = `<div style="margin-bottom:4px;font-weight:bold;">${n.$dot(e.color)}${x(e.name)}</div>`;
 				return e.value.forEach((e, n) => {
-					t += "<div style=\"margin:2px 0;\">", t += `<span style="font-weight:bold;">${r[n].name}</span>`, t += `<span style="float:right;margin-left:20px;font-weight:bold;">${e}</span>`, t += "</div>";
+					t += "<div style=\"margin:2px 0;\">", t += `<span style="font-weight:bold;">${x(r[n].name)}</span>`, t += `<span style="float:right;margin-left:20px;font-weight:bold;">${x(e)}</span>`, t += "</div>";
 				}), t;
 			},
 			radar: {
@@ -841,8 +1101,8 @@ var g = [
 			})]
 		};
 	}
-}, E = {
-	components: [b],
+}, j = {
+	components: [T],
 	options(e, t) {
 		let { engine: n } = t, r = e.header.slice(1), i = e.rows.map((e) => e[0]), a = [];
 		e.rows.forEach((e, t) => {
@@ -857,7 +1117,7 @@ var g = [
 		let o = a.map((e) => e[2]), s = Math.min(...o), c = Math.max(...o);
 		return {
 			"tooltip.formatter"(e) {
-				return `${n.$dot(e.color)}${i[e.data[1]]}<br/>${r[e.data[0]]}: <strong>${e.data[2]}</strong>`;
+				return `${n.$dot(e.color)}${x(i[e.data[1]])}<br/>${x(r[e.data[0]])}: <strong>${x(e.data[2])}</strong>`;
 			},
 			grid: n.$grid({
 				height: "50%",
@@ -909,8 +1169,8 @@ var g = [
 			})]
 		};
 	}
-}, D = {
-	components: [b, x],
+}, M = {
+	components: [T, E],
 	options(e, t) {
 		let { engine: n } = t, r = e.rows.map((e) => ({
 			name: e[0],
@@ -919,7 +1179,7 @@ var g = [
 		return {
 			tooltip: {
 				trigger: "item",
-				formatter: (e) => `${n.$dot(e.color)}${e.seriesName}<br/>${e.name}: ${e.value} (${e.percent}%)`
+				formatter: (e) => `${n.$dot(e.color)}${x(e.seriesName)}<br/>${x(e.name)}: ${x(e.value)} (${x(e.percent)}%)`
 			},
 			legend: {
 				orient: "vertical",
@@ -961,8 +1221,8 @@ var g = [
 			})]
 		};
 	}
-}, O = {
-	components: [b, x],
+}, N = {
+	components: [T, E],
 	options(e, t) {
 		let { engine: n } = t, i = [], a = !1, o = !1, s = t["cherry:mapping"];
 		if (s && typeof s == "object") {
@@ -1025,7 +1285,7 @@ var g = [
 				trigger: "item",
 				formatter(e) {
 					let [t, r] = e.value || [];
-					return `${n.$dot(e.color)}${e.seriesName} ${e.name}<br/>x: <strong>${t}</strong><br/>y: <strong>${r}</strong>`;
+					return `${n.$dot(e.color)}${x(e.seriesName)} ${x(e.name)}<br/>x: <strong>${x(t)}</strong><br/>y: <strong>${x(r)}</strong>`;
 				}
 			},
 			grid: n.$grid(),
@@ -1113,8 +1373,8 @@ var g = [
 		}
 		return o;
 	}
-}, k = {
-	components: [b],
+}, P = {
+	components: [T],
 	options(e, t) {
 		let { engine: n } = t, r = [], i = /* @__PURE__ */ new Set();
 		e.rows.forEach((e) => {
@@ -1148,7 +1408,7 @@ var g = [
 			color: n.$palette("sankey")
 		};
 	}
-}, A = { options(e, t) {
+}, F = { options(e, t) {
 	let { engine: n } = t;
 	return n.echartsRef ? {
 		title: {
@@ -1176,18 +1436,18 @@ var g = [
 		left: "center",
 		textStyle: { color: n.$theme().color.error }
 	} };
-} }, j = {
-	components: [b],
+} }, I = {
+	components: [T],
 	options(e, t) {
 		let { engine: n } = t, r = e.rows.map((e) => {
 			let t = e[0];
 			return {
-				name: F(t),
+				name: B(t),
 				value: n.$num(e[1])
 			};
 		});
 		return {
-			"tooltip.formatter": (e) => `${e.name}: ${e.value || 0}`,
+			"tooltip.formatter": (e) => `${x(e.name)}: ${x(e.value || 0)}`,
 			visualMap: {
 				min: Math.min(...r.map((e) => e.value)),
 				max: Math.max(...r.map((e) => e.value)),
@@ -1226,7 +1486,7 @@ var g = [
 			}]
 		};
 	}
-}, M = { options(e, t) {
+}, L = { options(e, t) {
 	let { engine: n } = t;
 	return {
 		title: {
@@ -1256,17 +1516,17 @@ var g = [
 			},
 			onclick: () => {
 				let e = document.querySelector(`[id="${t.chartId}"][data-chart-type="map"]`);
-				N.$showChartWithHandler(e, t, A), N.$loadMapData(null, t);
+				R.$showChartWithHandler(e, t, F), R.$loadMapData(null, t);
 			}
 		}
 	};
-} }, N = {
+} }, R = {
 	options(e, t) {
 		let n = t && t.mapDataSource ? t.mapDataSource : null, r = document.querySelector(`[id="${t.chartId}"][data-chart-type="map"]`);
-		if (r && r.getAttribute("data-map-status") === "failed") return I(M, e, t);
+		if (r && r.getAttribute("data-map-status") === "failed") return V(L, e, t);
 		if (n) {
 			var i, a;
-			return (i = t.engine.echartsRef) != null && (a = i.getMap) != null && a.call(i, n) ? I(j, e, t) : (this.$loadMapData(e, t), I(A, e, t));
+			return (i = t.engine.echartsRef) != null && (a = i.getMap) != null && a.call(i, n) ? V(I, e, t) : (this.$loadMapData(e, t), V(F, e, t));
 		}
 		let o = this.$getAllPossibleMapSources(t), s = !1, c = null;
 		for (let e of o) {
@@ -1276,7 +1536,7 @@ var g = [
 				break;
 			}
 		}
-		return s ? I(j, e, p(p({}, t), {}, { mapDataSource: c })) : (this.$loadMapData(e, t), I(A, e, t));
+		return s ? V(I, e, d(d({}, t), {}, { mapDataSource: c })) : (this.$loadMapData(e, t), V(F, e, t));
 	},
 	$getAllPossibleMapSources(e) {
 		var t;
@@ -1307,17 +1567,17 @@ var g = [
 	$handleMapLoadFailure(e) {
 		if (e && e.chartId) {
 			let t = document.querySelector(`[id="${e.chartId}"][data-chart-type="map"]`);
-			t && (t.setAttribute("data-map-status", "failed"), this.$showChartWithHandler(t, e, M));
+			t && (t.setAttribute("data-map-status", "failed"), this.$showChartWithHandler(t, e, L));
 		}
 	},
 	$showChartWithHandler(e, t, n) {
 		if (t.engine && t.engine.echartsRef) {
-			let r = I(n, null, t), i = t.engine.echartsRef.getInstanceByDom(e);
+			let r = V(n, null, t), i = t.engine.echartsRef.getInstanceByDom(e);
 			i ? i.setOption(r, !0) : t.engine.createChart(e, r, "map");
 		}
 	},
 	$fetchMapData(e) {
-		return h(function* () {
+		return y(function* () {
 			let t = yield fetch(e, { referrerPolicy: "no-referrer" });
 			if (!t.ok) throw Error(`HTTP error! status: ${t.status} for ${e}`);
 			return yield t.json();
@@ -1327,12 +1587,12 @@ var g = [
 		let r = document.querySelector(`[id="${e}"][data-chart-type="map"]`), i = r.getAttribute("data-table-data"), a = r.getAttribute("data-chart-options");
 		if (i && n.echartsRef) try {
 			let e = JSON.parse(i), o = a ? JSON.parse(a) : {};
-			o.engine = n, L(o, { mapDataSource: t });
-			let s = I(j, e, o), c = n.echartsRef.getInstanceByDom(r);
+			o.engine = n, H(o, { mapDataSource: t });
+			let s = V(I, e, o), c = n.echartsRef.getInstanceByDom(r);
 			c ? (c.clear(), c.setOption(s, !0)) : n.createChart(r, s, "map"), r.setAttribute("data-map-status", "success");
 		} catch (e) {}
 	}
-}, P = {
+}, z = {
 	北京: "北京市",
 	天津: "天津市",
 	上海: "上海市",
@@ -1367,30 +1627,30 @@ var g = [
 	新疆: "新疆维吾尔自治区",
 	香港: "香港特别行政区",
 	澳门: "澳门特别行政区"
-}, F = (e) => {
+}, B = (e) => {
 	let t = e.trim();
-	if (P[t]) return P[t];
+	if (z[t]) return z[t];
 	if (t.endsWith("市") || t.endsWith("省") || t.endsWith("自治区") || t.endsWith("特别行政区")) return t;
-	for (let [e, n] of Object.entries(P)) if (n.includes(t) || t.includes(e)) return n;
+	for (let [e, n] of Object.entries(z)) if (n.includes(t) || t.includes(e)) return n;
 	return t;
 };
-function I(e, t, n) {
+function V(e, t, n) {
 	let r;
 	if (!e.components || e.components.length === 0) r = {};
 	else {
-		r = I(e.components[0], t, n);
-		for (let i of e.components.slice(1)) L(r, I(i, t, n));
+		r = V(e.components[0], t, n);
+		for (let i of e.components.slice(1)) H(r, V(i, t, n));
 	}
-	return L(r, e.options(t, n)), r;
+	return H(r, e.options(t, n)), r;
 }
-function L(e, t) {
+function H(e, t) {
 	for (let n of Object.keys(t)) if (Object.prototype.hasOwnProperty.call(t, n)) {
 		let r = n.split("."), i = e;
 		for (let e of r.slice(0, -1)) (typeof i[e] != "object" || i[e] === null || i[e] === void 0) && (i[e] = {}), i = i[e];
 		let a = r[r.length - 1];
-		if (Array.isArray(i) && a === "$item") for (let e of i) L(e, t[n]);
-		else typeof i[a] == "object" && typeof t[n] == "object" ? L(i[a], t[n]) : i[a] = t[n];
+		if (Array.isArray(i) && a === "$item") for (let e of i) H(e, t[n]);
+		else typeof i[a] == "object" && typeof t[n] == "object" ? H(i[a], t[n]) : i[a] = t[n];
 	}
 	return e;
 }
-export { y as default };
+export { w as default };

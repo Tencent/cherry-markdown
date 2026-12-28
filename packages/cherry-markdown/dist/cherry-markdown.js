@@ -35871,7 +35871,7 @@
       return ret;
     },
     htmlParser: {
-      attrRE: /([\w-]+)|['"]{1}([^'"]*)['"]{1}/g,
+      attrRE: /([^\s="'<>`/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+)))?/g,
       lookup: {
         area: true,
         base: true,
@@ -35894,9 +35894,6 @@
       tagRE: /<(?:"[^"]*"['"]*|'[^']*'['"]*|[^'">])+>/g,
       empty: Object.create ? Object.create(null) : {},
       parseTags: function parseTags(tag) {
-        var self = this;
-        var i = 0;
-        var key;
         var res = {
           type: "tag",
           name: "",
@@ -35904,12 +35901,16 @@
           attrs: {},
           children: []
         };
-        tag.replace(this.attrRE, function (match) {
-          if (i % 2) key = match;else if (i === 0) {
-            if (self.lookup[match] || tag.charAt(tag.length - 2) === "/") res.voidElement = true;
-            res.name = match;
-          } else res.attrs[key] = match.replace(/['"]/g, "");
-          i += 1;
+        var tagMatch = tag.match(/^<\s*([^\s/>]+)/);
+        if (!tagMatch) return res;
+        var tagName = tagMatch[1];
+        if (Object.prototype.hasOwnProperty.call(this.lookup, tagName) || tag.charAt(tag.length - 2) === "/") res.voidElement = true;
+        res.name = tagName;
+        var endIndex = tag.length;
+        if (tag.endsWith("/>")) endIndex = -2;else if (tag.endsWith(">")) endIndex = -1;
+        tag.slice(tagMatch[0].length, endIndex).replace(this.attrRE, function (_, name, doubleQuoted, singleQuoted, unquoted) {
+          var _ref, _ref2;
+          res.attrs[name] = (_ref = (_ref2 = doubleQuoted !== null && doubleQuoted !== void 0 ? doubleQuoted : singleQuoted) !== null && _ref2 !== void 0 ? _ref2 : unquoted) !== null && _ref !== void 0 ? _ref : "";
         });
         return res;
       },
@@ -36004,9 +36005,11 @@
       imgParser: function imgParser(obj, str) {
         if (obj.attrs && obj.attrs["data-control"] === "tapd-graph") return this.formatEngine.convertGraph(obj.attrs.title, obj.attrs.src, obj.attrs["data-origin-xml"], obj);
         if (obj.attrs && obj.attrs.src) return this.formatEngine.convertImg(obj.attrs.alt, obj.attrs.src);
+        return "";
       },
       videoParser: function videoParser(obj, str) {
         if (obj.attrs && obj.attrs.src) return this.formatEngine.convertVideo(str, obj.attrs.src, obj.attrs.poster, obj.attrs.title);
+        return "";
       },
       bParser: function bParser(obj, str) {
         var strArr = str.split("\n");
@@ -65305,7 +65308,7 @@
         var ret = {
           begin: "(^|\\n)[ 	]*",
           content: ["\\[\\^([^\\]]+?)\\]:\\h*", "([\\s\\S]+?)"].join(""),
-          end: "(?=\\s*$|\\n\\n)"
+          end: "(?=\\s*$|\\n\\n|\\n[ \\t]*\\[\\^[^\\]\\n]+\\]:)"
         };
         ret.reg = compileRegExp(ret, "g", true);
         return ret;
@@ -67714,6 +67717,9 @@
     }
     return ("string" === e ? String : Number)(t);
   }
+  var HYPHENATED_NAMES = Object.keys(gfmUnicode.emojis).filter(function (name) {
+    return name.includes("-");
+  });
   function fromCodePoint$2() {
     var codeUnits = [];
     var codeLen = 0;
@@ -67769,7 +67775,13 @@
       value: function makeHtml(str, sentenceMakeFunc) {
         var _this2 = this;
         if (!this.test(str)) return str;
-        return str.replace(this.RULE.reg, function (match, emojiKey) {
+        var scanned = 0;
+        var inAddress = false;
+        return str.replace(this.RULE.reg, function (match, emojiKey, offset) {
+          if (emojiKey.includes("-")) {
+            for (; scanned < offset; scanned += 1) inAddress = !/\s/.test(str[scanned]) && (inAddress || /^(?:[/=]|\]\()/.test(str.slice(scanned, scanned + 2)));
+            if (inAddress) return match;
+          }
           if (_this2.options.customHandled && typeof _this2.options.customRenderer === "function") return _this2.options.customRenderer(emojiKey);
           var emojiCode = _this2.options.emojis[emojiKey];
           if (typeof emojiCode !== "string") return match;
@@ -67789,7 +67801,7 @@
       value: function rule() {
         var ret = {
           begin: ":",
-          content: "([a-zA-Z0-9+_]+?)",
+          content: "([a-zA-Z0-9+_]+?|".concat(HYPHENATED_NAMES.join("|"), ")"),
           end: ":"
         };
         ret.reg = compileRegExp(ret, "g");
@@ -70100,8 +70112,8 @@
       value: function rule() {
         var ret = {
           begin: "^\\h*-{3}\\h*\\n",
-          end: "\\n\\h*-{3}\\h*\\n",
-          content: "([\\s\\S]+?)"
+          end: "\\h*-{3}\\h*\\n",
+          content: "(?:([\\s\\S]*?)\\n)??"
         };
         ret.reg = compileRegExp(ret, "g", true);
         return ret;
@@ -112468,6 +112480,9 @@
     }
     return ("string" === e ? String : Number)(t);
   }
+  var escapeHtml = function escapeHtml(value) {
+    return escapeHTMLSpecialChar(String(value));
+  };
   var THEME = {
     color: {
       tooltipTextLight: "#333",
@@ -113148,7 +113163,7 @@
             try {
               _this6.createChart(container, chartOption, type);
             } catch (error) {
-              if ($cherry.options.engine.syntax.global.flowSessionContext) container.innerHTML = "drawing...";else container.innerHTML = "<div style=\"text-align: center; color: red; transform: translateY(125px);\">\n              <div style=\"font-size: ".concat(_this6.$theme().fontSize.title, "px; color: ").concat(_this6.$theme().color.error, ";\">").concat(_this6.cherry.locale.chartRenderError, "</div>\n              <div style=\"font-size: ").concat(_this6.$theme().fontSize.base, "px; color: ").concat(_this6.$theme().color.text, "; opacity: 0.7;\">").concat(error.message, "</div>\n            </div>");
+              if ($cherry.options.engine.syntax.global.flowSessionContext) container.innerHTML = "drawing...";else container.innerHTML = "<div style=\"text-align: center; color: red; transform: translateY(125px);\">\n              <div style=\"font-size: ".concat(_this6.$theme().fontSize.title, "px; color: ").concat(_this6.$theme().color.error, ";\">").concat(_this6.cherry.locale.chartRenderError, "</div>\n              <div style=\"font-size: ").concat(_this6.$theme().fontSize.base, "px; color: ").concat(_this6.$theme().color.text, "; opacity: 0.7;\">").concat(escapeHtml(error.message), "</div>\n            </div>");
             }
           });
           _this6.cleanupInvalidInstances();
@@ -113363,12 +113378,12 @@
           formatter: function formatter(params) {
             var _params$0$axisValueLa, _params$;
             var header = (_params$0$axisValueLa = params === null || params === void 0 || (_params$ = params[0]) === null || _params$ === void 0 ? void 0 : _params$.axisValueLabel) !== null && _params$0$axisValueLa !== void 0 ? _params$0$axisValueLa : "";
-            var result = "<div style=\"margin-bottom:4px;font-weight:bold;\">".concat(header, "</div>");
+            var result = "<div style=\"margin-bottom:4px;font-weight:bold;\">".concat(escapeHtml(header), "</div>");
             params.forEach(function (item) {
               result += "<div style=\"margin:2px 0;\">";
               result += "".concat(engine.$dot(item.color));
-              result += "<span style=\"font-weight:bold;\">".concat(item.seriesName, "</span>");
-              result += "<span style=\"float:right;margin-left:20px;font-weight:bold;\">".concat(item.value, "</span>");
+              result += "<span style=\"font-weight:bold;\">".concat(escapeHtml(item.seriesName), "</span>");
+              result += "<span style=\"float:right;margin-left:20px;font-weight:bold;\">".concat(escapeHtml(item.value), "</span>");
               result += "</div>";
             });
             return result;
@@ -113461,11 +113476,11 @@
       });
       return {
         "tooltip.formatter": function tooltipFormatter(params) {
-          var result = "<div style=\"margin-bottom:4px;font-weight:bold;\">".concat(engine.$dot(params.color)).concat(params.name, "</div>");
+          var result = "<div style=\"margin-bottom:4px;font-weight:bold;\">".concat(engine.$dot(params.color)).concat(escapeHtml(params.name), "</div>");
           params.value.forEach(function (value, index) {
             result += "<div style=\"margin:2px 0;\">";
-            result += "<span style=\"font-weight:bold;\">".concat(indicator[index].name, "</span>");
-            result += "<span style=\"float:right;margin-left:20px;font-weight:bold;\">".concat(value, "</span>");
+            result += "<span style=\"font-weight:bold;\">".concat(escapeHtml(indicator[index].name), "</span>");
+            result += "<span style=\"float:right;margin-left:20px;font-weight:bold;\">".concat(escapeHtml(value), "</span>");
             result += "</div>";
           });
           return result;
@@ -113536,7 +113551,7 @@
       var maxValue = Math.max.apply(Math, _toConsumableArray$91(values));
       return {
         "tooltip.formatter": function tooltipFormatter(params) {
-          return "".concat(engine.$dot(params.color)).concat(yAxisData[params.data[1]], "<br/>").concat(xAxisData[params.data[0]], ": <strong>").concat(params.data[2], "</strong>");
+          return "".concat(engine.$dot(params.color)).concat(escapeHtml(yAxisData[params.data[1]]), "<br/>").concat(escapeHtml(xAxisData[params.data[0]]), ": <strong>").concat(escapeHtml(params.data[2]), "</strong>");
         },
         grid: engine.$grid({
           height: "50%",
@@ -113613,7 +113628,7 @@
         tooltip: {
           trigger: "item",
           formatter: function formatter(params) {
-            return "".concat(engine.$dot(params.color)).concat(params.seriesName, "<br/>").concat(params.name, ": ").concat(params.value, " (").concat(params.percent, "%)");
+            return "".concat(engine.$dot(params.color)).concat(escapeHtml(params.seriesName), "<br/>").concat(escapeHtml(params.name), ": ").concat(escapeHtml(params.value), " (").concat(escapeHtml(params.percent), "%)");
           }
         },
         legend: {
@@ -113758,7 +113773,7 @@
             var _ref4 = _slicedToArray$63(params.value || [], 2),
               x = _ref4[0],
               y = _ref4[1];
-            return "".concat(engine.$dot(params.color)).concat(params.seriesName, " ").concat(params.name, "<br/>x: <strong>").concat(x, "</strong><br/>y: <strong>").concat(y, "</strong>");
+            return "".concat(engine.$dot(params.color)).concat(escapeHtml(params.seriesName), " ").concat(escapeHtml(params.name), "<br/>x: <strong>").concat(escapeHtml(x), "</strong><br/>y: <strong>").concat(escapeHtml(y), "</strong>");
           }
         },
         grid: engine.$grid(),
@@ -113972,7 +113987,7 @@
       });
       return {
         "tooltip.formatter": function tooltipFormatter(params) {
-          return "".concat(params.name, ": ").concat(params.value || 0);
+          return "".concat(escapeHtml(params.name), ": ").concat(escapeHtml(params.value || 0));
         },
         visualMap: {
           min: Math.min.apply(Math, _toConsumableArray$91(mapData.map(function (item) {
