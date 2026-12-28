@@ -6,12 +6,12 @@ import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { useDocumentRecovery } from '@/composables/useDocumentRecovery';
 import { notifyAction, dismissNotify } from '@/utils/notifications';
 import { useFileStore, type EditorEngine } from '@/store';
-import { clearFile, deleteVersion } from '@/services/localVersions';
+import { clearFile, deleteVersion, saveLatest } from '@/services/localVersions';
 import { createSnapshotQueue } from '@/services/snapshotQueue';
 import { createSerialQueue } from '@/services/editorSession';
 import { useDocumentOperations } from '@/composables/useDocumentOperations';
 
-vi.mock('@/services/localVersions', () => ({ clearFile: vi.fn(), deleteVersion: vi.fn() }));
+vi.mock('@/services/localVersions', () => ({ clearFile: vi.fn(), deleteVersion: vi.fn(), saveLatest: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => null }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: vi.fn(), writeTextFile: vi.fn() }));
@@ -102,6 +102,29 @@ it('rejects stale recovery actions after changing documents', async () => {
   await operations.openFile('/b.md');
   expect(await operations.applyVersion('A', revision)).toBe(false);
   expect(editor.getMarkdown()).toBe('B');
+});
+
+it('checkpoints the live draft before a review edit and never writes the disk file', async () => {
+  const { operations, text } = setup();
+  text.value = 'unsaved';
+  expect(await operations.applyVersion('reviewed', operations.revision.value, 'ai')).toBe(true);
+  expect(saveLatest).toHaveBeenCalledWith('/a.md', 'unsaved', undefined, 'ai');
+  expect(text.value).toBe('reviewed');
+  expect(operations.dirty.value).toBe(true);
+  expect(writeTextFile).not.toHaveBeenCalled();
+});
+it('aborts a restore if the checkpoint fails or a later edit arrives', async () => {
+  const { operations, text } = setup();
+  vi.mocked(saveLatest)
+    .mockRejectedValueOnce(new Error('quota'))
+    .mockImplementationOnce(async () => {
+      text.value = 'later';
+      return 1;
+    });
+  expect(await operations.applyVersion('old', 0, 'history')).toBe(false);
+  expect(text.value).toBe('before');
+  expect(await operations.applyVersion('old', 0, 'history')).toBe(false);
+  expect(text.value).toBe('later');
 });
 
 it('waits for Cherry before writing a large document', async () => {

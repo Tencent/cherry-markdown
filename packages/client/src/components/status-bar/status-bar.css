@@ -122,6 +122,38 @@
   color: var(--client-color-accent-strong);
   background: var(--client-color-accent-soft);
 }
+.status-bar .status-completion[aria-pressed=true] {
+  color: var(--client-color-success);
+  background: var(--td-success-color-light);
+}
+.status-bar .status-completion[aria-busy=true] {
+  color: var(--td-text-color-anti);
+  background: var(--td-success-color-active);
+  transition: none;
+}
+.completion-spinner {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@keyframes completion-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes completion-pulse {
+  0% { box-shadow: 0 0 0 0 var(--td-success-color); }
+  100% { box-shadow: 0 0 0 4px transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status-bar .status-completion[aria-busy=true] {
+    animation: completion-pulse 1s ease-out infinite;
+  }
+  .completion-spinner {
+    animation: completion-spin 0.75s linear infinite;
+  }
+}
 .stats-detail {
   display: grid;
   gap: 6px;

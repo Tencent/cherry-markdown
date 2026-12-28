@@ -1,13 +1,12 @@
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onScopeDispose } from 'vue';
 import { ask } from '@tauri-apps/plugin-dialog';
-import { readTextFile } from '@tauri-apps/plugin-fs';
 import { t } from '@/i18n';
 import { DRAFT_KEY, listVersions, type VersionRecord } from '@/services/localVersions';
-import { errorMessage } from '@/utils/errorMessage';
 import { notifyError } from '@/utils/notifications';
 
 interface HistoryOptions {
   visible: boolean;
+  baseline?: string;
   filePath: string | null;
   removeHistory: (version: VersionRecord | null) => Promise<boolean>;
 }
@@ -18,10 +17,10 @@ export function useVersionHistory(props: HistoryOptions) {
 
   const loading = ref(false);
 
-  // Diff 始终以本次打开时的磁盘内容为基准。
-  const currentFileContent = ref('');
-  const currentFileError = ref<string | null>(null);
   let session = 0;
+  onScopeDispose(() => {
+    session += 1;
+  });
   watch(
     [() => props.visible, () => props.filePath],
     async ([visible, path]) => {
@@ -30,23 +29,12 @@ export function useVersionHistory(props: HistoryOptions) {
       if (!visible) return;
       versions.value = [];
       activeId.value = null;
-      currentFileContent.value = '';
-      currentFileError.value = null;
       loading.value = true;
       try {
-        const [history, disk] = await Promise.all([
-          listVersions(path ?? DRAFT_KEY),
-          path
-            ? readTextFile(path).catch((error) => {
-                if (request === session) currentFileError.value = errorMessage(error);
-                return '';
-              })
-            : '',
-        ]);
+        const history = await listVersions(path ?? DRAFT_KEY);
         if (request !== session) return;
         versions.value = history;
-        activeId.value = history[0]?.id ?? null;
-        currentFileContent.value = disk;
+        activeId.value = history.find((v) => v.content !== props.baseline)?.id ?? history[0]?.id ?? null;
       } catch (error) {
         if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
       } finally {
@@ -96,5 +84,5 @@ export function useVersionHistory(props: HistoryOptions) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
     }
   };
-  return { versions, loading, activeId, activeVersion, currentFileContent, currentFileError, deleteVersion, clearAll };
+  return { versions, loading, activeId, activeVersion, deleteVersion, clearAll };
 }

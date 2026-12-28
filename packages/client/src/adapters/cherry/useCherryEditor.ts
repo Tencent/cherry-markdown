@@ -1,3 +1,6 @@
+import { ensureSyntaxTree } from '@codemirror/language';
+import { decorate, suggest } from './decorations';
+import type { ReviewMarks } from '../decorations';
 import { attachOutline } from './useOutline';
 import { applyTheme, currentTheme, isTheme } from '@/services/theme';
 import { shallowRef, watch } from 'vue';
@@ -134,6 +137,56 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
       if (cursor) return () => getEditor().editor?.setCursor(cursor.line, cursor.ch);
     },
     getMarkdown: () => getEditor().getMarkdown(),
+    decorate(marks?: ReviewMarks) {
+      if (instance.value) decorate(instance.value.getCodeMirror(), marks);
+    },
+    completionPoint(context: number, code: boolean) {
+      const view = getEditor().getCodeMirror();
+      const { doc, selection } = view.state;
+      const { head, empty } = selection.main;
+      if (!view.hasFocus || !empty || selection.ranges.length !== 1 || head !== doc.lineAt(head).to) return;
+      if (!code) {
+        const tree = ensureSyntaxTree(view.state, head, 30);
+        if (!tree) return;
+        let node = tree.resolveInner(head, -1);
+        while (true) {
+          if (['CodeText', 'FencedCode', 'CodeBlock'].includes(node.name)) return;
+          if (!node.parent) break;
+          node = node.parent;
+        }
+      }
+      return {
+        doc,
+        suggest: (text: string) => suggest(view, head, text),
+        position: head,
+        prefix: doc.sliceString(Math.max(0, head - 2 * context), head),
+        insert: (text: string) => view.dispatch({ ...view.state.replaceSelection(text), scrollIntoView: true }),
+      };
+    },
+    captureRange() {
+      const view = getEditor().getCodeMirror();
+      const { doc, selection } = view.state;
+      const { from, to } = selection.main;
+      return {
+        selection: doc.sliceString(from, to),
+        propose(text: string) {
+          return { before: doc.toString(), after: doc.sliceString(0, from) + text + doc.sliceString(to) };
+        },
+        apply(target: 'insert' | 'selection' | 'document', text: string) {
+          const start = { insert: to, document: 0, selection: from }[target];
+          // 块级 Markdown 必须独占一行，避免标题与前一段正文拼接。
+          const block = target === 'insert' && /^(?:#{1,6} |[-*+] |\d+\. |> |~~~|`{3})|\n\n/.test(text);
+          const before = block && doc.lineAt(to).from !== to ? '\n\n' : '';
+          const after = block && doc.lineAt(to).to !== to ? '\n\n' : '';
+          const insert = before + text + after;
+          view.dispatch({
+            changes: { from: start, to: target === 'document' ? doc.length : to, insert },
+            selection: { anchor: start + view.state.toText(insert).length },
+            scrollIntoView: true,
+          });
+        },
+      };
+    },
     setMarkdown: (content: string, resetHistory = false) => {
       const editor = getEditor();
       editor.setMarkdown(content);

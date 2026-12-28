@@ -40,6 +40,7 @@ export interface CherryEditorInstance {
     themeSettings?: { themeList?: Array<{ className: string; label: string }> };
   };
   toc?: false | { destroy(): void };
+  getCodeMirror(): import('@codemirror/view').EditorView;
   toggleToc(mode: 'full' | 'pure'): void;
   getCodeWrap(): string;
   setCodeWrap(mode: 'wrap' | 'nowrap'): void;
@@ -65,6 +66,24 @@ export interface CherryEditorInstance {
 }
 
 export interface EditorAdapter {
+  decorate?(marks?: import('./decorations').ReviewMarks): void;
+  completionPoint?(
+    context: number,
+    code: boolean,
+  ):
+    | {
+        prefix: string;
+        position: number;
+        doc: object;
+        suggest: (text: string) => () => void;
+        insert: (text: string) => void;
+      }
+    | undefined;
+  captureRange?(): {
+    selection: string;
+    propose: (text: string) => { before: string; after: string };
+    apply: (target: 'insert' | 'selection' | 'document', text: string) => void;
+  };
   focus(): void;
   rememberCursor?(): (() => void) | undefined;
   mount(content: string): void | Promise<void>;

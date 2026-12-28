@@ -21,6 +21,7 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
   const exportFormats = computed(() => exportFormatsByEngine[activeEngine.value]);
   const content = shallowRef('');
   const switching = ref(false);
+  const documentVersion = ref(0);
   const changed = () => {
     session.capture();
   };
@@ -103,7 +104,14 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
     initEditor,
     focus: () => session.current().focus(),
     getMarkdown: session.capture,
-    setMarkdown: session.setMarkdown,
+    documentVersion,
+    captureRange: () => session.current().captureRange?.(),
+    decorate: (marks?: import('@/adapters/decorations').ReviewMarks) => session.current().decorate?.(marks),
+    completionPoint: (context: number, code: boolean) => session.current().completionPoint?.(context, code),
+    setMarkdown(markdown: string, resetHistory = false) {
+      documentVersion.value += 1;
+      session.setMarkdown(markdown, resetHistory);
+    },
     disposeEditor: session.destroy,
     scrollPreviewToTop: () => session.current().scrollPreviewToTop(),
   };

@@ -1,6 +1,8 @@
-import { defineComponent, type PropType } from 'vue';
+import { defineComponent, ref, watch, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import FocusWidth from './FocusWidth';
+import { AiEdit1Icon } from 'tdesign-icons-vue-next';
+import { useAi } from '@/composables/useAi';
 import { FocusIcon } from '@/components/icons';
 import { t } from '@/i18n';
 import { usePreferencesStore } from '@/store';
@@ -17,11 +19,23 @@ export default defineComponent({
     editor: { type: Object as PropType<ClientEditor>, required: true },
     unsaved: Boolean,
     lastAutoSavedAt: { type: Number as PropType<number | null>, default: null },
-    hasVersion: Boolean,
+    historyOpen: Boolean,
   },
-  emits: { openVersionHistory: () => true, openSettings: () => true },
+  emits: { toggleVersionHistory: () => true, openSettings: () => true },
   setup(props, { emit }) {
     const preferences = usePreferencesStore();
+    const ai = useAi();
+    const slow = ref(false);
+    watch(
+      ai.completing,
+      (pending, _, cleanup) => {
+        slow.value = false;
+        if (!pending) return;
+        const timer = setTimeout(() => (slow.value = true), 3000);
+        cleanup(() => clearTimeout(timer));
+      },
+      { immediate: true },
+    );
     return () => {
       const label = t(preferences.focusMode ? 'status.focusOn' : 'status.focus');
       return (
@@ -43,14 +57,29 @@ export default defineComponent({
               <FocusIcon />
               <span class="status-action-label">{label}</span>
             </Button>
-            {!preferences.focusMode && (
-              <VersionStatus
-                lastAutoSavedAt={props.lastAutoSavedAt}
-                hasVersion={props.hasVersion}
-                onOpenVersionHistory={() => emit('openVersionHistory')}
-              />
-            )}
+            <VersionStatus
+              lastAutoSavedAt={props.lastAutoSavedAt}
+              historyOpen={props.historyOpen}
+              onToggleVersionHistory={() => emit('toggleVersionHistory')}
+            />
             <DocumentStats editor={props.editor} />
+            <Button
+              variant="text"
+              size="small"
+              class="status-action status-completion"
+              aria-busy={ai.completing.value}
+              aria-pressed={ai.enabled.value}
+              {...{
+                title: ai.completing.value ? t('ai.completing') : t(ai.enabled.value ? 'ai.ghostOn' : 'ai.ghostOff'),
+                'aria-label': t('ai.ghost'),
+              }}
+              onClick={ai.toggle}
+            >
+              {ai.completing.value ? <span class="completion-spinner" aria-hidden="true" /> : <AiEdit1Icon />}
+              <span class="status-action-label">
+                {ai.completing.value ? t(slow.value ? 'ai.waiting' : 'ai.completingShort') : t('ai.ghost')}
+              </span>
+            </Button>
           </div>
         </footer>
       );

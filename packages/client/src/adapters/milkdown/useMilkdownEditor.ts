@@ -1,5 +1,15 @@
+import { decorate, suggest, review, ghost } from './decorations';
 import { tableBlock, tableBlockConfig } from '@milkdown/components/table-block';
-import { Editor, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, rootCtx } from '@milkdown/kit/core';
+import {
+  Editor,
+  defaultValueCtx,
+  editorViewCtx,
+  editorViewOptionsCtx,
+  parserCtx,
+  remarkCtx,
+  serializerCtx,
+  rootCtx,
+} from '@milkdown/kit/core';
 import { block } from '@milkdown/kit/plugin/block';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { cursor } from '@milkdown/kit/plugin/cursor';
@@ -12,9 +22,9 @@ import { upload, uploadConfig } from '@milkdown/kit/plugin/upload';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import { Selection } from '@milkdown/kit/prose/state';
-import type { Node } from '@milkdown/kit/prose/model';
+import { Slice, type Node } from '@milkdown/kit/prose/model';
 import { nord } from '@milkdown/theme-nord';
-import { getHTML, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { $prose, getHTML, getMarkdown, replaceAll } from '@milkdown/kit/utils';
 import '@milkdown/theme-nord/style.css';
 import 'katex/dist/katex.min.css';
 import '@/styles/milkdown-plugins.css';
@@ -23,6 +33,7 @@ import { attachBlockHandle } from './blockHandle';
 import { configureSelectionTooltip, selectionTooltip } from './selectionTooltip';
 import { configureSlashMenu, slashMenu } from './slashMenu';
 import { uploadImageFile } from '@/services/imageBed/upload';
+import { t } from '@/i18n';
 import type { EditorAdapter } from '@/adapters/editorTypes';
 
 function readOutline() {
@@ -149,6 +160,8 @@ export function useMilkdownEditor({
           });
         })
         .config(nord)
+        .use($prose(() => ghost.plugin))
+        .use($prose(() => review.plugin))
         .use(commonmark)
         .use(gfm)
         // tableBlock 必须在 gfm 之后：它会用 $View 覆盖 gfm 内置的 table NodeView，提供 Notion 风拖拽/按钮
@@ -209,6 +222,65 @@ export function useMilkdownEditor({
     getMarkdown() {
       if (!instance) throw new Error('Milkdown is not mounted');
       return instance.action(getMarkdown());
+    },
+    decorate(marks) {
+      instance?.action((ctx) => decorate(ctx.get(editorViewCtx), ctx.get(remarkCtx), marks));
+    },
+    completionPoint(context, code) {
+      return instance?.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        const { doc, selection } = view.state;
+        const { head, empty, $head } = selection;
+        if (
+          !empty ||
+          !view.hasFocus() ||
+          !$head.parent.isTextblock ||
+          (!code && ($head.parent.type.spec.code || $head.parent.type.name === 'code_block')) ||
+          $head.parentOffset !== $head.parent.content.size
+        )
+          return;
+        return {
+          doc,
+          position: head,
+          suggest: (text: string) => suggest(view, head, text),
+          prefix: doc.textBetween(Math.max(0, head - 2 * context), head, '\n'),
+          insert: (text: string) => view.dispatch(view.state.tr.insertText(text).scrollIntoView()),
+        };
+      });
+    },
+    captureRange() {
+      if (!instance) throw new Error('Milkdown is not mounted');
+      return instance.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        const { state } = view;
+        const { from, to, empty } = state.selection;
+        function replacement(text: string, start: number) {
+          const parsed = ctx.get(parserCtx)(text);
+          if (!parsed) throw new Error(t('ai.incomplete'));
+          const paragraph = parsed.childCount === 1 && parsed.firstChild?.type.name === 'paragraph';
+          const slice = paragraph ? Slice.maxOpen(parsed.content) : new Slice(parsed.content, 0, 0);
+          const tr = state.tr.replaceRange(start, to, slice);
+          return tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(to)), -1));
+        }
+        return {
+          selection: empty ? '' : getMarkdown({ from, to })(ctx),
+          propose(text: string) {
+            const serialize = ctx.get(serializerCtx);
+            return { before: serialize(state.doc), after: serialize(replacement(text, from).doc) };
+          },
+          apply(target: 'insert' | 'selection' | 'document', text: string) {
+            if (target !== 'document') {
+              view.dispatch(replacement(text, target === 'insert' ? to : from).scrollIntoView());
+              return;
+            }
+            const parsed = ctx.get(parserCtx)(text);
+            if (!parsed) throw new Error(t('ai.incomplete'));
+            const { tr, doc } = view.state;
+            tr.replaceWith(0, doc.content.size, parsed.content);
+            view.dispatch(tr.scrollIntoView());
+          },
+        };
+      });
     },
     setMarkdown(md, resetHistory = false) {
       if (!instance) throw new Error('Milkdown is not mounted');

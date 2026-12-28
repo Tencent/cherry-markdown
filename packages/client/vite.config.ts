@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite-plus';
+import { prismLanguagePlugin } from '../cherry-markdown/build/prism.plugin.js';
 import vue from '@vitejs/plugin-vue';
 import vueJsx from '@vitejs/plugin-vue-jsx';
 import { readFileSync } from 'fs';
@@ -7,13 +8,39 @@ import { resolve } from 'path';
 // 读取 package.json 获取版本号
 const packageJson = JSON.parse(readFileSync(resolve(import.meta.dirname, './package.json'), 'utf-8'));
 
+const cherry = resolve(import.meta.dirname, '../cherry-markdown/src').replaceAll('\\', '/');
+const client = resolve(import.meta.dirname, 'src');
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
-  plugins: [vue(), vueJsx()],
-  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
+  plugins: [
+    prismLanguagePlugin(),
+    {
+      name: 'client-source-alias',
+      enforce: 'pre',
+      resolveId(source, importer, options) {
+        if (!source.startsWith('@/')) return;
+        const root = importer?.replaceAll('\\', '/').startsWith(`${cherry}/`) ? cherry : client;
+        return this.resolve(resolve(root, source.slice(2)), importer, { ...options, skipSelf: true });
+      },
+    },
+    vue(),
+    vueJsx(),
+  ],
+  // Decoration facets and effects must share identity with Cherry's EditorView.
+  resolve: {
+    dedupe: ['@codemirror/state', '@codemirror/view'],
+    alias: [
+      { find: /^cherry-markdown$/, replacement: `${cherry}/index.js` },
+      { find: '@cherry', replacement: cherry },
+    ],
+  },
   define: {
+    BUILD_ENV: JSON.stringify(process.env.NODE_ENV || 'production'),
+    'process.env.BUILD_VERSION': JSON.stringify(
+      JSON.parse(readFileSync(resolve(cherry, '../package.json'), 'utf8')).version,
+    ),
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
 

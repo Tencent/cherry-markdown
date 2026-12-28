@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch } from 'vue';
+import { onScopeDispose, watch } from 'vue';
 import { t } from '@/i18n';
 import { useFileStore } from '@/store';
 import { dismissNotify, notifyAction, notifyWarning, notifyInfo } from '@/utils/notifications';
@@ -14,10 +14,6 @@ export function useDocumentRecovery(
   localVersioning: Pick<ReturnType<typeof useLocalVersioning>, 'checkNewerLocalVersion' | 'flushNow'>,
 ) {
   const fileStore = useFileStore();
-  const historyDialogVisible = ref(false);
-  let historyRevision = 0;
-  const removeHistory = (version: Parameters<DocumentOperations['removeHistory']>[0]) =>
-    documentOperations.removeHistory(version, historyRevision);
   // 当前“发现更新的本地版本”提示 toast 的 id：切换文件时用于关闭旧提示
   let restoreToastId = -1;
   let disposed = false;
@@ -91,30 +87,14 @@ export function useDocumentRecovery(
       console.warn('[App] maybePromptRestore failed:', err);
     }
   };
-  const handleVersionApply = (content: string) => {
-    void documentOperations.applyVersion(content, historyRevision).then((applied) => {
-      if (!applied) return;
-      historyDialogVisible.value = false;
-      notifyInfo(t('recovery.historyApplied'));
-    });
-  };
-  const openHistory = () => {
-    void editor.run(async () => {
-      editor.getMarkdown();
-      if (!(await localVersioning.flushNow())) return;
-      historyRevision = documentOperations.revision.value;
-      historyDialogVisible.value = true;
-    });
-  };
   // 切换文件时，立即关闭上一份文件残留的“发现更新的本地版本”提示。
   // 若新文件也存在更新的本地版本，maybePromptRestore 会再弹一个新 toast。
   watch(
     () => fileStore.currentFilePath,
     () => {
-      historyDialogVisible.value = false;
       dismissRestore();
     },
   );
 
-  return { historyDialogVisible, maybePromptRestore, openHistory, handleVersionApply, removeHistory };
+  return { maybePromptRestore };
 }

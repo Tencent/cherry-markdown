@@ -7,31 +7,31 @@ import { formatFullTime } from './time';
 
 export default defineComponent({
   name: 'VersionStatus',
-  props: { lastAutoSavedAt: { type: Number as PropType<number | null>, default: null }, hasVersion: Boolean },
-  emits: { openVersionHistory: () => true },
+  props: { lastAutoSavedAt: { type: Number as PropType<number | null>, default: null }, historyOpen: Boolean },
+  emits: { toggleVersionHistory: () => true },
   setup(props, { emit }) {
-    return () =>
-      props.hasVersion ? (
-        <Tooltip
-          placement="top"
-          content={
-            props.lastAutoSavedAt
-              ? t('status.snapshotHint', { time: formatFullTime(props.lastAutoSavedAt) })
-              : t('status.historyHint')
-          }
+    return () => (
+      <Tooltip
+        placement="top"
+        content={
+          props.lastAutoSavedAt
+            ? t('status.snapshotHint', { time: formatFullTime(props.lastAutoSavedAt) })
+            : t('status.historyHint')
+        }
+      >
+        <Button
+          variant="text"
+          size="small"
+          type="button"
+          class="status-action status-action-history"
+          aria-pressed={props.historyOpen}
+          aria-label={t('status.history')}
+          onClick={() => emit('toggleVersionHistory')}
         >
-          <Button
-            variant="text"
-            size="small"
-            type="button"
-            class="status-action status-action-history"
-            aria-label={t('status.history')}
-            onClick={() => emit('openVersionHistory')}
-          >
-            <HistoryIcon size="15px" />
-            <span class="status-action-label">{t('status.history')}</span>
-          </Button>
-        </Tooltip>
-      ) : null;
+          <HistoryIcon size="15px" />
+          <span class="status-action-label">{t('status.history')}</span>
+        </Button>
+      </Tooltip>
+    );
   },
 });

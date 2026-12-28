@@ -39,6 +39,7 @@ export interface LatestRecord {
 }
 
 export interface VersionRecord {
+  checkpoint?: 'ai' | 'history';
   id: string;
   filePath: string;
   kind: VersionKind;
@@ -130,7 +131,12 @@ const genId = (filePath: string, kind: VersionKind, bucket: number, draftId?: st
  * 名称保留为 saveLatest 是历史沿用（对应“最新自动保存”这一语义），
  * 实际存储上不再有独立的 latest 记录。
  */
-export async function saveLatest(filePath: string, content: string, draftId?: string): Promise<number> {
+export async function saveLatest(
+  filePath: string,
+  content: string,
+  draftId?: string,
+  checkpoint?: VersionRecord['checkpoint'],
+): Promise<number> {
   const db = await openDB();
   const now = Date.now();
   const size = content.length;
@@ -142,7 +148,10 @@ export async function saveLatest(filePath: string, content: string, draftId?: st
   const kind: VersionKind = 'minute';
   const bucket = bucketStart(now, kind);
   const version: VersionRecord = {
-    id: genId(filePath, kind, bucket, draftId),
+    id: checkpoint
+      ? [filePath, 'review', now, crypto.getRandomValues(new Uint32Array(3)).join('-')].join('::')
+      : genId(filePath, kind, bucket, draftId),
+    checkpoint,
     draftId,
     filePath,
     kind,
@@ -182,6 +191,11 @@ export async function getLatest(filePath: string): Promise<LatestRecord | null> 
         return;
       }
       const v = cursor.value as VersionRecord;
+      // 操作前备份只用于手动回溯，不能被当成待恢复的最新草稿。
+      if (v.checkpoint) {
+        cursor.continue();
+        return;
+      }
       resolve({
         filePath: v.filePath,
         content: v.content,
@@ -285,6 +299,7 @@ async function compactVersions(filePath: string, now: number = Date.now()): Prom
   // 分组：按目标 kind + bucket 归并
   const groups = new Map<string, VersionRecord[]>();
   for (const v of all) {
+    if (v.checkpoint) continue;
     const targetKind = classifyKind(v.createdAt, now);
     const targetBucket = bucketStart(v.createdAt, targetKind);
     const key = genId(filePath, targetKind, targetBucket, v.draftId);
@@ -323,7 +338,7 @@ async function compactVersions(filePath: string, now: number = Date.now()): Prom
 
 /** 版本标签格式化：不同粒度显示不同精度 */
 export function formatVersionLabel(v: VersionRecord): string {
-  const d = new Date(v.bucket);
+  const d = new Date(v.kind === 'minute' ? v.createdAt : v.bucket);
   const pad = (n: number): string => String(n).padStart(2, '0');
   const mm = pad(d.getMonth() + 1);
   const dd = pad(d.getDate());

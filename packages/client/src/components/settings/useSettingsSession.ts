@@ -1,11 +1,30 @@
+import { createModelStatus } from '@/composables/modelStatus';
+import { updateCredential } from '@/services/ai';
+import { t } from '@/i18n';
+import { useAi } from '@/composables/useAi';
+import { cloneAi, type AiSettings } from '@/services/aiSettings';
 import { inject, provide, reactive, watch, type InjectionKey } from 'vue';
 import { useImageBedStore, usePreferencesStore } from '@/store';
 import { saveSettings } from '@/store/settings';
 
-function readSettings() {
+interface SkillConfirmation {
+  title: string;
+  message: string;
+  confirm: string;
+  cancel?: string;
+  danger: boolean;
+  run: () => void;
+}
+
+function readSettings(ai: AiSettings) {
   const prefs = usePreferencesStore();
   const { provider, picgo, custom } = useImageBedStore();
   return {
+    ai: cloneAi(ai),
+    keyTests: createModelStatus(),
+    credential: { change: 'keep' as 'keep' | 'replace' | 'delete', input: '', checking: false },
+    skillEditor: undefined as { dirty: () => boolean; reset: () => void } | undefined,
+    skillConfirmation: undefined as SkillConfirmation | undefined,
     display: { ...prefs.display },
     hosting: {
       provider,
@@ -21,26 +40,64 @@ export function useSettingsDraft() {
   return draft;
 }
 
+export function leaveSkill(draft: ReturnType<typeof readSettings>, next?: () => void) {
+  if (draft.skillConfirmation) return;
+  const editor = draft.skillEditor;
+  const leave = () => {
+    editor?.reset();
+    next?.();
+  };
+  if (!editor?.dirty()) return leave();
+  const skillConfirmation: SkillConfirmation = {
+    title: t('ai.unsavedSkill'),
+    message: t('ai.discardHint'),
+    confirm: t('ai.discard'),
+    cancel: t('ai.continueEdit'),
+    danger: true,
+    run: leave,
+  };
+  Object.assign(draft, { skillConfirmation });
+}
+
 export function useSettingsSession(visible: () => boolean, customizeWidth: () => boolean) {
   const preferences = usePreferencesStore();
-  const draft = reactive(readSettings());
+  const ai = useAi();
+  const draft = reactive(readSettings(ai.preferences.value));
   provide(draftKey, draft);
 
   watch(
     visible,
     (open, _, onCleanup) => {
       if (!open) return;
-      Object.assign(draft, readSettings());
+      Object.assign(draft, readSettings(ai.preferences.value));
       // 从自定义宽度入口打开时直接预览固定宽度，取消仍恢复原来的自适应模式。
       if (customizeWidth()) draft.display.widthMode = 'fixed';
       // 表单与预览共享同一份临时数据。图床仅在保存时应用。
       preferences.preview = draft.display;
       onCleanup(() => {
+        draft.credential.input = '';
         preferences.preview = null;
       });
     },
     { immediate: true },
   );
 
-  return () => saveSettings(draft.hosting);
+  async function save() {
+    const { credential } = draft;
+    if (credential.checking) throw new Error(t('ai.checkingKey'));
+    const next = cloneAi(draft.ai);
+    const key = credential.input.trim();
+    if (credential.change === 'replace' && !key) throw new Error(t('ai.needKey'));
+    const remove = credential.change === 'delete';
+    if (remove) {
+      next.modelEnabled = false;
+      next.config.hasKey = false;
+      next.completion.enabled = false;
+    } else if (key) next.config.hasKey = true;
+    const persist = remove || key ? () => updateCredential(next.config, remove ? null : key) : undefined;
+    const tested = key ? draft.keyTests.status(next.config) : undefined;
+    await ai.save(next, () => saveSettings(draft.hosting, persist));
+    if (persist) ai.requests.replaceCredential(next.config, tested);
+  }
+  return { draft, save };
 }

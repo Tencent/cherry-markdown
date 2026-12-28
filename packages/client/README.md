@@ -2,6 +2,31 @@
 
 The desktop app for Cherry Markdown.
 
+### AI writing assistant
+
+Open **Settings → AI settings** or use the gear in the assistant. Select OpenAI compatible, Anthropic Messages, Gemini or Tencent Cloud TokenHub. Enter the API key, then click **Fetch models** to search the service catalog or type the model ID manually. Enable the model and save your settings. Requests with a key go through the desktop app's native HTTP client. Custom base URLs must use HTTPS or loopback HTTP. A custom OpenAI-compatible endpoint without a key must allow WebView requests via CORS. TokenHub uses its fixed service URL. **Test connection** sends a short prompt without document text and may incur charges.
+
+The **Deep thinking** menu shows the effort levels recognized for the selected protocol and model ID. Unknown models use provider defaults. TokenHub hy4-flash skips deep thinking for inline completions to reduce latency.
+
+One model serves all features. After entering your API key, click **Save**. Rust stores the key in Windows Credential Manager, macOS Keychain or Linux Secret Service. On Linux, a running, unlocked Secret Service provider is required. The settings page only receives the saved status. You can replace or delete the key and then save to confirm. Deleting the key turns off inline completion. If the store is unavailable, unlock it and retry.
+
+Credentials are scoped to the protocol and endpoint. Switching endpoints keeps the previous credential in the system store. Return to the previous protocol and URL to manage it. Model changes on the same endpoint reuse its key. Users upgrading from the session-only version need to enter and save their key once.
+
+- **Write** sends your brief and skill instructions. Preview the Markdown before inserting it at the cursor or after the selection.
+- **Polish** sends the selection or the entire article. Review the diff or clean copy before replacing text.
+- **Summary** sends the entire article for an overview, strengths and suggestions. It never changes the document.
+- **Custom skills** combine one of these behaviors with your own instructions.
+
+Under **Manage skills**, enable or edit built-ins, restore defaults and create custom skills. Import custom skills from JSON. Save the skill and then confirm the settings dialog. Cancel discards pending changes.
+
+Inline completion starts off. Enable it from the status bar or **AI settings → Inline completion**. By default, a 500 ms pause at the end of a line sends up to 500 preceding characters to the configured endpoint. Adjust the delay, context size and suggestion length there. Completion in code blocks is opt-in. Press Tab to accept a suggestion or Esc to dismiss it. Continuing to type also dismisses it.
+
+### Review changes
+
+Open History from the toolbar or status bar, or generate a polish suggestion. The review workspace compares the live draft with a local version or the proposed text. Switch modes in the status bar without losing review decisions. Source mode shows Markdown changes, split mode adds the proposed preview, and WYSIWYG and preview modes show formatted changes. Source, split and WYSIWYG editors support typing during review. Suggestions overlapping a manual edit are discarded. Only pure preview uses a read-only comparison. Preview switches to source mode when you confirm a change.
+
+Pending changes are included by default. Choose **Keep original** to exclude a change. Review the count and the result before confirming. Applying a review saves a separate local checkpoint, updates the draft and leaves the disk file untouched. Checkpoints remain in local history until deleted. The review renderer uses sanitized Markdown, so custom extensions and embedded content may differ from the editor preview.
+
 ### base model
 
 <img width="2439" height="1446" alt="image" src="https://github.com/user-attachments/assets/85011abe-b35f-42e9-b3b2-a7749195ee6a" />
