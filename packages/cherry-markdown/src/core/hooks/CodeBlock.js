@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getInlineCodeReg, escapedBacktick } from '@/shared/inline-code';
 import ParagraphBase from '@/core/ParagraphBase';
 import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';
@@ -67,7 +68,7 @@ export default class CodeBlock extends ParagraphBase {
     this.selfClosing = config.selfClosing; // 自动闭合，为true时，当md中有奇数个```时，会自动在md末尾追加一个```
     this.mermaid = config.mermaid; // mermaid的配置，目前仅支持格式设置，svg2img=true 展示成图片，false 展示成svg
     this.indentedCodeBlock = typeof config.indentedCodeBlock === 'undefined' ? true : config.indentedCodeBlock; // 是否支持缩进代码块
-    this.INLINE_CODE_REGEX = /(`+)(.+?(?:\n.+?)*?)\1/g;
+    this.INLINE_CODE_REGEX = getInlineCodeReg();
     if (config && config.customRenderer) {
       this.customLang = Object.keys(config.customRenderer).map((lang) => lang.toLowerCase());
       Object.keys(config.customRenderer).forEach((lang) => {
@@ -580,7 +581,7 @@ export default class CodeBlock extends ParagraphBase {
   makeInlineCode(str, needAutoClose = true) {
     let $str = str;
     if (this.INLINE_CODE_REGEX.test($str)) {
-      $str = $str.replace(/\\`/g, '~~not~inlineCode');
+      $str = $str.replace(escapedBacktick, '~~not~inlineCode');
       $str = $str.replace(this.INLINE_CODE_REGEX, (match, syntax, code) => {
         if (code.trim() === '`') {
           return match;
@@ -622,7 +623,7 @@ export default class CodeBlock extends ParagraphBase {
       ) {
         let hasAutoClose = false;
         $str = $str.replace(/(^|\n)([^\n]+)(\n$)/, (match, prefix, content, suffix) => {
-          let $content = content.replace(/\\`/g, '~~not~inlineCode').replace(/`+$/, '');
+          let $content = content.replace(escapedBacktick, '~~not~inlineCode').replace(/`+$/, '');
           hasAutoClose = /(`+)([^`]+)$/.test($content) && !/(`+)([^`]*~~CODE[^`]+)$/.test($content);
           if (!hasAutoClose) {
             $content = $content.replace(/~~not~inlineCode/g, '\\`');

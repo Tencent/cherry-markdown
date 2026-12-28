@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getInlineCodeReg } from '../shared/inline-code.js';
+
 export function compileRegExp(obj, flags, allowExtendedFlags) {
   let source = obj.begin + obj.content + obj.end;
   if (allowExtendedFlags) {
@@ -604,14 +606,8 @@ export const imgDrawioReg =
  */
 export const getValueWithoutCode = (value = '') =>
   value
-    .replace(getCodeBlockRule().reg, (whole) => {
-      // 把代码块里的内容干掉
-      return whole.replace(/^.*$/gm, '/n');
-    })
-    .replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
-      // 把行内代码的符号去掉
-      return whole.replace(/[![\]()]/g, '.');
-    });
+    .replace(getCodeBlockRule().reg, (whole) => whole.replace(/^.*$/gm, '/n'))
+    .replace(getInlineCodeReg(), (whole) => whole.replace(/[![\]()]/g, '.'));
 
 /**
  * 超长行熔断工具：防止 getLinkRule() 等正则对单行过长的异常输入触发 ReDoS 回溯放大。

@@ -14,15 +14,18 @@
  * limitations under the License.
  */
 
+import { imagePatterns, editableAlt, imageChanges } from '../shared/image-patterns.js';
+
 const imgAltHelper = {
+  editableAlt,
+  imageChanges,
   /**
    * 提取alt部分的扩展属性
    * @param {string} alt 图片引用中的alt部分
    * @returns
    */
   processExtendAttributesInAlt(alt) {
-    const attrRegex = /#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)/g;
-    const info = alt.match(attrRegex);
+    const info = editableAlt(alt, false).match(imagePatterns.size);
     if (!info) {
       return '';
     }
@@ -59,8 +62,7 @@ const imgAltHelper = {
    * @param alt
    */
   $addDecorationStyle(result, alt) {
-    // console.log('update deco');
-    const info = alt.match(/#(border|shadow|radius|B|S|R)/g);
+    const info = editableAlt(alt, false).match(imagePatterns.decoration);
     if (info) {
       for (let i = 0; i < info.length; i++) {
         switch (info[i]) {
@@ -90,9 +92,7 @@ const imgAltHelper = {
    * @returns {string}
    */
   $getAlignment(alt) {
-    const styleRegex = /#(center|right|left|float-right|float-left)/i;
-    const match = alt.match(styleRegex);
-    return match ? match[1] : '';
+    return editableAlt(alt, false).match(imagePatterns.alignment)?.[0].slice(1) ?? '';
   },
 
   /**

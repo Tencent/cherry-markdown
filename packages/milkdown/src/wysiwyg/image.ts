@@ -1,3 +1,4 @@
+import { image as cherryImage } from '../generated/cherry-helpers.js';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { imageSchema } from '@milkdown/kit/preset/commonmark';
 import type { NodeView } from '@milkdown/kit/prose/view';
@@ -6,7 +7,9 @@ import { cherryWysiwygConfigCtx } from './config.js';
 import type { CherryWysiwygConfig } from './config.js';
 
 function imageMarkdown(node: ProseNode) {
-  const alt = String(node.attrs.alt ?? '').replace(/[\r\n[\]\\]/g, (character) => `&#${character.charCodeAt(0)};`);
+  const alt = cherryImage
+    .editableAlt(String(node.attrs.alt ?? ''))
+    .replace(/[\r\n[\]\\`]/g, (character) => `&#${character.charCodeAt(0)};`);
   // These are decoded ProseMirror attributes, not Markdown source. Encode
   // destination delimiters for Cherry's parser without changing the document
   // or skipping its URL processor / beforeImageMounted callback.

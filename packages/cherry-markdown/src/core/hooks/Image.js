@@ -30,6 +30,14 @@ function joinAltLines(alt) {
   return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
 }
 
+// 清理 HTML 会去掉属性末尾空白。保留成对的反斜杠，避免后续标点转义吞掉 alt 的结束引号。
+function escapeImageAlt(alt) {
+  const text = alt.trimEnd();
+  let start = text.length;
+  while (start && text[start - 1] === '\\') start -= 1;
+  return $e((text.length - start) % 2 ? text + '\\' : alt);
+}
+
 export default class Image extends SyntaxBase {
   static HOOK_NAME = 'image';
 
@@ -110,7 +118,7 @@ export default class Image extends SyntaxBase {
         : '';
       return `${leadingChar}<img ${srcProp}="${UrlCache.set(
         encodeURIOnce(this.$engine.urlProcessor(srcValue, 'image')),
-      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs} ${extendAttrStr}/>`;
+      )}" ${style} ${classes} alt="${escapeImageAlt(alt || '')}"${attrs} ${extendAttrStr}/>`;
     }
     // should never happen
     return match;

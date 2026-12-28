@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { getListFromStr, URL_INLINE_NO_SLASH } from '../../src/utils/regexp';
+import { getValueWithoutCode, getListFromStr, URL_INLINE_NO_SLASH } from '../../src/utils/regexp';
 
 describe('utils/regexp', () => {
+  it('公共代码遮蔽保留标签、尖括号和美元符号以及原始偏移', () => {
+    expect(getValueWithoutCode('`![a](b) #B <x> $`')).toBe('`..a..b. #B <x> $`');
+  });
+
   it('preserves a leading word followed by a period when formatting a list', () => {
     expect(getListFromStr('Note. Keep this text\n  Dr. Smith', 'ul')).toBe('- Note. Keep this text\n  - Dr. Smith');
   });

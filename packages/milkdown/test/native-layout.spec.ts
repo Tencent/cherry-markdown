@@ -26,6 +26,19 @@ describe('native Cherry layout directives', () => {
     });
   });
 
+  it('preserves escaped and inline code directives when editing image layout', () => {
+    const alt = 'dog \\#B \\#left \\#100px `#S`';
+    expect(imageLayoutState(alt)).toEqual({ alignment: '', border: false, shadow: false, radius: false });
+    expect(imageAltText(alt + '#R')).toBe(alt);
+    expect(replaceImageAltText(alt + '#R', 'cat')).toBe('cat#R');
+    expect(updateImageLayout(alt + '#B', { type: 'border' })).toBe(alt);
+    expect(updateImageLayout('x #B#Blue', { type: 'border' })).toBe('x #Blue');
+    expect(updateImageLayout('x \\ #B', { type: 'border' })).toBe('x \\ ');
+    expect(imageAltText('x \\ #B')).toBe('x \\ ');
+    expect(replaceImageAltText('x #B', 'x \\')).toBe('x \\ #B');
+    expect(updateImageLayout('x #B 说明 #S', { type: 'border' })).toBe('x 说明 #S');
+  });
+
   it('updates only the Mermaid fence layout and preserves source', () => {
     const source = '```mermaid #100px #center\ngraph LR\nA-->B\n```';
     expect(readMermaidLayout(source)).toEqual({ width: '100px', height: '', alignment: 'center' });
