@@ -564,51 +564,35 @@ describe('addons/EChartsTableEngine', () => {
     });
     renderer.$buildEchartsThemeFromCss(environment.root);
 
-    const payload = `<img src=x onerror="window.PWNED='XSS'">`;
-    const escaped = '&lt;img src=x onerror=&quot;window.PWNED=&#39;XSS&#39;&quot;&gt;';
-    const occurrences = (text: string, fragment: string) => text.split(fragment).length - 1;
+    const payload = `A &amp; B <img src=x onerror="window.PWNED='XSS'">`;
     const assertSafeTooltip = (html: string, expectedCount: number, structure: string[]) => {
-      expect(html).not.toContain('<img');
-      expect(occurrences(html, escaped)).toBe(expectedCount);
+      const tooltip = document.createElement('div');
+      tooltip.innerHTML = html;
+      expect(tooltip.querySelector('img')).toBeNull();
+      expect(tooltip.textContent.split(payload)).toHaveLength(expectedCount + 1);
       structure.forEach((fragment) => expect(html).toContain(fragment));
     };
 
-    const axis = renderer.$generateChartOptions(
-      'bar',
-      { header: ['Category', 'Value'], rows: [[payload, '1']] },
-      {},
-    );
+    const axis = renderer.$generateChartOptions('bar', { header: ['Category', 'Value'], rows: [[payload, '1']] }, {});
     assertSafeTooltip(
       axis.tooltip.formatter([{ axisValueLabel: payload, seriesName: payload, color: '#f00', value: payload }]),
       3,
       ['<div style="margin-bottom:4px;font-weight:bold;">', '<span style="font-weight:bold;">'],
     );
 
-    const radar = renderer.$generateChartOptions(
-      'radar',
-      { header: ['Name', payload], rows: [[payload, '5']] },
-      {},
-    );
+    const radar = renderer.$generateChartOptions('radar', { header: ['Name', payload], rows: [[payload, '5']] }, {});
     assertSafeTooltip(radar.tooltip.formatter({ color: '#f00', name: payload, value: [payload] }), 3, [
       '<span style="display:inline-block;',
       '<div style="margin:2px 0;">',
     ]);
 
-    const heatmap = renderer.$generateChartOptions(
-      'heatmap',
-      { header: ['Row', payload], rows: [[payload, '5']] },
-      {},
-    );
+    const heatmap = renderer.$generateChartOptions('heatmap', { header: ['Row', payload], rows: [[payload, '5']] }, {});
     assertSafeTooltip(heatmap.tooltip.formatter({ color: '#f00', data: [0, 0, 5] }), 2, [
       '<br/>',
       '<strong>5</strong>',
     ]);
 
-    const pie = renderer.$generateChartOptions(
-      'pie',
-      { header: ['Name', 'Value'], rows: [[payload, '1']] },
-      {},
-    );
+    const pie = renderer.$generateChartOptions('pie', { header: ['Name', 'Value'], rows: [[payload, '1']] }, {});
     assertSafeTooltip(
       pie.tooltip.formatter({ color: '#f00', seriesName: payload, name: payload, value: 1, percent: 50 }),
       2,
@@ -631,29 +615,24 @@ describe('addons/EChartsTableEngine', () => {
       { header: ['Province', 'Value'], rows: [['北京', '10']] },
       { mapDataSource: 'china' },
     );
-    assertSafeTooltip(map.tooltip.formatter({ name: payload, value: 5 }), 1, [': 5']);
+    assertSafeTooltip(map.tooltip.formatter({ name: payload, value: 0 }), 1, [': 0']);
   });
 
   it('escapes error messages in the chart render error UI', () => {
     vi.useFakeTimers();
     const environment = createEnvironment();
     const renderer = new EChartsTableEngine({ echarts: environment.echarts, cherry: environment.cherry });
-    const payload = `<img src=x onerror="window.PWNED='XSS'">`;
+    const payload = `A &amp; B <img src=x onerror="window.PWNED='XSS'">`;
     vi.spyOn(renderer, 'createChart').mockImplementation(() => {
       throw new Error(payload);
     });
 
-    const html = renderer.render(
-      'bar',
-      {},
-      { header: ['Category', 'Q1'], rows: [['Alpha', '1']] },
-      environment.cherry,
-    );
+    const html = renderer.render('bar', {}, { header: ['Category', 'Q1'], rows: [['Alpha', '1']] }, environment.cherry);
     environment.previewerDom.innerHTML = html;
     vi.advanceTimersByTime(50);
 
     const container = environment.previewerDom.querySelector('.cherry-echarts-wrapper');
-    expect(container?.innerHTML).not.toContain('<img');
+    expect(container?.querySelector('img')).toBeNull();
     expect(container?.textContent).toContain(payload);
   });
 

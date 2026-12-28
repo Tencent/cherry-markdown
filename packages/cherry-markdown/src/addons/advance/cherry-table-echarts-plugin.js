@@ -17,15 +17,10 @@ import mergeWith from '@/utils/toolkit/mergeWith';
 import Logger from '@/Logger';
 import { getExternal } from '@/utils/external';
 import { isBrowser } from '@/utils/env';
+import { escapeHTMLSpecialChar } from '@/utils/sanitize';
 
 // 转义表格派生文本，避免其被 ECharts HTML tooltip 当作 HTML 解析
-const escapeHtml = (value) =>
-  String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+const escapeHtml = (value) => escapeHTMLSpecialChar(String(value));
 
 // 主题与常量集中管理
 const THEME = {
