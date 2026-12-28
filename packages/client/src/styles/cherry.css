@@ -1,0 +1,100 @@
+#markdown-editor .cm-editor {
+  --font-size-md: var(--client-content-font-size, 16px);
+}
+#markdown-editor .cherry-previewer {
+  font-size: var(--client-content-font-size, 16px);
+}
+
+/* Monospace for CodeMirror editing area (content + line-number gutter). */
+#markdown-editor .cm-editor .cm-content,
+#markdown-editor .cm-editor .cm-gutters {
+  font-family: var(--client-font-mono);
+}
+
+#markdown-editor .cm-placeholder {
+  color: var(--client-color-text-muted);
+  font-style: normal;
+}
+
+.cherry-focus-mode #markdown-editor .cherry-toolbar {
+  display: none;
+}
+
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-previewer--full,
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-editor--full .cm-editor .cm-scroller {
+  padding-inline: var(--client-reading-gutter);
+  border-left: none;
+}
+
+/* 专注模式的留白由外层 scroller 负责，避免叠加 Cherry 默认的正文内边距。 */
+#markdown-editor:is(.fixed-width, .auto-width) .cherry-editor--full .cm-scroller .cm-content {
+  padding-inline: 5px 2px;
+}
+
+#markdown-editor .cherry {
+  --drag-border-color: var(--client-color-border-strong);
+}
+
+#markdown-editor .cherry-editor,
+#markdown-editor .cherry-previewer {
+  --height-toolbar: var(--client-toolbar-height, 48px);
+}
+#markdown-editor .cherry-flex-toc {
+  --client-outline-start: calc(var(--client-toolbar-height, 48px) + 144px + 8px);
+  --client-outline-top: clamp(var(--client-outline-start), var(--client-outline-y, 32%), calc(100% - 112px));
+  top: var(--client-outline-top);
+  height: auto;
+  max-height: min(46%, calc(100% - var(--client-outline-top) - 12px));
+  display: flex;
+  flex-direction: column;
+  transition: background-color 150ms, box-shadow 150ms;
+}
+#markdown-editor .cherry-flex-toc:not(:has(.cherry-toc-one-a)) {
+  display: none;
+}
+#markdown-editor .cherry-flex-toc .cherry-toc-head {
+  flex: none;
+  cursor: ns-resize;
+  touch-action: none;
+}
+#markdown-editor .cherry-flex-toc .cherry-toc-head i:focus-visible {
+  outline: 2px solid var(--client-color-accent);
+}
+#markdown-editor .cherry-flex-toc.cherry-flex-toc__full {
+  width: min(204px, 46%);
+  border-radius: var(--client-radius-md);
+  border: 1px solid var(--client-color-border);
+  box-shadow: var(--client-shadow-md);
+}
+#markdown-editor .cherry-flex-toc.cherry-flex-toc__pure {
+  width: 30px;
+  opacity: 0.75;
+}
+#markdown-editor .cherry-flex-toc.cherry-flex-toc__pure:is(:hover, :focus-within) {
+  opacity: 1;
+}
+#markdown-editor .cherry-flex-toc:not(.cherry-flex-toc__pure) {
+  background: var(--client-color-surface-panel);
+  color: var(--client-color-text);
+}
+
+#markdown-editor .cherry-flex-toc:not(.cherry-flex-toc__pure) .cherry-toc-head {
+  border-bottom-color: var(--client-color-border-strong);
+}
+
+#markdown-editor .cherry-flex-toc .cherry-toc-one-a {
+  color: var(--client-color-text-secondary);
+  border-left-color: var(--client-color-border-strong);
+}
+
+#markdown-editor .cherry-flex-toc .cherry-toc-one-a:is(.current, :hover),
+#markdown-editor .cherry-flex-toc .cherry-toc-head i:hover {
+  color: var(--client-color-accent-strong);
+  border-left-color: var(--client-color-accent);
+}
+
+#markdown-editor .cherry-flex-toc .cherry-toc-list {
+  min-height: 0;
+  height: auto;
+  padding-block: 6px;
+}

@@ -46,6 +46,9 @@ export default class Previewer {
    */
   syncScrollLockTimer = 0;
 
+  /** @private @type {Set<number>} 布局切换后待执行的编辑器测量 */
+  editorMeasureTimers = new Set();
+
   /**
    * @property
    * @public
@@ -860,6 +863,20 @@ export default class Previewer {
     }
   }
 
+  /** @private */
+  $scheduleEditorMeasure() {
+    if (this.isDestroyed) return;
+    const timer = window.setTimeout(() => {
+      this.editorMeasureTimers.delete(timer);
+      try {
+        this.editor.editor.view.requestMeasure();
+      } catch (e) {
+        console.warn('Failed to refresh editor in Previewer:', e);
+      }
+    }, 0);
+    this.editorMeasureTimers.add(timer);
+  }
+
   $dealEditAndPreviewOnly(isEditOnly = true) {
     let fullEditorLayout = {
       editorPercentage: '0%',
@@ -903,13 +920,7 @@ export default class Previewer {
           .forEach((dom) => dom.remove());
       }
     }
-    setTimeout(() => {
-      try {
-        this.editor.editor.view.requestMeasure();
-      } catch (e) {
-        console.warn('Failed to refresh editor in Previewer:', e);
-      }
-    }, 0);
+    this.$scheduleEditorMeasure();
   }
 
   previewOnly() {
@@ -980,13 +991,7 @@ export default class Previewer {
     this.$cherry.$event.emit('previewerOpen');
     this.$cherry.$event.emit('editorOpen');
 
-    setTimeout(() => {
-      try {
-        this.editor.editor.view.requestMeasure();
-      } catch (e) {
-        console.warn('Failed to refresh editor in Previewer:', e);
-      }
-    }, 0);
+    this.$scheduleEditorMeasure();
   }
 
   doHtmlCache(html) {
@@ -1427,6 +1432,8 @@ export default class Previewer {
     }
 
     this.isDestroyed = true;
+    this.editorMeasureTimers.forEach((timer) => window.clearTimeout(timer));
+    this.editorMeasureTimers.clear();
 
     // 清理滚动事件监听
     this.removeScroll();

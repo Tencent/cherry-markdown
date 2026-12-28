@@ -77,7 +77,9 @@ describe('utils/htmlparser markdown conversion', () => {
       '<ol start="7"><li>Seventh</li><li>Eighth</li></ol>',
     ].join('');
 
-    expect(htmlParser.run(html)).toBe('[x] done [ ] todo\nAB\n- One\n- Two\n\tLine\n\n1. First\n2. Second\n\n7. Seventh\n8. Eighth');
+    expect(htmlParser.run(html)).toBe(
+      '[x] done [ ] todo\nAB\n- One\n- Two\n\tLine\n\n1. First\n2. Second\n\n7. Seventh\n8. Eighth',
+    );
   });
 
   it('converts tables with generated and explicit header separators', () => {
@@ -115,6 +117,34 @@ describe('utils/htmlparser markdown conversion', () => {
 
   it('normalizes styled span whitespace without emitting disabled style syntax', () => {
     expect(htmlParser.run('<p><span style="color: #f00;">A\n\tB</span></p>')).toBe('A B');
+  });
+
+  it('only restores preview formatting for the requested conversion', () => {
+    const html =
+      '<em>one</em> <span style="text-decoration: underline;">two</span> <a href="/docs" target="_blank">link</a>';
+    expect(htmlParser.run(html)).toBe('one two [link](/docs)');
+    expect(htmlParser.run(html, 'preview')).toBe('*one* /two/ [link](/docs){target=_blank}');
+    expect(htmlParser.run(html)).toBe('one two [link](/docs)');
+  });
+
+  it('keeps foreground and background colors even when they span the whole item', () => {
+    expect(htmlParser.run('<span style="color: rgb(10, 11, 12);">ink</span>', 'preview')).toBe('!!#0a0b0c ink!!');
+    expect(htmlParser.run('<span style="background-color: #ffeeaa">paper</span>', 'preview')).toBe(
+      '!!!#ffeeaa paper!!!',
+    );
+    expect(htmlParser.run('<span style="color: red"><em>red</em></span>', 'preview')).toBe('!!red *red*!!');
+  });
+
+  it('ignores styles that cannot be represented by Cherry inline syntax', () => {
+    const html = '<span style="color: rgb(300, 0, 1); font-size: 120px; margin: 5px">plain</span>';
+    expect(htmlParser.run(html, 'preview')).toBe('plain');
+    expect(htmlParser.run('<span style="color:red"></span>', 'preview')).toBe('');
+  });
+
+  it('preserves supported link targets even when the label equals the URL', () => {
+    const html = '<a href="https://example.com/" target="_blank">https://example.com/</a>';
+    expect(htmlParser.run(html, 'preview')).toBe('[https://example.com/](https://example.com/){target=_blank}');
+    expect(htmlParser.run('<a href="/docs" target="other">docs</a>', 'preview')).toBe('[docs](/docs)');
   });
 });
 
@@ -241,7 +271,7 @@ describe('utils/htmlparser format engines', () => {
     expect(styleParser.sizeAttrParser('font-size: xx-large;')).toBe(32);
     expect(styleParser.sizeAttrParser('font-size: huge;')).toBe('');
     expect(styleParser.sizeAttrParser('color: #fff;')).toBe('');
-    expect(styleParser.bgColorAttrParser('background-color: rgb( 10, 11, 12);')).toBe('#abc');
+    expect(styleParser.bgColorAttrParser('background-color: rgb( 10, 11, 12);')).toBe('#0a0b0c');
     expect(styleParser.bgColorAttrParser('background-color: #ffeeaa;')).toBe('#ffeeaa');
     expect(styleParser.bgColorAttrParser('color: #fff;')).toBe('');
   });

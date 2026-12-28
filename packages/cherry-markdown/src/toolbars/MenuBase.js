@@ -320,27 +320,21 @@ export default class MenuBase {
       const selections = this.editor.getSelections();
       // 判断是不是多选
       this.isSelections = selections.length > 1;
-      // 当onClick返回null、undefined、false时，维持原样
-      const results = selections.map(
-        (selection, index, srcArray) => this.onClick(selection, shortKey, event) || srcArray[index],
-      );
+      const results = selections.map((selection) => this.onClick(selection, shortKey, event));
       if (!this.bubbleMenu && this.updateMarkdown) {
         const hasPromise = results.some((result) => result instanceof Promise);
         if (hasPromise) {
-          // 处理异步结果（如上传文件等）
-          Promise.all(results.map((result) => (result instanceof Promise ? result : Promise.resolve(result)))).then(
-            (resolvedResults) => {
-              const safeResults = resolvedResults.map((result, index) =>
-                result === undefined || result === null ? selections[index] : String(result),
-              );
-              this.$replaceSelectionsWithCursor(safeResults);
-              this.$afterClick();
-              this.editor.editor.view.focus();
-            },
-          );
+          Promise.all(results).then((resolvedResults) => {
+            // 等待期间选区可能已变化，未返回替换文本时不能把点击前的内容写回去。
+            const replacements = resolvedResults.map((result) =>
+              result === undefined || result === null || result === false ? null : String(result),
+            );
+            this.$replaceSelectionsWithCursor(replacements);
+            this.$afterClick();
+            this.editor.editor.view.focus();
+          });
         } else {
-          // 处理同步结果
-          this.$replaceSelectionsWithCursor(results);
+          this.$replaceSelectionsWithCursor(results.map((result, index) => result || selections[index]));
           this.$afterClick();
           this.editor.editor.view.focus();
         }
@@ -350,7 +344,7 @@ export default class MenuBase {
 
   /**
    * 替换选区并智能调整光标位置（CodeMirror 6版本）
-   * @param {string[]} replacements 替换文本数组
+   * @param {(string | null)[]} replacements 替换文本数组，null 表示保留该选区
    */
   $replaceSelectionsWithCursor(replacements) {
     const { view } = this.editor.editor;
@@ -364,6 +358,11 @@ export default class MenuBase {
     let offset = 0;
 
     selection.ranges.forEach((range, index) => {
+      if (replacements[index] == null) {
+        // 前面的替换可能改变了偏移量，保留原选区的方向。
+        newRanges.push(EditorSelection.range(range.anchor + offset, range.head + offset));
+        return;
+      }
       const replacement = String(replacements[index] || '');
       const { from, to } = range;
 
@@ -383,6 +382,9 @@ export default class MenuBase {
       offset += replacement.length - (to - from);
     });
 
+    if (!changes.length) {
+      return;
+    }
     // 应用更改并设置多选区
     view.dispatch({
       changes,

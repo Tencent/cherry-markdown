@@ -12,6 +12,7 @@ on:
   pull_request:
     branches: [main, dev]
     paths:
+      - 'packages/client/**'
       - 'packages/milkdown/**'
       - 'packages/cherry-markdown/**'
       # 共享依赖、构建输入和包元数据也会影响测试。
