@@ -18,6 +18,15 @@ import Logger from '@/Logger';
 import { getExternal } from '@/utils/external';
 import { isBrowser } from '@/utils/env';
 
+// 转义表格派生文本，避免其被 ECharts HTML tooltip 当作 HTML 解析
+const escapeHtml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 // 主题与常量集中管理
 const THEME = {
   color: {
@@ -794,7 +803,7 @@ export default class EChartsTableEngine {
           } else {
             container.innerHTML = `<div style="text-align: center; color: red; transform: translateY(125px);">
               <div style="font-size: ${this.$theme().fontSize.title}px; color: ${this.$theme().color.error};">${this.cherry.locale.chartRenderError}</div>
-              <div style="font-size: ${this.$theme().fontSize.base}px; color: ${this.$theme().color.text}; opacity: 0.7;">${error.message}</div>
+              <div style="font-size: ${this.$theme().fontSize.base}px; color: ${this.$theme().color.text}; opacity: 0.7;">${escapeHtml(error.message)}</div>
             </div>`;
           }
         }
@@ -980,12 +989,12 @@ const AxisOptionsHandler = {
         },
         formatter: (params) => {
           const header = params?.[0]?.axisValueLabel ?? '';
-          let result = `<div style="margin-bottom:4px;font-weight:bold;">${header}</div>`;
+          let result = `<div style="margin-bottom:4px;font-weight:bold;">${escapeHtml(header)}</div>`;
           params.forEach((item) => {
             result += '<div style="margin:2px 0;">';
             result += `${engine.$dot(item.color)}`;
-            result += `<span style="font-weight:bold;">${item.seriesName}</span>`;
-            result += `<span style="float:right;margin-left:20px;font-weight:bold;">${item.value}</span>`;
+            result += `<span style="font-weight:bold;">${escapeHtml(item.seriesName)}</span>`;
+            result += `<span style="float:right;margin-left:20px;font-weight:bold;">${escapeHtml(item.value)}</span>`;
             result += '</div>';
           });
           return result;
@@ -1068,13 +1077,13 @@ const RadarChartOptionsHandler = {
 
     return {
       'tooltip.formatter'(params) {
-        let result = `<div style="margin-bottom:4px;font-weight:bold;">${engine.$dot(params.color)}${
-          params.name
-        }</div>`;
+        let result = `<div style="margin-bottom:4px;font-weight:bold;">${engine.$dot(params.color)}${escapeHtml(
+          params.name,
+        )}</div>`;
         params.value.forEach((value, index) => {
           result += '<div style="margin:2px 0;">';
-          result += `<span style="font-weight:bold;">${indicator[index].name}</span>`;
-          result += `<span style="float:right;margin-left:20px;font-weight:bold;">${value}</span>`;
+          result += `<span style="font-weight:bold;">${escapeHtml(indicator[index].name)}</span>`;
+          result += `<span style="float:right;margin-left:20px;font-weight:bold;">${escapeHtml(value)}</span>`;
           result += '</div>';
         });
         return result;
@@ -1128,7 +1137,9 @@ const HeatmapChartOptionsHandler = {
 
     return {
       'tooltip.formatter'(params) {
-        return `${engine.$dot(params.color)}${yAxisData[params.data[1]]}<br/>${xAxisData[params.data[0]]}: <strong>${params.data[2]}</strong>`;
+        return `${engine.$dot(params.color)}${escapeHtml(yAxisData[params.data[1]])}<br/>${escapeHtml(
+          xAxisData[params.data[0]],
+        )}: <strong>${escapeHtml(params.data[2])}</strong>`;
       },
       grid: engine.$grid({ height: '50%', top: '10%', left: '10%', right: '10%' }),
       xAxis: engine.$axis('category', { data: xAxisData, splitArea: { show: true } }),
@@ -1175,7 +1186,9 @@ const PieChartOptionsHandler = {
       tooltip: {
         trigger: 'item',
         formatter: (params) =>
-          `${engine.$dot(params.color)}${params.seriesName}<br/>${params.name}: ${params.value} (${params.percent}%)`,
+          `${engine.$dot(params.color)}${escapeHtml(params.seriesName)}<br/>${escapeHtml(params.name)}: ${escapeHtml(
+            params.value,
+          )} (${escapeHtml(params.percent)}%)`,
       },
       legend: { orient: 'vertical', left: 'left', top: 'middle' },
       series: [
@@ -1335,7 +1348,9 @@ const ScatterChartOptionsHandler = {
         trigger: 'item',
         formatter(params) {
           const [x, y] = params.value || [];
-          return `${engine.$dot(params.color)}${params.seriesName} ${params.name}<br/>x: <strong>${x}</strong><br/>y: <strong>${y}</strong>`;
+          return `${engine.$dot(params.color)}${escapeHtml(params.seriesName)} ${escapeHtml(
+            params.name,
+          )}<br/>x: <strong>${escapeHtml(x)}</strong><br/>y: <strong>${escapeHtml(y)}</strong>`;
         },
       },
       grid: engine.$grid(),
@@ -1542,7 +1557,7 @@ const MapChartCompleteOptionsHandler = {
     });
 
     return {
-      'tooltip.formatter': (params) => `${params.name}: ${params.value || 0}`,
+      'tooltip.formatter': (params) => `${escapeHtml(params.name)}: ${escapeHtml(params.value || 0)}`,
       visualMap: {
         min: Math.min(...mapData.map((item) => item.value)),
         max: Math.max(...mapData.map((item) => item.value)),
