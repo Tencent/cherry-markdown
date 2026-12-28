@@ -100,6 +100,17 @@ describe('core/hooks/FrontMatter', () => {
     expect(html).toContain('\nbody');
   });
 
+  it.each(['---\n---\n', '---\n\n---\n', '---\n \t--- \n'])(
+    'keeps body lines after an empty metadata block %j',
+    (header) => {
+      const { hook, previewer } = createFrontMatter();
+      const markdown = `${header}# Heading\nfont-size: 24px\n\n---\nAfter`;
+
+      expect(hook.beforeMakeHtml(markdown)).toBe(markdown);
+      expect(previewer.style.fontSize).toBe('');
+    },
+  );
+
   it('leaves a missing closing fence untouched', () => {
     const { hook } = createFrontMatter();
     const markdown = '---\ntitle: Cherry\nstill markdown';
