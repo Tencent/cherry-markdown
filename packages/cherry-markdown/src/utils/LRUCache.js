@@ -12,6 +12,11 @@ export default class LRUCache {
     this.cache = new Map();
   }
 
+  // 读取布局时不影响缓存淘汰顺序。
+  peek(key) {
+    return this.cache.get(key);
+  }
+
   /**
    * 获取缓存项
    * @param {string} key 缓存键

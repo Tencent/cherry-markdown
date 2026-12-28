@@ -96,6 +96,14 @@ describe('core/hooks/list', () => {
     });
   });
 
+  it('attaches the first item to the root regardless of the configured indent', () => {
+    const html = renderList('- first\n    - nested\n- last', { indentSpace: 4, listNested: false });
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    expect(root.querySelectorAll('ul > li')).toHaveLength(3);
+    expect(root.querySelector('li > ul > li')?.textContent).toBe('nested');
+  });
+
   it('nests a same-level list when listNested changes the marker type', () => {
     const html = renderList('- parent\n1. ordered child', { indentSpace: 2, listNested: true });
     const container = document.createElement('div');
@@ -105,11 +113,45 @@ describe('core/hooks/list', () => {
     expect(container.querySelector('ul > li > ol > li')?.textContent).toBe('ordered child');
   });
 
-  it('returns no subtree HTML for a leaf and counts text without line endings', () => {
+  it('returns no subtree HTML for a leaf', () => {
     const hook = createList({ indentSpace: 2 });
-    hook.buildTree('- leaf', sentenceMake);
+    hook.buildTree('- leaf');
 
-    expect(hook.renderTree(1)).toBe('');
-    expect(hook.$getLineNum('leaf')).toBe(0);
+    expect(hook.renderTree(1, sentenceMake)).toBe('');
+  });
+
+  it('builds split lists once and reuses unchanged sections across block updates', () => {
+    const list = createList({ indentSpace: 2 });
+    const build = vi.spyOn(list, 'buildTree');
+    const render = vi.spyOn(list, 'renderTree');
+    const sentence = vi.fn(sentenceMake);
+    const read = (sign: string) => {
+      const block = `~~C2I${sign}_L1$`;
+      const input = `- [x] 中文🐱\n\n ${block}\n\n- B\n\n ${block}\n- C\n`;
+      const html = list.restoreCache(list.makeHtml(input, sentence));
+      expect(html.split(block)).toHaveLength(3);
+      expect(html.match(/<ul /g)).toHaveLength(3);
+      return html;
+    };
+
+    const first = read('first');
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(render).toHaveBeenCalledTimes(3);
+    expect(sentence).toHaveBeenCalled();
+    sentence.mockClear();
+    render.mockClear();
+    expect(read('next')).toBe(first.replaceAll('~~C2Ifirst_L1$', '~~C2Inext_L1$'));
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(render).not.toHaveBeenCalled();
+    expect(sentence).not.toHaveBeenCalled();
+  });
+
+  it('reuses the rendered line count for inline and indented cached blocks', () => {
+    const list = createList({ indentSpace: 2 });
+    const input = '- a\n- b ~~C2I!inline_L0$\n\n  ~~C2Iblock_L1$\n- c\n';
+    const first = list.makeHtml(input, sentenceMake);
+    expect(first).toContain('_L4$');
+    expect(list.makeHtml(input, sentenceMake)).toBe(first);
+    expect(list.restoreCache(first)).toContain('data-lines="4"');
   });
 });

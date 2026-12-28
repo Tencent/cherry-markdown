@@ -23,6 +23,50 @@ describe('core/Engine', () => {
     vi.restoreAllMocks();
   });
 
+  it('reads list layout from the owning engine without refreshing the paragraph cache', () => {
+    const setup = (indent: string) => {
+      const engine = createEngine();
+      engine.makeHtml('- item');
+      const hooks = engine.hooks.paragraph as ParagraphBase[];
+      const producer = hooks.find((hook) => hook.getName() === 'svg')!;
+      const list = hooks.find((hook) => hook.getName() === 'list')!;
+      producer.pushCache('<div>block</div>', 'block', 1, { indent });
+      producer.pushCache('inline', '!inline', 1, { sharesFirstLine: true });
+      return { list, producer };
+    };
+
+    const first = setup('  ');
+    const second = setup('    ');
+    const owner = first.producer.cacheKey;
+    expect(second.producer.cacheKey).toBe(owner);
+    const order = first.producer.cache.keys();
+    expect(first.list.$cachedLayout(owner, 'block')).toEqual({ indent: '  ' });
+    expect(first.producer.cache.keys()).toEqual(order);
+    expect(second.list.$cachedLayout(owner, 'block')).toEqual({ indent: '    ' });
+    expect(first.list.$cachedLayout(owner, '!inline')).toEqual({ sharesFirstLine: true });
+    first.producer.cache.delete('block');
+    expect(first.list.$cachedLayout(owner, 'block')).toBeUndefined();
+    expect(second.list.$cachedLayout(owner, 'block')).toEqual({ indent: '    ' });
+  });
+
+  it('counts shared lines only for source fragments and never subtracts an empty cache', () => {
+    const engine = createEngine();
+    engine.makeHtml('- item');
+    const hooks = engine.hooks.paragraph as ParagraphBase[];
+    const producer = hooks.find((hook) => hook.getName() === 'svg')!;
+    const list = hooks.find((hook) => hook.getName() === 'list')!;
+    const inline = producer.pushCache('x', '!x', 2, { sharesFirstLine: true });
+    const block = producer.pushCache('y', 'y', 2, { indent: '  ' });
+    const empty = producer.pushCache('z', '!z', 0, { sharesFirstLine: true });
+    const legacy = producer.pushCache('old', 'old');
+    expect(list.getLineCount(`a${inline}`, '\n')).toBe(4);
+    expect(list.getSourceLineCount(`a${inline}${inline}`)).toBe(3);
+    expect(list.getSourceLineCount(`${block}\n${block}`)).toBe(4);
+    expect(list.getSourceLineCount(`a${empty}${empty}`)).toBe(1);
+    expect(list.getSourceLineCount(`${legacy}\nnext`)).toBe(2);
+    expect(list.restoreBlockIndent(`a\n\n${legacy}`)).toBe(`a\n\n${legacy}`);
+  });
+
   it('exposes stable hash aliases and memoizes sentence rendering', () => {
     const engine = createEngine();
     const render = vi.fn((markdown: string) => `<p>${markdown}</p>`);

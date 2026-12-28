@@ -35,6 +35,10 @@ sanitizer.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+function sanitizeSvg(source) {
+  return sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
+}
+
 // 屏蔽样式或脚本中的左尖括号，保留标签偏移和行数。
 function maskRawTags(str, indices) {
   let clean = '';
@@ -75,30 +79,33 @@ export default class Svg extends ParagraphBase {
     // 此缓存会在 HtmlBlock 清洗后恢复，完整图形和渐进帧均需在入缓存前清洗。
     // 只有正文恢复时才会单独缓存裸起始标签。
     if (/^<svg\s*>$/i.test(source)) return { start: beginIndex, text: `&lt;${source.slice(1, -1)}&gt;` };
-    const svg = sanitizer.sanitize(source, { USE_PROFILES: { svg: true }, FORBID_TAGS: ['style'] });
     const prefix = str.slice(0, beginIndex).match(LINE_START_PREFIX_REG);
     if (prefix) {
       // 行首 svg（前面有换行或处于全文开头）：按段落处理，独占一块
       const start = Math.max(cursor, beginIndex - prefix[0].length);
       const match = str.slice(start, endIndex);
-      // 行数需要把 svg 内部的换行一起算上
-      const lineCount = this.getLineCount(source, prefix[1]);
-      // 计算签名，签名可能会重复，符合预期
-      const sign = this.$engine.hash(`svg${match}`);
-      // lineCount 必须传给 pushCache，否则缓存块按 0 行统计，其后段落的行号会整体偏移
-      const placeHolder = this.pushCache(
-        `<div data-sign="${sign}" data-lines="${lineCount}">${svg}</div>`,
-        sign,
-        lineCount,
-      );
+      // 文首空行与上一行的结尾可能产生相同的 match，但行数不同。
+      const sign = this.$engine.hash(`svg${prefix[1].length}:${match}`);
+      let placeHolder = this.testHasCache(sign);
+      if (!placeHolder) {
+        const lineCount = this.getLineCount(source, prefix[1]);
+        const svg = sanitizeSvg(source);
+        placeHolder = this.pushCache(
+          `<div data-sign="${sign}" data-lines="${lineCount}">${svg}</div>`,
+          sign,
+          lineCount,
+          { indent: prefix[0].match(/\n([ \t]+)$/)?.[1] },
+        );
+      }
       return { start, text: prependLineFeedForParagraph(match, placeHolder) };
     }
     // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
-    const lineCount = this.getLineCount(source, '');
+    const lineCount = this.getLineCount(source);
+    const svg = sanitizeSvg(source);
     const sign = this.$engine.hash(`svg${svg}`);
     return {
       start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, { sharesFirstLine: true }),
     };
   }
 
