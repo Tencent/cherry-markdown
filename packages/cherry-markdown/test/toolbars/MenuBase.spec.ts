@@ -145,6 +145,60 @@ describe('toolbars/MenuBase', () => {
     expect(focus).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { head: 3, result: undefined },
+    { head: 0, result: undefined },
+    { head: 3, result: null },
+    { head: 3, result: false },
+  ])('preserves the new selection when an async action resolves to $result (head=$head)', async ({ head, result }) => {
+    const { menu, dispatch, getState, focus } = createMenu('one two', [{ anchor: 0, head }]);
+    menu.onClick = vi.fn(async () => result);
+
+    menu.fire();
+    dispatch({ selection: { anchor: 7, head: 4 } });
+    await vi.waitFor(() => expect(focus).toHaveBeenCalledOnce());
+
+    expect(getState().doc.toString()).toBe('one two');
+    expect(getState().selection.main).toMatchObject({ anchor: 7, head: 4 });
+    expect(dispatch).toHaveBeenCalledOnce();
+  });
+
+  it('does not insert the old selection after typing during an async action', async () => {
+    const { menu, dispatch, getState, focus } = createMenu('one');
+    menu.onClick = vi.fn(async () => undefined);
+
+    menu.fire();
+    dispatch({ changes: { from: 3, insert: '!' }, selection: { anchor: 4 } });
+    await vi.waitFor(() => expect(focus).toHaveBeenCalledOnce());
+
+    expect(getState().doc.toString()).toBe('one!');
+    expect(getState().selection.main.head).toBe(4);
+  });
+
+  it('keeps untouched ranges when only some actions return replacement text', async () => {
+    const { menu, getState, focus } = createMenu('one two', [
+      { anchor: 0, head: 3 },
+      { anchor: 7, head: 4 },
+    ]);
+    menu.onClick = vi.fn((selection) => (selection === 'one' ? Promise.resolve('**one**') : undefined));
+
+    menu.fire();
+    await vi.waitFor(() => expect(focus).toHaveBeenCalledOnce());
+
+    expect(getState().doc.toString()).toBe('**one** two');
+    expect(getState().selection.ranges[1]).toMatchObject({ anchor: 11, head: 8 });
+  });
+
+  it('still replaces a selection with an explicitly returned empty string', async () => {
+    const { menu, getState, focus } = createMenu('text');
+    menu.onClick = vi.fn(async () => '');
+
+    menu.fire();
+    await vi.waitFor(() => expect(focus).toHaveBeenCalledOnce());
+
+    expect(getState().doc.toString()).toBe('');
+  });
+
   it('does not update Markdown for bubble or display-only menus', () => {
     const bubble = createMenu('text');
     bubble.menu.bubbleMenu = true;

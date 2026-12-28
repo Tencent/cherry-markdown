@@ -96,6 +96,7 @@ export default class ParagraphBase extends SyntaxBase {
    * 清空所有缓存
    */
   clearCache() {
+    this.cache?.clear();
     this.cacheData = {};
     this.cacheDataMap = [];
   }

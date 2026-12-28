@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import CherryEngine from '../../../src/index.engine.core';
 import CodeBlock from '../../../src/core/hooks/CodeBlock';
 import { hashHex } from '../../../src/utils/hash';
 
@@ -346,6 +347,39 @@ describe('core/hooks/CodeBlock', () => {
     expect(hook.$dealUnclosingCode('text\n```\n')).toBe('text\n');
   });
 
+  it.each([
+    ['>   ```python\n>   if x:\n>       y()\n>   ```', 'if x:\n    y()'],
+    ['> ```js\n> aa\u2028> bb\u2029> cc\n> ```', 'aa\u2028> bb\u2029> cc'],
+    ['>  > ```js\n>  > value\n>>```', 'value'],
+    ['> ```js\n> x\n>    ```', 'x'],
+    ['> ```js\n> x\n>     ```\n> next\n> ```', 'x\n    ```\nnext'],
+    ['> ```js\n> x\n> \t\t```\n> next\n> ```', 'x\n\t\t```\nnext'],
+    ['> ```html\n> <svg/>\n> ```', '<svg/>'],
+    ['> ~~~html\n> <svg/>\n> ~~~~', '<svg/>'],
+    ['> > ```js\n> > value\n>>```', 'value'],
+    ['> ```html\n> >\n> ```', '>'],
+    ['```html\n>\n```', '>'],
+  ])('只排除结束围栏的引用前缀 %s', (input, expected) => {
+    const { hook } = createCodeBlock();
+    const root = document.createElement('div');
+    root.innerHTML = restoreFencedCode(hook, input);
+    expect(root.querySelector('code')?.textContent).toBe(expected);
+  });
+
+  it.each([
+    ['> \t', '> \t', '```'],
+    ['>\t ', '>\t ', '~~~'],
+    ['>> \t', '> > \t', '```'],
+    ['> ', '> ', '~~~'],
+    ['>  ', '> ', '```'],
+  ])('keeps code indentation separate from the quote and fence prefix %j / %j / %s', (open, body, fence) => {
+    const { hook } = createCodeBlock();
+    const markdown = [`${open + fence}python`, `${body}if x:`, `${body}\tpass`, open + fence].join('\n');
+    const root = document.createElement('div');
+    root.innerHTML = restoreFencedCode(hook, markdown);
+    expect(root.querySelector('code')?.textContent).toBe('if x:\n\tpass');
+  });
+
   it('preserves indentation and blockquote markers through fenced rendering', () => {
     const { hook } = createCodeBlock();
     const indented = restoreFencedCode(hook, '  ```javascript\n  const value = 1;\n  ```');
@@ -409,5 +443,150 @@ describe('core/hooks/CodeBlock', () => {
     expect(first).toContain('class="echarts-result"');
     expect(second).toContain('class="echarts-result"');
     expect(renderer.render).toHaveBeenCalledTimes(2);
+  });
+});
+
+it.each(['```', '~~~'])('keeps literal %s in quoted code', (fence) => {
+  const { hook } = createCodeBlock();
+  const root = document.createElement('div');
+  const md = [`> ${fence}js`, `> // ${fence}`, `> > ${fence}`, '> next', `> ${fence}`].join('\n');
+  root.innerHTML = restoreFencedCode(hook, md);
+  expect(root.querySelector('code')?.textContent).toBe(`// ${fence}\n> ${fence}\nnext`);
+});
+
+it.each([
+  ['````', '```'],
+  ['```', '~~~'],
+  ['~~~~', '~~~'],
+  ['~~~', '```'],
+])('keeps %s open across a blank line followed by %s', (outer, inner) => {
+  const { hook } = createCodeBlock();
+  const root = document.createElement('div');
+  const md = [`> ${outer}md`, '> first', '', `> ${inner}`, '> second', `> ${outer}`].join('\n');
+  root.innerHTML = restoreFencedCode(hook, md);
+  expect(Array.from(root.querySelectorAll('code'), (el) => el.textContent)).toEqual([`first\n\n${inner}\nsecond`]);
+});
+
+it.each(['```', '~~~'])('keeps the original outer %s across an ambiguous opener', (fence) => {
+  const { hook } = createCodeBlock();
+  const root = document.createElement('div');
+  root.innerHTML = restoreFencedCode(
+    hook,
+    [`> ${fence}md`, '> first', '', `> ${fence}js`, '> second', `> ${fence}`].join('\n'),
+  );
+  expect(Array.from(root.querySelectorAll('pre code'), (el) => el.textContent)).toEqual([
+    `first\n\n${fence}js\nsecond`,
+  ]);
+});
+
+describe('列表围栏与缩进代码边界', () => {
+  it.each([
+    [true, ''],
+    [true, '    next\n'],
+    [false, ''],
+    [false, '    next\n'],
+  ] as const)('流式模式 %s 下空行后保留结束围栏和下一列表项 %j', (flowSessionContext, extra) => {
+    const engine = new CherryEngine({
+      engine: { global: { flowSessionContext }, syntax: { codeBlock: { selfClosing: false } } },
+    });
+    const container = document.createElement('div');
+    const source = `- 项目\n    \`\`\`html\n    <svg/>\n\n${extra}    \`\`\`\n- 下一项`;
+    container.innerHTML = engine.makeHtml(source);
+    expect(container.querySelectorAll('li')).toHaveLength(2);
+    expect(container.querySelector('li + li')?.textContent?.trim()).toBe('下一项');
+    expect(container.querySelector('pre code')?.textContent?.trim()).toBe(extra ? '<svg/>\n\nnext' : '<svg/>');
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
+  it.each(['- A', '- A\n  - child\n'])('缩进不同的候选结束行保护后续列表和标题 %j', (prefix) => {
+    const engine = new CherryEngine({});
+    const root = document.createElement('div');
+    root.innerHTML = engine.makeHtml([prefix, '  ```js', '  x', '', '    ```', '- next', '', '# tail'].join('\n'));
+    expect(root.querySelector('pre code')?.textContent?.trim()).toBe('x');
+    expect(Array.from(root.querySelectorAll('li'), (li) => li.textContent?.trim())).toContain('next');
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('tail');
+  });
+
+  it.each(['', '\n', '  ~~~\n'])('优先使用明确的结束行，保留深缩进反引号正文 %j', (extra) => {
+    const root = document.createElement('div');
+    root.innerHTML = new CherryEngine({}).makeHtml(
+      ['- A', '  ```js', '  x', '', '      ```', '  keep', `${extra}  \`\`\``, '- next', '', 'post'].join('\n'),
+    );
+    expect(root.querySelector('pre code')?.textContent).toContain('```\nkeep');
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+    expect(root.querySelectorAll('pre code')).toHaveLength(1);
+  });
+
+  it('退出列表后保留缩进围栏内的反引号和后续正文', () => {
+    const root = document.createElement('div');
+    root.innerHTML = new CherryEngine({}).makeHtml('- A\n\n intro\n  ```js\n  x\n\n    ```\n  keep\n  ```\n\npost');
+    expect(root.querySelector('pre code')?.textContent?.trim()).toBe('x\n\n  ```\nkeep');
+    expect(root.lastElementChild?.textContent?.trim()).toBe('post');
+  });
+
+  it.each(['', 'intro\n', '1.2\n', 'a.foo\n', '- A\n\n intro\n', '10. A\n\n', '  - A\n\n'])(
+    '普通围栏首尾缩进不同，四空格反引号仍是正文 %j',
+    (prefix) => {
+      const root = document.createElement('div');
+      const source = [
+        '  ```html',
+        '  x',
+        '',
+        '    ```',
+        '<svg id="probe"></svg>',
+        '```',
+        '',
+        '# tail',
+        '',
+        '```js',
+        'other',
+        '```',
+      ].join('\n');
+      root.innerHTML = new CherryEngine({}).makeHtml(prefix + source);
+      expect(root.querySelector('svg#probe')).toBeNull();
+      expect(Array.from(root.querySelectorAll('pre code'), (code) => code.textContent?.trim())).toEqual([
+        'x\n\n  ```\n<svg id="probe"></svg>',
+        'other',
+      ]);
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('tail');
+    },
+  );
+
+  it('流式输入普通围栏，真实结束行到达之前也不能把正文渲染成 SVG', () => {
+    const engine = new CherryEngine({ engine: { global: { flowSessionContext: true } } });
+    const root = document.createElement('div');
+    const source = '  ```html\n  x\n\n    ```\n  <svg id="probe"></svg>\n';
+    for (const suffix of ['', '`', '``', '```']) {
+      root.innerHTML = engine.makeHtml(source + suffix);
+      expect(root.querySelector('svg#probe')).toBeNull();
+      expect(root.querySelector('pre code')?.textContent).toContain('<svg id="probe"></svg>');
+    }
+  });
+
+  it.each(['post', '# tail', '> quote', '- next'])('列表围栏后的 %j 不能与下一代码块一起被吞掉', (after) => {
+    const root = document.createElement('div');
+    root.innerHTML = new CherryEngine({}).makeHtml(
+      ['- A', '  ```js', '  x', '', '    ```', '', after, '', '```', 'other', '```'].join('\n'),
+    );
+    expect(Array.from(root.querySelectorAll('pre code'), (code) => code.textContent?.trim())).toEqual(['x', 'other']);
+    expect(root.textContent).toContain(after.split(' ').pop());
+  });
+
+  it('跳过深缩进反引号后仍能识别列表自己的结束行', () => {
+    const root = document.createElement('div');
+    root.innerHTML = new CherryEngine({}).makeHtml(
+      '- A\n  ```html\n  x\n\n      ```\n  <svg/>\n    ```\n- next\n\n# tail',
+    );
+    expect(root.querySelector('svg')).toBeNull();
+    expect(root.querySelector('pre code')?.textContent).toContain('<svg/>');
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('tail');
+  });
+
+  it('独立缩进代码中的反引号保持原文', () => {
+    const engine = new CherryEngine({});
+    const container = document.createElement('div');
+    container.innerHTML = engine.makeHtml('intro\n\n    ```js\n    `x`\n    ```\n\nafter');
+    expect(container.querySelector('code.indent-code')?.textContent?.trim()).toBe('```js\n`x`\n```');
   });
 });

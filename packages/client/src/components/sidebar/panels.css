@@ -1,0 +1,188 @@
+.explorer-panel,
+.recent-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--client-color-bg);
+  overflow: hidden;
+}
+
+.explorer-panel .path-bar {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--client-color-border);
+  background: var(--client-color-surface);
+  color: var(--client-color-text-secondary);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.explorer-panel .path-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-panel .path-placeholder {
+  color: var(--client-color-text-muted);
+}
+
+.explorer-panel .tree-wrapper {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.explorer-panel .empty-state,
+.recent-panel .empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--client-color-text-muted);
+  font-size: 13px;
+  padding: 24px;
+  text-align: center;
+}
+
+.explorer-panel .empty-state p,
+.recent-panel .empty p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.recent-panel .recent-list {
+  margin: 0;
+  padding: 8px 8px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.recent-panel .recent-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.explorer-panel .draft-section {
+  padding: 8px 8px 6px 8px;
+  border-bottom: 1px solid var(--client-color-border);
+}
+
+.recent-panel .recent-group-title,
+.explorer-panel .recent-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  color: var(--client-color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.recent-panel .recent-group ul,
+.explorer-panel .draft-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recent-panel .recent-list li,
+.explorer-panel .draft-file {
+  position: relative;
+  padding: 7px 10px;
+  border-radius: var(--client-radius-sm);
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+  color: var(--client-color-text);
+}
+
+.recent-panel .recent-list li:hover {
+  background: var(--client-color-surface-hover);
+}
+
+.explorer-panel .draft-file {
+  color: var(--client-color-text);
+  cursor: default;
+}
+
+.recent-panel .recent-list li.draft,
+.explorer-panel .draft-file {
+  border: 1px dashed var(--client-color-border-strong);
+  background: var(--client-color-surface);
+}
+
+.recent-panel .recent-list li.active,
+.explorer-panel .draft-file.active {
+  background: var(--client-color-accent-soft);
+  color: var(--client-color-accent-strong);
+}
+
+.recent-panel .recent-list li.active::before,
+.explorer-panel .draft-file.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background: var(--client-color-accent);
+}
+
+.recent-panel .file-row,
+.explorer-panel .file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.recent-panel .file-name,
+.explorer-panel .file-name {
+  display: inline-block;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-panel .file-time,
+.explorer-panel .file-time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--client-color-text-muted);
+  flex-shrink: 0;
+}
+
+.recent-panel .file-path,
+.explorer-panel .file-path {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--client-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-panel .recent-list li.active .file-time,
+.recent-panel .recent-list li.active .file-path,
+.explorer-panel .draft-file.active .file-time,
+.explorer-panel .draft-file.active .file-path {
+  color: var(--client-color-accent-strong);
+}

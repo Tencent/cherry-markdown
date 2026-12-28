@@ -81,6 +81,8 @@ export default {
   settings: 'Settings',
   mobilePreview: 'Mobile Preview',
   copy: 'Copy',
+  file: 'File',
+  theme: 'Theme',
   export: 'Export',
   underline: 'Underline',
   pinyin: 'Pinyin',
