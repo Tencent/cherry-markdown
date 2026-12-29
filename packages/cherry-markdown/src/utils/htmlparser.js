@@ -819,33 +819,31 @@ const htmlParser = {
     convertTd(str) {
       return `~|${str
         .trim()
+        .replace(/\|/g, '\\|')
         .replace(/\n{1,}/g, '<br>')
         .replace(/ /g, '~s~')} ~|`;
     },
     convertTh(str) {
-      if (/^\s*$/.test(str)) {
-        return '';
-      }
       return this.convertTd(str);
     },
     convertTr(str) {
       if (/^\s*$/.test(str)) {
         return '';
       }
-      return `${str.trim().replace(/\n/g, '')}\n`;
+      // 单元格以「空格 + ~|」结尾，在这里合并相邻边界，避免把空单元格当成边界
+      return `${str
+        .trim()
+        .replace(/\n/g, '')
+        .replace(/ ~\|[ \t]*~\|/g, '~|')}\n`;
     },
     convertThead(str) {
-      const $str = `${str
-        .replace(/[ \t]+/g, '')
-        .replace(/~\|~\|/g, '~|')
-        .replace(/~\|/g, '|')}\n`;
-      const headsCount = /\|/.test($str) ? $str.match(/\|/g).length - 1 : 0;
+      const $str = `${str.replace(/[ \t]+/g, '').replace(/~\|/g, '|')}\n`;
+      const headsCount = /\|/.test($str) ? $str.replace(/\\\|/g, '').match(/\|/g).length - 1 : 0;
       return headsCount > 0 ? `${$str}|${':-:|'.repeat(headsCount)}\n` : $str;
     },
     convertTable(str) {
       let ret = `\n${str
         .replace(/[ \t]+/g, '')
-        .replace(/~\|~\|/g, '~|')
         .replace(/~\|/g, '|')}\n`
         .replace(/\n{2,}/g, '\n')
         .replace(/\n[ \t]+\n/g, '\n')
@@ -853,7 +851,7 @@ const htmlParser = {
       if (!/\|:-:\|/.test(ret)) {
         const headerMatch = ret.match(/^\n[^\n]+\n/);
         if (headerMatch) {
-          const pipeMatches = headerMatch[0].match(/\|/g);
+          const pipeMatches = headerMatch[0].replace(/\\\|/g, '').match(/\|/g);
           if (pipeMatches) {
             const headsCount = pipeMatches.length - 1;
             ret = `\n|${' |'.repeat(headsCount)}\n|${':-:|'.repeat(headsCount)}${ret}`;
