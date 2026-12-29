@@ -82,6 +82,13 @@ describe('utils/htmlparser markdown conversion', () => {
     );
   });
 
+  it('starts nested lists on their own line', () => {
+    expect(htmlParser.run('<ul><li>One<ul><li>Two<ol><li>Three</li></ol></li></ul></li><li>Four</li></ul>')).toBe(
+      '- One\n\t- Two\n\t\t1. Three\n- Four',
+    );
+    expect(htmlParser.run('<div>Intro<ul><li>One</li></ul></div>')).toBe('Intro\n- One');
+  });
+
   it('converts tables with generated and explicit header separators', () => {
     expect(
       htmlParser.run(
@@ -92,6 +99,26 @@ describe('utils/htmlparser markdown conversion', () => {
     expect(
       htmlParser.run('<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>1</td><td>2</td></tr></tbody></table>'),
     ).toBe('| | |\n|:-:|:-:|\n|A|B|\n|1|2|');
+  });
+
+  it('keeps every column when table cells are empty or contain pipes', () => {
+    expect(
+      htmlParser.run(
+        '<table><thead><tr><th></th><th>Mon</th><th> </th></tr></thead><tbody><tr><td>9:00</td><td>Maths</td><td>Art</td></tr></tbody></table>',
+      ),
+    ).toBe('||Mon||\n|:-:|:-:|:-:|\n|9:00|Maths|Art|');
+
+    expect(
+      htmlParser.run('<table>\n  <tr>\n    <td></td>\n    <td></td>\n  </tr>\n  <tr><td></td><td>1</td></tr></table>'),
+    ).toBe('| | |\n|:-:|:-:|\n|||\n||1|');
+
+    expect(
+      htmlParser.run(
+        '<table><thead><tr><th>a|b</th><th>B</th></tr></thead><tbody><tr><td>c|d</td><td>e</td></tr></tbody></table>',
+      ),
+    ).toBe('|a\\|b|B|\n|:-:|:-:|\n|c\\|d|e|');
+
+    expect(htmlParser.run('<table><tr><td>a|b</td><td>c</td></tr></table>')).toBe('| | |\n|:-:|:-:|\n|a\\|b|c|');
   });
 
   it('converts quote-like blocks and drops non-content tags', () => {
@@ -404,7 +431,7 @@ describe('utils/htmlparser format engines', () => {
     expect(engine.convertSup('a^b')).toBe('^a\\^b^');
     expect(engine.convertSub('a^^b')).toBe('^^a\\^\\^b^^');
     expect(engine.convertTd('a b\nc')).toBe('~|a~s~b<br>c ~|');
-    expect(engine.convertTh('   ')).toBe('');
+    expect(engine.convertTh('   ')).toBe('~| ~|');
     expect(engine.convertTr('   ')).toBe('');
     expect(engine.convertThead('plain')).toBe('plain\n');
     expect(engine.convertTable('\n\n')).toBe('\n');

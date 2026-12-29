@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import Cherry from '../src/index.core';
 import { createPreviewer, createRect } from './helpers/previewer';
 
 function defineDimension(element: Element, property: string, value: number | boolean) {
@@ -172,6 +173,66 @@ describe('Previewer scroll synchronization', () => {
     previewerDom.dispatchEvent(new Event('scroll'));
 
     expect(scrollToLineNum).not.toHaveBeenCalled();
+  });
+
+  // At fractional zoom, the browser can clamp scrollTop below scrollHeight - clientHeight.
+  it.each([400, 399])('resumes scroll feedback when the preview stops at %d px', (maxTop) => {
+    const { previewer, previewerDom } = createPreviewer();
+    const scrollToLineNum = vi.fn();
+    Reflect.set(previewer, 'editor', { scrollToLineNum });
+    defineDimension(previewerDom, 'scrollHeight', 500);
+    defineDimension(previewerDom, 'clientHeight', 100);
+    previewerDom.scrollTop = maxTop - 1;
+    Reflect.set(previewerDom, 'scrollTo', (_left: number | null, top: number) => {
+      previewerDom.scrollTop = Math.min(top, maxTop);
+    });
+    previewer.bindScroll();
+
+    previewer.scrollToLineNum(null);
+    vi.advanceTimersByTime(100);
+    expect(previewerDom.scrollTop).toBe(maxTop);
+
+    previewerDom.scrollTop = 0;
+    previewerDom.dispatchEvent(new Event('scroll'));
+    expect(scrollToLineNum).toHaveBeenCalledWith(0, 0, 1);
+    vi.advanceTimersByTime(100);
+    expect(previewerDom.scrollTop).toBe(0);
+  });
+
+  it('does not scroll the preview back to the editor position when an ancestor scrolls', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const host = document.createElement('div');
+    host.id = 'scroll-sync-editor';
+    document.body.appendChild(host);
+    const cherry = new Cherry({ id: host.id, value: '# Top\n\n[Back](#top)' });
+    try {
+      const { scrollDOM } = cherry.getCodeMirror();
+      defineDimension(scrollDOM, 'scrollHeight', 500);
+      defineDimension(scrollDOM, 'clientHeight', 100);
+      scrollDOM.scrollTop = 400;
+      const sync = vi.spyOn(cherry.getPreviewer(), 'scrollToLineNum').mockImplementation(() => {});
+      const onScroll = vi.fn();
+      const closeMenus = vi.fn();
+      cherry.editor.addListener('scroll', onScroll);
+      cherry.$event.on('cleanAllSubMenus', closeMenus);
+
+      host.dispatchEvent(new Event('scroll'));
+      expect(onScroll).toHaveBeenCalled();
+      expect(closeMenus).toHaveBeenCalled();
+      expect(sync).not.toHaveBeenCalled();
+
+      scrollDOM.dispatchEvent(new Event('scroll'));
+      expect(sync).toHaveBeenCalledWith(null);
+    } finally {
+      cherry.destroy();
+      host.remove();
+    }
   });
 
   it('cancels active animation on wheel and removes the scroll listener', () => {

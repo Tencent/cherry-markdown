@@ -1841,9 +1841,14 @@ export default class Editor {
   /**
    *
    * @param {EditorView} editorView
+   * @param {Event} [event]
    */
-  onScroll = (editorView) => {
+  onScroll = (editorView, event) => {
     this.$cherry.$event.emit('cleanAllSubMenus');
+    // CodeMirror 也会转发外层容器的滚动，此时只收起菜单，不同步预览。
+    if (event && event.target !== editorView.scrollDOM) {
+      return;
+    }
     if (this.disableScrollListener) {
       if (!this.animation.timer) {
         this.disableScrollListener = false;
@@ -2181,8 +2186,8 @@ export default class Editor {
           if (this.editor) this.editor.emit('blur', e);
           return false;
         },
-        scroll: () => {
-          if (this.editor) this.editor.emit('scroll');
+        scroll: (e) => {
+          if (this.editor) this.editor.emit('scroll', e);
           return false;
         },
       }),
@@ -2230,9 +2235,9 @@ export default class Editor {
       }
     });
 
-    editor.on('scroll', () => {
+    editor.on('scroll', (cm, evt) => {
       this.$cherry.$event.emit('onScroll');
-      this.onScroll(editor.view);
+      this.onScroll(editor.view, /** @type {Event} */ (evt));
     });
 
     editor.on('paste', (cm, evt) => {
