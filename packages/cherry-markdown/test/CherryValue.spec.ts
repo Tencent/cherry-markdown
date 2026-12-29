@@ -69,4 +69,42 @@ describe('Cherry editor document value', () => {
       host.remove();
     }
   });
+
+  it('keeps the document unchanged when reloading CRLF Markdown with keepCursor', () => {
+    const host = document.createElement('div');
+    host.id = 'reload-crlf';
+    document.body.appendChild(host);
+    const value = '| name |\r\n| --- |\r\n| Cherry |';
+    const editor = new Cherry({ id: host.id, value });
+
+    try {
+      const view = editor.getCodeMirror();
+      const { doc } = view.state;
+      editor.setMarkdown(value, true);
+      expect(editor.getMarkdown()).toBe('| name |\n| --- |\n| Cherry |');
+      expect(view.state.doc).toBe(doc);
+    } finally {
+      editor.destroy();
+      host.remove();
+    }
+  });
+
+  it('keeps the selection on the same word after a CRLF update', () => {
+    const host = document.createElement('div');
+    host.id = 'update-crlf';
+    document.body.appendChild(host);
+    const editor = new Cherry({ id: host.id, value: 'one\n\ntwo\n' });
+
+    try {
+      const view = editor.getCodeMirror();
+      view.dispatch({ selection: { anchor: 5, head: 8 } });
+      editor.setValue('one more\r\n\r\ntwo\r\n', true);
+      expect(editor.getValue()).toBe('one more\n\ntwo\n');
+      const { from, to } = view.state.selection.main;
+      expect(view.state.sliceDoc(from, to)).toBe('two');
+    } finally {
+      editor.destroy();
+      host.remove();
+    }
+  });
 });

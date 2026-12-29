@@ -2605,6 +2605,11 @@ export default class Editor {
     // const currentScrollTop = this.editor.scrollDOM.scrollTop;
     const old = this.editor.state.doc.toString();
 
+    // 与 doc.toString() 的换行保持一致，避免 diff 把 CRLF 里的 CR 当成新增的一行。
+    if (value.includes('\r')) {
+      value = this.editor.state.toText(value).toString();
+    }
+
     // 内容完全一致时无需 dispatch
     if (old === value) {
       return;
