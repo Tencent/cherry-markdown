@@ -15,6 +15,8 @@
  */
 import ParagraphBase from '@/core/ParagraphBase';
 import { getTableRule } from '@/utils/regexp';
+import { escapeHTMLSpecialChar } from '@/utils/sanitize';
+import CodeBlock from './CodeBlock';
 import Logger from '@/Logger';
 
 const TABLE_LOOSE = 'loose';
@@ -90,6 +92,26 @@ export default class Table extends ParagraphBase {
     };
     // Logger.log('Parsed chart options:', result);
     return result;
+  }
+
+  /**
+   * 图表需要纯文本：还原行内公式和行内代码的源码、竖线，以及引擎转义过的 `$` 和 `~`
+   * @param {string} text
+   * @returns {string}
+   */
+  $getChartText(text) {
+    return text
+      .replace(/~~C\d+I!?\w+\$/g, (placeholder) => {
+        const html = this.$engine.paragraphPlaceholders?.get(placeholder) ?? '';
+        const [, source] = html.match(/data-formula-source="([^"]*)"/) ?? [];
+        return source === undefined ? '' : `~D${escapeHTMLSpecialChar(decodeURIComponent(source))}~D`;
+      })
+      .replace(/~~CODE(\w+)\$/g, (placeholder, sign) =>
+        (CodeBlock.inlineCodeCache[sign] ?? '').replace(/<[^>]*>/g, ''),
+      )
+      .replace(/\\?~D/g, '$')
+      .replace(/~T/g, '~')
+      .replace(/~CS/g, '|');
   }
 
   $parseProps(str) {
@@ -194,7 +216,7 @@ export default class Table extends ParagraphBase {
       colLength: maxCol,
       rowLength: rows.length - 2, // 去除表头和控制行
     };
-    const chartOptions = this.$parseChartOptions(rows[0][0]);
+    const chartOptions = this.$parseChartOptions(this.$getChartText(rows[0][0]));
     const chartOptionsSign = this.$engine.hash(rows[0][0]);
     // 如果需要生成图表，
     if (chartOptions) {
@@ -220,7 +242,7 @@ export default class Table extends ParagraphBase {
     const tableHeader = this.$extendColumns(rows[0], maxCol)
       .map((cell, col) => {
         tableObject.header.push(
-          chartOptions ? stripFlowCursor(cell.replace(/~CS/g, '\\|')) : cell.replace(/~CS/g, '\\|'),
+          chartOptions ? stripFlowCursor(this.$getChartText(cell)) : cell.replace(/~CS/g, '\\|'),
         );
         const { html: cellHtml } = sentenceMakeFunc(cell.replace(/~CS/g, '\\|'));
         // 前后补一个空格，否则自动链接会将缓存的内容全部收入链接内部
@@ -236,7 +258,7 @@ export default class Table extends ParagraphBase {
         tableObject.rows[currentRowCountWithoutHeader] = [];
         const $extendedColumns = this.$extendColumns(row, maxCol).map((cell, col) => {
           tableObject.rows[currentRowCountWithoutHeader].push(
-            chartOptions ? stripFlowCursor(cell.replace(/~CS/g, '\\|')) : cell.replace(/~CS/g, '\\|'),
+            chartOptions ? stripFlowCursor(this.$getChartText(cell)) : cell.replace(/~CS/g, '\\|'),
           );
           const { html: cellHtml } = sentenceMakeFunc(cell.replace(/~CS/g, '\\|'));
           // 前后补一个空格，否则自动链接会将缓存的内容全部收入链接内部
@@ -280,7 +302,9 @@ export default class Table extends ParagraphBase {
       tableObject,
       this.$engine.$cherry,
     );
-    const chartHtml = `<figure class="cherry-table-figure">${chart}</figure>`;
+    // 图表数据会写入属性，重新转义后才能原样通过后续的语法处理
+    const encodedChart = `${chart}`.replace(/[~$]/g, (char) => (char === '~' ? '~T' : '~D'));
+    const chartHtml = `<figure class="cherry-table-figure">${encodedChart}</figure>`;
     const newSign = `${tableResult.sign}${chartOptionsSign}`;
     return {
       html: tableResult.html
