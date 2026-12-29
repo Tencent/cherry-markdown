@@ -492,7 +492,8 @@ const htmlParser = {
       if (obj.attrs && obj.attrs.href) {
         return this.formatEngine.convertA(str, obj.attrs.href, mode === 'preview' ? obj.attrs : undefined);
       }
-      return '';
+      // 没有 href 的 a 只是锚点（如 Word 标题的书签），仍需保留里面的内容
+      return str;
     },
     /**
      * 解析sup标签
