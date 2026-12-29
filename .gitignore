@@ -32,9 +32,7 @@ yarn-error.log*
 
 # Lock files
 package-lock.json
-pnpm-lock.yaml
-
-packages/**/yarn.lock
+yarn.lock
 
 # config
 examples/cherry-markdown-publish/src/common/config/*.yaml
@@ -49,5 +47,8 @@ examples/miniProgram/miniprogram/vendor/
 
 # Build-only Prism bundle generated from Cherry language configuration.
 packages/milkdown/src/generated/cherry-prism.js
+packages/milkdown/src/generated/cherry-helpers.js
+packages/milkdown/src/generated/cherry-syntax.ts
+packages/milkdown/src/cherry-chart-locale.ts
 packages/milkdown/artifacts/
 .vitest/

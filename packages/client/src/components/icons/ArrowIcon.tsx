@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, type PropType } from 'vue';
+import { computed, defineComponent, type PropType } from 'vue';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -8,7 +8,6 @@ const PATHS: Record<Direction, string> = {
   left: 'M15.41,7.41L14,6L8,12L14,18L15.41,16.59L10.83,12L15.41,7.41Z',
   right: 'M8.59,16.59L10,18L16,12L10,6L8.59,7.41L13.17,12L8.59,16.59Z',
 };
-
 export default defineComponent({
   name: 'ArrowIcon',
   props: {
@@ -23,9 +22,10 @@ export default defineComponent({
   },
   setup(props) {
     const path = computed(() => PATHS[props.direction]);
-    return () =>
-      h('svg', { width: props.size, height: props.size, viewBox: '0 0 24 24', fill: 'currentColor' }, [
-        h('path', { d: path.value }),
-      ]);
+    return () => (
+      <svg width={props.size} height={props.size} viewBox="0 0 24 24" fill="currentColor">
+        <path d={path.value} />
+      </svg>
+    );
   },
 });

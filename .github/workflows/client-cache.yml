@@ -1,0 +1,30 @@
+name: 'Client: Warm Build Cache'
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/client-cache.yml'
+      - '.github/workflows/reusable-client-build.yml'
+      - '.node-version'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'packages/client/src-tauri/Cargo.toml'
+      - 'packages/client/src-tauri/Cargo.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-cache-dev
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    cache-mode: write
+    if: github.repository == 'Tencent/cherry-markdown' && github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/reusable-client-build.yml
+    with:
+      mode: cache

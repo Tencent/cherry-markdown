@@ -243,6 +243,15 @@ async function main() {
   const font = createFont(svgFont, { type: 'svg', combinePath: false });
   const fontObject = font.get();
 
+  // fonteditor-core uses Date.now() for both fields, changing four binary formats.
+  if (process.env.SOURCE_DATE_EPOCH !== undefined) {
+    const epoch = process.env.SOURCE_DATE_EPOCH;
+    if (!/^\d+$/.test(epoch) || Number(epoch) > 0xffffffff - 2077545600) {
+      throw new Error('SOURCE_DATE_EPOCH must fit the font timestamp range (Unix seconds)');
+    }
+    fontObject.head.created = fontObject.head.modified = new Date(Number(epoch) * 1000);
+  }
+
   fontObject.name.fontFamily = fontName;
   fontObject.name.fontSubFamily = 'Regular';
   fontObject.name.fullName = fontName;

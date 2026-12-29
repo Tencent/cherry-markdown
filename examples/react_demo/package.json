@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "tsc -b && vp build",
+    "build": "rimraf dist && vp run --cache build:app",
+    "build:app": "tsc -b && vp build",
     "lint": "eslint .",
     "preview": "vp preview"
   },

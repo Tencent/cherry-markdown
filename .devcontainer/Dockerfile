@@ -1,6 +1,5 @@
-# [Choice] Node.js version (use -bullseye variants on local arm64/Apple Silicon): 18, 16, 14, 18-bullseye, 16-bullseye, 14-bullseye, 18-buster, 16-buster, 14-buster
-ARG VARIANT=14
-FROM mcr.microsoft.com/vscode/devcontainers/typescript-node:0-${VARIANT}
+ARG VARIANT=24
+FROM mcr.microsoft.com/devcontainers/typescript-node:1-${VARIANT}-bookworm
 
 # [Optional] Uncomment this section to install additional OS packages.
 RUN curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.deb.sh | bash

@@ -169,7 +169,7 @@ const htmlParser = {
    * https://github.com/HenrikJoreteg/html-parse-stringify
    **/
   htmlParser: {
-    attrRE: /([\w-]+)|['"]{1}([^'"]*)['"]{1}/g,
+    attrRE: /([^\s="'<>`/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+)))?/g,
     lookup: {
       area: true,
       base: true,
@@ -192,9 +192,6 @@ const htmlParser = {
     tagRE: /<(?:"[^"]*"['"]*|'[^']*'['"]*|[^'">])+>/g,
     empty: Object.create ? Object.create(null) : {},
     parseTags(tag) {
-      const self = this;
-      let i = 0;
-      let key;
       const res = {
         type: 'tag',
         name: '',
@@ -203,20 +200,27 @@ const htmlParser = {
         children: [],
       };
 
-      tag.replace(this.attrRE, (match) => {
-        if (i % 2) {
-          key = match;
-        } else {
-          if (i === 0) {
-            if (self.lookup[match] || tag.charAt(tag.length - 2) === '/') {
-              res.voidElement = true;
-            }
-            res.name = match;
-          } else {
-            res.attrs[key] = match.replace(/['"]/g, '');
-          }
-        }
-        i += 1;
+      const tagMatch = tag.match(/^<\s*([^\s/>]+)/);
+      if (!tagMatch) {
+        return res;
+      }
+
+      const tagName = tagMatch[1];
+      if (Object.prototype.hasOwnProperty.call(this.lookup, tagName) || tag.charAt(tag.length - 2) === '/') {
+        res.voidElement = true;
+      }
+      res.name = tagName;
+
+      let endIndex = tag.length;
+      if (tag.endsWith('/>')) {
+        endIndex = -2;
+      } else if (tag.endsWith('>')) {
+        endIndex = -1;
+      }
+
+      const rawAttrs = tag.slice(tagMatch[0].length, endIndex);
+      rawAttrs.replace(this.attrRE, (_, name, doubleQuoted, singleQuoted, unquoted) => {
+        res.attrs[name] = doubleQuoted ?? singleQuoted ?? unquoted ?? '';
       });
 
       return res;
@@ -389,6 +393,7 @@ const htmlParser = {
       if (obj.attrs && obj.attrs.src) {
         return this.formatEngine.convertImg(obj.attrs.alt, obj.attrs.src);
       }
+      return '';
     },
     /**
      * 解析video标签
@@ -400,6 +405,7 @@ const htmlParser = {
       if (obj.attrs && obj.attrs.src) {
         return this.formatEngine.convertVideo(str, obj.attrs.src, obj.attrs.poster, obj.attrs.title);
       }
+      return '';
     },
     /**
      * 解析b标签

@@ -153,7 +153,8 @@ export default class Footnote extends ParagraphBase {
         '\\[\\^([^\\]]+?)\\]:\\h*', // footnote key
         '([\\s\\S]+?)', // footnote content
       ].join(''),
-      end: '(?=\\s*$|\\n\\n)',
+      // 下一条定义可以直接出现在下一行，不需要额外的空行。
+      end: '(?=\\s*$|\\n\\n|\\n[ \\t]*\\[\\^[^\\]\\n]+\\]:)',
     };
     ret.reg = compileRegExp(ret, 'g', true);
     return ret;

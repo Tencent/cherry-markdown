@@ -9,7 +9,7 @@
  * - 中间件拦截：处理字体文件和资源路由
  * - HTML 转换：自动处理 link 和 script 标签
  *
- * 注意：此配置仅用于开发，生产构建由 Vite/Rolldown（build/vite.build.js）完成
+ * 注意：此配置仅用于开发，生产构建由 Vite/Rolldown（build/run-build.js）完成
  */
 
 import { defineConfig } from 'vite-plus';
@@ -48,7 +48,42 @@ const htmlPages = [
   '/toolbar-toggle-demo.html',
 ];
 
+// The release tasks write disjoint files. Only Sass needs the generated font.
+const lockfile = { base: 'workspace', pattern: 'pnpm-lock.yaml' } as const;
+
 export default defineConfig({
+  run: {
+    tasks: {
+      iconfont: {
+        command: 'node build/run-iconfont.js',
+        cache: {
+          env: ['SOURCE_DATE_EPOCH'],
+          input: ['src/sass/icons/**', 'build/run-iconfont.js', lockfile],
+          output: ['dist/fonts/**', 'src/sass/ch-icon.scss'],
+        },
+      },
+      styles: { command: 'node build/styles.build.js', dependsOn: ['iconfont'] },
+      declarations: {
+        command: 'tsc --project tsconfig.json',
+        // tsc also probes the output tree, which is removed on every release build.
+        cache: { input: [{ auto: true }, '!dist/**', lockfile], output: ['dist/types/**'] },
+      },
+      // Milkdown tests consume this exact subset without rebuilding the editor.
+      'engine-runtime': {
+        command: 'node build/run-build.js runtime',
+        cache: { input: [{ auto: true }, lockfile] },
+      },
+      bundle: {
+        command: 'node build/run-build.js remaining',
+        cache: { input: [{ auto: true }, 'src/addons/**/*-plugin.js', lockfile] },
+      },
+      assemble: {
+        dependsOn: ['styles', 'declarations', 'engine-runtime', 'bundle'],
+        command: 'node build/replacePaths.js',
+        cache: false,
+      },
+    },
+  },
   // 以 examples 目录作为根目录，实现真正的多页面应用
   root: examplesDir,
   base: '/',
