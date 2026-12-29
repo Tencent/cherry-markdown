@@ -913,10 +913,11 @@ const htmlParser = {
       return `###### ${str.trim().replace(/\n+$/, '')}\n\n`;
     },
     convertBlockquote(str) {
-      return `>${str.trim()}\n\n`;
+      // 每一行都需要引用符号，否则列表、标题和代码块会跳出引用
+      return `>${str.trim().replace(/\n/g, '\n>')}\n\n`;
     },
     convertAddress(str) {
-      return `>${str.trim()}\n\n`;
+      return this.convertBlockquote(str);
     },
   },
   /**
