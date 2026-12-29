@@ -84,7 +84,8 @@ function handleMark(str, node) {
   return str.replace(listRegex, (wholeMatch, m1, m2, m3, m4) => {
     node.type = m2.search(/[*+-]/g) > -1 ? 'ul' : 'ol';
     node.listStyle = getListStyle(m2);
-    node.start = Number(m2.replace('.', '')) ? Number(m2.replace('.', '')) : 1;
+    const start = Number.parseInt(m2, 10);
+    node.start = Number.isFinite(start) ? start : 1;
     return m4;
   });
 }

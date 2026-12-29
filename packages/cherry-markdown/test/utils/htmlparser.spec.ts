@@ -82,6 +82,10 @@ describe('utils/htmlparser markdown conversion', () => {
     );
   });
 
+  it('preserves zero-based numbering when pasting an ordered list', () => {
+    expect(htmlParser.run('<ol start="0"><li>First</li><li>Second</li></ol>')).toBe('0. First\n1. Second');
+  });
+
   it('starts nested lists on their own line', () => {
     expect(htmlParser.run('<ul><li>One<ul><li>Two<ol><li>Three</li></ol></li></ul></li><li>Four</li></ul>')).toBe(
       '- One\n\t- Two\n\t\t1. Three\n- Four',

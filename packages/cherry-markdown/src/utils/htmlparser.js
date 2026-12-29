@@ -872,7 +872,7 @@ const htmlParser = {
     },
     convertOl(str, start) {
       const arr = str.split('\n');
-      let index = /^\d{1,9}$/.test(start) ? Number(start) || 1 : 1;
+      let index = /^\d{1,9}$/.test(start) ? Number(start) : 1;
       for (let i = 0; i < arr.length; i++) {
         if (/^- /.test(arr[i])) {
           arr[i] = arr[i].replace(/^- /, `${index}. `);
