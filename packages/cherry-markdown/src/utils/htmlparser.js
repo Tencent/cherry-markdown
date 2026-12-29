@@ -100,6 +100,10 @@ const htmlParser = {
       // 如果是代码块的选择语言标签，则不做任何处理
       ret += '';
     } else {
+      // 列表前有内容时需要换行，否则嵌套列表会和父级文字连在同一行
+      if (/^[ou]l$/.test(temObj.name) && !/(^|\n)[ \t]*$/.test(ret)) {
+        ret += '\n';
+      }
       // 如果是标签
       ret += this.$dealTag(temObj, mode);
     }

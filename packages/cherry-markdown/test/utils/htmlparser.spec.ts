@@ -82,6 +82,13 @@ describe('utils/htmlparser markdown conversion', () => {
     );
   });
 
+  it('starts nested lists on their own line', () => {
+    expect(htmlParser.run('<ul><li>One<ul><li>Two<ol><li>Three</li></ol></li></ul></li><li>Four</li></ul>')).toBe(
+      '- One\n\t- Two\n\t\t1. Three\n- Four',
+    );
+    expect(htmlParser.run('<div>Intro<ul><li>One</li></ul></div>')).toBe('Intro\n- One');
+  });
+
   it('converts tables with generated and explicit header separators', () => {
     expect(
       htmlParser.run(
