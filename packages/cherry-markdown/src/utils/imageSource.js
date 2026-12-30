@@ -52,7 +52,8 @@ function matchesDescription(source, target, description, inlineCode) {
   return imageDescription(renderedAlt) === description;
 }
 
-export class ImageSource {
+// 只在预处理期间接收 Hook 的替换和定义信息。
+export class ImageSourceTracker {
   constructor(source) {
     this.source = source;
     this.hidden = new Map();
@@ -94,28 +95,42 @@ export class ImageSource {
       const from = start + 2;
       this.ranges.push({ offset: positions.get(start), from, to: from + alt.length, key: imageKey(url) });
     }
-    this.hidden.clear();
     this.valid = true;
+  }
+
+  recordFootnote(text, key, offset, length) {
+    this.capture(text);
+    this.notes.set(key, this.exclude(offset, offset + length));
+  }
+
+  numberFootnote(key, num) {
+    for (const item of this.notes.get(key) || []) item.note = String(num);
+  }
+
+  recordReference(text, offset, match, rule) {
+    if (this.referenceRule || !match.includes('![')) return;
+    this.capture(text);
+    // 脚注重排后偏移已变，预处理结束时在原坐标上复用一次引用规则。
+    if (text !== this.beforeNotes) {
+      this.referenceRule = rule;
+      return;
+    }
+    this.exclude(offset, offset + match.length);
   }
 
   finish(text) {
     this.capture(text);
-    this.beforeNotes = null;
-    this.notes.clear();
-  }
-
-  // 优先使用引用 Hook 已删除的区间。脚注重排改变了偏移时，才在重排前的文本上复用同一规则。
-  excludeReferences(text, definitions, rule) {
-    this.capture(text);
-    this.cursor = 0;
-    const matches = text === this.beforeNotes ? definitions : this.beforeNotes.matchAll(new RegExp(rule));
-    for (const { index, 0: match } of matches) {
-      this.define(undefined, index, index + match.length);
+    if (this.referenceRule) {
+      this.cursor = 0;
+      for (const { index, 0: match } of this.beforeNotes.matchAll(this.referenceRule)) {
+        this.exclude(index, index + match.length);
+      }
     }
+    return this.valid ? new ImageSource(this.source, this.ranges) : null;
   }
 
   // 定义区间不属于正文。仅脚注会重新渲染，保留最后一次定义用于编号。
-  define(key, from, to) {
+  exclude(from, to) {
     const ranges = [];
     while (this.cursor < this.ranges.length && this.ranges[this.cursor].offset < to) {
       const item = this.ranges[this.cursor];
@@ -125,15 +140,19 @@ export class ImageSource {
         ranges.push(item);
       }
     }
-    if (key !== undefined) this.notes.set(key, ranges);
+    return ranges;
   }
+}
 
-  number(key, num) {
-    for (const item of this.notes.get(key) || []) item.note = String(num);
+// 预览只保留源码与定位范围，不持有占位符、脚注缓存或中间文本。
+export class ImageSource {
+  constructor(source, ranges) {
+    this.source = source;
+    this.ranges = ranges;
   }
 
   get(source, number, nodes, index, inlineCode) {
-    if (!this.valid || this.source !== source) return;
+    if (this.source !== source) return;
     const ranges = this.ranges.filter((item) => item.note === number);
     // 范围与实际渲染的整组图片逐项核对，不能仅凭同地址图片的数量推断。
     if (ranges.length !== nodes.length || ranges.some((range, i) => range.key !== nodes[i].dataset.cherryimg)) return;

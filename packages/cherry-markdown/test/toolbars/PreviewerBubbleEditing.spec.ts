@@ -467,6 +467,13 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expectImageEdit(markdown, markdown.replace(/^!\[same\]/m, '![same #B]'));
   });
 
+  it('脚注重排后跳过多处引用定义，仍可单独编辑夹在中间的同名直链', () => {
+    const parts = ['note[^a]', `[^a]: ${direct}`, `[a]: a.png "${direct}"`, direct, `[b]: b.png "${direct}"`];
+    const markdown = parts.join('\n\n');
+    parts[3] = '![x #B](dog.png)';
+    expectImageEdit(markdown, parts.join('\n\n'));
+  });
+
   it('嵌套渲染后仍能定位外层文档的同地址图片', () => {
     const { bubble, previewerDom } = fixture;
     const markdown = `${direct} ${direct}`;
