@@ -62,10 +62,15 @@ export class ImageSourceTracker {
   }
 
   recordPlaceholder(key, text) {
-    if (this.ranges || (!text.includes('![') && !text.includes('~~'))) return;
+    if (this.ranges || this.conflict) return;
     let count = 0;
-    for (const [token] of text.matchAll(tokens)) count += token === '![' ? 1 : this.hidden.get(token) || 0;
-    if (count) this.hidden.set(key, count);
+    if (text.includes('![') || text.includes('~~')) {
+      for (const [token] of text.matchAll(tokens)) count += token === '![' ? 1 : this.hidden.get(token) || 0;
+    }
+    // 同一键的隐藏数量必须一致（包括 0），否则不同位置的偏差可能相互抵消。
+    const previous = this.hidden.get(key);
+    if (previous !== undefined && previous !== count) this.conflict = true;
+    this.hidden.set(key, count);
   }
 
   // 在脚注重排前对齐源码起点。偏移仅保存在本次渲染中，不进入 HTML 缓存。
@@ -73,6 +78,7 @@ export class ImageSourceTracker {
     if (this.ranges) return;
     this.ranges = [];
     this.beforeNotes = text;
+    if (this.conflict) return;
     const positions = new Map();
     const starts = this.source.matchAll(/!\[/g);
     for (const { 0: token, index } of text.matchAll(tokens)) {

@@ -3,7 +3,7 @@ import { EditorState, Transaction, type TransactionSpec } from '@codemirror/stat
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
 import { hashHex } from '../../src/utils/hash';
-import { ImageSource } from '../../src/utils/imageSource';
+import { ImageSource, ImageSourceTracker } from '../../src/utils/imageSource';
 import { createRect } from '../helpers/previewer';
 import { createPreviewerBubble } from '../helpers/previewerBubble';
 
@@ -411,8 +411,31 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expectImageEdit(markdown, [hidden, body.replace('![x]', '![x #B]')].join('\n\n'));
   });
 
-  const hidden = '<!-- <div> ![x](dog.png) </div> -->';
   const direct = '![x](dog.png)';
+
+  it.each([
+    [1, 3, 2],
+    [1, 2, 2],
+    [1, 1, 1],
+  ])('行内 SVG 清洗后相同，仍只编辑正文直链（隐藏数量 %i、%i、%i）', (a, b, c) => {
+    const svg = (n: number) => `a <svg><style>/* ${direct.repeat(n)} */</style><circle r="2"/></svg>`;
+    const parts = [svg(a), direct, svg(b), direct, svg(c)];
+    const markdown = parts.join(' ');
+    parts[1] = '![x #B](dog.png)';
+    expectImageEdit(markdown, parts.join(' '));
+  });
+
+  it.each([
+    [0, 2, 1],
+    [1, 3, 2],
+  ])('同一占位符隐藏数量冲突时，即使总数吻合也拒绝定位（%i、%i、%i）', (a, b, c) => {
+    const parts = [a, b, c].map((n) => `hidden ${direct.repeat(n)}`);
+    const tracker = new ImageSourceTracker(parts.join(direct));
+    for (const part of parts) tracker.recordPlaceholder('~~same$', part);
+    expect(tracker.finish(parts.map(() => '~~same$').join(direct))).toBeNull();
+  });
+
+  const hidden = '<!-- <div> ![x](dog.png) </div> -->';
   const escaped = '\\` ![x](dog.png) \\`';
   it.each([
     [[hidden, escaped], 0, 1],
