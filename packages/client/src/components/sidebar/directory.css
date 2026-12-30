@@ -1,7 +1,6 @@
 .directory-tree {
   min-width: 100%;
   padding: 6px 8px;
-
 }
 
 .directory-node {
@@ -54,7 +53,7 @@
 
 .directory-node .directory-icon {
   flex-shrink: 0;
-  color: var(--client-color-accent-strong);
+  color: var(--client-color-text-muted);
   display: flex;
   align-items: center;
 }
@@ -115,19 +114,8 @@
 }
 
 .directory-node .file-item.active {
-  background: var(--client-color-accent-soft);
-  color: var(--client-color-accent-strong);
+  background: var(--client-color-surface-hover);
   user-select: text;
-}
-
-.directory-node .file-item.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 3px;
-  height: 18px;
-  border-radius: 0 3px 3px 0;
-  background: var(--client-color-accent);
 }
 
 .directory-node .file-icon {
@@ -137,12 +125,7 @@
   align-items: center;
 }
 
-.directory-node .file-item.active .file-icon {
-  color: var(--client-color-accent-strong);
-}
-
 .directory-node .file-name {
-  flex: 1;
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;

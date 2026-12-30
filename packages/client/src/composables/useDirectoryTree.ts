@@ -108,6 +108,17 @@ export function useDirectoryTree(read = loadDirectoryStructure) {
     }
   };
 
+  const refreshParent = async (parent: string) => {
+    const root = currentDirPath.value;
+    if (!root || disposed) return;
+    if (parent === root) return loadTree(root);
+    if (!parent.startsWith(`${root.replace(/\/+$/, '')}/`)) return;
+    store.upsertDirectory(parent, true);
+    pending.delete(parent);
+    stale.add(parent);
+    await ensureChildrenLoaded(parent);
+  };
+
   const toggleDirectory = async (path: string) => {
     const open = !expanded.value.has(path);
     store.upsertDirectory(path, open);
@@ -138,5 +149,5 @@ export function useDirectoryTree(read = loadDirectoryStructure) {
   watch(showHidden, (show) => {
     if (show && currentDirPath.value) restoreExpanded(currentDirPath.value);
   });
-  return { nodes, currentDirPath, failedRoot, loading, loadTree, toggleDirectory, revealFileInTree };
+  return { nodes, currentDirPath, failedRoot, loading, loadTree, refreshParent, toggleDirectory, revealFileInTree };
 }

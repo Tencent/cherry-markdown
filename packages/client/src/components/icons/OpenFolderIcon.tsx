@@ -21,7 +21,6 @@ export default defineComponent({
         stroke-linejoin="round"
       >
         <path d="M3 6a2 2 0 0 1 2-2h3.5l2 2H17a2 2 0 0 1 2 2v2" />
-        suggesting the lid is tilted open
         <path d="M3 10h16.5a1 1 0 0 1 .97 1.24l-1.6 6.4A2 2 0 0 1 16.93 19H5.5a2 2 0 0 1-1.95-1.55L2 10z" />
       </svg>
     );

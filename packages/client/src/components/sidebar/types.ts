@@ -1,3 +1,4 @@
+import type { FunctionalComponent } from 'vue';
 import type { FileIcon } from '@/components/icons';
 
 export interface ActivityPanelDefinition {
@@ -9,7 +10,7 @@ export interface ActivityPanelDefinition {
 export interface PanelHeaderAction {
   id: string;
   label: string;
-  icon: typeof FileIcon;
+  icon: typeof FileIcon | FunctionalComponent<{ size: number }>;
   run: () => void;
   disabled?: boolean;
   disabledReason?: string;

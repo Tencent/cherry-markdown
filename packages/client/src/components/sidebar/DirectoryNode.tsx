@@ -1,3 +1,4 @@
+import SidebarFileName from './SidebarFileName';
 import { defineComponent, type PropType, type VNode } from 'vue';
 import { LoadingIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
@@ -7,7 +8,7 @@ import type { DirectoryNode as DirectoryNodeType } from '@/types/directory';
 export const directoryTreeEmits = {
   toggleDirectory: (_path: string) => true,
   openFile: (_path: string) => true,
-  contextMenu: (_event: MouseEvent, _path: string) => true,
+  contextMenu: (_event: MouseEvent, _path: string, _folder: boolean) => true,
 };
 
 export default defineComponent({
@@ -42,6 +43,7 @@ export default defineComponent({
           title={node.name}
           data-path={node.path}
           onClick={() => emit('toggleDirectory', node.path)}
+          onContextmenu={(event: MouseEvent) => emit('contextMenu', event, node.path, true)}
         >
           <span class="directory-arrow">
             {node.loading ? (
@@ -81,13 +83,13 @@ export default defineComponent({
         data-path={node.path}
         onClick={() => emit('openFile', node.path)}
         onContextmenu={(event: MouseEvent) => {
-          emit('contextMenu', event, node.path);
+          emit('contextMenu', event, node.path, false);
         }}
       >
         <span class="file-icon">
           <FileIcon size={14} />
         </span>
-        <span class="file-name">{node.name}</span>
+        <SidebarFileName name={node.name} path={node.path} />
       </button>
     );
     const renderNode = (node: DirectoryNodeType): VNode => (

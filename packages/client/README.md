@@ -1,19 +1,22 @@
-# Cherry Markdown
+# Cherry Markdown Desktop
 
-The desktop app for Cherry Markdown.
+A desktop Markdown editor with live preview, local version history and optional AI writing tools.
 
-### base model
+[Download](https://github.com/Tencent/cherry-markdown/releases?q=client&expanded=true) · [AI setup](./docs/ai.md) · [Contribute](./CONTRIBUTING.md)
 
-<img width="2439" height="1446" alt="image" src="https://github.com/user-attachments/assets/85011abe-b35f-42e9-b3b2-a7749195ee6a" />
+## Features
 
-### focus model
+- **Editing** — Switch between Cherry’s source, split and preview modes or edit visually with Milkdown.
+- **AI writing** — Draft, polish or summarize text. Customize skills and enable inline completion as needed.
+- **Version history** — Compare local snapshots side by side and restore an earlier draft.
+- **Export** — Save your work as Markdown, HTML, a Word document or an image.
 
-<img width="2442" height="1445" alt="image" src="https://github.com/user-attachments/assets/8838851d-addd-43c7-86e0-6fc324d3704a" />
+## Live preview
 
-## download
+![Markdown source alongside a rendered table and checklist](./docs/screenshots/split-view.png)
 
-[click here](https://github.com/Tencent/cherry-markdown/releases?q=client&expanded=true)
+## AI review
 
-## ❤️ Contribute
+Review suggestions one by one and preview the changes you accept before applying them.
 
-Please refer to the [contribution guide](./CONTRIBUTING.md).
+![Inline differences and three sample suggestions in the writing assistant](./docs/screenshots/ai-review.png)

@@ -134,3 +134,19 @@ it('restores focus width after the editor container first renders', async () => 
     scope.stop();
   }
 });
+it('rolls back both settings records when the credential store is locked', async () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  const prefs = usePreferencesStore(createPinia());
+  const hosting = useImageBedStore();
+  prefs.preview = { ...prefs.display };
+  await expect(
+    saveSettings({ ...hosting.$state, provider: 'picgo' }, () => Promise.reject(new Error('locked'))),
+  ).rejects.toThrow('locked');
+  expect(storage.size).toBe(0);
+  expect(hosting.provider).toBe('none');
+});

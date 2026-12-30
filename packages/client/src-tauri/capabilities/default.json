@@ -80,6 +80,10 @@
       "allow": [{ "path": "**" }, { "path": "**/*" }, { "path": "/**" }, { "path": "/**/*" }]
     },
     {
+      "identifier": "fs:allow-mkdir",
+      "allow": [{ "path": "**/*" }, { "path": "/**/*" }]
+    },
+    {
       "identifier": "fs:allow-read-dir",
       "allow": [{ "path": "**" }, { "path": "**/*" }, { "path": "/**" }, { "path": "/**/*" }]
     },
