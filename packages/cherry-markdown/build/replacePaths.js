@@ -14,24 +14,10 @@
  * limitations under the License.
  */
 import glob from 'glob';
+import { mainEntries } from './entries.js';
 import ts from 'typescript';
 import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, relative, resolve } from 'path';
-
-const editorExports = ['MenuHookBase', 'SyntaxHookBase', 'MermaidCodeEngine', 'MermaidPlugin'];
-const declarationEntries = [
-  ['cherry-markdown.d.ts', 'index', 'Cherry', editorExports],
-  ['cherry-markdown.esm.d.ts', 'index', 'Cherry', editorExports],
-  ['cherry-markdown.core.d.ts', 'index.core', 'Cherry', editorExports],
-  ['cherry-markdown.core.esm.d.ts', 'index.core', 'Cherry', editorExports],
-  ['cherry-markdown.engine.d.ts', 'index.engine', 'CherryEngine', ['MenuHookBase', 'SyntaxHookBase']],
-  ['cherry-markdown.engine.esm.d.ts', 'index.engine', 'CherryEngine', ['MenuHookBase', 'SyntaxHookBase']],
-  ['cherry-markdown.engine.core.d.ts', 'index.engine.core', 'CherryEngine', ['MenuHookBase', 'SyntaxHookBase']],
-  ['cherry-markdown.engine.core.esm.d.ts', 'index.engine.core', 'CherryEngine', ['MenuHookBase', 'SyntaxHookBase']],
-  ['cherry-markdown.engine.core.node.d.ts', 'index.engine.core', 'CherryEngine', ['MenuHookBase', 'SyntaxHookBase']],
-  ['cherry-markdown.stream.d.ts', 'index.stream', 'Cherry', ['SyntaxHookBase']],
-  ['cherry-markdown.stream.esm.d.ts', 'index.stream', 'Cherry', ['SyntaxHookBase']],
-];
 
 function normalizeDeclarationImports(file, sourceFile, source, destinations, declarations) {
   const directory = dirname(file);
@@ -134,7 +120,9 @@ function replacePaths() {
     writeFileSync(addon.replace(/\.d\.ts$/, '.esm.d.ts'), shim);
   }
 
-  for (const [file, entry, defaultName, namedExports] of declarationEntries) {
+  for (const target of mainEntries) {
+    const file = target.file.replace(/\.js$/, '.d.ts');
+    const { entry, defaultName, namedExports } = target.declaration;
     const names = namedExports.join(', ');
     writeFileSync(
       `dist/${file}`,

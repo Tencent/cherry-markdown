@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import MermaidCodeEngine from '../../src/addons/cherry-code-block-mermaid-plugin';
 import PlantUMLCodeEngine from '../../src/addons/cherry-code-block-plantuml-plugin';
 import CherryEngine from '../../src/index.engine.core';
+import { escapeHTMLSpecialChar } from '../../src/utils/sanitize';
 
 function appendMeasuredSvg(container: HTMLElement, graphId: string) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -82,6 +83,44 @@ $$
     expect(container.querySelector('.one-footnote')?.textContent).toContain('Diagram status');
     expect(initialize).toHaveBeenCalledOnce();
     expect(render).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['dollar signs', 'Sales in $', 'Price $', '$100', 'Price $'],
+    ['tildes', '~Data', '~Data', '~5', '~Data'],
+    ['a formula', 'Cost of $a$', '$x$', '5', '$x$'],
+    ['inline code', 'Sales', '`a$b`', '5', 'a$b'],
+    ['an escaped pipe', 'Sales', String.raw`x\|y`, '5', 'x|y'],
+  ])('passes chart data with %s to the chart and keeps it in the HTML', (_name, title, header, cell, headerText) => {
+    vi.stubGlobal('BUILD_ENV', 'production');
+    const render = vi.fn(
+      (_type: string, options: object, table: object) =>
+        `<div class="chart" data-options="${escapeHTMLSpecialChar(JSON.stringify(options))}" data-table="${escapeHTMLSpecialChar(JSON.stringify(table))}"></div>`,
+    );
+    const engine = new CherryEngine({
+      engine: {
+        syntax: {
+          table: {
+            enableChart: true,
+            chartRenderEngine: class {
+              render = render;
+            },
+          },
+        },
+      },
+    });
+    const container = document.createElement('div');
+    container.innerHTML = engine.makeHtml(
+      `| :bar: {"title":"${title}"} | ${header} |\n| --- | --- |\n| A | ${cell} |\n`,
+    );
+    const options = { title };
+    const table = { header: ['', headerText], rows: [['A', cell]], colLength: 2, rowLength: 1 };
+
+    expect(render.mock.calls[0].slice(1, 3)).toEqual([options, table]);
+    const chart = container.querySelector<HTMLElement>('.chart');
+    expect(JSON.parse(chart?.dataset.options ?? '')).toEqual(options);
+    expect(JSON.parse(chart?.dataset.table ?? '')).toEqual(table);
+    expect(container.querySelectorAll('.cherry-table-wrapper')).toHaveLength(1);
   });
 
   it('keeps an uninstalled Mermaid fence as readable code while rendering adjacent Markdown', () => {

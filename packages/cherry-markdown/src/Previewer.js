@@ -1308,17 +1308,20 @@ export default class Previewer {
       const dom = this.getDomContainer();
       const currentTop = dom.scrollTop;
       const delta = this.animation.destinationTop - currentTop;
-      // 减小步进值,使滚动更平滑,从100ms改为200ms完成
-      const move = Math.ceil(Math.min(Math.abs(delta), Math.max(1, Math.abs(delta) / (200 / 16.7))));
-      if (delta === 0 || currentTop >= dom.scrollHeight || move > Math.abs(delta)) {
-        cancelAnimationFrame(this.animation.timer);
-        this.animation.timer = 0;
-        this.disableScrollListener = false; // 动画结束后恢复滚动监听
-        return;
+      if (Math.abs(delta) >= 1) {
+        // 沿用 200ms 的滚动步长，每帧至少移动 1px。
+        const move = Math.ceil(Math.abs(delta) / (200 / 16.7));
+        this.disableScrollListener = true;
+        dom.scrollTo(null, currentTop + (delta > 0 ? move : -move));
+        // 缩放时实际滚动上限可能小于 scrollHeight - clientHeight，滚不动就结束动画。
+        if (dom.scrollTop !== currentTop) {
+          this.animation.timer = requestAnimationFrame(animationHandler);
+          return;
+        }
       }
-      this.disableScrollListener = true;
-      this.getDomContainer().scrollTo(null, currentTop + (delta / Math.abs(delta)) * move);
-      this.animation.timer = requestAnimationFrame(animationHandler);
+      cancelAnimationFrame(this.animation.timer);
+      this.animation.timer = 0;
+      this.disableScrollListener = false;
     };
     this.animation.timer = requestAnimationFrame(animationHandler);
   }

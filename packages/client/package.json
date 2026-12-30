@@ -1,12 +1,14 @@
 {
   "name": "@cherry-markdown/client",
-  "version": "0.5.6",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "tauri:dev": "npm run version:sync && tauri dev",
-    "build": "vue-tsc --noEmit && vp build",
-    "tauri:build": "npm run version:sync && tauri build",
+    "test": "vp test run test",
+    "tauri:dev": "pnpm run version:sync && tauri dev",
+    "build": "rimraf dist && vp run --cache build:app",
+    "build:app": "vue-tsc --noEmit && vp build",
+    "tauri:build": "pnpm run version:sync && tauri build",
     "preview": "vp preview",
     "version:sync": "node ./scripts/sync-version.js"
   },
@@ -25,19 +27,27 @@
     "@tauri-apps/api": "2.2.0",
     "@tauri-apps/plugin-dialog": "2.2.0",
     "@tauri-apps/plugin-fs": "2.2.0",
-    "@tauri-apps/plugin-global-shortcut": "^2.3.1",
     "@tauri-apps/plugin-opener": "2.2.0",
     "cherry-markdown": "*",
+    "dompurify": "^3.4.18",
     "echarts": "^6.0.0",
     "html-docx-js-typescript": "^0.1.5",
+    "html2canvas": "^1.1.3",
     "katex": "^0.16.27",
+    "marked": "^16.3.0",
     "pinia": "^3.0.4",
     "pinyin": "^4.0.0",
+    "tdesign-icons-vue-next": "^0.4.12",
+    "tdesign-vue-next": "^1.15.0",
     "viewerjs": "^1.11.7",
     "vue": "^3.5.13"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.2.5",
-    "@vitejs/plugin-vue": "^6.0.8"
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vitejs/plugin-vue-jsx": "^5.1.0",
+    "browser-or-node": "^1.3.0",
+    "jsdom": "20.0.3",
+    "jszip": "^3.10.2"
   }
 }

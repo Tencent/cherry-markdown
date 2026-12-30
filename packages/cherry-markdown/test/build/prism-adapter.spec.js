@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer, normalizePath } from 'vite';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { createRequire } from 'node:module';
-import { parseAsync } from '@babel/core';
+import { parse } from 'espree';
 import { prismLanguagePlugin } from '../../build/prism.plugin.js';
 import { transformPrismCore, transformPrismLanguages } from '../../build/prism.js';
 import languages from '../../build/prism-languages.json';
@@ -37,6 +37,8 @@ function createFixture(prefix = 'cherry-prism-') {
   mkdirSync(join(root, 'examples'), { recursive: true });
   const cherry = join(root, 'packages/cherry-markdown');
   mkdirSync(cherry, { recursive: true });
+  // Keep package-local dependencies visible in the copied pnpm workspace.
+  symlinkSync(join(projectRoot, 'node_modules'), join(cherry, 'node_modules'), 'junction');
   for (const file of ['src', 'build', 'package.json', 'vite.config.ts', 'vite.plugins.ts']) {
     cpSync(join(projectRoot, file), join(cherry, file), { recursive: true });
   }
@@ -53,7 +55,7 @@ function addLanguage(fixture, language) {
   writeFileSync(fixture.languageFile, JSON.stringify([...languages, language]));
 }
 
-describe('shared Prism Babel adapter', () => {
+describe('shared Prism adapter', () => {
   afterEach(() => {
     fixtures.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
   });
@@ -171,8 +173,8 @@ describe('shared Prism Babel adapter', () => {
         if (file.startsWith(join(fixture.root, 'vite-cache')) || graph.has(file)) return;
         const result = await server.transformRequest(decodeURI(url));
         graph.set(file, result.code);
-        const ast = await parseAsync(result.code, { babelrc: false, configFile: false, sourceType: 'module' });
-        for (const node of ast.program.body) {
+        const ast = parse(result.code, { ecmaVersion: 'latest', sourceType: 'module' });
+        for (const node of ast.body) {
           if (node.source?.value)
             await captureGraph(new URL(node.source.value, `http://vite.local${url}`).pathname, graph);
         }
@@ -211,6 +213,7 @@ describe('shared Prism Babel adapter', () => {
     const fixture = createFixture();
     const mini = join(fixture.root, 'packages/miniProgram');
     mkdirSync(mini, { recursive: true });
+    symlinkSync(join(repoRoot, 'packages/miniProgram/node_modules'), join(mini, 'node_modules'), 'junction');
     for (const file of ['src', 'build', 'package.json']) {
       cpSync(join(repoRoot, 'packages/miniProgram', file), join(mini, file), { recursive: true });
     }

@@ -49,10 +49,10 @@ jobs:
         id: changesets
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
-          version: yarn changeset-version
+          version: pnpm run changeset-version
           title: 'chore: release'
           commit: 'chore: release'
-          publish: yarn changeset tag
+          publish: pnpm run changeset tag
         env:
           GITHUB_TOKEN: ${{ secrets.BOT_TOKEN }}
 
@@ -127,6 +127,7 @@ jobs:
       publish_npm: ${{ needs.release.outputs.publishedMilkdownVersion != '0.0.1' }}
 
   build-client-release:
+    cache-mode: none
     permissions:
       contents: write
     needs: release

@@ -12,8 +12,6 @@
     "core:window:allow-set-title",
     "core:window:allow-close",
     "core:window:allow-destroy",
-    "global-shortcut:allow-register",
-    "global-shortcut:allow-unregister",
 
     "window-state:default",
 
@@ -80,6 +78,10 @@
     {
       "identifier": "fs:allow-exists",
       "allow": [{ "path": "**" }, { "path": "**/*" }, { "path": "/**" }, { "path": "/**/*" }]
+    },
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": [{ "path": "**/*" }, { "path": "/**/*" }]
     },
     {
       "identifier": "fs:allow-read-dir",

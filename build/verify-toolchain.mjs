@@ -3,17 +3,19 @@ import { globSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { load } from 'js-yaml';
 import { version as viteVersion } from 'vite-plus';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const workspace = load(readFileSync(resolve(root, 'pnpm-workspace.yaml'), 'utf8'));
 const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 const require = createRequire(resolve(root, 'package.json'));
 const vp = require('vite-plus/package.json');
 const vitestVersion = vp.dependencies.vitest;
 const viteAlias = `npm:@voidzero-dev/vite-plus-core@${vp.version}`;
 assert.equal(manifest.devDependencies['vite-plus'], vp.version, 'Installed Vite+ must match the project pin');
-assert.equal(manifest.resolutions.vite, viteAlias, 'Vite must resolve to the matching Vite+ core');
-assert.equal(manifest.resolutions.vitest, vitestVersion, 'Vitest must match the bundled runner');
+assert.equal(workspace.overrides.vite, viteAlias, 'Vite must resolve to the matching Vite+ core');
+assert.equal(workspace.overrides.vitest, vitestVersion, 'Vitest must match the bundled runner');
 assert.equal(require('@vitest/coverage-v8/package.json').version, vitestVersion, 'Coverage must match Vitest');
 const runner = realpathSync(require.resolve('vitest'));
 const vpRequire = createRequire(require.resolve('vite-plus/package.json'));
@@ -22,7 +24,7 @@ assert.equal(realpathSync(vpRequire.resolve('vitest')), runner, 'Vite+ and proje
 const manifests = [
   'package.json',
   ...globSync(
-    manifest.workspaces.map((path) => `${path}/package.json`),
+    workspace.packages.map((path) => `${path}/package.json`),
     { cwd: root },
   ),
 ];

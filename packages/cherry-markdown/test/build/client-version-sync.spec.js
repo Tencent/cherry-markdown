@@ -30,6 +30,10 @@ describe('packages/client version sync', () => {
         resolve(fixtureRoot, 'src-tauri/Cargo.toml'),
         '[package]\nname = "cherry-markdown-client"\nversion = "0.5.3"\n',
       );
+      const lockPath = resolve(fixtureRoot, 'src-tauri/Cargo.lock');
+      const dependency = '[[package]]\nname = "other"\nversion = "0.5.3"\n';
+      const client = (v) => `[[package]]\nname = "cherry-markdown-client"\nversion = "${v}"\n`;
+      writeFileSync(lockPath, dependency + client('0.5.3'));
       const syncScript = resolve(fixtureRoot, 'scripts/sync-version.js');
       copyFileSync(resolve(clientRoot, 'scripts/sync-version.js'), syncScript);
 
@@ -42,6 +46,7 @@ describe('packages/client version sync', () => {
       expect(readFileSync(resolve(fixtureRoot, 'src-tauri/Cargo.toml'), 'utf-8')).toBe(
         '[package]\nname = "cherry-markdown-client"\nversion = "0.5.4"\n',
       );
+      expect(readFileSync(lockPath, 'utf-8')).toBe(dependency + client(version));
     } finally {
       rmSync(fixtureRoot, { recursive: true, force: true });
     }
@@ -54,13 +59,15 @@ describe('packages/client version sync', () => {
       .filter(([, command]) => command.includes('sync-version.js'))
       .map(([name]) => name);
     expect(scriptsReferencingSync).toEqual(['version:sync']);
+    const { scripts } = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf-8'));
+    expect(scripts['changeset-version']).toContain('&& pnpm --dir packages/client run version:sync');
   });
 
   it('runs the version sync once, before tauri parses the config', () => {
     // Tauri parses tauri.conf.json before beforeBuildCommand runs, so the sync
     // has to finish before "tauri build" is invoked, not inside it.
-    expect(clientPackage.scripts['tauri:build']).toMatch(/^npm run version:sync && tauri build$/);
-    expect(clientPackage.scripts['tauri:dev']).toMatch(/^npm run version:sync && tauri dev$/);
+    expect(clientPackage.scripts['tauri:build']).toMatch(/^pnpm run version:sync && tauri build$/);
+    expect(clientPackage.scripts['tauri:dev']).toMatch(/^pnpm run version:sync && tauri dev$/);
 
     // beforeBuildCommand / beforeDevCommand 指向的脚本不能再同步一次，
     // 否则 tauri:build 一次调用会写两遍版本号。

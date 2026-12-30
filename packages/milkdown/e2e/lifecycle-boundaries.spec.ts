@@ -262,8 +262,17 @@ test('external prepend preserves the live paragraph when charts and a trailing M
     '# Heading\n\nFirst\n\n| :line: | Jan | Feb |\n| --- | --- | --- |\n| Sales | 1 | 2 |\n\n```echarts\n{animation:false,xAxis:{data:["Jan","Feb"]},yAxis:{},series:[{type:"line",data:[1,2]}]}\n```\n\n```mermaid\ngraph LR\n A-->B\n```';
   await setMarkdown(page, value);
   const paragraph = page.locator('.ProseMirror > p').filter({ hasText: 'First' });
-  await paragraph.click();
-  await page.keyboard.press('End');
+  // Lazy previews can shift the click target. Establish the live caret before
+  // the external write, then exercise the write and typing exactly once.
+  await expect(async () => {
+    await paragraph.click();
+    await page.keyboard.press('End');
+    const caret = await page.evaluate(() => {
+      const selection = window.getSelection();
+      return [selection?.anchorNode?.nodeValue, selection?.anchorOffset, selection?.isCollapsed];
+    });
+    expect(caret).toEqual(['First', 'First'.length, true]);
+  }).toPass({ timeout: 5000 });
   await page.evaluate((value) => window.milkdownEditor!.setMarkdown(`Remote\n\n${value}`, { emit: false }), value);
   await page.keyboard.type(' edited');
   await expect(paragraph).toHaveText('First edited');

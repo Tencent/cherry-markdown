@@ -1,0 +1,158 @@
+import SidebarFileName from './SidebarFileName';
+import { computed, defineComponent } from 'vue';
+import { Button } from 'tdesign-vue-next/es/button';
+import { useFileStore } from '@/store';
+import { t } from '@/i18n';
+import FileContextMenu from './FileContextMenu';
+import { useSidebarFileActions } from '@/composables/useSidebarFileActions';
+import type { FileInfo } from '@/types/file';
+import './panels.css';
+
+const formatTime = (time: FileInfo['lastAccessed']): string => {
+  if (!time) return '';
+  const date = new Date(time);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+};
+const formatDateKey = (time: FileInfo['lastAccessed']): string => {
+  const date = new Date(time || 0);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+const formatDateLabel = (dateKey: string): string => {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return t('sidebar.today');
+  if (date.toDateString() === yesterday.toDateString()) return t('sidebar.yesterday');
+  const weekdays = [
+    t('sidebar.sun'),
+    t('sidebar.mon'),
+    t('sidebar.tue'),
+    t('sidebar.wed'),
+    t('sidebar.thu'),
+    t('sidebar.fri'),
+    t('sidebar.sat'),
+  ];
+  return t('sidebar.date', {
+    year,
+    month: String(month).padStart(2, '0'),
+    day: String(day).padStart(2, '0'),
+    weekday: weekdays[date.getDay()],
+  });
+};
+const formatDirectory = (path: string): string => {
+  const normalized = path.replace(/\\/g, '/');
+  const parts = normalized.split('/');
+  parts.pop();
+  const directory = parts.join('/');
+  if (!directory) return normalized;
+  const tail = parts.slice(-2).join('/');
+  return tail || directory;
+};
+export default defineComponent({
+  name: 'RecentPanel',
+  setup() {
+    const fileStore = useFileStore();
+    const {
+      openFile,
+      openInExplorer,
+      saveFromMenu,
+      copyFilePath,
+      removeFromRecent,
+      contextMenu,
+      showContextMenu,
+      hideContextMenu,
+    } = useSidebarFileActions();
+    const groupedRecentFiles = computed(() => {
+      const groups = new Map<string, FileInfo[]>();
+      if (fileStore.untitledDraft) {
+        groups.set('draft', [fileStore.untitledDraft]);
+      }
+      for (const file of fileStore.sortedRecentFiles) {
+        const key = formatDateKey(file.lastAccessed);
+        const group = groups.get(key) || [];
+        group.push(file);
+        groups.set(key, group);
+      }
+      return Array.from(groups.entries()).map(([dateKey, files]) => ({
+        dateKey,
+        label: dateKey === 'draft' ? t('sidebar.temporary') : formatDateLabel(dateKey),
+        files,
+      }));
+    });
+    const isActiveFile = (file: FileInfo): boolean => {
+      if (file.isDraft) return !fileStore.currentFilePath;
+      return file.path === fileStore.currentFilePath;
+    };
+    const remove = (filePath: string): void => {
+      removeFromRecent(filePath);
+      hideContextMenu();
+    };
+    return () => (
+      <div class="recent-panel">
+        {!fileStore.sortedRecentFiles.length && !fileStore.untitledDraft ? (
+          <div class="empty">
+            <p>{t('sidebar.emptyRecent')}</p>
+            <Button theme="primary" type="button" onClick={() => void openFile()}>
+              {t('sidebar.openFile')}
+            </Button>
+          </div>
+        ) : (
+          <div class="recent-list">
+            {groupedRecentFiles.value.map((group) => (
+              <section key={group.dateKey} class="recent-group">
+                <div class="recent-group-title">
+                  <span>{group.label}</span>
+                  <span>
+                    {t('sidebar.fileCount', {
+                      count: group.files.length,
+                    })}
+                  </span>
+                </div>
+                <ul>
+                  {group.files.map((file) => (
+                    <li
+                      key={file.path}
+                      class={{
+                        active: isActiveFile(file),
+                        draft: file.isDraft,
+                      }}
+                      title={file.isDraft ? t('sidebar.newFileHint') : file.path}
+                      onClick={() => {
+                        if (!file.isDraft) openFile(file.path, false);
+                      }}
+                      onContextmenu={(event: MouseEvent) => {
+                        showContextMenu(event, file.path);
+                      }}
+                    >
+                      <div class="file-row">
+                        <SidebarFileName name={file.name} path={file.path} />
+                        <span class="file-time">{formatTime(file.lastAccessed)}</span>
+                      </div>
+                      <div class="file-path">
+                        {file.isDraft ? t('sidebar.temporaryHint') : formatDirectory(file.path)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+        {contextMenu.value.visible ? (
+          <FileContextMenu
+            x={contextMenu.value.x}
+            y={contextMenu.value.y}
+            filePath={contextMenu.value.path}
+            menuType="recent"
+            onRemove={remove}
+            onSave={saveFromMenu}
+            onCopyPath={copyFilePath}
+            onOpenInExplorer={openInExplorer}
+          />
+        ) : null}
+      </div>
+    );
+  },
+});

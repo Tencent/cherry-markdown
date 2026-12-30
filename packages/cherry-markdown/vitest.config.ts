@@ -1,6 +1,5 @@
-import { resolve } from 'path';
 import { createBrowserTestConfig } from '../../build/test.mjs';
-import { prismLanguagePlugin } from './build/prism.plugin.js';
+import { cherrySource } from './build/shared/source.js';
 
 const coverageThresholds = process.env.COVERAGE_THRESHOLDS
   ? {
@@ -12,15 +11,9 @@ const coverageThresholds = process.env.COVERAGE_THRESHOLDS
   : undefined;
 
 export default createBrowserTestConfig({
-  plugins: [prismLanguagePlugin()],
+  ...cherrySource(),
   define: {
     BUILD_ENV: '"production"',
-  },
-  resolve: {
-    alias: {
-      '@': resolve(import.meta.dirname, './src'),
-      '@cherry': resolve(import.meta.dirname, './src'),
-    },
   },
   test: {
     unstubGlobals: true,

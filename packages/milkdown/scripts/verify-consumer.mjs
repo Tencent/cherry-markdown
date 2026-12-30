@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
@@ -154,14 +155,21 @@ createRoot(root).render(<App />);
 `,
   );
 }
+// Resolve the consumer's installed tools, never the workspace's Vite+ alias.
+const consumerRequire = createRequire(join(fixture, 'package.json'));
+function consumerBin(name, command) {
+  const manifestFile = consumerRequire.resolve(`${name}/package.json`);
+  const { bin } = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  return resolve(dirname(manifestFile), typeof bin === 'string' ? bin : bin[command]);
+}
 function build(label) {
   run('npm', ['ls', '@cherry-markdown/milkdown', 'cherry-markdown', '@milkdown/kit']);
-  run(process.execPath, [join(fixture, 'node_modules/typescript/bin/tsc'), '--noEmit']);
-  run(process.execPath, [join(fixture, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn']);
+  run(process.execPath, [consumerBin('typescript', 'tsc'), '--noEmit']);
+  run(process.execPath, [consumerBin('vite', 'vite'), 'build', '--logLevel', 'warn']);
   console.log(`Consumer build passed: ${label}`);
 }
 async function checkRuntime(label, mode = 'charts') {
-  const { preview } = await import(pathToFileURL(join(fixture, 'node_modules/vite/dist/node/index.js')).href);
+  const { preview } = await import(pathToFileURL(consumerRequire.resolve('vite')).href);
   const server = await preview({
     root: fixture,
     configFile: false,

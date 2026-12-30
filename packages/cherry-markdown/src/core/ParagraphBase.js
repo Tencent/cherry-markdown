@@ -16,7 +16,7 @@
 import SyntaxBase, { HOOKS_TYPE_LIST } from './SyntaxBase';
 import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 import { getIsClassicBrFromLocal, testKeyInLocal } from '@/utils/config';
-import { blockNames } from '@/utils/sanitize';
+import { blockNames, restoreByHtmlContext } from '@/utils/sanitize';
 import LRUCache from '../utils/LRUCache';
 
 // The editor and standalone addon bundles each contain a copy of this base class.
@@ -339,6 +339,12 @@ export default class ParagraphBase extends SyntaxBase {
       content: str,
       key,
     });
+    return this.$keepPlaceholder(key, str);
+  }
+
+  /** @private */
+  $keepPlaceholder(key, content) {
+    this.$engine?.paragraphPlaceholders?.set(key, content);
     return key;
   }
 
@@ -350,14 +356,42 @@ export default class ParagraphBase extends SyntaxBase {
   }
 
   testHasCache(sign) {
-    if (!this.needCache || !this.cache.get(sign)) {
-      return false;
-    }
-    return this.cache.get(sign)?.key;
+    const hit = this.needCache && this.cache.get(sign);
+    return hit ? this.$keepPlaceholder(hit.key, hit.content) : false;
   }
 
   // 当缓存全部被消费后，调用此方法清理多大的缓存
   resetCache() {}
+
+  /**
+   * 本 hook 的缓存还原点是否位于 DOMPurify 之后。
+   *
+   * `$fireHookAction` 对 `afterMakeHtml` 使用 `reduceRight`（见 Engine.js），
+   * 因此排在 `htmlBlock` 之前的 hook 会在 DOMPurify 之后还原缓存，
+   * 排在之后的 hook 则在 DOMPurify 之前还原，其结果仍会被净化。
+   *
+   * 顺序按运行时 `this.$engine.hooks.paragraph` 判定而非写死，
+   * 以覆盖自定义 hook 通过 before / after 插入到 htmlBlock 两侧的情况。
+   * @returns {boolean}
+   */
+  $restoresAfterSanitize() {
+    const hooks = this.$engine?.hooks?.paragraph;
+    if (!Array.isArray(hooks)) {
+      // 拿不到 hook 顺序时保守处理，按「净化后还原」对待
+      return true;
+    }
+    const sanitizeIndex = hooks.findIndex((hook) => hook.getName?.() === 'htmlBlock');
+    // htmlBlock 被禁用时 DOMPurify 从未执行，任何还原点都不在净化之后，必须保守转义
+    if (sanitizeIndex === -1) {
+      return true;
+    }
+    const selfIndex = hooks.indexOf(this);
+    // 自身不在段落 hook 列表里（如被外部基类副本包装）时同样保守处理
+    if (selfIndex === -1) {
+      return true;
+    }
+    return selfIndex < sanitizeIndex;
+  }
 
   restoreCache(html) {
     // restore cached content
@@ -368,8 +402,17 @@ export default class ParagraphBase extends SyntaxBase {
       `${this.cacheKey}I((?:${ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+)\\$`,
       'g',
     );
-    const $html = html.replace(regex, (match, cacheSign) => this.popCache(cacheSign.replace(/_L\d+$/, '')));
-    return $html;
+    const getContent = (match, cacheSign) => {
+      const content = this.popCache(cacheSign.replace(/_L\d+$/, ''));
+      return content || this.$engine?.paragraphPlaceholders?.get(match) || '';
+    };
+    // 排在 htmlBlock 之前的 hook 在 DOMPurify 之后还原：缓存内容是完整 HTML 片段，
+    // 占位符落在标签或注释内部时必须按属性上下文转义，否则会闭合属性并生成未经净化的节点。
+    // 排在 htmlBlock 之后的 hook 还原结果仍会被 DOMPurify 处理，无需上下文扫描。
+    if (!this.$restoresAfterSanitize()) {
+      return html.replace(regex, getContent);
+    }
+    return restoreByHtmlContext(html, regex, getContent);
   }
 
   /**
@@ -379,10 +422,11 @@ export default class ParagraphBase extends SyntaxBase {
   checkCache(wholeMatch, sentenceMakeFunc, lineCount = 0) {
     this.sign = this.$engine.hash(wholeMatch);
     // miss cache
-    if (!this.cache.get(this.sign)) {
+    const hit = this.cache.get(this.sign);
+    if (!hit) {
       return this.toHtml(wholeMatch, sentenceMakeFunc);
     }
-    return `${this.cacheKey}I${this.sign}_L${lineCount}$`;
+    return this.$keepPlaceholder(`${this.cacheKey}I${this.sign}_L${lineCount}$`, hit.content);
   }
 
   mounted() {

@@ -1,0 +1,209 @@
+.status-bar {
+  height: 34px;
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  container-type: inline-size;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(max-content, 1fr);
+  align-items: center;
+  padding: 0 12px;
+  background: var(--client-color-surface-panel);
+  border-top: 1px solid var(--client-color-border);
+  color: var(--client-color-text-secondary);
+  font-size: 12px;
+  font-family: var(--client-font-sans);
+  user-select: none;
+}
+
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  justify-content: flex-end;
+}
+
+.status-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 2;
+  padding: 0 12px;
+  gap: 8px;
+}
+
+.status-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--client-color-text-secondary);
+  font-size: 12px;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.status-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.status-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-action:hover {
+  background: var(--client-color-surface-hover, rgba(127, 127, 127, 0.12));
+  color: var(--client-color-text);
+}
+
+.status-action:focus-visible {
+  outline: 1px solid var(--client-color-accent-strong);
+  outline-offset: 1px;
+}
+
+.status-action svg {
+  flex-shrink: 0;
+}
+
+.status-action-label {
+  white-space: nowrap;
+}
+
+.status-view-segment .view-icon {
+  display: none;
+}
+.status-bar .status-action[aria-pressed='true'] {
+  color: var(--client-color-accent-strong);
+  background: var(--client-color-accent-soft);
+}
+.status-bar .status-completion[aria-pressed='true'] {
+  color: var(--client-color-success);
+  background: var(--td-success-color-light);
+}
+.status-bar .status-completion[aria-busy='true'] {
+  color: var(--td-text-color-anti);
+  background: var(--td-success-color-active);
+  transition: none;
+}
+.completion-spinner {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@keyframes completion-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes completion-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--td-success-color);
+  }
+  100% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status-bar .status-completion[aria-busy='true'] {
+    animation: completion-pulse 1s ease-out infinite;
+  }
+  .completion-spinner {
+    animation: completion-spin 0.75s linear infinite;
+  }
+}
+.stats-detail {
+  display: grid;
+  gap: 6px;
+  padding: 4px 8px;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 860px) {
+  .status-right .status-action-label {
+    display: none;
+  }
+  .status-right {
+    gap: 2px;
+  }
+  .status-center {
+    padding: 0 4px;
+  }
+}
+@container (max-width: 660px) {
+  .status-view-segment .view-label {
+    display: none;
+  }
+  .status-view-segment .view-icon {
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .status-bar .status-action {
+    padding: 0 4px;
+  }
+  .status-view-segment .t-radio-button {
+    padding: 0 7px;
+  }
+}
+
+.status-bar .status-action .t-button__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.snapshot-icon {
+  position: relative;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+}
+.snapshot-icon[data-state='saved'] {
+  color: var(--td-success-color);
+}
+.snapshot-icon[data-state='error'] {
+  color: var(--td-error-color);
+}
+.snapshot-icon:is([data-state='saved'], [data-state='error'])::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px var(--client-color-bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .snapshot-icon[data-state='saved']::after {
+    animation: snapshot-saved 0.7s ease-out;
+  }
+}
+@keyframes snapshot-saved {
+  from {
+    box-shadow: 0 0 0 5px var(--td-success-color-focus);
+  }
+}

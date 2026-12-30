@@ -25,11 +25,11 @@
  *      keeping all other content untouched. Width/height/enable-background
  *      attributes are updated accordingly.
  *
- * After running this script you MUST rerun `npm run iconfont` to regenerate
+ * After running this script you MUST rerun `vp run iconfont` to regenerate
  * the font files from the updated SVGs.
  *
  * Usage:
- *   npm run iconfont:normalize                            # normalize all svgs
+ *   vp run iconfont:normalize                            # normalize all svgs
  *   node build/normalize-icons.js --dry-run               # preview only
  *   node build/normalize-icons.js --only=primary,question # restrict scope
  */
@@ -677,7 +677,7 @@ function main() {
     }
   }
   if (!dryRun) {
-    console.log('[normalize-icons] Remember to run `npm run iconfont` to regenerate the font files.');
+    console.log('[normalize-icons] Remember to run `vp run iconfont` to regenerate the font files.');
   }
 }
 
