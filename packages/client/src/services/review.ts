@@ -71,6 +71,10 @@ export function changes(before: string, after: string) {
   return blocks;
 }
 
+function splitsCodePoint(text: string, offset: number) {
+  return (text.codePointAt(offset - 1) ?? 0) > 0xffff;
+}
+
 // Narrow a replacement to the changed UTF-16 interval. This also lets edits
 // outside a suggestion on the same line survive confirmation.
 function splice(a: string, b: string) {
@@ -81,6 +85,13 @@ function splice(a: string, b: string) {
   while (to > from && end > from && a[to - 1] === b[end - 1]) {
     to -= 1;
     end -= 1;
+  }
+  // Two edits to the same character can otherwise look disjoint when one
+  // changes only its high surrogate and the other changes only its low one.
+  if (splitsCodePoint(a, from) || splitsCodePoint(b, from)) from -= 1;
+  if (splitsCodePoint(a, to) || splitsCodePoint(b, end)) {
+    to += 1;
+    end += 1;
   }
   return { from, to, insert: b.slice(from, end) };
 }

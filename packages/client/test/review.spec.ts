@@ -127,6 +127,11 @@ it.each([
   ['a', 'a\nb', 'X\na', 'X\na\nb'],
   ['first\nword\nlast', 'first\nworld\nlast', 'new\nfirst\nword\nlast\n', 'new\nfirst\nworld\nlast\n'],
   ['hello word', 'hello world', 'my hello word', 'my hello world'],
+  // The target differs in the low surrogate and the live edit in the high one.
+  ['😀', '😁', '🈀', '🈀'],
+  ['😀', '🈀', '😁', '😁'],
+  ['😀\nkeep\nold', '😁\nkeep\nnew', '🈀\nkeep\nold', '🈀\nkeep\nnew'],
+  ['😀😃', '😁😃', '😀😄', '😁😄'],
 ])('rebases review without overwriting typing %#', (base, target, live, expected) => {
   const next = rebase(compareDocument(base, target), live, {});
   expect(project(next.parts, next.choices, true)).toBe(expected);
