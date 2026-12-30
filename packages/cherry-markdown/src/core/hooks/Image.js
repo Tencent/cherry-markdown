@@ -14,40 +14,13 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import {
-  escapeHTMLSpecialCharOnce as $e,
-  encodeURIOnce,
-  unescapeHTMLSpecialChar,
-  convertHTMLNumberToName,
-} from '@/utils/sanitize';
-import imgAltHelper, { imageDescription } from '@/utils/image';
-import { replaceInlineCode } from '@/utils/inlineCode';
-import { getImageRule, isLookbehindSupported, PUNCTUATION } from '@/utils/regexp';
+import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce } from '@/utils/sanitize';
+import { imageStyle } from '@/utils/image';
+import { getImageRule, isLookbehindSupported } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import UrlCache from '@/UrlCache';
-import { imageKey } from '@/utils/imageSource';
+import { imageKey, joinAltLines } from '@/utils/imageSource';
 import { restoreLinkEscapes } from './LinkFormatter';
-
-/**
- * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
- * 否则换行会留在 alt 属性里，之后被段落处理成 `<br>`
- * @param {string} alt
- * @returns {string}
- */
-function joinAltLines(alt) {
-  return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
-}
-
-const escapedPunctuation = new RegExp(`\\\\(${PUNCTUATION})`, 'g');
-
-// 来源由当前预览提供，写入前复核图片描述。
-export function findImageAltRange(source, target, { description, inlineCode }) {
-  const alt = source.slice(target.from, target.to);
-  let text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n'));
-  if (inlineCode) text = replaceInlineCode(text, (code, width) => `<code>${code.slice(width, -width)}</code>`);
-  const renderedAlt = unescapeHTMLSpecialChar(convertHTMLNumberToName(text.replace(escapedPunctuation, '$1')));
-  if (imageDescription(renderedAlt) === description) return { from: target.from, to: target.to };
-}
 
 // 清理 HTML 会去掉属性末尾空白。保留成对的反斜杠，避免后续标点转义吞掉 alt 的结束引号。
 function escapeImageAlt(alt) {
@@ -78,14 +51,7 @@ export default class Image extends SyntaxBase {
     }
 
     if (refType === 'url') {
-      const extent = imgAltHelper.processExtendAttributesInAlt(alt);
-      let { extendStyles: style, extendClasses: classes } = imgAltHelper.processExtendStyleInAlt(alt);
-      if (extent || style) {
-        style = `style="${extent}${style}"`;
-      }
-      if (classes) {
-        classes = ` class="${classes}" `;
-      }
+      const { style, classes } = imageStyle(alt);
       attrs = title && title.trim() !== '' ? ` title="${$e(title)}"` : '';
       if (poster) {
         attrs += ` poster="${encodeURIOnce(poster)}"`;
@@ -113,14 +79,7 @@ export default class Image extends SyntaxBase {
       return match;
     }
     if (refType === 'url') {
-      const extent = imgAltHelper.processExtendAttributesInAlt(alt);
-      let { extendStyles: style, extendClasses: classes } = imgAltHelper.processExtendStyleInAlt(alt);
-      if (extent || style) {
-        style = `style="${extent}${style}"`;
-      }
-      if (classes) {
-        classes = ` class="${classes}" `;
-      }
+      const { style, classes } = imageStyle(alt);
       attrs = title && title.trim() !== '' ? ` title="${$e(title.replace(/["']/g, ''))}"` : '';
       let srcProp = 'src';
       let srcValue = link;

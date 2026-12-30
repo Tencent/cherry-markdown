@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { findImageAltRange } from '@/core/hooks/Image';
 import { imageDescription, parseAlt, imageChanges } from '@/utils/image';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
@@ -69,11 +68,8 @@ function imageAltRange({ editor, previewer, previewerDom, $cherry }, image) {
   // 编辑器变更到预览更新之间有延迟，不能用旧节点的顺序定位新文档。
   if (source !== $cherry.lastMarkdownText) return;
   const inlineCode = $cherry.options?.engine?.syntax?.codeBlock !== false;
-  const target = previewer.imageSource?.get(source, note?.dataset.index, nodes, index);
-  if (!target) return;
-  const description = imageDescription(image.alt);
-  const range = findImageAltRange(source, target, { description, inlineCode });
-  if (range) return { ...range, doc, image, inlineCode, description, key, index: images.indexOf(image) };
+  const range = previewer.imageSource?.get(source, note?.dataset.index, nodes, index, inlineCode);
+  if (range) return { ...range, doc, image, inlineCode, key, index: images.indexOf(image) };
 }
 
 /**

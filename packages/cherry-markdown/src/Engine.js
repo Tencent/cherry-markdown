@@ -506,11 +506,14 @@ export default class Engine {
     this.$prepareMakeHtml(md);
     // 一次渲染用到的占位符必须全部保留，不能随跨文档复用的 LRU 缓存一起淘汰。
     const previous = this.paragraphPlaceholders;
+    const previousSource = this.imageSource;
     this.paragraphPlaceholders = new Map();
+    this.imageSource = this.$cherry.editor && md.includes('![') ? new ImageSource(md) : null;
     try {
       return this.$renderDocument(md, returnType, forceNoCursor);
     } finally {
       this.paragraphPlaceholders = previous;
+      this.imageSource = previousSource;
     }
   }
 
@@ -523,8 +526,6 @@ export default class Engine {
     // 2. $cacheBigData 自身写入的 cacheKey 中的 `~` 则是在 encode 之后，不会被转义。
     $md = this.$encodeReservedKeywords($md);
     $md = this.$cacheBigData($md);
-    // 仅编辑预览需要来源信息。缓存占位符仍沿用原值，不把源码偏移写入缓存。
-    this.imageSource = this.$cherry.editor && md.includes('![') ? new ImageSource(md) : null;
     $md = this.$beforeMakeHtml($md);
     // 禁用脚注时没有重排，在预处理结束后直接记录。
     this.imageSource?.finish($md);
@@ -537,7 +538,6 @@ export default class Engine {
     const marked = $md;
     if (this.imageSource) $md = stripImageMarkers(marked);
     this.previewImages = this.imageSource?.valid ? { html: $md, marked, source: this.imageSource } : null;
-    this.imageSource = null;
     this.$completeMakeHtml($md);
     if (returnType === 'object') {
       return htmlparser2.parseDocument($md.replace(/\n/g, ''));

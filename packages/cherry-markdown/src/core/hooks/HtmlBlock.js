@@ -86,7 +86,7 @@ export default class HtmlBlock extends ParagraphBase {
     $str = escapeHTMLEntitiesWithoutSemicolon($str);
     // 复用顶层标签扫描，注释中的标签不能把注释切成几个独立的图片候选。
     if ($str.includes('![')) {
-      this.$engine.imageSource?.recordPlaceholder(protectedImage, '![');
+      this.trackPlaceholder(protectedImage, '![');
       if ($str.includes('<!--')) {
         $str = $str.replace(htmlTags, (tag) => (tag.startsWith('<!--') ? tag.replace(/!\[/g, protectedImage) : tag));
       }
