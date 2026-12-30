@@ -7,6 +7,7 @@ import { SUPPORTED_FILE_EXTENSIONS } from '@/constants/files';
 import { useFileStore } from '@/store';
 import { notifyError, notifyInfo, notifySuccess } from '@/utils/notifications';
 import { t } from '@/i18n';
+import { readUnsaved, resolveRecovery, type PendingSnapshot, type Recovery } from '@/services/unsavedDocument';
 import { classifyPathError } from '@/services/fileSystem';
 import { normalizePath, extractFileName } from '@/utils/normalizePath';
 import { clearFile, deleteVersion, saveLatest, DRAFT_KEY, type VersionRecord } from '@/services/localVersions';
@@ -23,7 +24,7 @@ interface Options {
   >;
   versions: Pick<
     ReturnType<typeof useLocalVersioning>,
-    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion' | 'draftId'
+    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDocument' | 'refreshHasVersion' | 'draftId'
   >;
   updateTitle: (path: string | null, unsaved: boolean) => Promise<void>;
 }
@@ -43,6 +44,7 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
   };
   const handleDocumentChange = (content: string) => {
     revision.value += 1;
+    if (!files.currentFilePath && !files.untitledDraft) files.startUntitledDraft();
     files.touchUntitledDraft();
     if (!dirty.value) setDirty(true);
     // 另存为结果确定前，后续编辑暂留在编辑器里，不能写进旧文件的历史。
@@ -109,6 +111,7 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
           revision.value += 1;
         }
         files.commitSavedFile(target, choosePath);
+        versions.beginDocument(content);
 
         if (live === content) setDirty(false);
         else {
@@ -125,16 +128,16 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
     });
   };
 
-  const activateDocument = (target: string | null, bumpRecent = true) => {
+  const activateDocument = (target: string | null, disk: string | null, bumpRecent = true, resume?: Recovery) => {
     documentId += 1;
     revision.value += 1;
     if (target) {
       files.activateFile(target, bumpRecent);
     } else {
-      versions.beginDraft();
       files.startUntitledDraft();
     }
-    setDirty(!target);
+    versions.beginDocument(disk, resume);
+    setDirty(!target || (!!resume && !resume.conflict));
   };
 
   const replaceContent = (content: string, previous: string) => {
@@ -147,7 +150,7 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
         editor.setMarkdown(previous, true);
       } catch {
         // 无法确认当前正文归属，切到独立草稿并使排队中的保存失效。
-        activateDocument(null);
+        activateDocument(null, null);
         notifyError(t('file.rollbackFailed'));
         return false;
       }
@@ -155,23 +158,39 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
     }
   };
 
-  const loadDocument = async (path: string | null, { bumpRecent = true, restore = false } = {}): Promise<boolean> => {
+  const loadDocument = async (
+    path: string | null,
+    {
+      bumpRecent = true,
+      restore = false,
+      pending,
+    }: {
+      bumpRecent?: boolean;
+      restore?: boolean;
+      pending?: PendingSnapshot;
+    } = {},
+  ): Promise<boolean> => {
     if (closing.value) return false;
-    const target = path === null ? null : normalizePath(path);
+    let target = path === null ? null : normalizePath(path);
     if (target && target === files.currentFilePath) return false;
     const beforeRead = editor.getMarkdown();
-    let content: string;
+    let disk: string | null = null;
     try {
-      content = target ? await readTextFile(target) : '';
+      if (target) disk = await readTextFile(target);
     } catch (error) {
       const failure = classifyPathError(error);
       if (restore && target && failure === 'missing') files.removeRecentFile(target);
       const message = t(`file.path.${failure}`, { name: extractFileName(target ?? '') });
       if (restore && failure === 'missing') notifyInfo(message);
       else notifyError(message);
-      return false;
+      if (!pending) return false;
+      // The original is unavailable. Recover a detached copy so Save asks for a path.
+      target = null;
     }
     try {
+      const recovery = await resolveRecovery(disk, pending);
+      const restored = recovery && !recovery.conflict;
+      const content = restored && pending ? pending.content : (disk ?? '');
       if (editor.activeEngine.value === 'milkdown') {
         const { size } = new Blob([content]);
         if (size > MILKDOWN_MAX_BYTES) {
@@ -181,7 +200,10 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
       }
       if (!(await flushAndVerifyDocument(beforeRead))) return false;
       if (!replaceContent(content, beforeRead)) return false;
-      activateDocument(target, bumpRecent);
+      const detached = !!pending?.path && !target;
+      activateDocument(target, disk, bumpRecent, detached ? undefined : recovery);
+      if (detached) versions.onContentChanged(content);
+      if (restored) notifyInfo(t('recovery.resumed'));
       editor.scrollPreviewToTop();
       return true;
     } catch (error) {
@@ -212,9 +234,22 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
       const previous = files.startupFilePath;
       files.startupFilePath = null;
       const launch = await invoke<string | null>('get_launch_file_path').catch(() => null);
+      const pending = await readUnsaved(previous).catch((error) => {
+        console.warn('[recovery] Failed to read the last autosave', error);
+        notifyError(t('history.operationFailed', { error: String(error) }));
+        return undefined;
+      });
       const sameFile = !!launch && normalizePath(launch) === previous;
-      if (launch && (await loadDocument(launch, { restore: sameFile }))) return;
-      if (previous && !sameFile && (await loadDocument(previous, { bumpRecent: false, restore: true }))) return;
+      if (launch) {
+        const matching = pending?.path === normalizePath(launch) ? pending : undefined;
+        if (await loadDocument(launch, { restore: sameFile, pending: matching })) return;
+      }
+      if (pending?.path === null) {
+        await loadDocument(null, { pending });
+        return;
+      }
+      if (previous && !sameFile && (await loadDocument(previous, { bumpRecent: false, restore: true, pending })))
+        return;
       if (previous) files.activateFile(null);
     });
   // 与关闭和切换文档串行，避免删除完成前就放行离开操作。

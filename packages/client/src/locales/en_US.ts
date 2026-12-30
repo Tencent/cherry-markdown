@@ -403,6 +403,8 @@ export default {
   'file.folderError': 'Failed to open folder: {error}',
   'file.untitled': 'Untitled.md',
   'common.cancel': 'Cancel',
+  'recovery.resumed': 'Restored unsaved changes. The file on disk is unchanged.',
+  'recovery.conflict': 'The file changed on disk. The disk version is open. You can apply your unsaved local changes.',
   'recovery.newer': 'A newer local version was found\n · Local {local}\n · Disk {disk}',
   'recovery.apply': 'Apply Local Version',
   'recovery.changed': 'The active file has changed; restore ignored',

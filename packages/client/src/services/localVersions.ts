@@ -11,6 +11,7 @@ export type VersionKind = 'minute' | 'hour' | 'day';
  * 这里只是为了调用方使用方便再包装一层：updatedAt 即那条记录的 createdAt。
  */
 export interface LatestRecord {
+  draftId?: string;
   filePath: string;
   content: string;
   size: number;
@@ -213,6 +214,7 @@ export async function getLatest(filePath: string): Promise<LatestRecord | null> 
       }
       resolve({
         filePath: v.filePath,
+        draftId: v.draftId,
         content: v.content,
         size: v.size,
         updatedAt: v.createdAt,

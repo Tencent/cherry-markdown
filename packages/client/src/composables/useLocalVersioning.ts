@@ -2,6 +2,7 @@ import { onScopeDispose, ref, watch } from 'vue';
 import { createSnapshotQueue, type SnapshotState } from '@/services/snapshotQueue';
 import { notifyError } from '@/utils/notifications';
 import { t } from '@/i18n';
+import { diskDigest, forgetUnsaved, rememberUnsaved, type Recovery } from '@/services/unsavedDocument';
 import { stat } from '@tauri-apps/plugin-fs';
 import { useFileStore, usePreferencesStore } from '@/store';
 import { DRAFT_KEY, getLatest, hasAnyVersion, saveLatest, type LatestRecord } from '@/services/localVersions';
@@ -19,6 +20,8 @@ export function useLocalVersioning() {
   let query = 0;
   // 未命名文档共用存储键，按草稿 ID 区分。
   let draftId = createDraftId();
+  let baseline: Promise<string | undefined> | undefined;
+  let conflictAt: number | undefined;
 
   const reportFailure = (error: unknown) => {
     console.warn('[localVersions] snapshot failed', error);
@@ -27,8 +30,11 @@ export function useLocalVersioning() {
 
   const queue = createSnapshotQueue(
     async (key, content) => {
-      const timestamp = await saveLatest(key, content, key === DRAFT_KEY ? draftId : undefined);
+      const id = key === DRAFT_KEY ? draftId : undefined;
+      const [timestamp, digest] = await Promise.all([saveLatest(key, content, id), baseline]);
       if (key !== currentKey()) return;
+      rememberUnsaved({ path: fileStore.currentFilePath, draftId: id, updatedAt: timestamp, diskDigest: digest });
+      conflictAt = undefined;
       query += 1;
       lastAutoSavedAt.value = timestamp;
       hasVersion.value = true;
@@ -73,7 +79,9 @@ export function useLocalVersioning() {
     void flushNow();
   });
 
-  const checkNewerLocalVersion = async (filePath: string): Promise<(LatestRecord & { diskMtime: number }) | null> => {
+  const checkNewerLocalVersion = async (
+    filePath: string,
+  ): Promise<(LatestRecord & { diskMtime: number; conflict: boolean }) | null> => {
     try {
       const latest = await getLatest(filePath);
       if (!latest) return null;
@@ -84,7 +92,8 @@ export function useLocalVersioning() {
       } catch {
         diskMtime = 0;
       }
-      return latest.updatedAt > diskMtime ? { ...latest, diskMtime } : null;
+      const conflict = latest.updatedAt === conflictAt;
+      return conflict || latest.updatedAt > diskMtime ? { ...latest, diskMtime, conflict } : null;
     } catch (err) {
       console.warn('[localVersions] checkNewerLocalVersion failed:', err);
       return null;
@@ -95,10 +104,19 @@ export function useLocalVersioning() {
     get draftId() {
       return fileStore.currentFilePath ? undefined : draftId;
     },
-    beginDraft: () => {
-      draftId = createDraftId();
-      snapshotState.value = 'idle';
-      lastAutoSavedAt.value = null;
+    beginDocument(disk: string | null, resume?: Recovery) {
+      baseline = disk === null ? undefined : diskDigest(disk);
+      conflictAt = resume?.conflict ? resume.updatedAt : undefined;
+      if (disk === null) draftId = resume?.draftId ?? createDraftId();
+      snapshotState.value = resume ? 'saved' : 'idle';
+      lastAutoSavedAt.value = resume?.updatedAt ?? null;
+      if (!resume) {
+        try {
+          forgetUnsaved();
+        } catch (error) {
+          reportFailure(error);
+        }
+      }
     },
     snapshotState,
     lastAutoSavedAt,

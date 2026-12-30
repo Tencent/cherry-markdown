@@ -49,7 +49,7 @@ function setup(startup = false) {
     run: createSerialQueue(),
   };
   const versions = {
-    beginDraft: vi.fn(),
+    beginDocument: vi.fn(),
     refreshHasVersion: vi.fn(),
     onContentChanged: vi.fn(),
     flushNow: vi.fn(async () => true),
@@ -362,6 +362,7 @@ it('ignores stale recovery checks and dismisses a valid prompt on file switch', 
     size: 5,
     updatedAt: 2,
     diskMtime: 1,
+    conflict: false,
   });
   vi.mocked(notifyAction).mockReturnValue(42);
   const scope = effectScope();

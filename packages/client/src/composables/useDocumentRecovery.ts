@@ -14,7 +14,7 @@ export function useDocumentRecovery(
   localVersioning: Pick<ReturnType<typeof useLocalVersioning>, 'checkNewerLocalVersion' | 'flushNow'>,
 ) {
   const fileStore = useFileStore();
-  // 当前“发现更新的本地版本”提示 toast 的 id：切换文件时用于关闭旧提示
+  // 切换文件时关闭之前的恢复提示。
   let restoreToastId = -1;
   let disposed = false;
   const dismissRestore = () => {
@@ -34,13 +34,14 @@ export function useDocumentRecovery(
   };
 
   /**
-   * 打开文件后：若本地版本比磁盘新，通过“带操作按钮的消息提醒”提示用户，
+   * 本地版本较新或磁盘内容与上次编辑时不一致时，提示用户选择是否恢复。
    * 不阻塞界面。用户可以点击“应用本地版本”按钮进行恢复，或忽略。
    *
    * 若本地版本内容与磁盘当前内容完全一致，则跳过提示（内容无差异，恢复无意义）。
    */
   const maybePromptRestore = async (filePath: string): Promise<void> => {
     try {
+      if (documentOperations.dirty.value) return;
       const revision = documentOperations.revision.value;
       const newer = await localVersioning.checkNewerLocalVersion(filePath);
       if (
@@ -60,7 +61,7 @@ export function useDocumentRecovery(
       // 弹新提示前先关闭上一个未消失的提示，避免叠加
       dismissRestore();
       restoreToastId = notifyAction(
-        t('recovery.newer', {
+        t(newer.conflict ? 'recovery.conflict' : 'recovery.newer', {
           local: localLabel,
           disk: diskLabel,
         }),

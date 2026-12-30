@@ -388,6 +388,8 @@ export default {
   'file.folderError': '打开目录失败: {error}',
   'file.untitled': '未命名.md',
   'common.cancel': '取消',
+  'recovery.resumed': '已恢复上次未保存的内容，尚未写入磁盘。',
+  'recovery.conflict': '磁盘文件已更改，已保留磁盘内容。可应用上次未保存的本地版本。',
   'recovery.newer': '发现更新的本地版本\n · 本地 {local}\n · 磁盘 {disk}',
   'recovery.apply': '应用本地版本',
   'recovery.changed': '当前文件已切换，忽略本次恢复',

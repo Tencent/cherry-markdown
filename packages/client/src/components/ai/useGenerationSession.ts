@@ -4,7 +4,8 @@ import type { Proposal } from '@/composables/useReview';
 import { useAi } from '@/composables/useAi';
 import { endpoint, needsKey } from '@/services/ai/protocol';
 import { prepare, type Mode } from '@/services/ai/skills';
-import { contextId, type Generation } from '@/services/ai/generationHistory';
+import { contentDigest } from '@/utils/contentDigest';
+import type { Generation } from '@/services/ai/generationHistory';
 import { t } from '@/i18n';
 
 interface Source {
@@ -199,7 +200,7 @@ export function useGenerationSession(
         const source = target === 'selection' ? range.selection : markdown;
         elapsed.value = 0;
         running.add(key);
-        context = target === 'insert' ? '' : target + (await contextId(source));
+        context = target === 'insert' ? '' : target + (await contentDigest(source));
         if (controller.signal.aborted) return;
         const text = await ai.requests.run(model, messages, controller.signal, {
           onDelta: (delta) => {
