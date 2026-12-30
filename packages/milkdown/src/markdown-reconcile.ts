@@ -14,6 +14,11 @@ export function sourceRoots(document: ProseNode, tree: MarkdownNode) {
   return undefined;
 }
 
+export function blockSeparator(prefix: string) {
+  if (prefix.endsWith('\n\n')) return '';
+  return prefix.endsWith('\n') ? '\n' : '\n\n';
+}
+
 function blockRanges(tree: MarkdownNode) {
   return (tree.children ?? []).flatMap((node) => {
     const range = nodeRange(node);
@@ -64,17 +69,13 @@ function reconcileFootnoteDefinitions(
       if (!body.includes(owner.marker)) continue;
       const definition = updated.get(owner.label);
       const replacement =
-        definition === undefined
-          ? ''
-          : old.get(owner.label) === definition
-            ? raw.slice(owner.from, owner.to)
-            : definition;
-      body = body.replace(owner.marker, () => replacement);
+        definition !== undefined && old.get(owner.label) === definition ? raw.slice(owner.from, owner.to) : definition;
+      body = body.replace(owner.marker, () => replacement ?? '');
       retained.add(owner.label);
     }
     for (const [key, definition] of newDefinitions) {
       if (retained.has(key)) continue;
-      body += `${body.endsWith('\n\n') ? '' : body.endsWith('\n') ? '\n' : '\n\n'}${definition}\n`;
+      body += `${blockSeparator(body)}${definition}\n`;
     }
     return body;
   };

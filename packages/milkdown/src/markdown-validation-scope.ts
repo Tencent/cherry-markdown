@@ -1,7 +1,7 @@
 import { Fragment, type Node as ProseNode } from '@milkdown/kit/prose/model';
 import { nodeRange, type MarkdownNode } from './wysiwyg/markdown-tree.js';
 import { tableChartControlText } from './wysiwyg/table-chart.js';
-import { reconcileSerializedMarkdown, sourceRoots } from './markdown-reconcile.js';
+import { blockSeparator, reconcileSerializedMarkdown, sourceRoots } from './markdown-reconcile.js';
 
 const rootTypes = new Map<string, string>([
   ['paragraph', 'paragraph'],
@@ -78,16 +78,17 @@ export function createMarkdownValidationScope() {
       if (inserting && index === before.childCount) return reject();
       const block = next.child(index);
       if (!rootTypes.has(block.type.name) || (!inserting && before.child(index).type !== block.type)) return reject();
-      for (let position = index + (inserting ? 0 : 1); position < before.childCount; position += 1) {
-        if (!before.child(position).eq(next.child(position + (inserting ? 1 : 0)))) return reject();
+      // The footer plugin inserts body text before the unchanged definitions.
+      if (inserting && before.child(index).type.name !== 'footnote_definition') return reject();
+      const offset = inserting ? 1 : 0;
+      for (let position = index + 1 - offset; position < before.childCount; position += 1) {
+        const node = before.child(position);
+        if (!node.eq(next.child(position + offset))) return reject();
+        if (inserting && node.type.name !== 'footnote_definition') {
+          if (position !== before.childCount - 1 || node.type.name !== 'paragraph' || node.content.size)
+            return reject();
+        }
       }
-      // The footer plugin inserts typed body content before unchanged definitions
-      // and retains the editor-only landing paragraph after them.
-      if (inserting && (before.child(index)?.type.name !== 'footnote_definition' ||
-        Array.from({ length: before.childCount - index }, (_, offset) => before.child(index + offset)).some(
-          (node, offset) => node.type.name !== 'footnote_definition' &&
-            !(index + offset === before.childCount - 1 && node.type.name === 'paragraph' && !node.content.size),
-        ))) return reject();
       if (!independentBlock(block)) return reject();
       let definitions: ProseNode[] | undefined;
       const matchesBlock = (source: string, target: ProseNode | undefined, preceding?: Binding['preceding']) => {
@@ -114,9 +115,7 @@ export function createMarkdownValidationScope() {
           if (prove([])) return true;
           // Immutable siblings also prove that reference definitions did not
           // change. Reuse their exact nodes and source for an isolated label.
-          definitions ??= Array.from({ length: before.childCount }, (_, position) => before.child(position)).filter(
-            (node) => node.type.name === 'cherry_comment_definition',
-          );
+          definitions ??= before.content.content.filter((node) => node.type.name === 'cherry_comment_definition');
           return Boolean(definitions.length && prove(definitions));
         } catch {
           return false;
@@ -131,23 +130,30 @@ export function createMarkdownValidationScope() {
             // The editable tail is a real model node with an empty source range.
             // Parse it with the final source block so unfinished syntax cannot
             // absorb the new text. All other roots remain immutable.
-            const last = children.reduce((found, node, position) =>
-              (node.position?.end?.offset ?? -1) > (children[found]?.position?.end?.offset ?? -1) ? position : found, -1);
+            const last = children.reduce(
+              (found, node, position) =>
+                (node.position?.end?.offset ?? -1) > (children[found]?.position?.end?.offset ?? -1) ? position : found,
+              -1,
+            );
             const context = children[last];
             const range = context && nodeRange(context);
             const node = last >= 0 ? before.child(last) : undefined;
             if (!range || raw.slice(range.to).trim() || !node || !independentBlock(node)) return reject();
             const preceding = { source: raw.slice(range.from), node };
             if (!matchesBlock('', undefined, preceding)) return reject();
-            binding = { raw, index, from: raw.length, to: raw.length, block: inserting ? undefined : before.child(index), preceding };
+            binding = {
+              raw,
+              index,
+              from: raw.length,
+              to: raw.length,
+              block: inserting ? undefined : before.child(index),
+              preceding,
+            };
           } else {
             const range = owner && nodeRange(owner);
             if (!range || owner.type !== rootTypes.get(block.type.name)) return reject();
             const { from, to } = range;
-            if (
-              !separatedBlock(raw, from, to) ||
-              !matchesBlock(raw.slice(from, to), before.child(index))
-            )
+            if (!separatedBlock(raw, from, to) || !matchesBlock(raw.slice(from, to), before.child(index)))
               return reject();
             binding = { raw, index, from, to, block: before.child(index) };
           }
@@ -168,7 +174,11 @@ export function createMarkdownValidationScope() {
         )
           return;
         const end = candidate.length - suffix.length;
-        if ((!preceding && !separatedBlock(candidate, from, end)) || !matchesBlock(candidate.slice(from, end), block, preceding)) return;
+        if (
+          (!preceding && !separatedBlock(candidate, from, end)) ||
+          !matchesBlock(candidate.slice(from, end), block, preceding)
+        )
+          return;
         accepted = { raw: candidate, index, from, to: end, block, preceding };
         return true;
       };
@@ -177,19 +187,13 @@ export function createMarkdownValidationScope() {
         reconcile(previous: string, serialized: string, serialize: (doc: ProseNode) => string) {
           // Immutable siblings prove that definition metadata did not change.
           // Reuse the existing splice search without reparsing unrelated roots.
-          const proposed = reconcileSerializedMarkdown(
-            raw,
-            previous,
-            serialized,
-            (candidate) => matches(candidate) === true,
-          );
-          let candidate = proposed;
+          let candidate = reconcileSerializedMarkdown(raw, previous, serialized, (value) => matches(value) === true);
           if (!matches(candidate)) {
-            const separator = preceding ? (prefix.endsWith('\n\n') ? '' : prefix.endsWith('\n') ? '\n' : '\n\n') : '';
+            const separator = preceding ? blockSeparator(prefix) : '';
             const replacement = serialize(next.copy(Fragment.from(block)));
             candidate = prefix + separator + (preceding ? replacement : replacement.trimEnd()) + suffix;
+            if (!matches(candidate)) return;
           }
-          if (!matches(candidate)) return;
           binding = accepted;
           return candidate;
         },

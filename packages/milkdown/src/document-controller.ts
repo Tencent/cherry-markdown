@@ -109,12 +109,7 @@ export function createDocumentController(
           return sourceEdit;
         }
       }
-      if (
-        !target &&
-        imported &&
-        document.content.size === imported.document.content.size &&
-        document.eq(imported.document)
-      ) {
+      if (!target && document.content.size === imported?.document.content.size && document.eq(imported.document)) {
         sourceIsParsed = true;
         sourceEdits.reset();
         validationScope.reset();
