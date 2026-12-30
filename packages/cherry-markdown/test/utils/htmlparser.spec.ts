@@ -47,6 +47,18 @@ describe('utils/htmlparser markdown conversion', () => {
     );
   });
 
+  it('keeps whitespace outside of emphasis marks', () => {
+    expect(
+      htmlParser.run('<p>This is <b>bold </b>text,<strong> strong</strong> and <i>italic </i><b>$& </b>end</p>'),
+    ).toBe('This is **bold** text, **strong** and *italic* **$&** end');
+  });
+
+  it('does not bold the content of Google Docs', () => {
+    const html =
+      '<b style="font-weight:normal;" id="docs-internal-guid-1"><p><span>One</span></p><ul><li>Two</li></ul></b><p><b style="font-weight: 700">Three</b></p>';
+    expect(htmlParser.run(html)).toBe('One\n- Two\n\n**Three**');
+  });
+
   it('converts links, media, tapd graph images, and entities', () => {
     const html = [
       '<p><a href="https://example.com">Example</a> <a href="https://plain.test">https://plain.test</a> <a>missing</a></p>',

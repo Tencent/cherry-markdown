@@ -424,6 +424,10 @@ const htmlParser = {
      * @returns {string} str
      */
     bParser(obj, str) {
+      // Google Docs 会用不加粗的 b 包裹全部内容
+      if (/(?:^|;)\s*font-weight:\s*(?:normal|[1-4]00)\s*(?:;|$)/i.test(obj.attrs?.style || '')) {
+        return str;
+      }
       const strArr = str.split('\n');
       const ret = [];
       for (let i = 0; i < strArr.length; i++) {
@@ -775,11 +779,16 @@ const htmlParser = {
       }
       return `\`${str.replace(/`/g, '\\`')}\``;
     },
+    // 强调符号与文字之间不能有空白，否则不会被识别为强调语法，因此把首尾空白移到符号外
+    wrapText(str, symbol) {
+      const text = str.trim();
+      return text ? str.replace(text, () => `${symbol}${text}${symbol}`) : '';
+    },
     convertB(str) {
-      return /^\s*$/.test(str) ? '' : `**${str}**`;
+      return this.wrapText(str, '**');
     },
     convertI(str) {
-      return /^\s*$/.test(str) ? '' : `*${str}*`;
+      return this.wrapText(str, '*');
     },
     convertU(str) {
       return /^\s*$/.test(str) ? '' : ` /${str}/ `;
@@ -893,7 +902,7 @@ const htmlParser = {
       return `${$str}\n`;
     },
     convertStrong(str) {
-      return /^\s*$/.test(str) ? '' : `**${str}**`;
+      return this.wrapText(str, '**');
     },
     convertStrike(str) {
       return /^\s*$/.test(str) ? '' : `~~${str}~~`;
