@@ -1,4 +1,4 @@
-import type { Mode } from './ai';
+import type { Mode } from './skills';
 
 export interface Generation {
   id: string;

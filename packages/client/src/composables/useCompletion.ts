@@ -1,7 +1,8 @@
-import { completionDefaults, type CompletionOptions } from '@/services/aiSettings';
+import { completionDefaults, type CompletionOptions } from '@/services/ai/settings';
 import { computed, shallowRef, watch, type Ref } from 'vue';
 import { t } from '@/i18n';
-import { generate, type ModelConfig } from '@/services/ai';
+import { generate } from '@/services/ai/client';
+import { type ModelConfig } from '@/services/ai/protocol';
 import type { ClientEditor } from './useEditorAdapter';
 import { notifyWarning } from '@/utils/notifications';
 

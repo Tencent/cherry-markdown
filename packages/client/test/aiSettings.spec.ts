@@ -1,19 +1,11 @@
 // @vitest-environment jsdom
 import { it, expect, afterEach, vi } from 'vitest';
-import {
-  listModels,
-  hasCredential,
-  updateCredential,
-  requestFor,
-  responseText,
-  endpoint,
-  parseSkills,
-  services,
-  generate,
-} from '@/services/ai';
+import { listModels, hasCredential, updateCredential, generate } from '@/services/ai/client';
+import { requestFor, responseText, endpoint, services } from '@/services/ai/protocol';
+import { parseSkills } from '@/services/ai/skills';
 import { createModelStatus } from '@/composables/modelStatus';
-import { efforts } from '@/services/reasoning';
-import { changeModel, modelIssue, newConfig, readAi, saveAi, AI_STORAGE } from '@/services/aiSettings';
+import { efforts } from '@/services/ai/reasoning';
+import { changeModel, modelIssue, newConfig, readAi, saveAi, AI_STORAGE } from '@/services/ai/settings';
 
 afterEach(() => {
   localStorage.clear();

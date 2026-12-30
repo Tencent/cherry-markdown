@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { defaults, generate, prepare, parseSkills, endpoint } from '@/services/ai';
-import { changes, preview } from '@/services/aiPreview';
+import { defaults, prepare, parseSkills } from '@/services/ai/skills';
+import { generate } from '@/services/ai/client';
+import { endpoint } from '@/services/ai/protocol';
+import { changes } from '@/services/review';
+import { preview } from '@/services/reviewPreview';
 import { createModelStatus } from '@/composables/modelStatus';
 import { isBodyInput } from '@/adapters/editorInput';
 import { useCompletion } from '@/composables/useCompletion';

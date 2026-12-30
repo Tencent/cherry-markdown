@@ -1,4 +1,4 @@
-import type { Mode } from '@/services/ai';
+import type { Mode } from '@/services/ai/skills';
 import { type PropType, computed, defineComponent, ref } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Dialog } from 'tdesign-vue-next/es/dialog';
@@ -6,7 +6,7 @@ import { Input } from 'tdesign-vue-next/es/input';
 import { Collapse, CollapsePanel } from 'tdesign-vue-next/es/collapse';
 import { DeleteIcon } from 'tdesign-icons-vue-next';
 import { useAi } from '@/composables/useAi';
-import type { Generation } from '@/services/generationHistory';
+import type { Generation } from '@/services/ai/generationHistory';
 import { t } from '@/i18n';
 import { notifyError } from '@/utils/notifications';
 

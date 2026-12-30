@@ -4,7 +4,7 @@ import { Input } from 'tdesign-vue-next/es/input';
 import { Textarea } from 'tdesign-vue-next/es/textarea';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
 import { useAi } from '@/composables/useAi';
-import { cloneAi } from '@/services/aiSettings';
+import { cloneAi } from '@/services/ai/settings';
 import { notifyError } from '@/utils/notifications';
 import { Switch } from 'tdesign-vue-next/es/switch';
 import {
@@ -17,8 +17,8 @@ import {
   RollbackIcon,
 } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
-import { defaults, parseSkills, type Skill, type Mode } from '@/services/ai';
-import { leaveSkill, useSettingsDraft } from '../settings/useSettingsSession';
+import { defaults, parseSkills, type Skill, type Mode } from '@/services/ai/skills';
+import { leaveSkill, useSettingsDraft } from './useSettingsSession';
 
 export default defineComponent({
   setup() {

@@ -1,4 +1,4 @@
-import { computed, defineComponent, ref, watch, onMounted, onBeforeUnmount, watchPostEffect, type PropType } from 'vue';
+import { computed, defineComponent, ref, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
 import { Popup } from 'tdesign-vue-next/es/popup';
@@ -15,7 +15,7 @@ import {
 import { AssistantTabs, ModelShortcut } from '../ai/AssistantControls';
 import { useAi } from '@/composables/useAi';
 import { t } from '@/i18n';
-import { preview } from '@/services/aiPreview';
+import { preview } from '@/services/reviewPreview';
 import { Dialog } from 'tdesign-vue-next/es/dialog';
 import { Progress } from 'tdesign-vue-next/es/progress';
 import { project, type Part } from '@/services/review';
@@ -23,7 +23,7 @@ import { buildThemeList, currentTheme } from '@/services/theme';
 import type { ClientEditor } from '@/composables/useEditorAdapter';
 import type { Review } from '@/composables/useReview';
 import { useComparison } from './useComparison';
-import { reviewMarks } from '@/adapters/decorations';
+import { useReviewViewport } from './useReviewViewport';
 import HistoryWorkspace from '../history/HistoryWorkspace';
 import './review.css';
 
@@ -54,7 +54,6 @@ export default defineComponent({
     const {
       history,
       proposal,
-
       parts,
       failed,
       pending,
@@ -74,76 +73,27 @@ export default defineComponent({
       selectAll,
       reset,
     } = comparison;
-    const rail = ref(true);
+    const panelVisible = ref(true);
     const themeOpen = ref(false);
-    const root = ref<HTMLElement>();
-    const dual = computed(() => editor.activeViewMode.value === 'edit&preview');
-    const read = computed(() => editor.activeViewMode.value === 'previewOnly');
+    const { root, actionBar, isSplitView, isPreviewOnly, previewSize } = useReviewViewport(
+      editor,
+      review,
+      comparison,
+      panelVisible,
+    );
     const html = computed(() => preview(result.value));
     const suggested = computed(() => preview(project(parts.value, decisions.value, true)));
     const currentHtml = computed(() => preview(before.value));
     const rendered = computed(() => parts.value.map((p) => (p.index < 0 ? preview(p.before.join('\n')) : richDiff(p))));
-    const previewBox = ref<{ width: string; height: string }>();
-    watchPostEffect((cleanup) => {
-      if (review.history.value || !dual.value || editor.switching.value) return;
-      const pane = editor.scrollArea('previewOnly');
-      if (!pane) return;
-      const observer = new ResizeObserver(() => {
-        previewBox.value = { width: `${pane.offsetWidth}px`, height: `${pane.offsetHeight}px` };
-      });
-      observer.observe(pane);
-      cleanup(() => observer.disconnect());
-    });
-    function selectMark(event: MouseEvent) {
-      if (!(event.target instanceof Element) || display.value !== 'diff') return;
-      const mark = event.target.closest<HTMLElement>('[data-review-index]');
-      if (!mark?.closest('.cm-content,.ProseMirror')) return;
-      jump(Number(mark.dataset.reviewIndex));
-    }
-    onMounted(() => document.addEventListener('click', selectMark, true));
-    onBeforeUnmount(() => document.removeEventListener('click', selectMark, true));
-    let previous = '';
-    watchPostEffect(() => {
-      const mode = editor.activeViewMode.value;
-      if (editor.switching.value) return;
-      const key = [mode, current.value, review.history.value, history.activeId.value, display.value].join('/');
-      if (review.history.value || read.value || !parts.value.length || display.value === 'before') {
-        editor.decorate();
-        previous = '';
-        return;
-      }
-      editor.decorate(reviewMarks(parts.value, decisions.value, current.value, display.value, key !== previous));
-      previous = key;
-    });
-    onBeforeUnmount(() => {
-      if (!editor.switching.value) editor.decorate();
-    });
-    const reveal = () => {
-      if (dual.value) {
-        const pane = root.value?.querySelector<HTMLElement>('.review-result');
-        const line = changes.value[current.value]?.line;
-        if (pane && line)
-          pane.scrollTop = ((line - 1) / before.value.split('\n').length) * pane.scrollHeight - pane.clientHeight / 3;
-        return;
-      }
-      const active = root.value?.querySelector<HTMLElement>('.review-block.is-current');
-      if (!active) return;
-      active.scrollIntoView({ block: 'nearest' });
-    };
-    onMounted(reveal);
-    watch([current, parts, previewBox, editor.activeViewMode, display, rail], reveal, { flush: 'post' });
-    watch(editor.activeViewMode, () => {
-      display.value = 'diff';
-      confirming.value = false;
-    });
-    function source(isHistory: boolean) {
+
+    function switchSource(isHistory: boolean) {
       if (!isHistory && !proposal) {
         emit('ai');
         return;
       }
       if (isHistory) history.activeId.value = null;
       review.history.value = isHistory;
-      rail.value = true;
+      panelVisible.value = true;
     }
     function actions() {
       if (decisions.value[current.value])
@@ -206,12 +156,12 @@ export default defineComponent({
       };
       const message = status();
       if (message) return <div class="review-empty">{message}</div>;
-      if (!read.value) {
+      if (!isPreviewOnly.value) {
         const page = display.value === 'before' ? currentHtml : html;
         const suggestion = 'review.suggested';
         const caption = display.value === 'before' ? 'review.before' : 'review.after';
-        return dual.value && previewBox.value ? (
-          <article class="review-paper review-rich review-result" style={previewBox.value}>
+        return isSplitView.value && previewSize.value ? (
+          <article class="review-paper review-rich review-result" style={previewSize.value}>
             <small>{t(display.value === 'diff' ? suggestion : caption)}</small>
             <div innerHTML={display.value === 'diff' ? suggested.value : page.value} />
           </article>
@@ -241,74 +191,11 @@ export default defineComponent({
         />
       );
     }
-    const dockEl = ref<HTMLElement>();
-    let frame = 0;
-    function position() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const bar = dockEl.value;
-        const parent = bar?.offsetParent;
-        if (!bar || !parent) return;
-        const mark = parent.querySelector('[data-review-index].is-current,.review-block.is-current');
-        const line = mark?.closest('.cm-line,.ProseMirror p,.ProseMirror h1,.ProseMirror h2,.review-block');
-        const rect = line?.getBoundingClientRect();
-        const box = parent.getBoundingClientRect();
-        const top = rect ? rect.bottom - box.top - 43 : 0;
-        const end =
-          (root.value?.querySelector('.review-result,.review-rail')?.getBoundingClientRect().left ?? box.right) -
-          box.left;
-        if (
-          !rect ||
-          top < 64 ||
-          top + bar.offsetHeight > box.height - 36 ||
-          bar.offsetWidth > end ||
-          display.value !== 'diff'
-        ) {
-          bar.classList.remove('floating');
-          return;
-        }
-        bar.style.left = `${Math.max(4, Math.min(end - bar.offsetWidth - 4, rect.left - box.left))}px`;
-        bar.style.top = `${top}px`;
-        bar.classList.add('floating');
-      });
-    }
-    function navigate(e: KeyboardEvent) {
-      if (
-        review.history.value ||
-        !e.altKey ||
-        e.isComposing ||
-        confirming.value ||
-        document.querySelector('.t-dialog__ctx:not([style*="display: none"]) .t-dialog:focus-within')
-      )
-        return;
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-      e.preventDefault();
-      jump(current.value + (e.key === 'ArrowUp' ? -1 : 1));
-    }
-    onMounted(() => {
-      document.addEventListener('scroll', position, true);
-      window.addEventListener('resize', position);
-      document.addEventListener('keydown', navigate, true);
-    });
-    onBeforeUnmount(() => {
-      document.removeEventListener('scroll', position, true);
-      window.removeEventListener('resize', position);
-      document.removeEventListener('keydown', navigate, true);
-      cancelAnimationFrame(frame);
-    });
-    watch(
-      [current, parts, rail, display, previewBox, editor.activeViewMode, () => decisions.value[current.value]],
-      () => {
-        root.value?.querySelector('.review-entry.active')?.scrollIntoView({ block: 'nearest' });
-        position();
-      },
-      { flush: 'post', immediate: true },
-    );
     function applyButton() {
       return (
         <Button
           theme="primary"
-          block={rail.value}
+          block={panelVisible.value}
           disabled={!count.value || result.value === before.value}
           onClick={() => (confirming.value = true)}
         >
@@ -320,7 +207,7 @@ export default defineComponent({
       if (!changes.value.length) return parts.value.length ? <div class="review-empty">{t('review.same')}</div> : null;
       return (
         <>
-          <div ref={dockEl} class="review-dock review-row">
+          <div ref={actionBar} class="review-dock review-row">
             {display.value === 'diff' ? (
               actions()
             ) : (
@@ -349,7 +236,7 @@ export default defineComponent({
             >
               <ChevronDownIcon />
             </Button>
-            {!rail.value && applyButton()}
+            {!panelVisible.value && applyButton()}
           </div>
           <Dialog
             placement="center"
@@ -357,7 +244,7 @@ export default defineComponent({
             visible={confirming.value}
             header={t('review.apply', { count: count.value })}
             confirmBtn={{
-              content: t(read.value ? 'review.exitPreview' : 'review.confirmButton'),
+              content: t(isPreviewOnly.value ? 'review.exitPreview' : 'review.confirmButton'),
               loading: review.saving.value,
             }}
             cancelBtn={t('common.cancel')}
@@ -482,18 +369,18 @@ export default defineComponent({
       ) : (
         <div ref={root} class="review-workspace" inert={review.saving.value || editor.switching.value}>
           <div class="review-row review-top">
-            <Button variant="text" aria-pressed={!review.history.value} onClick={() => source(false)}>
+            <Button variant="text" aria-pressed={!review.history.value} onClick={() => switchSource(false)}>
               <AiEdit1Icon />
               {t('review.ai')}
             </Button>
-            <Button variant="text" aria-pressed={review.history.value} onClick={() => source(true)}>
+            <Button variant="text" aria-pressed={review.history.value} onClick={() => switchSource(true)}>
               <HistoryIcon />
               {t('review.history')}
             </Button>
             <span class="review-origin">
               {t('review.before')} → {t('review.ai')}
             </span>
-            {!read.value && tabs()}
+            {!isPreviewOnly.value && tabs()}
             <Popup
               visible={themeOpen.value}
               onVisibleChange={(value) => (themeOpen.value = value)}
@@ -524,8 +411,8 @@ export default defineComponent({
             <Button
               shape="square"
               variant="text"
-              {...label(t(rail.value ? 'review.hide' : 'review.show'))}
-              onClick={() => (rail.value = !rail.value)}
+              {...label(t(panelVisible.value ? 'review.hide' : 'review.show'))}
+              onClick={() => (panelVisible.value = !panelVisible.value)}
             >
               <ViewColumnIcon />
             </Button>
@@ -540,7 +427,7 @@ export default defineComponent({
               </div>
               {dock()}
             </div>
-            {rail.value && panel()}
+            {panelVisible.value && panel()}
           </div>
         </div>
       );

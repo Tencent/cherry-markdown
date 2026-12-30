@@ -1,4 +1,4 @@
-import type { ModelConfig } from './ai';
+import type { ModelConfig } from './protocol';
 
 export type Effort = 'minimal' | 'max' | 'xhigh' | 'off' | 'low' | 'medium' | 'high';
 const levels: Effort[] = ['low', 'medium', 'high'];
@@ -50,7 +50,7 @@ export function reasoningParams(config: ModelConfig, inline: boolean) {
     case 'gemini':
       return { generationConfig: { thinkingConfig: { thinkingLevel: effort.toUpperCase() } } };
     case 'tokenhub':
-      if (effort === 'off' && /^hy/.test(config.model.trim())) return { thinking: { type: 'disabled' } };
+      if (effort === 'off' && config.model.trim().startsWith('hy')) return { thinking: { type: 'disabled' } };
       return { reasoning_effort: effort === 'off' ? 'none' : effort };
     case 'openai':
       return { reasoning_effort: effort === 'off' ? 'none' : effort };

@@ -1,9 +1,9 @@
 import { it, expect, vi, beforeEach } from 'vitest';
 import { useGenerations } from '@/composables/useGenerations';
-import { saveGeneration, deleteGeneration, listGenerations, type Generation } from '@/services/generationHistory';
+import { saveGeneration, deleteGeneration, listGenerations, type Generation } from '@/services/ai/generationHistory';
 
-vi.mock('@/services/generationHistory', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/services/generationHistory')>()),
+vi.mock('@/services/ai/generationHistory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/ai/generationHistory')>()),
   saveGeneration: vi.fn(),
   deleteGeneration: vi.fn(),
   listGenerations: vi.fn(),

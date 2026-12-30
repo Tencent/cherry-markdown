@@ -1,5 +1,6 @@
 import { validEffort } from './reasoning';
-import { defaults, endpoint, needsKey, services, parseSkills, type Skill, type ModelConfig, type Protocol } from './ai';
+import { defaults, parseSkills, type Skill } from './skills';
+import { endpoint, needsKey, services, type ModelConfig, type Protocol } from './protocol';
 import { t } from '@/i18n';
 
 export const completionDefaults = { enabled: false, delay: 350, context: 500, length: 30, code: false };

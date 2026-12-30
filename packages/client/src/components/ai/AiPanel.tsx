@@ -1,4 +1,4 @@
-import type { Mode } from '@/services/ai';
+import type { Mode } from '@/services/ai/skills';
 import { computed, defineComponent, ref, watch, type PropType } from 'vue';
 import {
   AiIcon,
@@ -20,7 +20,7 @@ import { AssistantTabs, ModelShortcut } from './AssistantControls';
 import { useGenerationSession } from './useGenerationSession';
 import GenerationHistory from './GenerationHistory';
 import InsertActions from './InsertActions';
-import Result from './Result';
+import GenerationResult from './GenerationResult';
 import './ai.css';
 
 export default defineComponent({
@@ -199,7 +199,7 @@ export default defineComponent({
         const target = proposal?.selection ? 'selection' : 'document';
         const fallback = item.mode === 'summary' ? 'preview' : 'insert';
         return (
-          <Result
+          <GenerationResult
             key={item.id}
             target={proposal ? target : fallback}
             source={original.value?.source ?? ''}
@@ -234,7 +234,7 @@ export default defineComponent({
                 </div>
               ),
             }}
-          </Result>
+          </GenerationResult>
         );
       }
       function footer() {

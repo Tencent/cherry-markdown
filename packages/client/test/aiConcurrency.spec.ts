@@ -3,7 +3,7 @@ import { computed, createApp, h, nextTick, ref } from 'vue';
 import { expect, it, vi } from 'vitest';
 import { provideAi } from '@/composables/useAi';
 import { useGenerationSession } from '@/components/ai/useGenerationSession';
-import { AI_STORAGE } from '@/services/aiSettings';
+import { AI_STORAGE } from '@/services/ai/settings';
 import type { ClientEditor } from '@/composables/useEditorAdapter';
 
 vi.mock('@/store', () => ({ useFileStore: () => ({ currentFilePath: 'test.md' }) }));

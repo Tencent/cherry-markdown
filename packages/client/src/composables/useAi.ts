@@ -1,8 +1,9 @@
 import { useGenerations } from './useGenerations';
 import { createModelStatus } from './modelStatus';
 import { computed, inject, provide, ref, shallowRef, watch, type InjectionKey } from 'vue';
-import { cloneAi, modelKey, readAi, saveAi, type AiSettings } from '@/services/aiSettings';
-import { needsKey, type Mode } from '@/services/ai';
+import { cloneAi, modelKey, readAi, saveAi, type AiSettings } from '@/services/ai/settings';
+import { needsKey } from '@/services/ai/protocol';
+import { type Mode } from '@/services/ai/skills';
 import { notifyError } from '@/utils/notifications';
 import { useFileStore } from '@/store';
 import { t } from '@/i18n';

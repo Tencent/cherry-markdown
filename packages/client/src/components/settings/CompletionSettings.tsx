@@ -2,9 +2,9 @@ import { computed, defineComponent, ref, onBeforeUnmount } from 'vue';
 import { Slider } from 'tdesign-vue-next/es/slider';
 import { Switch } from 'tdesign-vue-next/es/switch';
 import { Button } from 'tdesign-vue-next/es/button';
-import { modelIssue, ranges } from '@/services/aiSettings';
+import { ranges } from '@/services/ai/settings';
 import { t } from '@/i18n';
-import { useSettingsDraft } from '../settings/useSettingsSession';
+import { draftModelIssue, useSettingsDraft } from './useSettingsSession';
 export default defineComponent({
   setup() {
     const settings = useSettingsDraft();
@@ -19,12 +19,7 @@ export default defineComponent({
     onBeforeUnmount(() => clearTimeout(timer));
     function completion() {
       const { completion: c, config } = draft.value;
-      const { credential } = settings;
-      const ready =
-        draft.value.modelEnabled &&
-        !credential.checking &&
-        credential.change !== 'delete' &&
-        !modelIssue(config, credential.input, credential.change === 'replace');
+      const ready = draft.value.modelEnabled && !draftModelIssue(settings);
       let host = '';
       try {
         host = new URL(config.endpoint).host;

@@ -2,8 +2,9 @@ import { computed, ref, shallowRef, watch, onBeforeUnmount, onMounted, reactive,
 import type { ClientEditor } from '@/composables/useEditorAdapter';
 import type { Proposal } from '@/composables/useReview';
 import { useAi } from '@/composables/useAi';
-import { endpoint, needsKey, prepare, type Mode } from '@/services/ai';
-import { contextId, type Generation } from '@/services/generationHistory';
+import { endpoint, needsKey } from '@/services/ai/protocol';
+import { prepare, type Mode } from '@/services/ai/skills';
+import { contextId, type Generation } from '@/services/ai/generationHistory';
 import { t } from '@/i18n';
 
 interface Source {

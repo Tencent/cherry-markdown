@@ -5,7 +5,8 @@ import { Button } from 'tdesign-vue-next/es/button';
 import { AiEdit1Icon, Edit1Icon, FileSearchIcon, ChevronRightIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import { useAi } from '@/composables/useAi';
-import { needsKey, type Mode } from '@/services/ai';
+import { needsKey } from '@/services/ai/protocol';
+import { type Mode } from '@/services/ai/skills';
 
 export const AssistantTabs = defineComponent({
   props: { running: Object as PropType<Set<Mode>>, mode: String as PropType<Mode> },

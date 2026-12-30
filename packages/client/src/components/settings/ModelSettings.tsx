@@ -1,6 +1,6 @@
-import { efforts, type Effort } from '@/services/reasoning';
-import { createModelStatus } from '@/composables/modelStatus';
-import { defineComponent, computed, ref, watch, onBeforeUnmount } from 'vue';
+import { useModelSettings } from './useModelSettings';
+import { efforts, type Effort } from '@/services/ai/reasoning';
+import { defineComponent } from 'vue';
 import { Input } from 'tdesign-vue-next/es/input';
 import { Popconfirm } from 'tdesign-vue-next/es/popconfirm';
 import { Tooltip } from 'tdesign-vue-next/es/tooltip';
@@ -13,82 +13,27 @@ import { Switch } from 'tdesign-vue-next/es/switch';
 import { LockOnIcon, AiIcon, InfoCircleIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import { notifyWarning } from '@/utils/notifications';
-import { endpoint, hasCredential, listModels, services, type Protocol, type OutputMode } from '@/services/ai';
-import { changeModel, modelIssue, newConfig } from '@/services/aiSettings';
-import { useAi } from '@/composables/useAi';
-import { useSettingsDraft } from '../settings/useSettingsSession';
+import { services, type Protocol, type OutputMode } from '@/services/ai/protocol';
+import { changeModel, modelIssue, newConfig } from '@/services/ai/settings';
 
 export default defineComponent({
   setup() {
-    const ai = useAi();
-    const settings = useSettingsDraft();
-    const draft = computed(() => settings.ai);
-    const first = ref<number>();
-    const elapsed = ref(0);
-    const testing = ref(false);
-    const error = ref('');
-    const success = ref(false);
-    let request: AbortController | undefined;
-    function reset() {
-      request?.abort();
-      request = undefined;
-      testing.value = false;
-      first.value = undefined;
-      elapsed.value = 0;
-      error.value = '';
-      success.value = false;
-    }
-    watch(() => draft.value.config, reset, { deep: true, flush: 'sync' });
-    const vaultError = ref('');
-    const retry = ref(0);
-    watch(
-      [() => draft.value.config.protocol, () => draft.value.config.endpoint, () => draft.value.config.exact, retry],
-      (_, __, cleanup) => {
-        const { credential } = settings;
-        const { config } = draft.value;
-        credential.change = 'keep';
-        credential.input = '';
-        vaultError.value = '';
-        reset();
-        let live = true;
-        credential.checking = true;
-        async function checkCredential() {
-          try {
-            endpoint({ ...config, model: 'probe' });
-            const stored = await hasCredential(config);
-            if (live) {
-              if (config.hasKey && !stored) {
-                draft.value.modelEnabled = false;
-                draft.value.completion.enabled = false;
-              }
-              config.hasKey = stored;
-            }
-          } catch (e) {
-            if (live)
-              vaultError.value = e instanceof Error && e.message === t('ai.invalid') ? e.message : t('ai.vaultError');
-          } finally {
-            if (live) credential.checking = false;
-          }
-        }
-        const timer = setTimeout(() => void checkCredential(), 220);
-        cleanup(() => {
-          live = false;
-          clearTimeout(timer);
-          credential.checking = false;
-        });
-      },
-      { immediate: true, flush: 'sync' },
-    );
-    watch(
-      () => [settings.credential.input, settings.credential.change],
-      () => {
-        settings.keyTests = createModelStatus();
-        reset();
-      },
-      { flush: 'sync' },
-    );
-    const requests = computed(() => (settings.credential.input.trim() ? settings.keyTests : ai.requests));
-    onBeforeUnmount(reset);
+    const {
+      ai,
+      settings,
+      draft,
+      connection,
+      catalog,
+      vaultError,
+      retryCredential,
+      requests,
+      testConnection,
+      fetchModels,
+      issue,
+      available,
+      active,
+    } = useModelSettings();
+
     function credentialField() {
       const c = settings.credential;
       const saved = draft.value.config.hasKey;
@@ -101,7 +46,7 @@ export default defineComponent({
         return (
           <div class="ai-settings-row">
             <small role="alert">{vaultError.value}</small>
-            <Button variant="outline" size="small" onClick={() => (retry.value += 1)}>
+            <Button variant="outline" size="small" onClick={retryCredential}>
               {t('ai.retryKey')}
             </Button>
           </div>
@@ -163,76 +108,6 @@ export default defineComponent({
         </>
       );
     }
-    async function test() {
-      reset();
-      const controller = new AbortController();
-      request = controller;
-      testing.value = true;
-      const start = performance.now();
-      const timer = setTimeout(() => controller.abort(new DOMException('Timeout', 'TimeoutError')), 120000);
-      try {
-        await requests.value.run(
-          { ...draft.value.config },
-          [{ role: 'user', content: 'Reply only with OK.' }],
-          controller.signal,
-          {
-            testKey: settings.credential.input.trim() || undefined,
-            onDelta: (text) => {
-              if (text && request === controller) first.value ??= performance.now() - start;
-            },
-          },
-        );
-        if (request === controller) success.value = true;
-      } catch (e) {
-        if (request === controller)
-          error.value = controller.signal.aborted ? t('ai.timeout') : String(e instanceof Error ? e.message : e);
-      } finally {
-        clearTimeout(timer);
-        if (request === controller) {
-          testing.value = false;
-          elapsed.value = performance.now() - start;
-        }
-      }
-    }
-    const models = ref<string[]>([]);
-    const listing = ref(false);
-    const listError = ref<'ai.listUnsupported' | 'ai.listFailed'>();
-    const expanded = ref(false);
-    let version = 0;
-    function resetCatalog() {
-      version += 1;
-      models.value = [];
-      expanded.value = false;
-      listing.value = false;
-      listError.value = undefined;
-    }
-    watch(
-      [
-        () => draft.value.config,
-        () => draft.value.config.endpoint,
-        () => settings.credential.input,
-        () => settings.credential.change,
-      ],
-      resetCatalog,
-      { flush: 'sync' },
-    );
-    onBeforeUnmount(resetCatalog);
-    async function fetchModels() {
-      version += 1;
-      const id = version;
-      listing.value = true;
-      listError.value = undefined;
-      try {
-        const ids = await listModels(draft.value.config, settings.credential.input);
-        if (id !== version) return;
-        models.value = ids;
-        expanded.value = true;
-      } catch (cause) {
-        if (id === version) listError.value = cause === 'catalog_unsupported' ? 'ai.listUnsupported' : 'ai.listFailed';
-      } finally {
-        if (id === version) listing.value = false;
-      }
-    }
     function outputLabel(streamed: boolean | undefined, short = false) {
       if (streamed === undefined) return t('ai.checkingOutput');
       if (streamed) return t(short ? 'ai.outputVerified' : 'ai.streamOk');
@@ -266,7 +141,7 @@ export default defineComponent({
               <span>{t('ai.modelName')}</span>
             </div>
             <div class="ai-settings-row ai-model-picker">
-              {!models.value.length ? (
+              {!catalog.models.length ? (
                 <Input aria-label={t('ai.modelName')} value={config.model} onChange={(v) => selectModel(String(v))} />
               ) : (
                 <Select
@@ -275,14 +150,14 @@ export default defineComponent({
                   creatable
                   value={config.model}
                   onCreate={(v) => selectModel(String(v))}
-                  popupVisible={expanded.value}
-                  onPopupVisibleChange={(v) => (expanded.value = v)}
+                  popupVisible={catalog.expanded}
+                  onPopupVisibleChange={(v) => (catalog.expanded = v)}
                   onChange={(v) => {
                     selectModel(String(v));
-                    expanded.value = false;
+                    catalog.expanded = false;
                   }}
                 >
-                  {models.value.map((value) => {
+                  {catalog.models.map((value) => {
                     const c = { ...config, model: value };
                     const levels = efforts(c);
                     const observed = requests.value.observed(c);
@@ -302,16 +177,16 @@ export default defineComponent({
               <Button
                 size="medium"
                 variant="outline"
-                loading={listing.value}
+                loading={catalog.loading}
                 disabled={blocked}
                 onClick={() => void fetchModels()}
               >
-                {t(models.value.length ? 'ai.refreshModels' : 'ai.fetchModels')}
+                {t(catalog.models.length ? 'ai.refreshModels' : 'ai.fetchModels')}
               </Button>
             </div>
             {!catalogSupported && <small>{t('ai.listUnsupported')}</small>}{' '}
             {catalogSupported && required && !credential.checking && <small>{required}</small>}
-            {listError.value && <small role="alert">{t(listError.value)}</small>}
+            {catalog.error && <small role="alert">{t(catalog.error)}</small>}
           </div>
           {!!config.model.trim() && capabilities()}
         </>
@@ -408,25 +283,32 @@ export default defineComponent({
       return (
         <div class="ai-test">
           <Tooltip content={t('ai.testCost')} placement="top-right">
-            <Button variant="outline" disabled={!!issue.value} loading={testing.value} onClick={() => void test()}>
+            <Button
+              variant="outline"
+              disabled={!!issue.value}
+              loading={connection.testing}
+              onClick={() => void testConnection()}
+            >
               {t('ai.test')}
             </Button>
           </Tooltip>
-          {(success.value || error.value) && (
+          {(connection.success || connection.error) && (
             <Popup
               trigger="click"
               placement="bottom-right"
               content={() => (
                 <div class="ai-result-details">
                   <strong>{t('ai.testDetails')}</strong>
-                  {error.value ? (
+                  {connection.error ? (
                     <>
-                      <span role="alert">{error.value}</span>
+                      <span role="alert">{connection.error}</span>
                       <Button
                         size="small"
                         variant="outline"
                         onClick={() =>
-                          void navigator.clipboard.writeText(error.value).catch(() => notifyWarning(t('ai.copyFail')))
+                          void navigator.clipboard
+                            .writeText(connection.error)
+                            .catch(() => notifyWarning(t('ai.copyFail')))
                         }
                       >
                         {t('ai.copy')}
@@ -436,17 +318,17 @@ export default defineComponent({
                     <>
                       <span>{t('ai.accepted')}</span>
                       <span>
-                        {t('ai.output')} · {t(first.value !== undefined ? 'ai.streamOk' : 'ai.output.full')}
+                        {t('ai.output')} · {t(connection.firstTextMs !== undefined ? 'ai.streamOk' : 'ai.output.full')}
                       </span>
-                      {first.value !== undefined && (
+                      {connection.firstTextMs !== undefined && (
                         <span>
-                          {t('ai.firstText')} · {seconds(first.value)}
+                          {t('ai.firstText')} · {seconds(connection.firstTextMs)}
                         </span>
                       )}
                     </>
                   )}
                   <span>
-                    {t('ai.duration')} · {seconds(elapsed.value)}
+                    {t('ai.duration')} · {seconds(connection.elapsedMs)}
                   </span>
                 </div>
               )}
@@ -454,12 +336,12 @@ export default defineComponent({
               <Button
                 size="small"
                 variant="text"
-                theme={error.value ? 'danger' : 'success'}
-                aria-label={[t('ai.testDetails'), t(success.value ? 'ai.connected' : 'ai.failed')].join(' · ')}
+                theme={connection.error ? 'danger' : 'success'}
+                aria-label={[t('ai.testDetails'), t(connection.success ? 'ai.connected' : 'ai.failed')].join(' · ')}
               >
                 {showResult && (
                   <span class="ai-test-caption" role="status">
-                    {t(success.value ? 'ai.connected' : 'ai.failed')}
+                    {t(connection.success ? 'ai.connected' : 'ai.failed')}
                   </span>
                 )}
                 <InfoCircleIcon />
@@ -472,28 +354,6 @@ export default defineComponent({
     function protocolName(protocol: Protocol) {
       return protocol === 'openai' || protocol === 'tokenhub' ? t(`ai.${protocol}`) : services[protocol].name;
     }
-    const issue = computed(() => {
-      const { credential } = settings;
-      if (credential.change === 'delete') return t('ai.pendingDelete');
-      if (credential.checking) return t('ai.checkingKey');
-      return vaultError.value || modelIssue(draft.value.config, credential.input, credential.change === 'replace');
-    });
-    const available = computed(() => draft.value.modelEnabled && !issue.value);
-    const active = computed(() => {
-      const { config } = draft.value;
-      const saved = ai.config.value;
-      return (
-        ai.modelEnabled.value &&
-        settings.credential.change === 'keep' &&
-        !settings.credential.input &&
-        saved.protocol === config.protocol &&
-        saved.endpoint === config.endpoint &&
-        !!saved.exact === !!config.exact &&
-        saved.model === config.model.trim() &&
-        saved.effort === config.effort &&
-        saved.output === config.output
-      );
-    });
     function modelStatus() {
       const { modelEnabled } = draft.value;
       if (settings.credential.change === 'delete') return t('ai.pendingOff');

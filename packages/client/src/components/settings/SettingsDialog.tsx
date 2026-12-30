@@ -9,9 +9,9 @@ import GeneralSettings from './GeneralSettings';
 import EditorSettings from './EditorSettings';
 import HostingSettings from './HostingSettings';
 import { leaveSkill, useSettingsSession } from './useSettingsSession';
-import ModelSettings from '../ai/ModelSettings';
-import CompletionSettings from '../ai/CompletionSettings';
-import Skills from '../ai/Skills';
+import ModelSettings from './ModelSettings';
+import CompletionSettings from './CompletionSettings';
+import SkillSettings from './SkillSettings';
 import './settings.css';
 import './ai-settings.css';
 
@@ -21,7 +21,7 @@ const sections = [
   { key: 'hosting', icon: ImageIcon, panel: HostingSettings },
   { key: 'ai', icon: AiEdit1Icon, panel: ModelSettings },
   { key: 'completion', icon: KeyboardIcon, panel: CompletionSettings },
-  { key: 'skills', icon: AppIcon, panel: Skills },
+  { key: 'skills', icon: AppIcon, panel: SkillSettings },
 ] as const;
 
 export default defineComponent({

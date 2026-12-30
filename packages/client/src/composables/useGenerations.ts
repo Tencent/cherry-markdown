@@ -5,8 +5,8 @@ import {
   deleteGeneration,
   groupKey,
   type Generation,
-} from '@/services/generationHistory';
-import type { Mode } from '@/services/ai';
+} from '@/services/ai/generationHistory';
+import type { Mode } from '@/services/ai/skills';
 
 export function useGenerations() {
   const items = shallowRef<Generation[]>([]);

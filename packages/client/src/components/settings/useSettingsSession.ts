@@ -1,8 +1,8 @@
 import { createModelStatus } from '@/composables/modelStatus';
-import { updateCredential } from '@/services/ai';
+import { updateCredential } from '@/services/ai/client';
 import { t } from '@/i18n';
 import { useAi } from '@/composables/useAi';
-import { cloneAi, type AiSettings } from '@/services/aiSettings';
+import { cloneAi, modelIssue, type AiSettings } from '@/services/ai/settings';
 import { inject, provide, reactive, watch, type InjectionKey } from 'vue';
 import { useImageBedStore, usePreferencesStore } from '@/store';
 import { saveSettings } from '@/store/settings';
@@ -38,6 +38,12 @@ export function useSettingsDraft() {
   const draft = inject(draftKey);
   if (!draft) throw new Error('Missing settings dialog');
   return draft;
+}
+
+export function draftModelIssue({ ai, credential }: ReturnType<typeof readSettings>, vaultError = '') {
+  if (credential.change === 'delete') return t('ai.pendingDelete');
+  if (credential.checking) return t('ai.checkingKey');
+  return vaultError || modelIssue(ai.config, credential.input, credential.change === 'replace');
 }
 
 export function leaveSkill(draft: ReturnType<typeof readSettings>, next?: () => void) {

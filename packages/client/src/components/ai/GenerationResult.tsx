@@ -7,7 +7,7 @@ import { RadioGroup } from 'tdesign-vue-next/es/radio';
 import { Button } from 'tdesign-vue-next/es/button';
 import { t } from '@/i18n';
 import { notifySuccess, notifyWarning } from '@/utils/notifications';
-import type { Target } from '@/services/ai';
+import type { Target } from '@/services/ai/skills';
 
 export default defineComponent({
   props: {
