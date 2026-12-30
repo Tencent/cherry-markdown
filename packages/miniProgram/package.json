@@ -41,9 +41,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp run clean && vp run build:esm && vp run build:types",
-    "build:esm": "NODE_ENV=production node build/vite.build.js",
-    "build:types": "node build/types.js",
+    "build": "rimraf dist && node build/vite.build.js && node build/types.js",
     "clean": "rimraf ./dist",
     "test": "vp test run --config vitest.config.ts",
     "typecheck": "tsc --project test/tsconfig.json --noEmit"
@@ -55,7 +53,6 @@
     "rimraf": "^3.0.2"
   },
   "engines": {
-    "node": ">=22",
-    "yarn": ">=1.22.18"
+    "node": ">=22"
   }
 }

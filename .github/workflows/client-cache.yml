@@ -8,7 +8,8 @@ on:
       - '.github/workflows/reusable-client-build.yml'
       - '.node-version'
       - 'package.json'
-      - 'yarn.lock'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
       - 'packages/client/src-tauri/Cargo.toml'
       - 'packages/client/src-tauri/Cargo.lock'
   workflow_dispatch:

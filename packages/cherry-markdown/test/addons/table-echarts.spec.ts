@@ -110,6 +110,8 @@ describe('addons/EChartsTableEngine', () => {
     expect(renderer.$dataZoom()).toHaveLength(2);
     expect(renderer.$dataZoom(false)).toHaveLength(1);
     expect(renderer.$num('1,234.5')).toBe(1234.5);
+    expect(renderer.$num('-$1,234.5')).toBe(-1234.5);
+    expect(renderer.$num('¥20')).toBe(20);
     expect(renderer.$num('not-a-number')).toBe(0);
     expect(renderer.$num(null)).toBe(0);
     expect(renderer.$baseSeries('bar').type).toBe('bar');

@@ -27,6 +27,28 @@ import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
 
+// 去掉 HTML 标签（保留 `<https://...>` 这类自动链接）、链接地址、空白和 ASCII 标点（含加粗等语法符号），并忽略大小写，便于比较源码与预览的文本
+const getPlainText = (text) =>
+  text
+    .replace(/<(?![a-z][\w+.-]*:|[^<>\s]+@)[^>]*>|\]\([^)]*\)/gi, '')
+    .replace(/[\s!-/:-@[-`{-~]/g, '')
+    .toLowerCase();
+const getTaskText = (line) => getPlainText(line.slice(line.indexOf(']') + 1));
+// 只含文字、普通标点、加粗等简单标记和行内代码的任务项，渲染后的文本与源码一致，可以比较；链接的显示文本受配置和引用定义影响，不在此列
+const sameTextTaskReg =
+  /^[^[]*\[.\](?=\s|$)(?:[^!-/:-@[-`{-~]|[-"'()*+,./;=?^_]|!(?!\S)|:(?!\/\/|[\w+-]+:)|<\/?(?:b|i|u|em|strong)>|`[^!-/:-@[-`{-~]+`)*$/;
+
+// 只取 checkbox 所在的第一行文本，不包含续行
+const getCheckboxLabel = ({ parentElement }) => {
+  const range = document.createRange();
+  range.selectNodeContents(parentElement);
+  const br = parentElement.querySelector('br');
+  if (br) {
+    range.setEndBefore(br);
+  }
+  return getPlainText(range.toString());
+};
+
 /**
  * 预览区域的响应式工具栏
  */
@@ -310,7 +332,9 @@ export default class PreviewerBubble {
     this.checkboxIdx = list.indexOf(target);
 
     // 然后找到Editor中对应的`- []`或者`- [ ]`进行修改
-    const contents = getValueWithoutCode(this.editor.editor.view.state.doc.toString()).split('\n');
+    const value = this.editor.editor.view.state.doc.toString();
+    const lines = value.split('\n');
+    const contents = getValueWithoutCode(value).split('\n');
 
     let editorCheckboxCount = 0;
     // [ ]中的空格，或者[x]中的x的位置
@@ -327,6 +351,22 @@ export default class PreviewerBubble {
         editorCheckboxCount += 1;
       }
     });
+
+    // 只靠序号可能错位（如 [X]、*、+ 或引用中的任务项），如果任务项的文本在源码中只出现一次，则以该行为准
+    const label = getCheckboxLabel(target);
+    const otherLabels = list.filter((item) => item !== target).map(getCheckboxLabel);
+    const [line, ...rest] = lines.flatMap((text, lineIdx) =>
+      getPlainText(text).includes(label) && !otherLabels.includes(getTaskText(text)) ? [lineIdx] : [],
+    );
+    const taskReg = /^[\s>]*[*+-]\s+\[[\sx]\]/;
+    const isSameTask = rest.length === 0 && taskReg.test(contents[line]) && getTaskText(lines[line]) === label;
+    // 其他写法（如链接、图片、颜色、公式）渲染后的文本可能与源码不同，无法比较，此时仍以序号为准；序号没有对应的行时检查所有任务项
+    const oldTasks =
+      targetLine === -1 ? lines.filter((_, lineIdx) => taskReg.test(contents[lineIdx])) : [lines[targetLine]];
+    if (isSameTask && oldTasks.every((text) => sameTextTaskReg.test(text))) {
+      targetLine = line;
+      targetCh = lines[line].indexOf('[') + 1;
+    }
     if (targetLine === -1) {
       // 无法找到对应的checkbox
       return;
@@ -349,7 +389,7 @@ export default class PreviewerBubble {
       changes: {
         from: selection.from,
         to: selection.to,
-        insert: selectedText === ' ' ? 'x' : ' ',
+        insert: /\s/.test(selectedText) ? 'x' : ' ',
       },
       annotations: Transaction.userEvent.of('checklist.toggle'),
     });

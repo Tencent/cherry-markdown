@@ -63,6 +63,41 @@ import { handleNewlineIndentList } from './utils/autoindent';
 import { createMarkdownKeymap } from './utils/markdownKeymap';
 import diff from 'fast-diff';
 
+/**
+ * 批量加删列表标记时，一篇文档是另一篇文档的子序列。
+ * 只在每个保留字符的位置唯一时生成变更，其他情况交给 fast-diff。
+ * @param {string} oldStr
+ * @param {string} newStr
+ * @returns {{ from: number, to: number, insert: string }[] | null}
+ */
+function getBulkChanges(oldStr, newStr) {
+  // 小改动让 fast-diff 直接跳过公共前后缀，避免每次输入都扫描全文。
+  if (Math.abs(newStr.length - oldStr.length) < 256) return null;
+
+  const inserting = oldStr.length < newStr.length;
+  const shorter = inserting ? oldStr : newStr;
+  const longer = inserting ? newStr : oldStr;
+  const changes = [];
+  let pos = 0;
+  let from = 0;
+  while (from < longer.length) {
+    if (shorter[pos] === longer[from]) {
+      pos += 1;
+      from += 1;
+      continue;
+    }
+    const to = pos === shorter.length ? longer.length : longer.indexOf(shorter[pos], from);
+    if (to < 0 || longer.length - to < shorter.length - pos) return null;
+
+    const gap = longer.slice(from, to);
+    // 前一个字符在间隙里也能匹配时，光标映射有歧义。也不能拆开代理对。
+    if (pos > 0 && (gap.includes(shorter[pos - 1]) || shorter.codePointAt(pos - 1) > 0xffff)) return null;
+    changes.push(inserting ? { from: pos, to: pos, insert: gap } : { from, to, insert: '' });
+    from = to;
+  }
+  return changes;
+}
+
 // 单词可以包含连字符，但列表标记、分隔线和表格对齐标记本身不算单词。
 const countEnglishWords = (text) => (text.match(/[a-zA-Z][a-zA-Z-]*/g) || []).length;
 
@@ -1841,9 +1876,14 @@ export default class Editor {
   /**
    *
    * @param {EditorView} editorView
+   * @param {Event} [event]
    */
-  onScroll = (editorView) => {
+  onScroll = (editorView, event) => {
     this.$cherry.$event.emit('cleanAllSubMenus');
+    // CodeMirror 也会转发外层容器的滚动，此时只收起菜单，不同步预览。
+    if (event && event.target !== editorView.scrollDOM) {
+      return;
+    }
     if (this.disableScrollListener) {
       if (!this.animation.timer) {
         this.disableScrollListener = false;
@@ -2181,8 +2221,8 @@ export default class Editor {
           if (this.editor) this.editor.emit('blur', e);
           return false;
         },
-        scroll: () => {
-          if (this.editor) this.editor.emit('scroll');
+        scroll: (e) => {
+          if (this.editor) this.editor.emit('scroll', e);
           return false;
         },
       }),
@@ -2230,9 +2270,9 @@ export default class Editor {
       }
     });
 
-    editor.on('scroll', () => {
+    editor.on('scroll', (cm, evt) => {
       this.$cherry.$event.emit('onScroll');
-      this.onScroll(editor.view);
+      this.onScroll(editor.view, /** @type {Event} */ (evt));
     });
 
     editor.on('paste', (cm, evt) => {
@@ -2577,7 +2617,7 @@ export default class Editor {
    * @param {boolean} [keepCursor=false] 是否保持光标位置
    *
    * 协作场景说明：
-   *  - keepCursor 为 true 时，会基于 fast-diff 计算新旧内容之间的最小变更集，
+   *  - keepCursor 为 true 时，会计算新旧内容之间的最小变更集，
    *    并通过 EditorView.dispatch({ changes }) 让 CodeMirror 6 自身的 ChangeSet
    *    机制自动映射当前 selection（包括多光标/选区端点）。
    */
@@ -2600,12 +2640,16 @@ export default class Editor {
     // const currentScrollTop = this.editor.scrollDOM.scrollTop;
     const old = this.editor.state.doc.toString();
 
+    // 与 doc.toString() 的换行保持一致，避免 diff 把 CRLF 里的 CR 当成新增的一行。
+    if (value.includes('\r')) {
+      value = this.editor.state.toText(value).toString();
+    }
+
     // 内容完全一致时无需 dispatch
     if (old === value) {
       return;
     }
 
-    // 基于 fast-diff 生成最小化的 changes 列表
     const changes = this.computeMinimalChanges(old, value);
 
     if (changes.length === 0) {
@@ -2620,13 +2664,16 @@ export default class Editor {
   }
 
   /**
-   * 基于 fast-diff 计算两段文本的最小变更集合，供 EditorView.dispatch 使用
+   * 计算两段文本的最小变更集合，供 EditorView.dispatch 使用
    * @private
    * @param {string} oldStr 旧内容
    * @param {string} newStr 新内容
    * @returns {{from: number, to: number, insert: string}[]}
    */
   computeMinimalChanges(oldStr, newStr) {
+    const bulkChanges = getBulkChanges(oldStr, newStr);
+    if (bulkChanges) return bulkChanges;
+
     const diffs = diff(oldStr, newStr);
     /** @type {{from: number, to: number, insert: string}[]} */
     const changes = [];

@@ -60,14 +60,14 @@ describe('packages/client version sync', () => {
       .map(([name]) => name);
     expect(scriptsReferencingSync).toEqual(['version:sync']);
     const { scripts } = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf-8'));
-    expect(scripts['changeset-version']).toContain('&& npm --prefix packages/client run version:sync');
+    expect(scripts['changeset-version']).toContain('&& pnpm --dir packages/client run version:sync');
   });
 
   it('runs the version sync once, before tauri parses the config', () => {
     // Tauri parses tauri.conf.json before beforeBuildCommand runs, so the sync
     // has to finish before "tauri build" is invoked, not inside it.
-    expect(clientPackage.scripts['tauri:build']).toMatch(/^npm run version:sync && tauri build$/);
-    expect(clientPackage.scripts['tauri:dev']).toMatch(/^npm run version:sync && tauri dev$/);
+    expect(clientPackage.scripts['tauri:build']).toMatch(/^pnpm run version:sync && tauri build$/);
+    expect(clientPackage.scripts['tauri:dev']).toMatch(/^pnpm run version:sync && tauri dev$/);
 
     // beforeBuildCommand / beforeDevCommand 指向的脚本不能再同步一次，
     // 否则 tauri:build 一次调用会写两遍版本号。

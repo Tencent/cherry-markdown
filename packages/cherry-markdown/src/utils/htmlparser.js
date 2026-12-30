@@ -100,8 +100,18 @@ const htmlParser = {
       // 如果是代码块的选择语言标签，则不做任何处理
       ret += '';
     } else {
+      // 列表前有内容时需要换行，否则嵌套列表会和父级文字连在同一行
+      if (/^[ou]l$/.test(temObj.name) && !/(^|\n)[ \t]*$/.test(ret)) {
+        ret += '\n';
+      }
       // 如果是标签
-      ret += this.$dealTag(temObj, mode);
+      const tagText = this.$dealTag(temObj, mode);
+      if (/^(?:pre|code)$/.test(temObj.name) && /^`{3,}\n/.test(tagText)) {
+        // 代码块的围栏必须独占一行，否则后面的内容都会变成代码
+        ret += `${ret && !ret.endsWith('\n') ? '\n' : ''}${tagText}\n`;
+      } else {
+        ret += tagText;
+      }
     }
     return ret;
   },
@@ -157,7 +167,7 @@ const htmlParser = {
         // 递归找到对应的代码文本
         ret += self.$dealCodeTag(temObj);
       } else {
-        ret += temObj.content;
+        ret += temObj.content.replace(/&nbsp;/g, ' ');
       }
     }
     return ret;
@@ -414,6 +424,10 @@ const htmlParser = {
      * @returns {string} str
      */
     bParser(obj, str) {
+      // Google Docs 会用不加粗的 b 包裹全部内容
+      if (/(?:^|;)\s*font-weight:\s*(?:normal|[1-4]00)\s*(?:;|$)/i.test(obj.attrs?.style || '')) {
+        return str;
+      }
       const strArr = str.split('\n');
       const ret = [];
       for (let i = 0; i < strArr.length; i++) {
@@ -488,7 +502,8 @@ const htmlParser = {
       if (obj.attrs && obj.attrs.href) {
         return this.formatEngine.convertA(str, obj.attrs.href, mode === 'preview' ? obj.attrs : undefined);
       }
-      return '';
+      // 没有 href 的 a 只是锚点（如 Word 标题的书签），仍需保留里面的内容
+      return str;
     },
     /**
      * 解析sup标签
@@ -757,15 +772,23 @@ const htmlParser = {
     },
     convertCode(str, isBlock = false) {
       if (/\n/.test(str) || isBlock) {
-        return `\`\`\`\n${str.replace(/\n+$/, '')}\n\`\`\``;
+        // 围栏需要比代码里的反引号更长
+        const longestFence = Math.max(2, ...(str.match(/`{3,}/g) || []).map((item) => item.length));
+        const fence = '`'.repeat(longestFence + 1);
+        return `${fence}\n${str.replace(/\n+$/, '')}\n${fence}`;
       }
       return `\`${str.replace(/`/g, '\\`')}\``;
     },
+    // 强调符号与文字之间不能有空白，否则不会被识别为强调语法，因此把首尾空白移到符号外
+    wrapText(str, symbol) {
+      const text = str.trim();
+      return text ? str.replace(text, () => `${symbol}${text}${symbol}`) : '';
+    },
     convertB(str) {
-      return /^\s*$/.test(str) ? '' : `**${str}**`;
+      return this.wrapText(str, '**');
     },
     convertI(str) {
-      return /^\s*$/.test(str) ? '' : `*${str}*`;
+      return this.wrapText(str, '*');
     },
     convertU(str) {
       return /^\s*$/.test(str) ? '' : ` /${str}/ `;
@@ -819,33 +842,31 @@ const htmlParser = {
     convertTd(str) {
       return `~|${str
         .trim()
+        .replace(/\|/g, '\\|')
         .replace(/\n{1,}/g, '<br>')
         .replace(/ /g, '~s~')} ~|`;
     },
     convertTh(str) {
-      if (/^\s*$/.test(str)) {
-        return '';
-      }
       return this.convertTd(str);
     },
     convertTr(str) {
       if (/^\s*$/.test(str)) {
         return '';
       }
-      return `${str.trim().replace(/\n/g, '')}\n`;
+      // 单元格以「空格 + ~|」结尾，在这里合并相邻边界，避免把空单元格当成边界
+      return `${str
+        .trim()
+        .replace(/\n/g, '')
+        .replace(/ ~\|[ \t]*~\|/g, '~|')}\n`;
     },
     convertThead(str) {
-      const $str = `${str
-        .replace(/[ \t]+/g, '')
-        .replace(/~\|~\|/g, '~|')
-        .replace(/~\|/g, '|')}\n`;
-      const headsCount = /\|/.test($str) ? $str.match(/\|/g).length - 1 : 0;
+      const $str = `${str.replace(/[ \t]+/g, '').replace(/~\|/g, '|')}\n`;
+      const headsCount = /\|/.test($str) ? $str.replace(/\\\|/g, '').match(/\|/g).length - 1 : 0;
       return headsCount > 0 ? `${$str}|${':-:|'.repeat(headsCount)}\n` : $str;
     },
     convertTable(str) {
       let ret = `\n${str
         .replace(/[ \t]+/g, '')
-        .replace(/~\|~\|/g, '~|')
         .replace(/~\|/g, '|')}\n`
         .replace(/\n{2,}/g, '\n')
         .replace(/\n[ \t]+\n/g, '\n')
@@ -853,7 +874,7 @@ const htmlParser = {
       if (!/\|:-:\|/.test(ret)) {
         const headerMatch = ret.match(/^\n[^\n]+\n/);
         if (headerMatch) {
-          const pipeMatches = headerMatch[0].match(/\|/g);
+          const pipeMatches = headerMatch[0].replace(/\\\|/g, '').match(/\|/g);
           if (pipeMatches) {
             const headsCount = pipeMatches.length - 1;
             ret = `\n|${' |'.repeat(headsCount)}\n|${':-:|'.repeat(headsCount)}${ret}`;
@@ -870,7 +891,7 @@ const htmlParser = {
     },
     convertOl(str, start) {
       const arr = str.split('\n');
-      let index = /^\d{1,9}$/.test(start) ? Number(start) || 1 : 1;
+      let index = /^\d{1,9}$/.test(start) ? Number(start) : 1;
       for (let i = 0; i < arr.length; i++) {
         if (/^- /.test(arr[i])) {
           arr[i] = arr[i].replace(/^- /, `${index}. `);
@@ -881,7 +902,7 @@ const htmlParser = {
       return `${$str}\n`;
     },
     convertStrong(str) {
-      return /^\s*$/.test(str) ? '' : `**${str}**`;
+      return this.wrapText(str, '**');
     },
     convertStrike(str) {
       return /^\s*$/.test(str) ? '' : `~~${str}~~`;
@@ -911,10 +932,11 @@ const htmlParser = {
       return `###### ${str.trim().replace(/\n+$/, '')}\n\n`;
     },
     convertBlockquote(str) {
-      return `>${str.trim()}\n\n`;
+      // 每一行都需要引用符号，否则列表、标题和代码块会跳出引用
+      return `>${str.trim().replace(/\n/g, '\n>')}\n\n`;
     },
     convertAddress(str) {
-      return `>${str.trim()}\n\n`;
+      return this.convertBlockquote(str);
     },
   },
   /**

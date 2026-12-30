@@ -1,4 +1,5 @@
-FROM node:18
+FROM node:24.15.0
+RUN corepack enable
 
 RUN sed -i 's@deb.debian.org@mirrors.cloud.tencent.com@g' /etc/apt/sources.list.d/debian.sources
 
