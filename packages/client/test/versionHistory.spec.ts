@@ -14,7 +14,7 @@ it('ignores a clear confirmation for a previous history session', async () => {
   const props = reactive({ visible: true, filePath: '/a.md', removeHistory: vi.fn(async () => true) });
   try {
     const history = scope.run(() => useVersionHistory(props))!;
-    await vi.waitFor(() => expect(history.activeId.value).toBe('/a.md'), { interval: 1 });
+    await vi.waitFor(() => expect(history.versions.value[0]?.id).toBe('/a.md'), { interval: 1 });
     let confirm!: (approved: boolean) => void;
     vi.mocked(ask).mockReturnValueOnce(
       new Promise((resolve) => {
@@ -24,11 +24,11 @@ it('ignores a clear confirmation for a previous history session', async () => {
     const clearing = history.clearAll();
     expect(ask).toHaveBeenCalledOnce();
     props.filePath = '/b.md';
-    await vi.waitFor(() => expect(history.activeId.value).toBe('/b.md'), { interval: 1 });
+    await vi.waitFor(() => expect(history.versions.value[0]?.id).toBe('/b.md'), { interval: 1 });
     confirm(true);
     await clearing;
     expect(props.removeHistory).not.toHaveBeenCalled();
-    expect(history.activeVersion.value?.id).toBe('/b.md');
+    expect(history.activeVersion.value).toBeNull();
   } finally {
     scope.stop();
   }

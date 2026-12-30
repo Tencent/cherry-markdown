@@ -65,7 +65,9 @@ export interface CherryEditorInstance {
   off(event: 'afterChange', handler: () => void): void;
 }
 
+export type WriteTarget = 'insert' | 'selection' | 'document' | 'start' | 'end';
 export interface EditorAdapter {
+  markInsertion?(visible: boolean): void;
   decorate?(marks?: import('./decorations').ReviewMarks): void;
   completionPoint?(
     context: number,
@@ -79,10 +81,11 @@ export interface EditorAdapter {
         insert: (text: string) => void;
       }
     | undefined;
+  selectExcerpt?(markdown: string, from: number, to: number): boolean;
   captureRange?(): {
     selection: string;
     propose: (text: string) => { before: string; after: string };
-    apply: (target: 'insert' | 'selection' | 'document', text: string) => void;
+    apply: (target: WriteTarget, text: string) => void;
   };
   focus(): void;
   rememberCursor?(): (() => void) | undefined;

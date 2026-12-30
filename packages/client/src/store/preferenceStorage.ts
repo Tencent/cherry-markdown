@@ -16,6 +16,7 @@ export interface PreferencesState {
   fixedWidthValue: number;
   /** 编辑区与预览区的正文字号（px） */
   contentFontSize: number;
+  snapshotDelayMs: number;
   /** Explorer: whether hidden files and directories are visible. */
   explorerShowHiddenItems: boolean;
   editorMode: EditorMode;
@@ -31,6 +32,7 @@ export type DisplaySettings = Pick<
 export type PreferencesStoreState = PreferencesState & { preview: DisplaySettings | null };
 
 type StoredPreferences = Partial<PreferencesState> & {
+  snapshotDelay?: number;
   beforeFocus?: { mode?: unknown; toolbar?: unknown };
 };
 

@@ -1,7 +1,8 @@
 import { defineComponent, ref, watch } from 'vue';
+import { Button } from 'tdesign-vue-next/es/button';
 import { Dialog } from 'tdesign-vue-next/es/dialog';
 import { Tabs, TabPanel } from 'tdesign-vue-next/es/tabs';
-import { SettingIcon, EditIcon, ImageIcon, AiEdit1Icon, AppIcon } from 'tdesign-icons-vue-next';
+import { SettingIcon, KeyboardIcon, EditIcon, ImageIcon, AiEdit1Icon, AppIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import { notifyError, notifySuccess } from '@/utils/notifications';
 import GeneralSettings from './GeneralSettings';
@@ -9,6 +10,7 @@ import EditorSettings from './EditorSettings';
 import HostingSettings from './HostingSettings';
 import { leaveSkill, useSettingsSession } from './useSettingsSession';
 import ModelSettings from '../ai/ModelSettings';
+import CompletionSettings from '../ai/CompletionSettings';
 import Skills from '../ai/Skills';
 import './settings.css';
 import './ai-settings.css';
@@ -18,15 +20,16 @@ const sections = [
   { key: 'editor', icon: EditIcon, panel: EditorSettings },
   { key: 'hosting', icon: ImageIcon, panel: HostingSettings },
   { key: 'ai', icon: AiEdit1Icon, panel: ModelSettings },
+  { key: 'completion', icon: KeyboardIcon, panel: CompletionSettings },
   { key: 'skills', icon: AppIcon, panel: Skills },
 ] as const;
 
 export default defineComponent({
   name: 'SettingsDialog',
   props: { initialSection: { type: String, default: 'general' }, visible: { type: Boolean, required: true } },
-  emits: { close: () => true },
+  emits: { tryCompletion: () => true, close: () => true },
   setup(props, { emit }) {
-    const { save, draft } = useSettingsSession(
+    const { save, draft, close } = useSettingsSession(
       () => props.visible,
       () => props.initialSection === 'editor',
     );
@@ -53,7 +56,13 @@ export default defineComponent({
       }
       notifySuccess(t('settings.saved'));
       emit('close');
+      if (activeSection.value === 'completion' && draft.ai.completion.enabled) emit('tryCompletion');
     };
+    function saveLabel() {
+      if (activeSection.value === 'skills') return t('ai.done');
+      if (activeSection.value === 'completion' && draft.ai.completion.enabled) return t('ai.try');
+      return t('settings.save');
+    }
     return () => (
       <>
         <Dialog
@@ -61,22 +70,36 @@ export default defineComponent({
           placement="center"
           visible={props.visible}
           destroyOnClose
-          width="min(748px, 94vw)"
+          width="min(880px, 96vw)"
           header={t('common.settings')}
           onClose={() => {
-            if (!saving.value) leaveSkill(draft, () => emit('close'));
+            if (!saving.value) close(() => emit('close'));
           }}
-          footer={!draft.skillEditor}
-          confirmBtn={{ content: t('settings.save'), loading: saving.value, disabled: draft.credential.checking }}
-          cancelBtn={t('common.cancel')}
-          onConfirm={() => void handleSave()}
+          footer={false}
         >
-          <div inert={saving.value}>
+          <div class="settings-shell" inert={saving.value}>
+            <footer class="settings-actions">
+              <div id="settings-skill-actions" hidden={!draft.skillEditor} />
+              {!draft.skillEditor && (
+                <>
+                  {activeSection.value !== 'skills' && (
+                    <Button variant="outline" onClick={() => close(() => emit('close'))}>
+                      {t('common.cancel')}
+                    </Button>
+                  )}
+                  <Button
+                    theme="primary"
+                    loading={saving.value}
+                    disabled={draft.credential.checking}
+                    onClick={() => (activeSection.value === 'skills' ? close(() => emit('close')) : void handleSave())}
+                  >
+                    {saveLabel()}
+                  </Button>
+                </>
+              )}
+            </footer>
             <Tabs
-              class={[
-                'settings-dialog',
-                { 'has-ai': activeSection.value === 'ai' || activeSection.value === 'skills' },
-              ]}
+              class="settings-dialog"
               placement="left"
               value={activeSection.value}
               onChange={(value) => {
@@ -85,6 +108,8 @@ export default defineComponent({
             >
               {sections.map(({ key, icon: Icon, panel: Panel }) => (
                 <TabPanel
+                  lazy
+                  destroyOnHide={false}
                   key={key}
                   value={key}
                   label={() => (

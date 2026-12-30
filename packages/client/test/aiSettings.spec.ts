@@ -11,7 +11,9 @@ import {
   services,
   generate,
 } from '@/services/ai';
-import { modelIssue, newConfig, readAi, saveAi, AI_STORAGE } from '@/services/aiSettings';
+import { createModelStatus } from '@/composables/modelStatus';
+import { efforts } from '@/services/reasoning';
+import { changeModel, modelIssue, newConfig, readAi, saveAi, AI_STORAGE } from '@/services/aiSettings';
 
 afterEach(() => {
   localStorage.clear();
@@ -238,4 +240,111 @@ it('persists valid effort and discards stale choices', () => {
   prefs.config.effort = 'medium';
   saveAi(prefs, () => {});
   expect(readAi().config.effort).toBeUndefined();
+});
+
+it.each([true, false])('streams public writing text and rejects unfinished replies (finished=%s)', async (finished) => {
+  const frame = 'data: {"choices":[{"delta":{"content":"深圳","reasoning_content":"hidden"}}]}\r\n\r\n';
+  const bytes = new TextEncoder().encode(frame + (finished ? 'data: [DONE]\n\n' : ''));
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ body, ok: true, status: 200, headers: { get: () => 'text/event-stream' } })),
+  );
+  const onDelta = vi.fn();
+  const pending = generate(
+    { ...newConfig('openai'), model: 'test', endpoint: 'https://example.test' },
+    [],
+    new AbortController().signal,
+    { onDelta },
+  );
+  if (finished) await expect(pending).resolves.toBe('深圳');
+  else await expect(pending).rejects.toThrow();
+  expect(onDelta.mock.calls).toEqual([['深圳']]);
+});
+
+it('delivers Tauri 2.9 index and legacy id frames in order before native completion', async () => {
+  vi.stubGlobal('isTauri', true);
+  let frame: (event: object) => void = () => {};
+  const onDelta = vi.fn();
+  const unregisterCallback = vi.fn();
+  vi.stubGlobal('__TAURI_INTERNALS__', {
+    transformCallback(fn: typeof frame) {
+      frame = fn;
+      return 27;
+    },
+    unregisterCallback,
+    invoke: async (command: string, args: { onDelta: string; body: { stream: boolean } }) => {
+      expect(command).toBe('generate_ai');
+      expect(args.onDelta).toBe('__CHANNEL__:27');
+      expect(args.body.stream).toBe(true);
+      frame({ index: 1, message: '圳' });
+      expect(onDelta).not.toHaveBeenCalled();
+      frame({ index: 0, message: '深' });
+      frame({ id: 2, message: '天气' });
+      frame({ index: 3, end: true });
+      expect(onDelta.mock.calls).toEqual([['深'], ['圳'], ['天气']]);
+      return [200, '深圳天气'];
+    },
+  });
+  expect(
+    await generate({ ...newConfig('tokenhub'), hasKey: true }, [], new AbortController().signal, { onDelta }),
+  ).toBe('深圳天气');
+  expect(unregisterCallback).toHaveBeenCalledWith(27);
+});
+
+it('remembers output and thinking per model and endpoint across restarts', () => {
+  const prefs = readAi();
+  prefs.config = { ...newConfig('tokenhub'), output: 'full', effort: 'off' };
+  changeModel(prefs, { ...prefs.config, model: 'glm-5.2' });
+  expect(prefs.config.effort).toBeUndefined();
+  expect(prefs.config.output).toBeUndefined();
+  prefs.config.effort = 'xhigh';
+  prefs.config.output = 'stream';
+  saveAi(prefs, () => {});
+  const next = readAi();
+  changeModel(next, newConfig('tokenhub'));
+  expect(next.config).toMatchObject({ effort: 'off', output: 'full' });
+  changeModel(next, { ...next.config, model: 'glm-5.2' });
+  expect(next.config).toMatchObject({ effort: 'xhigh', output: 'stream' });
+  changeModel(next, { ...newConfig('openai'), model: 'glm-5.2', endpoint: 'https://example.test/v1' });
+  expect(next.config.output).toBeUndefined();
+  expect(next.config.effort).toBeUndefined();
+});
+it('only offers documented reasoning levels and uses the lowest allowed effort for completion', () => {
+  const base = newConfig('tokenhub');
+  expect(efforts(base)).toEqual(['off', 'high']);
+  expect(efforts({ ...base, model: 'glm-5.2' })).toEqual(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+  expect(efforts({ ...base, model: 'unknown' })).toBeUndefined();
+  expect(efforts({ ...newConfig('openai'), model: 'gpt-4o' })).toEqual([]);
+  const always = { ...base, model: 'glm-5.3', effort: 'max' as const };
+  expect(requestFor(always, messages).body).toMatchObject({ reasoning_effort: 'max' });
+  expect(requestFor(always, messages, true).body).toMatchObject({ reasoning_effort: 'low' });
+  expect(requestFor({ ...always, effort: 'off' }, messages).body).not.toHaveProperty('reasoning_effort');
+});
+it('learns full responses without retrying and preserves explicit stream and non-stream choices', async () => {
+  const tracker = createModelStatus();
+  const config = { ...newConfig('openai'), endpoint: 'https://example.test', model: 'demo' };
+  const fetch = vi
+    .fn()
+    .mockImplementation(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }] })));
+  vi.stubGlobal('fetch', fetch);
+  const delta = vi.fn();
+  const run = (output: 'full' | 'auto' | 'stream', inline = false) =>
+    tracker.run({ ...config, output }, messages, new AbortController().signal, { onDelta: delta, inline });
+  await run('full');
+  expect(tracker.observed(config)).toBeUndefined();
+  await run('auto');
+  expect(tracker.observed(config)).toBe(false);
+  await run('auto');
+  await run('stream');
+  await run('stream', true);
+  expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body).stream)).toEqual([false, true, false, true, false]);
+  expect(delta).not.toHaveBeenCalled();
+  tracker.replaceCredential(config);
+  expect(tracker.observed(config)).toBeUndefined();
 });

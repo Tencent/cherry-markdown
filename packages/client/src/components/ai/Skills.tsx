@@ -1,8 +1,11 @@
-import { h, defineComponent, ref, computed, onBeforeUnmount, watch } from 'vue';
+import { Teleport, h, defineComponent, ref, computed, onBeforeUnmount, watch } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Input } from 'tdesign-vue-next/es/input';
 import { Textarea } from 'tdesign-vue-next/es/textarea';
-import { Select } from 'tdesign-vue-next/es/select';
+import { RadioGroup } from 'tdesign-vue-next/es/radio';
+import { useAi } from '@/composables/useAi';
+import { cloneAi } from '@/services/aiSettings';
+import { notifyError } from '@/utils/notifications';
 import { Switch } from 'tdesign-vue-next/es/switch';
 import {
   Edit1Icon,
@@ -27,6 +30,18 @@ export default defineComponent({
     const index = ref(-1);
     const builtin = ref(false);
     const error = ref('');
+    const ai = useAi();
+    function persist() {
+      try {
+        ai.saveSkills(prefs.value);
+        return true;
+      } catch {
+        const { skills, builtins } = cloneAi(ai.preferences.value);
+        Object.assign(prefs.value, { skills, builtins });
+        notifyError(t('settings.saveFailed'));
+        return false;
+      }
+    }
     function back() {
       settings.skillEditor = undefined;
       draft.value = undefined;
@@ -62,7 +77,7 @@ export default defineComponent({
         }
         if (index.value < 0) group.push(...items);
         else [group[index.value]] = items;
-        back();
+        if (persist()) back();
       } catch {
         error.value = t(importing.value ? 'ai.invalidJson' : 'ai.badSkill');
       }
@@ -75,7 +90,10 @@ export default defineComponent({
         danger: true,
         run: () => {
           const i = prefs.value.skills.indexOf(skill);
-          if (i >= 0) prefs.value.skills.splice(i, 1);
+          if (i >= 0) {
+            prefs.value.skills.splice(i, 1);
+            if (!persist()) return;
+          }
           back();
         },
       };
@@ -122,7 +140,14 @@ export default defineComponent({
                     <b>{s.name}</b>
                     <small>{t(isDefault ? `ai.${s.mode}Help` : `ai.${s.mode}`)}</small>
                   </div>
-                  <Switch aria-label={s.name} value={s.enabled !== false} onChange={(v) => (list[i].enabled = !!v)} />
+                  <Switch
+                    aria-label={s.name}
+                    value={s.enabled !== false}
+                    onChange={(v) => {
+                      list[i].enabled = !!v;
+                      persist();
+                    }}
+                  />
                   <Button
                     variant="text"
                     shape="square"
@@ -154,6 +179,7 @@ export default defineComponent({
       return (
         <>
           <div class="ai-settings-row">
+            <small style={{ marginRight: 'auto' }}>{t('ai.instant')}</small>
             <Button
               variant="outline"
               onClick={() => {
@@ -165,12 +191,7 @@ export default defineComponent({
             >
               {t('ai.import')}
             </Button>
-            <Button
-              theme="primary"
-              icon={() => <AddIcon />}
-              style={{ marginLeft: 'auto' }}
-              onClick={() => edit(false, -1)}
-            >
+            <Button theme="primary" icon={() => <AddIcon />} onClick={() => edit(false, -1)}>
               {t('ai.new')}
             </Button>
           </div>
@@ -189,7 +210,8 @@ export default defineComponent({
           </label>
           <label class="settings-field">
             {t('ai.behavior')}
-            <Select
+            <RadioGroup
+              theme="button"
               value={s.mode}
               disabled={builtin.value}
               options={defaults().map((item) => ({ value: item.mode, label: item.name }))}
@@ -246,7 +268,7 @@ export default defineComponent({
         )}
         {!importing.value && !draft.value && list()}
         {error.value && <div role="alert">{error.value}</div>}
-        {(draft.value || importing.value) && actions()}
+        {(draft.value || importing.value) && <Teleport to="#settings-skill-actions">{actions()}</Teleport>}
       </section>
     );
   },

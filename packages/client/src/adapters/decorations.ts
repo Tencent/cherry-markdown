@@ -30,8 +30,8 @@ export function reviewMarks(
     if (p.index < 0 || display === 'before') continue;
     const active = p.index === current;
     let pos = start;
-    const accepted = choices[p.index] === 'accept' || display === 'after';
-    const keep = choices[p.index] === 'keep';
+    const accepted = choices[p.index] === 'accept';
+    const keep = choices[p.index] === 'keep' || (display === 'after' && !accepted);
     const focus = active && display === 'diff' ? ' is-current' : '';
     for (const span of p.spans) {
       const end = span.type === 'insert' ? pos : pos + span.text.length;

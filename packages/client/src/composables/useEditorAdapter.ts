@@ -1,3 +1,4 @@
+import { isBodyInput } from '@/adapters/editorInput';
 import { computed, ref, shallowRef } from 'vue';
 import { selectTheme, type Theme } from '@/services/theme';
 import { useViewMode } from './useViewMode';
@@ -105,8 +106,12 @@ function useEditorSession({ onContentChanged }: { onContentChanged: (content: st
     focus: () => session.current().focus(),
     getMarkdown: session.capture,
     documentVersion,
+    selectExcerpt: (markdown: string, from: number, to: number) =>
+      session.current().selectExcerpt?.(markdown, from, to),
+    markInsertion: (visible: boolean) => session.current().markInsertion?.(visible),
     captureRange: () => session.current().captureRange?.(),
     decorate: (marks?: import('@/adapters/decorations').ReviewMarks) => session.current().decorate?.(marks),
+    isBodyInput,
     completionPoint: (context: number, code: boolean) => session.current().completionPoint?.(context, code),
     setMarkdown(markdown: string, resetHistory = false) {
       documentVersion.value += 1;

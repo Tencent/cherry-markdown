@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch, reactive, markRaw } from 'vue';
 import { compareDocument, project, rebase, type Part, type Decisions, type Decision } from '@/services/review';
-import type { Review } from '@/composables/useReview';
+import type { Proposal, Review } from '@/composables/useReview';
 import { useVersionHistory } from '../history/useVersionHistory';
 
 interface Progress {
@@ -8,11 +8,28 @@ interface Progress {
   focus: number;
   choices: Decisions;
 }
+// Keep choices when the user returns from adjusting the same proposal.
+const savedChoices = new WeakMap<Proposal, Progress>();
 export function useComparison(review: Review) {
   const session = review.session.value!;
   const { proposal, baseline, filePath } = session;
-  const history = useVersionHistory({ visible: true, filePath, baseline, removeHistory: review.remove });
+  const history = useVersionHistory({
+    get visible() {
+      return review.history.value;
+    },
+    get savedAt() {
+      return review.lastSaved?.value;
+    },
+    draftId: review.draftId,
+    filePath,
+    removeHistory: review.remove,
+  });
   const progress = reactive(new Map<string, Progress>());
+  if (proposal) {
+    const existing = savedChoices.get(proposal);
+    if (existing) progress.set('ai', existing);
+    watch(review.live, () => savedChoices.delete(proposal), { once: true });
+  }
   const version = history.activeVersion;
   const source = computed(() => (review.history.value ? version.value?.id : 'ai'));
   const active = computed(() => progress.get(source.value ?? ''));
@@ -26,7 +43,7 @@ export function useComparison(review: Review) {
   const decisions = computed(() => active.value?.choices ?? {});
   const result = computed(() => project(parts.value, decisions.value));
   const kept = computed(() => Object.values(decisions.value).filter((v) => v === 'keep').length);
-  const count = computed(() => changes.value.length - kept.value);
+  const count = computed(() => Object.values(decisions.value).filter((v) => v === 'accept').length);
   const waiting = computed(() => changes.value.length - Object.keys(decisions.value).length);
   const { live } = review;
   const before = live;
@@ -39,13 +56,17 @@ export function useComparison(review: Review) {
   }
   watch(live, () => {
     confirming.value = false;
-    for (const entry of progress.values()) if (entry.snapshot) update(entry, entry.snapshot);
+    // 历史目标是固定快照。正文改变后重新比较，避免套用旧行号上的决定。
+    for (const [id, entry] of progress) {
+      if (id !== 'ai') progress.delete(id);
+      else if (entry.snapshot) update(entry, entry.snapshot);
+    }
   });
   const target = computed(() => (review.history.value ? version.value?.content : proposal?.after));
 
   watch(
-    source,
-    (id, _, cleanup) => {
+    [source, () => (review.history.value && source.value ? live.value : null)],
+    ([id], _, cleanup) => {
       confirming.value = false;
       parts.value = [];
       failed.value = false;
@@ -54,6 +75,7 @@ export function useComparison(review: Review) {
       if (!id || target.value === undefined) return;
       if (!progress.has(id)) progress.set(id, { focus: 0, choices: {} });
       const entry = progress.get(id)!;
+      if (id === 'ai' && proposal && live.value === baseline) savedChoices.set(proposal, entry);
       if (entry.snapshot) {
         parts.value = entry.snapshot;
         return;
@@ -119,6 +141,9 @@ export function useComparison(review: Review) {
       }
     }
   }
+  function selectAll() {
+    if (active.value) active.value.choices = Object.fromEntries(changes.value.map((p) => [p.index, 'accept']));
+  }
   function reset() {
     if (active.value) active.value.choices = {};
     jump(0);
@@ -144,6 +169,7 @@ export function useComparison(review: Review) {
     jump,
     decide,
     reset,
+    selectAll,
   };
 }
 export type Comparison = ReturnType<typeof useComparison>;

@@ -1,7 +1,8 @@
+import { useGenerations } from './useGenerations';
 import { createModelStatus } from './modelStatus';
 import { computed, inject, provide, ref, shallowRef, watch, type InjectionKey } from 'vue';
-import { cloneAi, readAi, saveAi, type AiSettings } from '@/services/aiSettings';
-import { needsKey } from '@/services/ai';
+import { cloneAi, modelKey, readAi, saveAi, type AiSettings } from '@/services/aiSettings';
+import { needsKey, type Mode } from '@/services/ai';
 import { notifyError } from '@/utils/notifications';
 import { useFileStore } from '@/store';
 import { t } from '@/i18n';
@@ -9,7 +10,11 @@ import type { ClientEditor } from './useEditorAdapter';
 import { useCompletion } from './useCompletion';
 
 const key: InjectionKey<ReturnType<typeof provideAi>> = Symbol('ai');
-export function provideAi(editor: ClientEditor, open: (section: 'ai' | 'skills') => void) {
+export function provideAi(
+  editor: ClientEditor,
+  open: (section: 'ai' | 'completion' | 'skills') => void,
+  blocked: () => boolean = () => false,
+) {
   const requests = createModelStatus();
   const preferences = shallowRef(readAi());
   const config = computed(() => preferences.value.config);
@@ -17,7 +22,6 @@ export function provideAi(editor: ClientEditor, open: (section: 'ai' | 'skills')
   const completion = computed(() => preferences.value.completion);
   const enabled = computed(() => modelEnabled.value && completion.value.enabled);
   const visible = ref(false);
-  const busy = ref(false);
   const files = useFileStore();
   const revision = ref(0);
   watch(
@@ -27,11 +31,21 @@ export function provideAi(editor: ClientEditor, open: (section: 'ai' | 'skills')
     },
     { flush: 'sync' },
   );
-  async function save(value: AiSettings, saveOther: () => void | Promise<void> = () => {}) {
+  async function save(value: AiSettings, saveOther: () => void | Promise<void> = () => {}, credentialChanged = false) {
     const next = cloneAi(value);
     next.config.model = next.config.model.trim();
     next.config.endpoint = next.config.endpoint.trim();
     await saveAi(next, saveOther);
+    // A completion-only edit must not invalidate running writing requests.
+    const current = config.value;
+    if (
+      !credentialChanged &&
+      modelKey(current) === modelKey(next.config) &&
+      current.hasKey === next.config.hasKey &&
+      current.output === next.config.output &&
+      current.effort === next.config.effort
+    )
+      next.config = current;
     preferences.value = next;
   }
   async function setEnabled(value: boolean) {
@@ -40,15 +54,14 @@ export function provideAi(editor: ClientEditor, open: (section: 'ai' | 'skills')
     try {
       await save(next);
     } catch {
-      if (!value) preferences.value = next;
+      if (!value) preferences.value = { ...preferences.value, completion: next.completion };
       notifyError(t('settings.saveFailed'));
     }
   }
   const { completing } = useCompletion(
     editor,
     config,
-    enabled,
-    busy,
+    computed(() => enabled.value && !blocked()),
     revision,
     () => void setEnabled(false),
     completion,
@@ -63,14 +76,23 @@ export function provideAi(editor: ClientEditor, open: (section: 'ai' | 'skills')
     void setEnabled(!enabled.value);
   }
   const ai = {
+    saveSkills(value: AiSettings) {
+      const { skills, builtins } = cloneAi(value);
+      const next = { ...preferences.value, skills, builtins };
+      saveAi(next, () => {});
+      preferences.value = next;
+    },
+    generations: useGenerations(),
+    requestedMode: ref<Mode>(),
     requests,
     config,
     modelEnabled,
     visible,
     enabled,
     completing,
-    busy,
-    revision,
+    invalidateCompletion: () => {
+      revision.value += 1;
+    },
     preferences,
     open,
     save,

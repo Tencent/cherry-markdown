@@ -52,16 +52,24 @@ export default defineComponent({
     });
     const ready = ref(false);
     const settingsDialogVisible = ref(false);
-    const settingsSection = ref<'general' | 'editor' | 'ai' | 'skills'>('general');
-    const openSettings = (section: 'general' | 'editor' | 'ai' | 'skills' = 'general') => {
+    const settingsSection = ref<'general' | 'editor' | 'ai' | 'completion' | 'skills'>('general');
+    const openSettings = (section: 'general' | 'editor' | 'ai' | 'completion' | 'skills' = 'general') => {
       settingsSection.value = section;
       settingsDialogVisible.value = true;
     };
 
-    const ai = provideAi(editor, openSettings);
     const review = useReview(editor, documentOperations, localVersioning);
-    const { maybePromptRestore } = useDocumentRecovery(editor, documentOperations, localVersioning);
     const dialogOpen = () => settingsDialogVisible.value || !!review.session.value;
+    const ai = provideAi(editor, openSettings, dialogOpen);
+    const assistantMounted = ref(false);
+    watch(
+      ai.visible,
+      (visible) => {
+        if (visible) assistantMounted.value = true;
+      },
+      { once: true },
+    );
+    const { maybePromptRestore } = useDocumentRecovery(editor, documentOperations, localVersioning);
     const { emptyPreview, focusDocument } = useEditorFocus(editor, ready, documentOperations.closing, dialogOpen);
     const panel = provideEditorPanels(editor, dialogOpen);
     watch(
@@ -162,21 +170,27 @@ export default defineComponent({
           <StatusBar
             unsaved={documentOperations.dirty.value}
             editor={editor}
+            snapshotState={localVersioning.snapshotState.value}
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
             historyOpen={!!review.session.value && review.history.value}
             onToggleVersionHistory={() => review.open()}
             onOpenSettings={() => openSettings('editor')}
           />
         </div>
-        {ai.visible.value && (
+        {assistantMounted.value && (
           <AiPanel
             editor={editor}
             onReview={review.open}
-            style={{ display: review.session.value ? 'none' : undefined }}
+            onInserted={(original) => review.offerUndo(original, t('ai.inserted'))}
+            active={ai.visible.value && !review.session.value}
           />
         )}
         <ToastContainer />
         <SettingsDialog
+          onTryCompletion={() => {
+            if (editor.activeViewMode.value === 'previewOnly') editor.applyViewMode('editOnly');
+            void editor.run(async () => editor.focus());
+          }}
           initialSection={settingsSection.value}
           visible={settingsDialogVisible.value}
           onClose={() => {

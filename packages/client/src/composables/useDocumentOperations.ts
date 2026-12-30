@@ -23,7 +23,7 @@ interface Options {
   >;
   versions: Pick<
     ReturnType<typeof useLocalVersioning>,
-    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion'
+    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion' | 'draftId'
   >;
   updateTitle: (path: string | null, unsaved: boolean) => Promise<void>;
 }
@@ -251,7 +251,7 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
         const before = editor.getMarkdown();
         if (expectedRevision !== revision.value) return false;
         try {
-          await saveLatest(files.currentFilePath ?? DRAFT_KEY, before, undefined, checkpoint);
+          await saveLatest(files.currentFilePath ?? DRAFT_KEY, before, versions.draftId, checkpoint);
         } catch {
           notifyError(t('history.saveFailed'));
           return false;

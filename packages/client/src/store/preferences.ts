@@ -1,3 +1,4 @@
+import { DEFAULT_SNAPSHOT_DELAY } from '@/services/snapshotQueue';
 import { defineStore } from 'pinia';
 import { getUILocale } from '@/i18n';
 import {
@@ -25,12 +26,16 @@ export const CONTENT_FONT_SIZE_MIN = 12;
 export const CONTENT_FONT_SIZE_MAX = 28;
 export const CONTENT_FONT_SIZE_DEFAULT = 16;
 
+export const SNAPSHOT_DELAYS = [300, 500, DEFAULT_SNAPSHOT_DELAY, 2000, 5000, 10000] as const;
+const snapshotDelay = (value: unknown) => SNAPSHOT_DELAYS.find((ms) => ms === value) ?? DEFAULT_SNAPSHOT_DELAY;
+
 const DEFAULT_STATE: PreferencesState = {
   locale: getUILocale(),
   focusMode: false,
   widthMode: 'fixed',
   fixedWidthValue: FIXED_WIDTH_DEFAULT,
   contentFontSize: CONTENT_FONT_SIZE_DEFAULT,
+  snapshotDelayMs: DEFAULT_SNAPSHOT_DELAY,
   explorerShowHiddenItems: true,
   editorMode: 'edit&preview',
   toolbarVisible: true,
@@ -67,6 +72,10 @@ const loadFromStorage = (): PreferencesState => {
       widthMode: isWidthMode(parsed.widthMode) ? parsed.widthMode : DEFAULT_STATE.widthMode,
       fixedWidthValue: clampFixedWidth(parsed.fixedWidthValue),
       contentFontSize: clampContentFontSize(parsed.contentFontSize),
+      // 旧版会在保存其他偏好时一并写入默认的 300 ms。
+      snapshotDelayMs: snapshotDelay(
+        parsed.snapshotDelayMs ?? (parsed.snapshotDelay === 300 ? undefined : parsed.snapshotDelay),
+      ),
       explorerShowHiddenItems:
         typeof parsed.explorerShowHiddenItems === 'boolean'
           ? parsed.explorerShowHiddenItems
@@ -104,6 +113,10 @@ export const usePreferencesStore = defineStore('preferences', {
     },
   },
   actions: {
+    setSnapshotDelay(value: number) {
+      this.snapshotDelayMs = snapshotDelay(value);
+      saveToStorage(this.$state);
+    },
     setFocusMode(value: boolean) {
       if (value === this.focusMode) return;
       this.focusMode = value;

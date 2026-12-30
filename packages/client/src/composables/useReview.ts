@@ -62,6 +62,20 @@ export function useReview(
       session.value = { baseline, revision: operations.revision.value, proposal, filePath: files.currentFilePath };
     });
   }
+  function offerUndo(original: string, message: string) {
+    const revision = operations.revision.value;
+    dismissNotify(undoNotice);
+    undoNotice = notifyAction(
+      message,
+      {
+        label: t('review.undo'),
+        onClick: () => {
+          void operations.applyVersion(original, revision, 'history').catch(() => notifyError(t('file.changed')));
+        },
+      },
+      { duration: 10000 },
+    );
+  }
   async function commit(content: string) {
     const current = session.value;
     if (!current || saving.value || content === current.baseline) return;
@@ -78,20 +92,8 @@ export function useReview(
       }
       if (session.value !== current || editor.activeViewMode.value === 'previewOnly') return;
       if (await operations.applyVersion(content, current.revision, source)) {
-        const revision = operations.revision.value;
         close();
-        undoNotice = notifyAction(
-          t('review.saved'),
-          {
-            label: t('review.undo'),
-            onClick: () => {
-              void operations
-                .applyVersion(current.baseline, revision, 'history')
-                .catch(() => notifyError(t('file.changed')));
-            },
-          },
-          { duration: 10000 },
-        );
+        offerUndo(current.baseline, t('review.saved'));
       }
     } catch {
       notifyError(t('file.changed'));
@@ -100,12 +102,17 @@ export function useReview(
     }
   }
   return {
+    get draftId() {
+      return versions.draftId;
+    },
+    lastSaved: versions.lastAutoSavedAt,
     session,
     live,
     history,
     open,
     close,
     commit,
+    offerUndo,
     saving,
     remove: (version: Parameters<typeof operations.removeHistory>[0]) =>
       operations.removeHistory(version, session.value?.revision ?? -1),

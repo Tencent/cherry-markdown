@@ -1,12 +1,13 @@
 import { computed, ref, watch, onScopeDispose } from 'vue';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { t } from '@/i18n';
-import { DRAFT_KEY, listVersions, type VersionRecord } from '@/services/localVersions';
+import { DRAFT_KEY, listVersions, saveLatest, type VersionRecord } from '@/services/localVersions';
 import { notifyError } from '@/utils/notifications';
 
 interface HistoryOptions {
   visible: boolean;
-  baseline?: string;
+  draftId?: string;
+  savedAt?: number | null;
   filePath: string | null;
   removeHistory: (version: VersionRecord | null) => Promise<boolean>;
 }
@@ -34,7 +35,6 @@ export function useVersionHistory(props: HistoryOptions) {
         const history = await listVersions(path ?? DRAFT_KEY);
         if (request !== session) return;
         versions.value = history;
-        activeId.value = history.find((v) => v.content !== props.baseline)?.id ?? history[0]?.id ?? null;
       } catch (error) {
         if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
       } finally {
@@ -43,6 +43,21 @@ export function useVersionHistory(props: HistoryOptions) {
     },
     { immediate: true },
   );
+  // 只在浏览时间线时刷新，审阅中的目标保持不变。
+  watch([() => props.savedAt, activeId], async ([, id], [, oldId]) => {
+    if (!props.visible || id || loading.value) return;
+    session += 1;
+    const request = session;
+    try {
+      const path = props.filePath ?? DRAFT_KEY;
+      const since = oldId ? undefined : versions.value[0]?.createdAt;
+      const rows = await listVersions(path, since);
+      if (request === session)
+        versions.value = since === undefined ? rows : [...rows, ...versions.value.filter((v) => v.createdAt < since)];
+    } catch (error) {
+      if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
+    }
+  });
   const activeVersion = computed<VersionRecord | null>(
     () => versions.value.find((v) => v.id === activeId.value) ?? null,
   );
@@ -54,7 +69,7 @@ export function useVersionHistory(props: HistoryOptions) {
       if (!(await props.removeHistory(version)) || request !== session) return;
       versions.value = versions.value.filter((v) => v.id !== id);
       if (activeId.value === id) {
-        activeId.value = versions.value[0]?.id ?? null;
+        activeId.value = null;
       }
     } catch (err) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
@@ -84,5 +99,23 @@ export function useVersionHistory(props: HistoryOptions) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
     }
   };
-  return { versions, loading, activeId, activeVersion, deleteVersion, clearAll };
+  async function snapshot(content: string) {
+    if (loading.value) return;
+    session += 1;
+    const request = session;
+    loading.value = true;
+    try {
+      const path = props.filePath ?? DRAFT_KEY;
+      await saveLatest(path, content, props.draftId, 'manual');
+      const list = await listVersions(path);
+      if (request === session) {
+        versions.value = list;
+      }
+    } catch {
+      if (request === session) notifyError(t('history.saveFailed'));
+    } finally {
+      if (request === session) loading.value = false;
+    }
+  }
+  return { snapshot, versions, loading, activeId, activeVersion, deleteVersion, clearAll };
 }

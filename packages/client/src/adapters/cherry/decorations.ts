@@ -41,6 +41,15 @@ function channel(transient: boolean) {
     view.dispatch({ effects });
   };
 }
+const insertion = channel(true);
+export function markInsertion(view: EditorView, visible: boolean) {
+  insertion(
+    view,
+    visible
+      ? [Decoration.widget({ widget: new Suggestion('', 'ai-insertion'), side: 1 }).range(view.state.selection.main.to)]
+      : [],
+  );
+}
 const ghost = channel(true);
 const review = channel(false);
 export function suggest(view: EditorView, head: number, text: string) {

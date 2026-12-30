@@ -1,6 +1,6 @@
 import type { ModelConfig } from './ai';
 
-export type Effort = 'off' | 'low' | 'medium' | 'high';
+export type Effort = 'minimal' | 'max' | 'xhigh' | 'off' | 'low' | 'medium' | 'high';
 const levels: Effort[] = ['low', 'medium', 'high'];
 const optional: Effort[] = ['off', ...levels];
 
@@ -11,9 +11,11 @@ export function efforts(config: ModelConfig): Effort[] | undefined {
   switch (config.protocol) {
     case 'tokenhub':
       if (['hy4-flash', 'hy4'].includes(id)) return ['off', 'high'];
-      if (id === 'hy3' || id === 'deepseek-v4-pro') return ['off', 'low', 'high'];
-      if (id === 'glm-5.2') return optional;
-      if (['glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx', 'glm-5.4', 'kimi-k3'].includes(id)) return ['low', 'high'];
+      if (id === 'deepseek-v4-pro') return ['off', 'low', 'high', 'max'];
+      if (id === 'hy3') return ['off', 'low', 'high'];
+      if (id === 'glm-5.2') return ['off', 'minimal', ...levels, 'xhigh', 'max'];
+      if (['glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx', 'glm-5.4', 'kimi-k3'].includes(id))
+        return ['low', 'high', 'max'];
       break;
     case 'openai':
       if (/^gpt-5\.[124](?:-\d{4}-\d{2}-\d{2})?$/.test(id)) return optional;
@@ -38,8 +40,7 @@ export function validEffort(config: ModelConfig, value: Effort | undefined = con
 }
 
 export function reasoningParams(config: ModelConfig, inline: boolean) {
-  const effort =
-    inline && config.protocol === 'tokenhub' && config.model.trim() === 'hy4-flash' ? 'off' : validEffort(config);
+  const effort = inline ? efforts(config)?.[0] : validEffort(config);
   if (!effort) return {};
   switch (config.protocol) {
     case 'anthropic':

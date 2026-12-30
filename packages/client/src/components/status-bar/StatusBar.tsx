@@ -1,7 +1,8 @@
+import type { SnapshotState } from '@/services/snapshotQueue';
 import { defineComponent, ref, watch, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import FocusWidth from './FocusWidth';
-import { AiEdit1Icon } from 'tdesign-icons-vue-next';
+import { AiEdit1Icon, ChevronUpIcon } from 'tdesign-icons-vue-next';
 import { useAi } from '@/composables/useAi';
 import { FocusIcon } from '@/components/icons';
 import { t } from '@/i18n';
@@ -18,6 +19,7 @@ export default defineComponent({
   props: {
     editor: { type: Object as PropType<ClientEditor>, required: true },
     unsaved: Boolean,
+    snapshotState: { type: String as PropType<SnapshotState>, default: 'idle' },
     lastAutoSavedAt: { type: Number as PropType<number | null>, default: null },
     historyOpen: Boolean,
   },
@@ -58,6 +60,7 @@ export default defineComponent({
               <span class="status-action-label">{label}</span>
             </Button>
             <VersionStatus
+              snapshotState={props.snapshotState}
               lastAutoSavedAt={props.lastAutoSavedAt}
               historyOpen={props.historyOpen}
               onToggleVersionHistory={() => emit('toggleVersionHistory')}
@@ -79,6 +82,16 @@ export default defineComponent({
               <span class="status-action-label">
                 {ai.completing.value ? t(slow.value ? 'ai.waiting' : 'ai.completingShort') : t('ai.ghost')}
               </span>
+            </Button>
+            <Button
+              variant="text"
+              size="small"
+              shape="square"
+              aria-label={t('settings.completion')}
+              {...{ title: t('settings.completion') }}
+              onClick={() => ai.open('completion')}
+            >
+              <ChevronUpIcon />
             </Button>
           </div>
         </footer>

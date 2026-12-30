@@ -25,6 +25,13 @@ function channel(transient: boolean) {
   }
   return { plugin, set };
 }
+export const insertion = channel(true);
+export function markInsertion(view: EditorView, visible: boolean) {
+  insertion.set(
+    view,
+    visible ? [Decoration.widget(view.state.selection.to, () => widget('', 'ai-insertion'), { side: 1 })] : [],
+  );
+}
 export const ghost = channel(true);
 export const review = channel(false);
 export function suggest(view: EditorView, head: number, text: string) {

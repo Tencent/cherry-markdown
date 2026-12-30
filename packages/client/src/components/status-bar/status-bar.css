@@ -178,3 +178,43 @@
   align-items: center;
   gap: 4px;
 }
+
+.snapshot-icon {
+  position: relative;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+}
+.status-bar .status-action-history[aria-busy='true'] {
+  color: var(--client-color-accent-strong);
+  background: var(--client-color-accent-soft);
+}
+.snapshot-icon[data-state='saved'] {
+  color: var(--td-success-color);
+}
+.snapshot-icon[data-state='error'] {
+  color: var(--td-error-color);
+}
+.snapshot-icon:is([data-state='saved'], [data-state='error'])::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px var(--client-color-bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .snapshot-icon[data-state='saved']::after {
+    animation: snapshot-saved 0.7s ease-out;
+  }
+}
+@keyframes snapshot-saved {
+  from {
+    box-shadow: 0 0 0 5px var(--td-success-color-focus);
+  }
+}

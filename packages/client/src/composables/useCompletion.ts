@@ -14,7 +14,6 @@ export function useCompletion(
   editor: ClientEditor,
   config: Ref<ModelConfig>,
   enabled: Ref<boolean>,
-  busy: Ref<boolean>,
   revision: Ref<number>,
   disable: () => void,
   options?: Ref<CompletionOptions>,
@@ -23,15 +22,17 @@ export function useCompletion(
   const request = shallowRef<AbortController>();
   const ghost = shallowRef<{ text: string; remove: () => void }>();
   watch(
-    [enabled, config, busy, revision, () => options?.value],
+    [enabled, config, revision, () => options?.value],
     (_, __, cleanup) => {
-      if (!enabled.value || busy.value || editor.switching.value || editor.activeViewMode.value === 'previewOnly')
-        return;
+      if (!enabled.value || editor.switching.value || editor.activeViewMode.value === 'previewOnly') return;
       const settings = options?.value ?? completionDefaults;
       const pointAtCursor = () => editor.completionPoint(settings.context, settings.code);
       let timer: ReturnType<typeof setTimeout>;
       let anchor: Point | undefined;
+      let frame: number | undefined;
       const clear = () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        frame = undefined;
         clearTimeout(timer);
         request.value?.abort();
         request.value = undefined;
@@ -42,9 +43,8 @@ export function useCompletion(
       };
       const valid = () => anchor && samePoint(anchor, pointAtCursor());
       async function suggest() {
-        const point = pointAtCursor();
-        if (!point?.prefix.trim()) return;
-        anchor = point;
+        const point = anchor;
+        if (!point || !valid()) return;
         const controller = new AbortController();
         request.value = controller;
         const timeout = setTimeout(() => {
@@ -79,13 +79,17 @@ export function useCompletion(
       }
       function input(e: Event) {
         clear();
-        if (
-          (e as InputEvent).isComposing ||
-          !(e.target instanceof Element) ||
-          !e.target.closest('#markdown-editor .cm-content, #milkdown-editor .ProseMirror')
-        )
-          return;
-        timer = setTimeout(() => void suggest(), settings.delay);
+        if (!editor.isBodyInput(e)) return;
+        // Both editors reconcile their DOM after input. Bind the debounce to that
+        // document and cursor instead of reading an unrelated edit when it expires.
+        const start = performance.now();
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          const point = pointAtCursor();
+          if (!point?.prefix.trim()) return;
+          anchor = point;
+          timer = setTimeout(() => void suggest(), Math.max(0, settings.delay - (performance.now() - start)));
+        });
       }
       function keydown(e: KeyboardEvent) {
         if (

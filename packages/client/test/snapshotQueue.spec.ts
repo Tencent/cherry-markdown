@@ -12,7 +12,7 @@ it('debounces per file and saves empty documents', async () => {
   queue.schedule('A', 'first');
   queue.schedule('B', '');
   queue.schedule('A', 'latest');
-  await vi.advanceTimersByTimeAsync(299);
+  await vi.advanceTimersByTimeAsync(999);
   expect(write).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(write).toHaveBeenCalledTimes(2);
@@ -47,7 +47,7 @@ it('retains failed content for retry, even after a timer has fired', async () =>
   const write = vi.fn(async (_key: string, _text: string) => undefined).mockRejectedValueOnce(Error('quota'));
   const queue = createSnapshotQueue(write, report);
   queue.schedule('A', 'unsaved');
-  await vi.advanceTimersByTimeAsync(300);
+  await vi.advanceTimersByTimeAsync(1000);
   expect(report).toHaveBeenCalledOnce();
   await queue.flushAll();
   expect(write.mock.calls).toEqual([
@@ -65,4 +65,27 @@ it('only acknowledges a failed snapshot if the exact content is safe on disk', a
   await expect(queue.flushAll()).rejects.toThrow('quota');
   await queue.savedToDisk('A', 'v2');
   await expect(queue.flushAll()).resolves.toBeUndefined();
+});
+
+it('reschedules a pending snapshot and signals success only after it is written', async () => {
+  vi.useFakeTimers();
+  const states = vi.fn();
+  const write = vi.fn(async () => {});
+  const queue = createSnapshotQueue(write, vi.fn(), 300, states);
+  queue.schedule('A', 'text');
+  queue.setDelay(2000);
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(write).not.toHaveBeenCalled();
+  expect(states).toHaveBeenLastCalledWith('A', 'pending');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(states.mock.calls.slice(-2)).toEqual([
+    ['A', 'saving'],
+    ['A', 'saved'],
+  ]);
+  write.mockRejectedValueOnce(new Error('full'));
+  queue.schedule('B', 'text');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(states).toHaveBeenLastCalledWith('B', 'error');
+  await queue.flush('B');
+  expect(states).toHaveBeenLastCalledWith('B', 'saved');
 });

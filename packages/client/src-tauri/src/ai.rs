@@ -29,9 +29,17 @@ pub async fn generate_ai(
     model: String,
     test_key: Option<String>,
     body: Value,
+    webview: tauri::Webview,
+    on_delta: Option<tauri::ipc::JavaScriptChannelId>,
     requests: tauri::State<'_, Requests>,
 ) -> Result<(u16, Value), &'static str> {
-    let url = service.destination(&model)?;
+    let on_delta = on_delta.map(|id| id.channel_on(webview));
+    let mut url = service.destination(&model)?;
+    if on_delta.is_some() && service.protocol == "gemini" {
+        url = url
+            .join(&format!("./{model}:streamGenerateContent?alt=sse"))
+            .map_err(|_| "invalid_model")?;
+    }
     let protocol = service.protocol.clone();
     let test_key = test_key.map(Secret::new);
     let (handle, registration) = AbortHandle::new_pair();
@@ -51,6 +59,17 @@ pub async fn generate_ai(
             let response = request.send().await.map_err(|_| "network")?;
             let status = response.status();
             let data = if status.is_success() {
+                if let Some(channel) = on_delta.as_ref().filter(|_| {
+                    response
+                        .headers()
+                        .get("content-type")
+                        .and_then(|s| s.to_str().ok())
+                        .is_some_and(|s| s.starts_with("text/event-stream"))
+                }) {
+                    return crate::ai_stream::read(response, &protocol, &key, channel)
+                        .await
+                        .map(|data| (status.as_u16(), data));
+                }
                 let data = response.json::<Value>().await.map_err(|_| "network")?;
                 // Never forward an echoed authentication header from a misconfigured proxy.
                 if echoes_key(&data, &key) {
@@ -160,6 +179,9 @@ pub async fn list_ai_models(
             request = authenticate(request, &protocol, key);
         }
         let response = request.send().await.map_err(|_| "network")?;
+        if matches!(response.status().as_u16(), 404 | 405 | 501) {
+            return Err("catalog_unsupported");
+        }
         if !response.status().is_success() {
             return Err("list_failed");
         }

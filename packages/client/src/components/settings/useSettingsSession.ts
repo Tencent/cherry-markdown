@@ -64,12 +64,44 @@ export function useSettingsSession(visible: () => boolean, customizeWidth: () =>
   const ai = useAi();
   const draft = reactive(readSettings(ai.preferences.value));
   provide(draftKey, draft);
+  function snapshot() {
+    const {
+      ai: { config, completion, modelEnabled },
+      display,
+      hosting,
+      credential,
+    } = draft;
+    return JSON.stringify({
+      config,
+      models: draft.ai.models,
+      completion,
+      modelEnabled,
+      display,
+      hosting,
+      change: credential.change,
+      input: !!credential.input,
+    });
+  }
+  let initial = '';
+  function close(done: () => void) {
+    leaveSkill(draft, () => {
+      if (snapshot() === initial) return done();
+      draft.skillConfirmation = {
+        title: t('ai.discardSettings'),
+        message: t('ai.discardBody'),
+        confirm: t('ai.discard'),
+        danger: true,
+        run: done,
+      };
+    });
+  }
 
   watch(
     visible,
     (open, _, onCleanup) => {
       if (!open) return;
       Object.assign(draft, readSettings(ai.preferences.value));
+      initial = snapshot();
       // 从自定义宽度入口打开时直接预览固定宽度，取消仍恢复原来的自适应模式。
       if (customizeWidth()) draft.display.widthMode = 'fixed';
       // 表单与预览共享同一份临时数据。图床仅在保存时应用。
@@ -96,8 +128,9 @@ export function useSettingsSession(visible: () => boolean, customizeWidth: () =>
     } else if (key) next.config.hasKey = true;
     const persist = remove || key ? () => updateCredential(next.config, remove ? null : key) : undefined;
     const tested = key ? draft.keyTests.status(next.config) : undefined;
-    await ai.save(next, () => saveSettings(draft.hosting, persist));
-    if (persist) ai.requests.replaceCredential(next.config, tested);
+    await ai.save(next, () => saveSettings(draft.hosting, persist), !!persist);
+    if (persist)
+      ai.requests.replaceCredential(next.config, tested, key ? draft.keyTests.observed(next.config) : undefined);
   }
-  return { draft, save };
+  return { draft, save, close };
 }

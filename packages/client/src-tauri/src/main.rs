@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
+mod ai_stream;
 mod ai_credentials;
 mod implement;
 mod utils;

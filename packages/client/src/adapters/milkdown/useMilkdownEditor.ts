@@ -1,4 +1,5 @@
-import { decorate, suggest, review, ghost } from './decorations';
+import type { WriteTarget } from '../editorTypes';
+import { insertion, markInsertion, positions, decorate, suggest, review, ghost } from './decorations';
 import { tableBlock, tableBlockConfig } from '@milkdown/components/table-block';
 import {
   Editor,
@@ -21,7 +22,7 @@ import { trailing } from '@milkdown/kit/plugin/trailing';
 import { upload, uploadConfig } from '@milkdown/kit/plugin/upload';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
-import { Selection } from '@milkdown/kit/prose/state';
+import { Selection, TextSelection } from '@milkdown/kit/prose/state';
 import { Slice, type Node } from '@milkdown/kit/prose/model';
 import { nord } from '@milkdown/theme-nord';
 import { $prose, getHTML, getMarkdown, replaceAll } from '@milkdown/kit/utils';
@@ -160,6 +161,7 @@ export function useMilkdownEditor({
           });
         })
         .config(nord)
+        .use($prose(() => insertion.plugin))
         .use($prose(() => ghost.plugin))
         .use($prose(() => review.plugin))
         .use(commonmark)
@@ -248,6 +250,21 @@ export function useMilkdownEditor({
         };
       });
     },
+    selectExcerpt(markdown, from, to) {
+      if (!instance) return false;
+      return instance.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        const locate = positions(view.state.doc, markdown, ctx.get(remarkCtx));
+        const a = locate(from);
+        const b = locate(to, true);
+        if (a >= b || view.state.doc.textBetween(a, b) !== markdown.slice(from, to)) return false;
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, a, b)).scrollIntoView());
+        return true;
+      });
+    },
+    markInsertion(visible: boolean) {
+      instance?.action((ctx) => markInsertion(ctx.get(editorViewCtx), visible));
+    },
     captureRange() {
       if (!instance) throw new Error('Milkdown is not mounted');
       return instance.action((ctx) => {
@@ -268,15 +285,17 @@ export function useMilkdownEditor({
             const serialize = ctx.get(serializerCtx);
             return { before: serialize(state.doc), after: serialize(replacement(text, from).doc) };
           },
-          apply(target: 'insert' | 'selection' | 'document', text: string) {
-            if (target !== 'document') {
+          apply(target: WriteTarget, text: string) {
+            if (target === 'selection' || target === 'insert') {
               view.dispatch(replacement(text, target === 'insert' ? to : from).scrollIntoView());
               return;
             }
             const parsed = ctx.get(parserCtx)(text);
             if (!parsed) throw new Error(t('ai.incomplete'));
             const { tr, doc } = view.state;
-            tr.replaceWith(0, doc.content.size, parsed.content);
+            const start = target === 'end' ? doc.content.size : 0;
+            tr.replaceWith(start, target === 'start' ? 0 : doc.content.size, parsed.content);
+            tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(start, 1)), -1));
             view.dispatch(tr.scrollIntoView());
           },
         };

@@ -8,6 +8,13 @@ function modelId(config: ModelConfig) {
 
 export function createModelStatus() {
   const results = shallowReactive(new Map<string, { order: number; outcome?: Outcome }>());
+  const output = shallowReactive(new Map<string, { order: number; streamed: boolean }>());
+  function observed(config: ModelConfig) {
+    return output.get(modelId(config))?.streamed;
+  }
+  function shouldStream(config: ModelConfig) {
+    return config.output === 'stream' || (config.output !== 'full' && observed(config) !== false);
+  }
   let sequence = 0;
   function status(config: ModelConfig) {
     return results.get(modelId(config))?.outcome;
@@ -24,7 +31,20 @@ export function createModelStatus() {
     };
     signal.addEventListener('abort', onAbort, { once: true });
     try {
-      const text = await generate(config, messages, signal, options);
+      const delta = options?.onDelta;
+      const probe = delta && !options.inline && shouldStream(config);
+      let streamed = false;
+      const text = await generate(config, messages, signal, {
+        ...options,
+        onDelta: probe
+          ? (chunk) => {
+              streamed = true;
+              delta(chunk);
+            }
+          : undefined,
+      });
+      if (probe && !signal.aborted && (results.get(id)?.order ?? 0) < order && (output.get(id)?.order ?? 0) < order)
+        output.set(id, { order, streamed });
       if (!signal.aborted) record(id, order, 'success');
       return text;
     } catch (error) {
@@ -35,14 +55,18 @@ export function createModelStatus() {
     }
   };
   // A changed credential invalidates earlier requests, including those still in flight.
-  function replaceCredential(config: ModelConfig, outcome?: Outcome) {
+  function replaceCredential(config: ModelConfig, outcome?: Outcome, streamed?: boolean) {
     sequence += 1;
     const order = sequence;
     for (const id of results.keys()) {
       const [protocol, address] = JSON.parse(id);
-      if (config.protocol === protocol && config.endpoint.trim() === address) results.set(id, { order });
+      if (config.protocol === protocol && config.endpoint.trim() === address) {
+        results.set(id, { order });
+        output.delete(id);
+      }
     }
     results.set(modelId(config), { order, outcome });
+    if (streamed !== undefined) output.set(modelId(config), { order, streamed });
   }
-  return { run, status, replaceCredential };
+  return { run, status, observed, shouldStream, replaceCredential };
 }

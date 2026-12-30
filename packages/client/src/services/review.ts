@@ -55,8 +55,10 @@ export function compareDocument(before: string, after: string) {
   flush();
   return parts;
 }
-export function project(parts: Part[], choices: Decisions) {
-  return parts.flatMap((p) => (choices[p.index] === 'keep' ? p.before : p.after)).join('\n');
+export function project(parts: Part[], choices: Decisions, includePending = false) {
+  return parts
+    .flatMap((p) => (choices[p.index] === 'accept' || (includePending && !choices[p.index]) ? p.after : p.before))
+    .join('\n');
 }
 export function changes(before: string, after: string) {
   const blocks: Part['spans'] = [];

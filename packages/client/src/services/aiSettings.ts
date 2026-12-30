@@ -5,7 +5,46 @@ import { t } from '@/i18n';
 export const completionDefaults = { enabled: false, delay: 350, context: 500, length: 30, code: false };
 export type CompletionOptions = typeof completionDefaults;
 export const ranges = { delay: [100, 2000, 50], context: [100, 2000, 100], length: [5, 100, 5] } as const;
+type ModelOptions = Pick<ModelConfig, 'effort' | 'output'>;
+export function modelKey(c: ModelConfig) {
+  return JSON.stringify([c.protocol, c.endpoint.trim().replace(/\/+$/, ''), !!c.exact, c.model.trim()]);
+}
+function outputMode(value: unknown) {
+  return value === 'stream' || value === 'full' ? value : undefined;
+}
+function rememberModel(prefs: AiSettings) {
+  const c = prefs.config;
+  if (!c.model.trim()) return;
+  try {
+    endpoint(c);
+  } catch {
+    return;
+  }
+  const key = modelKey(c);
+  const output = outputMode(c.output);
+  const effort = validEffort(c);
+  if (!output && !effort) {
+    const { models } = prefs;
+    if (models) delete models[key];
+    return;
+  }
+  const models = prefs.models ?? {};
+  models[key] = { output, effort };
+  if (!prefs.models) Object.assign(prefs, { models });
+}
+export function changeModel(prefs: AiSettings, next: ModelConfig) {
+  rememberModel(prefs);
+  const options = prefs.models?.[modelKey(next)];
+  const config = {
+    ...next,
+    output: outputMode(options?.output),
+    effort: options?.effort ? validEffort(next, options.effort) : undefined,
+  };
+  if (prefs.config.protocol === config.protocol) Object.assign(prefs.config, config);
+  else Object.assign(prefs, { config });
+}
 export interface AiSettings {
+  models?: Record<string, ModelOptions>;
   modelEnabled: boolean;
   config: ModelConfig;
   completion: CompletionOptions;
@@ -38,6 +77,7 @@ export function modelIssue(config: ModelConfig, input: string, replacing: boolea
 
 export function cloneAi(value: AiSettings): AiSettings {
   return {
+    models: { ...value.models },
     modelEnabled: value.modelEnabled,
     config: { ...value.config },
     completion: { ...value.completion },
@@ -61,6 +101,20 @@ export function readAi(): AiSettings {
           config: JSON.parse(localStorage.getItem('cherry_markdown_ai_model') || 'null'),
           skills: JSON.parse(localStorage.getItem('cherry_markdown_ai_skills') || '[]'),
         };
+    if (stored.models && typeof stored.models === 'object') {
+      prefs.models = {};
+      for (const [key, opt] of Object.entries(stored.models as Record<string, ModelOptions>)) {
+        try {
+          const [protocol, address, exact, model] = JSON.parse(key);
+          const c = { protocol, endpoint: address, exact, model };
+          if (typeof exact !== 'boolean' || modelKey(c) !== key) continue;
+          endpoint(c);
+          prefs.models[key] = { output: outputMode(opt.output), effort: validEffort(c, opt.effort) };
+        } catch {
+          continue;
+        }
+      }
+    }
     if (stored.config) {
       const { endpoint: address, model, protocol = 'openai', exact } = stored.config;
       if (typeof address === 'string' && typeof model === 'string' && Object.keys(services).includes(protocol)) {
@@ -71,6 +125,7 @@ export function readAi(): AiSettings {
           hasKey: stored.config.hasKey === true,
           exact: !!exact,
         };
+        prefs.config.output = outputMode(stored.config.output);
         prefs.config.effort = validEffort(prefs.config, stored.config.effort);
         if (!raw) {
           prefs.config.endpoint = address.replace(/\/chat\/completions\/?$/, '');
@@ -108,10 +163,20 @@ export function saveAi(value: AiSettings, saveOther: () => void | Promise<void>)
   if (model || value.modelEnabled || config.hasKey) endpoint(config);
   else if (address !== services[protocol].base) endpoint({ ...config, model: 'probe' });
   if (value.modelEnabled && needsKey(config)) throw new Error(t('ai.needKey'));
+  rememberModel(value);
   const preset = defaults();
   const json = JSON.stringify({
     modelEnabled: value.modelEnabled,
-    config: { protocol, endpoint: address, model, exact, effort: validEffort(config), hasKey: !!config.hasKey },
+    models: value.models,
+    config: {
+      protocol,
+      endpoint: address,
+      model,
+      exact,
+      output: outputMode(config.output),
+      effort: validEffort(config),
+      hasKey: !!config.hasKey,
+    },
     completion,
     skills: parseSkills(skills),
     builtins: builtins.map(({ mode, name, prompt, enabled }, i) => ({

@@ -1,12 +1,13 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { decorate, suggest } from './decorations';
+import { markInsertion, decorate, suggest } from './decorations';
 import type { ReviewMarks } from '../decorations';
 import { attachOutline } from './useOutline';
 import { applyTheme, currentTheme, isTheme } from '@/services/theme';
 import { shallowRef, watch } from 'vue';
 import { applyCherryLocale, createCherry } from './config';
+import { codeAppearance } from './renderOptions';
 import { currentLocale } from '@/i18n';
-import type { CherryEditorInstance } from '@/adapters/editorTypes';
+import type { WriteTarget, CherryEditorInstance } from '@/adapters/editorTypes';
 import { useImageLightbox } from './useImageLightbox';
 import { usePreferencesStore, type EditorMode } from '@/store';
 
@@ -45,6 +46,10 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
   const mount = (content: string) => {
     const editor = createCherry(preferences.editorMode, (image) => lightbox?.open(image) ?? false);
     instance.value = editor;
+    codeAppearance.value = {
+      theme: editor.wrapperDom?.dataset.codeBlockTheme || 'twilight',
+      wrap: editor.getCodeWrap() === 'wrap',
+    };
     detachOutline = attachOutline(editor.wrapperDom);
     editor.on('afterChange', () => {
       if (instance.value !== editor) return;
@@ -125,8 +130,14 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
       return {
         wrap: editor.getCodeWrap() === 'wrap',
         theme: editor.wrapperDom?.dataset.codeBlockTheme,
-        setWrap: (wrap: boolean) => editor.setCodeWrap(wrap ? 'wrap' : 'nowrap'),
-        setTheme: (name: string) => editor.setCodeBlockTheme(name),
+        setWrap: (wrap: boolean) => {
+          editor.setCodeWrap(wrap ? 'wrap' : 'nowrap');
+          codeAppearance.value.wrap = wrap;
+        },
+        setTheme: (name: string) => {
+          editor.setCodeBlockTheme(name);
+          codeAppearance.value.theme = name;
+        },
       };
     },
     mount,
@@ -163,6 +174,15 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
         insert: (text: string) => view.dispatch({ ...view.state.replaceSelection(text), scrollIntoView: true }),
       };
     },
+    selectExcerpt(markdown: string, from: number, to: number) {
+      const view = getEditor().getCodeMirror();
+      if (view.state.doc.toString() !== markdown) return false;
+      view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+      return true;
+    },
+    markInsertion(visible: boolean) {
+      if (instance.value) markInsertion(instance.value.getCodeMirror(), visible);
+    },
     captureRange() {
       const view = getEditor().getCodeMirror();
       const { doc, selection } = view.state;
@@ -172,16 +192,21 @@ export function useCherryEditor({ onContentChanged }: UseCherryEditorOptions) {
         propose(text: string) {
           return { before: doc.toString(), after: doc.sliceString(0, from) + text + doc.sliceString(to) };
         },
-        apply(target: 'insert' | 'selection' | 'document', text: string) {
-          const start = { insert: to, document: 0, selection: from }[target];
+        apply(target: WriteTarget, text: string) {
+          const start = { insert: to, document: 0, selection: from, start: 0, end: doc.length }[target];
           // 块级 Markdown 必须独占一行，避免标题与前一段正文拼接。
           const block = target === 'insert' && /^(?:#{1,6} |[-*+] |\d+\. |> |~~~|`{3})|\n\n/.test(text);
-          const before = block && doc.lineAt(to).from !== to ? '\n\n' : '';
-          const after = block && doc.lineAt(to).to !== to ? '\n\n' : '';
+          const before = (target === 'end' && doc.length > 0) || (block && doc.lineAt(to).from !== to) ? '\n\n' : '';
+          const after = (target === 'start' && doc.length > 0) || (block && doc.lineAt(to).to !== to) ? '\n\n' : '';
           const insert = before + text + after;
+          const end = { insert: to, selection: to, document: doc.length, start: 0, end: doc.length }[target];
           view.dispatch({
-            changes: { from: start, to: target === 'document' ? doc.length : to, insert },
-            selection: { anchor: start + view.state.toText(insert).length },
+            changes: {
+              from: start,
+              to: end,
+              insert,
+            },
+            selection: { anchor: start + view.state.toText(before + text).length },
             scrollIntoView: true,
           });
         },

@@ -21,14 +21,15 @@ it.each([
   ['old\n'.repeat(7000), 'new\n'.repeat(7000)],
 ])('preserves both documents and exact line boundaries %#', (a, b) => {
   const parts = compareDocument(a, b);
-  expect(project(parts, {})).toBe(b);
+  expect(project(parts, {})).toBe(a);
+  expect(project(parts, {}, true)).toBe(b);
   const decisions: Decisions = {};
   for (const p of parts) if (p.index >= 0) decisions[p.index] = 'keep';
   expect(project(parts, decisions)).toBe(a);
 });
 it('can keep only the second change and preserve a repeated passage', () => {
   const parts = compareDocument('x\ny\nx', 'X\ny\nX');
-  expect(project(parts, { 1: 'keep' })).toBe('X\ny\nx');
+  expect(project(parts, { 0: 'accept', 1: 'keep' })).toBe('X\ny\nx');
 });
 it('compares history with the live draft and remembers separate decisions per source and snapshot', async () => {
   const scope = effectScope();
@@ -40,17 +41,27 @@ it('compares history with the live draft and remembers separate decisions per so
   } as unknown as Review;
   try {
     const session = scope.run(() => useComparison(review))!;
-    await vi.waitFor(() => expect(session.history.activeId.value).toBe('old'));
+    expect(session.history.activeId.value).toBeNull();
+    expect(session.result.value).toBe('a\nb');
+    expect(session.count.value).toBe(0);
     session.decide('keep');
+    session.decide('accept');
+    expect(session.count.value).toBe(1);
     expect(session.result.value).toBe('a\nB');
     review.history.value = true;
+    await vi.waitFor(() => expect(session.history.versions.value).toHaveLength(3));
+    expect(session.parts.value).toEqual([]);
+    session.history.activeId.value = 'old';
     await nextTick();
-    expect(session.result.value).toBe('c\nd');
+    expect(session.result.value).toBe('a\nb');
+    session.decide('accept');
     session.jump(1);
     session.decide('keep');
     expect(session.result.value).toBe('c\nb');
     session.history.activeId.value = 'older';
     await nextTick();
+    expect(session.result.value).toBe('a\nb');
+    session.selectAll();
     expect(session.result.value).toBe('e\nf');
     session.history.activeId.value = 'old';
     await nextTick();
@@ -59,7 +70,18 @@ it('compares history with the live draft and remembers separate decisions per so
     await nextTick();
     expect(session.result.value).toBe('a\nB');
     session.reset();
+    expect(session.result.value).toBe('a\nb');
+    session.selectAll();
     expect(session.result.value).toBe('A\nB');
+    review.history.value = true;
+    await vi.waitFor(() => expect(session.history.versions.value).toHaveLength(3));
+    session.history.activeId.value = 'old';
+    await nextTick();
+    review.live.value = 'typed\nb';
+    await nextTick();
+    expect(session.count.value).toBe(0);
+    session.selectAll();
+    expect(session.result.value).toBe('c\nd');
   } finally {
     scope.stop();
   }
@@ -74,9 +96,10 @@ it.each([
   ['hello word', 'hello world', 'my hello word', 'my hello world'],
 ])('rebases review without overwriting typing %#', (base, target, live, expected) => {
   const next = rebase(compareDocument(base, target), live, {});
-  expect(project(next.parts, next.choices)).toBe(expected);
+  expect(project(next.parts, next.choices, true)).toBe(expected);
 });
 it('keeps decisions associated with the remaining suggestions', () => {
   const next = rebase(compareDocument('a\nb\nc', 'A\nB\nC'), 'user\nb\nc', { 1: 'keep' });
-  expect(project(next.parts, next.choices)).toBe('user\nb\nC');
+  expect(project(next.parts, next.choices)).toBe('user\nb\nc');
+  expect(project(next.parts, next.choices, true)).toBe('user\nb\nC');
 });

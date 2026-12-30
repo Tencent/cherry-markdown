@@ -5,10 +5,8 @@ import type { EditorMode } from '@/store';
 import { buildThemeList, DEFAULT_THEME } from '@/services/theme';
 import { t, getUILocale } from '@/i18n';
 import { createImageBedFileUpload, createImageBedOnPaste } from './upload';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
+import { renderOptions } from './renderOptions';
 import { pinyin } from 'pinyin';
-import * as echarts from 'echarts';
 
 const createPlaceholder = () => document.createTextNode(t('editor.placeholder'));
 
@@ -16,64 +14,7 @@ export function createCherry(defaultModel: EditorMode, openImage: (target: HTMLI
   const config: CherryOptions = {
     id: 'markdown-editor',
     locale: getUILocale(),
-    externals: { katex, echarts },
-    engine: {
-      syntax: {
-        link: {
-          target: '_blank',
-          rel: '',
-        },
-        autoLink: {
-          target: '_blank',
-          rel: '',
-          enableShortLink: true,
-          shortLinkLength: 20,
-        },
-        table: {
-          enableChart: true,
-          selfClosing: true,
-        },
-        codeBlock: {
-          wrap: true,
-          lineNumber: true,
-          copyCode: true,
-          editCode: true,
-          changeLang: true,
-          expandCode: true,
-          selfClosing: true,
-          mermaid: {
-            svg2img: false,
-            showSourceToolbar: true,
-          },
-          indentedCodeBlock: false,
-        },
-        emoji: {
-          useUnicode: true,
-        },
-        fontEmphasis: {
-          allowWhitespace: false,
-          selfClosing: false,
-        },
-        strikethrough: {
-          needWhitespace: false,
-        },
-        mathBlock: {
-          engine: 'katex',
-          src: '',
-        },
-        inlineMath: {
-          engine: 'katex',
-          src: '',
-        },
-        toc: {
-          allowMultiToc: false,
-          showAutoNumber: false,
-        },
-        header: {
-          anchorStyle: 'none',
-        },
-      },
-    },
+    ...renderOptions(),
     editor: {
       defaultModel,
       maxUrlLength: 200,

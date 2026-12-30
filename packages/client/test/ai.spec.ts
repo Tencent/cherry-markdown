@@ -4,6 +4,7 @@ import { effectScope, ref } from 'vue';
 import { defaults, generate, prepare, parseSkills, endpoint } from '@/services/ai';
 import { changes, preview } from '@/services/aiPreview';
 import { createModelStatus } from '@/composables/modelStatus';
+import { isBodyInput } from '@/adapters/editorInput';
 import { useCompletion } from '@/composables/useCompletion';
 import type { ClientEditor } from '@/composables/useEditorAdapter';
 
@@ -96,6 +97,7 @@ it('debounces, dismisses and accepts virtual completions only at the original cu
   const editor = {
     switching: ref(false),
     activeViewMode: ref('editOnly'),
+    isBodyInput: () => true,
     completionPoint: () => ({ ...point }),
     getMarkdown: vi.fn(),
   } as unknown as ClientEditor;
@@ -106,12 +108,15 @@ it('debounces, dismisses and accepts virtual completions only at the original cu
   const scope = effectScope();
   const enabled = ref(true);
   const options = ref({ enabled: true, delay: 500, context: 500, length: 30, code: false });
-  const { ghost, completing } = scope.run(() =>
-    useCompletion(editor, ref(config), enabled, ref(false), ref(0), vi.fn(), options),
-  )!;
+  const { ghost, completing } = scope.run(() => useCompletion(editor, ref(config), enabled, ref(0), vi.fn(), options))!;
   const input = () => dom.dispatchEvent(new InputEvent('input', { bubbles: true }));
   const key = (key: string) =>
     dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  input();
+  await vi.advanceTimersByTimeAsync(100);
+  point.doc = {};
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetch).not.toHaveBeenCalled();
   input();
   input();
   await vi.advanceTimersByTimeAsync(499);
@@ -213,4 +218,25 @@ it('tracks the last model result, ignoring cancellation and older responses', as
   expect(tracker.status(config)).toBe('error');
   tracker.replaceCredential(config);
   expect(tracker.status(config)).toBeUndefined();
+});
+
+it.each([
+  ['markdown-editor', 'cm-content'],
+  ['milkdown-editor', 'ProseMirror'],
+])('only accepts trusted body typing and completed IME input in %s', (id, cls) => {
+  const root = document.createElement('div');
+  root.id = id;
+  const target = document.createElement('div');
+  root.append(target);
+  target.className = cls;
+  const input = { target, isTrusted: true, type: 'input', inputType: 'insertText', isComposing: false };
+  const accepts = (patch: Partial<InputEvent> = {}) => isBodyInput({ ...input, ...patch });
+  expect(accepts()).toBe(true);
+  expect(accepts({ isTrusted: false })).toBe(false);
+  expect(accepts({ target: document.createElement('textarea') })).toBe(false);
+  expect(accepts({ inputType: 'historyUndo' })).toBe(false);
+  expect(accepts({ inputType: 'historyRedo' })).toBe(false);
+  expect(accepts({ isComposing: true })).toBe(false);
+  expect(accepts({ type: 'compositionend', data: '' })).toBe(false);
+  expect(accepts({ type: 'compositionend', data: '天气' })).toBe(true);
 });
