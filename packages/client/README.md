@@ -1,17 +1,22 @@
 # Cherry Markdown Desktop
 
-Edit Markdown locally with live preview and optional AI assistance. Open **History** to compare or restore local versions.
+A desktop Markdown editor with live preview, local version history and optional AI writing tools.
 
-[Download](https://github.com/Tencent/cherry-markdown/releases?q=client&expanded=true) · [AI setup and usage](./docs/ai.md) · [Contribute](./CONTRIBUTING.md)
+[Download](https://github.com/Tencent/cherry-markdown/releases?q=client&expanded=true) · [AI setup](./docs/ai.md) · [Contribute](./CONTRIBUTING.md)
 
-## Edit and preview
+## Features
 
-Use Cherry’s split view to see Markdown and its rendered output side by side, or switch to Milkdown for WYSIWYG editing. Export to Markdown, HTML, Word or an image.
+- **Editing** — Switch between Cherry’s source, split and preview modes or edit visually with Milkdown.
+- **AI writing** — Draft, polish or summarize text. Customize skills and enable inline completion as needed.
+- **Version history** — Compare local snapshots side by side and restore an earlier draft.
+- **Export** — Save your work as Markdown, HTML, a Word document or an image.
 
-![Markdown source and rendered headings, table and checklist](./docs/screenshots/split-view.png)
+## Live preview
 
-## Review AI suggestions
+![Markdown source alongside a rendered table and checklist](./docs/screenshots/split-view.png)
 
-Open **Writing assistant → Polish** to review a selection or the entire document. Accept individual edits, preview the result and apply only the changes you choose.
+## AI review
 
-![AI review with inline differences and three simulated suggestions](./docs/screenshots/ai-review.png)
+Review suggestions one by one and preview the changes you accept before applying them.
+
+![Inline differences and three sample suggestions in the writing assistant](./docs/screenshots/ai-review.png)
