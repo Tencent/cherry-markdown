@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { EditorView as CodeView } from '@codemirror/view';
 import { EditorView as RichView } from '@milkdown/kit/prose/view';
 import { Schema } from '@milkdown/kit/prose/model';
+import { Editor, defaultValueCtx, editorViewCtx, remarkCtx, rootCtx } from '@milkdown/kit/core';
+import { commonmark } from '@milkdown/kit/preset/commonmark';
+import { $prose, getMarkdown } from '@milkdown/kit/utils';
 import { EditorState } from '@milkdown/kit/prose/state';
 import * as code from '@/adapters/cherry/decorations';
 import * as rich from '@/adapters/milkdown/decorations';
@@ -60,5 +63,51 @@ it('anchors to ProseMirror text after a repeated link destination and never seri
     expect(view.state.doc.textContent).toBe(`标题链接${original}`);
   } finally {
     view.destroy();
+  }
+});
+
+it('keeps Milkdown review insertions on the correct side of a paragraph break', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  const editor = await Editor.make()
+    .config((ctx) => {
+      ctx.set(rootCtx, root);
+      ctx.set(defaultValueCtx, '深圳天气\n\n**加粗**与[链接](https://example.org)\n\n最后一段');
+    })
+    .use(commonmark)
+    .use($prose(() => rich.review.plugin))
+    .create();
+  try {
+    const markdown = editor.action(getMarkdown());
+    const view = editor.ctx.get(editorViewCtx);
+    const parser = editor.ctx.get(remarkCtx);
+    const { doc, selection } = view.state;
+    const [first, second, last] = view.dom.querySelectorAll('p');
+    const reveal = vi.fn();
+    first.scrollIntoView = reveal;
+    const show = (after: string, scroll = false) => {
+      rich.decorate(view, parser, reviewMarks(compareDocument(markdown, after), {}, 0, 'diff', scroll));
+    };
+    show(markdown.replace('深圳天气', '深圳天气！'), true);
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(first.textContent).toBe('深圳天气！');
+    expect(second.textContent).toBe('加粗与链接');
+
+    show(markdown.replace('\n\n最后一段', '。\n\n最后一段'));
+    expect(second.textContent).toBe('加粗与链接。');
+    expect(last.textContent).toBe('最后一段');
+
+    show(markdown.replace('加粗', '新加粗'));
+    expect(first.textContent).toBe('深圳天气');
+    expect(second.textContent).toBe('新加粗与链接');
+    expect(view.state.doc).toBe(doc);
+    expect(view.state.selection.eq(selection)).toBe(true);
+    expect(editor.action(getMarkdown())).toBe(markdown);
+    rich.decorate(view, parser);
+    expect(view.dom.querySelector('[data-review-index]')).toBeNull();
+    expect(second.querySelector('strong')?.textContent).toBe('加粗');
+    expect(second.querySelector('a')?.textContent).toBe('链接');
+  } finally {
+    await editor.destroy();
+    root.remove();
   }
 });

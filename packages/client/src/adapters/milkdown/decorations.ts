@@ -107,21 +107,28 @@ export function positions(doc: Node, markdown: string, parser: Parser) {
 }
 export function decorate(view: EditorView, parser: Parser, marks?: ReviewMarks) {
   if (!marks) return review.set(view, []);
-  const locate = positions(view.state.doc, marks.markdown, parser);
+  const { markdown } = marks;
+  const locate = positions(view.state.doc, markdown, parser);
+  // An insertion before a line break belongs to the preceding text, even when
+  // closing Markdown delimiters separate it from the last visible character.
+  function reviewAnchor(offset: number) {
+    const atLineEnd = markdown[offset] === '\n' && offset > 0 && markdown[offset - 1] !== '\n';
+    return locate(offset, atLineEnd);
+  }
   const items: Decoration[] = [];
   for (const item of marks.items) {
-    const from = locate(item.from);
+    const from = item.from === item.to ? reviewAnchor(item.from) : locate(item.from);
     const to = locate(item.to, true);
     if (item.text === undefined && to > from) {
       items.push(Decoration.inline(from, to, { class: item.className, 'data-review-index': String(item.index) }));
     } else if (item.className !== 'review-hidden') {
-      const text = item.text ?? marks.markdown.slice(item.from, item.to);
+      const text = item.text ?? markdown.slice(item.from, item.to);
       items.push(Decoration.widget(from, () => widget(text, item.className, item.index), { side: 1 }));
     }
   }
   review.set(view, items);
   if (marks.reveal !== undefined) {
-    const { node } = view.domAtPos(locate(marks.reveal));
+    const { node } = view.domAtPos(reviewAnchor(marks.reveal));
     (node instanceof Element ? node : node.parentElement)?.scrollIntoView({ block: 'nearest' });
   }
 }
