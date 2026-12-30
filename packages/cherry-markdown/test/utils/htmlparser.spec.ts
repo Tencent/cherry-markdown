@@ -59,13 +59,20 @@ describe('utils/htmlparser markdown conversion', () => {
 
     expect(htmlParser.run(html)).toBe(
       [
-        '[Example](https://example.com) https://plain.test  ',
+        '[Example](https://example.com) https://plain.test  missing',
         '![Alt](/a.png)![image](/b.png)',
         '!video[Clip](/v.mp4){poster=/p.jpg}',
         '![Flow](/g.svg){data-control=tapd-graph data-origin-xml=xml data-graph-id=42}',
         '<b>A&B</b>  >',
       ].join('\n'),
     );
+  });
+
+  it('keeps the content of anchors without a link target', () => {
+    expect(htmlParser.run('<h1><a name="_Toc1">Intro</a></h1><p>See <a id="b">the <b>next</b> part</a>.</p>')).toBe(
+      '# Intro\n\nSee the **next** part.',
+    );
+    expect(htmlParser.run('<p>Text<a id="c"></a></p>')).toBe('Text');
   });
 
   it('converts lists, checklist icons, and nested line breaks', () => {
