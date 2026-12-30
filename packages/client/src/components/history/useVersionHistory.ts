@@ -1,7 +1,7 @@
 import { computed, ref, watch, onScopeDispose } from 'vue';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { t } from '@/i18n';
-import { DRAFT_KEY, listVersions, saveLatest, type VersionRecord } from '@/services/localVersions';
+import { DRAFT_KEY, listVersions, type VersionRecord } from '@/services/localVersions';
 import { notifyError } from '@/utils/notifications';
 
 interface HistoryOptions {
@@ -13,30 +13,41 @@ interface HistoryOptions {
 }
 
 export function useVersionHistory(props: HistoryOptions) {
+  // Unnamed documents share an IndexedDB key. Scope the list before picking neighbours.
+  async function load(path: string | null, since?: number) {
+    const rows = await listVersions(path ?? DRAFT_KEY, since);
+    return path !== null ? rows : rows.filter((v) => !!props.draftId && v.draftId === props.draftId);
+  }
   const versions = ref<VersionRecord[]>([]);
   const activeId = ref<string | null>(null);
 
   const loading = ref(false);
 
+  const loadError = ref(false);
+  const retry = ref(0);
   let session = 0;
   onScopeDispose(() => {
     session += 1;
   });
   watch(
-    [() => props.visible, () => props.filePath],
+    [() => props.visible, () => props.filePath, retry],
     async ([visible, path]) => {
       session += 1;
       const request = session;
-      if (!visible) return;
+      loadError.value = false;
       versions.value = [];
       activeId.value = null;
-      loading.value = true;
+      loading.value = visible;
+      if (!visible) return;
       try {
-        const history = await listVersions(path ?? DRAFT_KEY);
+        const history = await load(path);
         if (request !== session) return;
         versions.value = history;
       } catch (error) {
-        if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
+        if (request === session) {
+          loadError.value = true;
+          notifyError(t('history.operationFailed', { error: String(error) }));
+        }
       } finally {
         if (request === session) loading.value = false;
       }
@@ -49,18 +60,17 @@ export function useVersionHistory(props: HistoryOptions) {
     session += 1;
     const request = session;
     try {
-      const path = props.filePath ?? DRAFT_KEY;
       const since = oldId ? undefined : versions.value[0]?.createdAt;
-      const rows = await listVersions(path, since);
+      const rows = await load(props.filePath, since);
       if (request === session)
         versions.value = since === undefined ? rows : [...rows, ...versions.value.filter((v) => v.createdAt < since)];
     } catch (error) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
     }
   });
-  const activeVersion = computed<VersionRecord | null>(
-    () => versions.value.find((v) => v.id === activeId.value) ?? null,
-  );
+  const index = computed(() => versions.value.findIndex((v) => v.id === activeId.value));
+  const activeVersion = computed(() => versions.value[index.value] ?? null);
+  const previousVersion = computed(() => (index.value < 0 ? null : (versions.value[index.value + 1] ?? null)));
 
   const deleteVersion = async (version: VersionRecord): Promise<void> => {
     const request = session;
@@ -99,23 +109,15 @@ export function useVersionHistory(props: HistoryOptions) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
     }
   };
-  async function snapshot(content: string) {
-    if (loading.value) return;
-    session += 1;
-    const request = session;
-    loading.value = true;
-    try {
-      const path = props.filePath ?? DRAFT_KEY;
-      await saveLatest(path, content, props.draftId, 'manual');
-      const list = await listVersions(path);
-      if (request === session) {
-        versions.value = list;
-      }
-    } catch {
-      if (request === session) notifyError(t('history.saveFailed'));
-    } finally {
-      if (request === session) loading.value = false;
-    }
-  }
-  return { snapshot, versions, loading, activeId, activeVersion, deleteVersion, clearAll };
+  return {
+    loadError,
+    reload: () => (retry.value += 1),
+    versions,
+    loading,
+    activeId,
+    activeVersion,
+    previousVersion,
+    deleteVersion,
+    clearAll,
+  };
 }

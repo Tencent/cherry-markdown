@@ -31,6 +31,37 @@ it('can keep only the second change and preserve a repeated passage', () => {
   const parts = compareDocument('x\ny\nx', 'X\ny\nX');
   expect(project(parts, { 0: 'accept', 1: 'keep' })).toBe('X\ny\nx');
 });
+it('compares adjacent versions and isolates the draft baseline from the cached snapshot diff', async () => {
+  const scope = effectScope();
+  const review = {
+    session: shallowRef({ baseline: 'live', filePath: '/a.md' }),
+    live: ref('live'),
+    history: ref(true),
+    remove: vi.fn(),
+  } as unknown as Review;
+  try {
+    const c = scope.run(() => useComparison(review))!;
+    await vi.waitFor(() => expect(c.history.activeId.value).toBe('latest'));
+    expect(project(c.parts.value, {})).toBe('c\nd');
+    expect(project(c.parts.value, {}, true)).toBe('a\nb');
+    c.history.activeId.value = 'old';
+    await nextTick();
+    expect(project(c.parts.value, {})).toBe('e\nf');
+    c.compareLive.value = true;
+    await nextTick();
+    expect(project(c.parts.value, {})).toBe('live');
+    expect(project(c.parts.value, {}, true)).toBe('c\nd');
+    c.compareLive.value = false;
+    await nextTick();
+    expect(project(c.parts.value, {})).toBe('e\nf');
+    c.history.activeId.value = 'older';
+    await nextTick();
+    expect(c.parts.value[0].before).toEqual([]);
+    expect(project(c.parts.value, {}, true)).toBe('e\nf');
+  } finally {
+    scope.stop();
+  }
+});
 it('compares history with the live draft and remembers separate decisions per source and snapshot', async () => {
   const scope = effectScope();
   const review = {
@@ -50,7 +81,8 @@ it('compares history with the live draft and remembers separate decisions per so
     expect(session.result.value).toBe('a\nB');
     review.history.value = true;
     await vi.waitFor(() => expect(session.history.versions.value).toHaveLength(3));
-    expect(session.parts.value).toEqual([]);
+    expect(session.history.activeId.value).toBe('latest');
+    session.compareLive.value = true;
     session.history.activeId.value = 'old';
     await nextTick();
     expect(session.result.value).toBe('a\nb');
@@ -75,6 +107,7 @@ it('compares history with the live draft and remembers separate decisions per so
     expect(session.result.value).toBe('A\nB');
     review.history.value = true;
     await vi.waitFor(() => expect(session.history.versions.value).toHaveLength(3));
+    session.compareLive.value = true;
     session.history.activeId.value = 'old';
     await nextTick();
     review.live.value = 'typed\nb';

@@ -25,11 +25,15 @@ Under **Manage skills**, enable or edit built-ins, restore defaults and create c
 
 Inline completion runs independently while Write, Polish or Summary is generating. Requests may overlap and each may incur charges. Only direct typing in the document or an IME commit starts completion. Review sessions, programmatic inserts and version restores do not trigger it. Inline completion starts off. Enable it from the status bar or **Settings → Inline completion**. By default, a 350 ms pause at the end of a line sends up to 500 preceding characters to the configured endpoint. Adjust the delay, context size and suggestion length there. Completion in code blocks is opt-in. Press Tab to accept a suggestion or Esc to dismiss it. Continuing to type also dismisses it.
 
-### Review changes
+### Document history
 
-Open History from the toolbar or status bar, or generate a polish suggestion. The review workspace compares the live draft with a local version or the proposed text. Switch modes in the status bar without losing review decisions. Source mode shows Markdown changes, split mode adds the proposed preview, and WYSIWYG and preview modes show formatted changes. Source, split and WYSIWYG editors support typing during review. Suggestions overlapping a manual edit are discarded. Only pure preview uses a read-only comparison. Preview switches to source mode when you confirm a change.
+Open **History** from the status bar to see local snapshots for the current document. Adjust the autosave delay in the timeline settings (default 1,000 ms). Select a snapshot to see it on the right, with the preceding snapshot on the left. The oldest available snapshot is compared with a blank document. Switch the left side to the current draft to see what restoring would change. Both panes render Markdown by default. Switch to source comparison to see line numbers and markup.
 
-Only explicitly selected changes are applied. Use Alt+Up/Down to move between changes or select all. Save a manual version in History to preserve the current draft. Review the count and the result before confirming. Applying a review saves a separate local checkpoint, updates the draft and leaves the disk file untouched. Checkpoints remain in local history until deleted. The review renderer uses sanitized Markdown, so custom extensions and embedded content may differ from the editor preview.
+Selecting a snapshot leaves the draft untouched. To restore the entire version, click the restore icon on its timeline row and confirm. The app backs up the current draft locally before replacing it. Save the document to write the restored text to disk.
+
+### Review AI suggestions
+
+Generate a polish suggestion to review individual changes. Use Alt+Up/Down to move between changes. Source, split and WYSIWYG editors support typing during review. Suggestions overlapping a manual edit are discarded. Pure preview uses a read-only comparison. Review the selected changes before confirming. The app saves a local checkpoint and applies only the selected changes.
 
 ### base model
 

@@ -90,20 +90,20 @@
 }
 .review-insert,
 .review-delete,
-:is(.review-paper, .history-snippet, .history-legend) :is(ins, del) {
+.review-paper :is(ins, del) {
   padding: 2px 1px;
   border-radius: 4px;
   color: color-mix(in srgb, var(--change) 62%, var(--client-color-text));
   background: color-mix(in srgb, var(--change) 22%, transparent);
 }
 .review-insert,
-:is(.review-paper, .history-snippet, .history-legend) ins {
+.review-paper ins {
   --change: var(--client-color-success);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .review-delete,
-:is(.review-paper, .history-snippet, .history-legend) del {
+.review-paper del {
   --change: var(--client-color-danger);
   text-decoration: line-through;
 }
@@ -434,95 +434,4 @@
 .review-result > small {
   font: var(--td-font-body-small);
   color: var(--td-text-color-secondary);
-}
-
-.history-current {
-  display: grid;
-  gap: 3px;
-  padding: 12px 14px;
-  border: var(--rule);
-  border-radius: 10px;
-  background: var(--client-color-bg);
-}
-.history-current strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.history-scroll section > strong {
-  font: var(--td-font-body-small);
-  color: var(--client-color-text-muted);
-}
-.history-scroll .t-timeline {
-  margin: 8px 4px;
-}
-.history-scroll .t-timeline-item {
-  min-height: 60px;
-  padding-bottom: 4px;
-}
-.history-scroll .t-timeline-item__content {
-  padding-left: 8px;
-}
-.history-scroll .history-entry {
-  width: 100%;
-  height: auto;
-  text-align: left;
-  padding: 7px 9px;
-  border-radius: 8px;
-  color: var(--client-color-text);
-}
-.history-entry .t-button__text {
-  width: 100%;
-  justify-content: space-between;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.history-entry b {
-  margin-right: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.history-entry small {
-  display: block;
-  margin-top: 3px;
-}
-.history-entry small span {
-  margin-left: 10px;
-}
-.history-plus {
-  color: var(--td-success-color);
-}
-.history-minus {
-  color: var(--td-error-color);
-}
-.history-entry .t-icon {
-  flex-shrink: 0;
-  color: var(--client-color-text-muted);
-}
-.review-footer.review-row small {
-  margin-right: auto;
-}
-
-.history-scroll .t-timeline-item__wrapper {
-  margin-top: 9px;
-}
-
-.history-delay {
-  display: grid;
-  grid-template-columns: 1fr 98px;
-  align-items: center;
-  gap: 4px;
-}
-.history-delay small {
-  grid-column: 1/-1;
-}
-.review-option .history-snippet {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.8;
-  max-height: 5.4em;
-  margin-top: 4px;
-}
-.history-legend {
-  margin-top: 4px;
-  line-height: 1.8;
 }

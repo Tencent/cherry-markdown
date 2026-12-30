@@ -64,7 +64,7 @@ export function renderResult(markdown: string) {
       'td',
       'th',
     ],
-    ALLOWED_ATTR: ['class', 'data-type', 'start', 'colspan', 'rowspan', 'align'],
+    ALLOWED_ATTR: ['class', 'data-lines', 'data-type', 'start', 'colspan', 'rowspan', 'align'],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });

@@ -124,7 +124,10 @@ export default defineComponent({
         <div
           class={[
             'editor-container',
-            { 'native-review': review.session.value && editor.activeViewMode.value !== 'previewOnly' },
+            {
+              'native-review':
+                review.session.value && !review.history.value && editor.activeViewMode.value !== 'previewOnly',
+            },
           ]}
         >
           <div
@@ -132,7 +135,7 @@ export default defineComponent({
             inert={
               editor.switching.value ||
               review.saving.value ||
-              (!!review.session.value && editor.activeViewMode.value === 'previewOnly')
+              (!!review.session.value && (review.history.value || editor.activeViewMode.value === 'previewOnly'))
             }
           />
           <div
@@ -140,13 +143,14 @@ export default defineComponent({
             inert={
               editor.switching.value ||
               review.saving.value ||
-              (!!review.session.value && editor.activeViewMode.value === 'previewOnly')
+              (!!review.session.value && (review.history.value || editor.activeViewMode.value === 'previewOnly'))
             }
             style={{ '--client-empty-editor-hint': JSON.stringify(t('editor.placeholder')) }}
           />
           {ready.value &&
             !editor.switching.value &&
             editor.activeViewMode.value === 'previewOnly' &&
+            !review.session.value &&
             !editor.content.value && (
               <div class="empty-preview" ref={emptyPreview}>
                 <span>{t('editor.emptyPreview')}</span>
@@ -165,7 +169,7 @@ export default defineComponent({
               }}
             />
           ) : (
-            <EditorTools editor={editor} onHistory={() => review.open()} />
+            <EditorTools editor={editor} />
           )}
           <StatusBar
             unsaved={documentOperations.dirty.value}

@@ -84,16 +84,17 @@ export function useReview(
       return;
     }
     const source = history.value ? 'history' : 'ai';
+    const original = current.baseline;
     saving.value = true;
     try {
-      if (editor.activeViewMode.value === 'previewOnly') {
+      if (source === 'ai' && editor.activeViewMode.value === 'previewOnly') {
         editor.applyViewMode('editOnly');
         await editor.run(async () => undefined);
       }
-      if (session.value !== current || editor.activeViewMode.value === 'previewOnly') return;
+      if (session.value !== current || (source === 'ai' && editor.activeViewMode.value === 'previewOnly')) return;
       if (await operations.applyVersion(content, current.revision, source)) {
         close();
-        offerUndo(current.baseline, t('review.saved'));
+        offerUndo(original, t('review.saved'));
       }
     } catch {
       notifyError(t('file.changed'));
@@ -105,6 +106,7 @@ export function useReview(
     get draftId() {
       return versions.draftId;
     },
+    snapshotState: versions.snapshotState,
     lastSaved: versions.lastAutoSavedAt,
     session,
     live,

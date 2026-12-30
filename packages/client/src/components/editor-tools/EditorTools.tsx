@@ -1,15 +1,7 @@
 import { defineComponent, ref, shallowRef, watch, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Popup } from 'tdesign-vue-next/es/popup';
-import {
-  CodeIcon,
-  DownloadIcon,
-  CatalogIcon,
-  MobileIcon,
-  PaletteIcon,
-  AiIcon,
-  HistoryIcon,
-} from 'tdesign-icons-vue-next';
+import { CodeIcon, DownloadIcon, CatalogIcon, MobileIcon, PaletteIcon, AiIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import { buildThemeList, currentTheme } from '@/services/theme';
 import { usePreferencesStore } from '@/store';
@@ -27,8 +19,7 @@ const toolLabel = (title: string) => ({ title, 'aria-label': title });
 export default defineComponent({
   name: 'EditorTools',
   props: { editor: { type: Object as PropType<ClientEditor>, required: true } },
-  emits: ['history'],
-  setup(props, { emit }) {
+  setup(props) {
     const { panel, popup } = useEditorPanels();
     const ai = useAi();
     const prefs = usePreferencesStore();
@@ -118,9 +109,6 @@ export default defineComponent({
             }}
           >
             <AiIcon />
-          </Button>
-          <Button variant="text" shape="square" {...toolLabel(t('review.history'))} onClick={() => emit('history')}>
-            <HistoryIcon />
           </Button>
           <Popup
             {...popup('export')}

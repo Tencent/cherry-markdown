@@ -20,8 +20,8 @@ export function useComparison(review: Review) {
     get savedAt() {
       return review.lastSaved?.value;
     },
-    draftId: review.draftId,
     filePath,
+    draftId: review.draftId,
     removeHistory: review.remove,
   });
   const progress = reactive(new Map<string, Progress>());
@@ -31,7 +31,20 @@ export function useComparison(review: Review) {
     watch(review.live, () => savedChoices.delete(proposal), { once: true });
   }
   const version = history.activeVersion;
-  const source = computed(() => (review.history.value ? version.value?.id : 'ai'));
+  const compareLive = ref(false);
+  watch(review.history, () => {
+    compareLive.value = false;
+  });
+  watch(history.versions, (list) => {
+    if (!version.value) history.activeId.value = list[0]?.id ?? null;
+  });
+  const adjacent = computed(() => review.history.value && !compareLive.value);
+  const source = computed(() => {
+    if (!review.history.value) return 'ai';
+    if (!version.value) return undefined;
+    const base = compareLive.value ? 'live' : (history.previousVersion.value?.id ?? 'empty');
+    return JSON.stringify([version.value.id, base]);
+  });
   const active = computed(() => progress.get(source.value ?? ''));
   const parts = shallowRef<Part[]>([]);
   const failed = ref(false);
@@ -46,7 +59,7 @@ export function useComparison(review: Review) {
   const count = computed(() => Object.values(decisions.value).filter((v) => v === 'accept').length);
   const waiting = computed(() => changes.value.length - Object.keys(decisions.value).length);
   const { live } = review;
-  const before = live;
+  const before = computed(() => (adjacent.value ? (history.previousVersion.value?.content ?? '') : live.value));
   function update(entry: Progress, previous: Part[]) {
     const next = rebase(previous, live.value, entry.choices);
     const snapshot = markRaw(next.parts);
@@ -80,9 +93,9 @@ export function useComparison(review: Review) {
         parts.value = entry.snapshot;
         return;
       }
-      const a = review.history.value ? live.value : (proposal?.before ?? baseline);
+      const a = review.history.value ? before.value : (proposal?.before ?? baseline);
       const finish = (data: Part[]) => {
-        if (live.value !== a) update(entry, data);
+        if (id === 'ai' && live.value !== a) update(entry, data);
         else {
           entry.snapshot = markRaw(data);
           parts.value = entry.snapshot;
@@ -90,7 +103,7 @@ export function useComparison(review: Review) {
       };
       const b = target.value;
       if (a.length + b.length < 4096 || typeof Worker === 'undefined') {
-        finish(compareDocument(a, b));
+        finish(compareDocument(a, b, review.history.value));
         return;
       }
       pending.value = true;
@@ -111,7 +124,7 @@ export function useComparison(review: Review) {
           }
           worker.terminate();
         };
-        worker.postMessage([a, b]);
+        worker.postMessage([a, b, review.history.value]);
       } catch {
         failed.value = true;
         pending.value = false;
@@ -162,6 +175,7 @@ export function useComparison(review: Review) {
     kept,
     count,
     waiting,
+    compareLive,
     before,
     target,
     display,

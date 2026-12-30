@@ -11,7 +11,7 @@ export interface Part {
 }
 
 // Store lines without separators so deleting the last line and trailing blank lines round-trip.
-export function compareDocument(before: string, after: string) {
+export function compareDocument(before: string, after: string, emptyAsNoLines = false) {
   const parts: Part[] = [];
   let line = 1;
   let index = 0;
@@ -42,8 +42,9 @@ export function compareDocument(before: string, after: string) {
     removed = [];
     added = [];
   }
-  const a = before.split('\n');
-  const b = after.split('\n');
+  // A blank history baseline contributes no deleted line to the first snapshot.
+  const a = emptyAsNoLines && !before ? [] : before.split('\n');
+  const b = emptyAsNoLines && !after ? [] : after.split('\n');
   compareLines(a, b, (type, lines) => {
     if (type === 'delete') removed = removed.concat(lines);
     else if (type === 'insert') added = added.concat(lines);
