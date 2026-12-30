@@ -108,3 +108,20 @@ it.each(['missing', 'denied', 'unavailable'] as const)('keeps folder retry avail
   expect(store.currentPath).toBe('/root');
   expect(nodes.value).toHaveLength(3);
 });
+
+it('expands and refreshes a cached parent after creating a folder without reading siblings', async () => {
+  const { loadTree, toggleDirectory, refreshParent, read, nodes } = setup();
+  await loadTree('/root');
+  await toggleDirectory('/root/b');
+  await toggleDirectory('/root/b');
+  read.mockClear();
+  read.mockResolvedValueOnce({ success: true, data: [folder('/root/b/new')] });
+  await refreshParent('/root/b');
+  expect(read.mock.calls).toEqual([['/root/b']]);
+  expect(nodes.value[1].expanded).toBe(true);
+  expect(nodes.value[1].children?.[0].path).toBe('/root/b/new');
+  await refreshParent('/other/b');
+  expect(read).toHaveBeenCalledTimes(1);
+  await refreshParent('/root');
+  expect(read).toHaveBeenCalledWith('/root');
+});

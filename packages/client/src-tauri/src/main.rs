@@ -2,8 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
-mod ai_stream;
 mod ai_credentials;
+mod ai_stream;
 mod implement;
 mod utils;
 
@@ -24,6 +24,7 @@ fn get_launch_file_path(state: tauri::State<'_, LaunchFilePath>) -> Option<Strin
 
 fn main() {
     tauri::Builder::default()
+        .enable_macos_default_menu(false)
         .manage(ai::Requests::default())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
@@ -37,7 +38,9 @@ fn main() {
             let launch_file = detect_launch_file();
             app.manage(LaunchFilePath(Mutex::new(launch_file)));
 
-            let _ = implement::system_tray::system_tray_menu(app);
+            #[cfg(target_os = "macos")]
+            implement::edit_shortcuts::install();
+            let _ = implement::system_tray::install(app);
 
             Ok(())
         })
@@ -48,7 +51,6 @@ fn main() {
             ai::cancel_ai,
             ai_credentials::ai_key_saved,
             ai_credentials::update_ai_key,
-            implement::system_tray::set_tray_quit_label,
             utils::fs_attrs::check_hidden_attrs,
         ])
         .build(tauri::generate_context!())

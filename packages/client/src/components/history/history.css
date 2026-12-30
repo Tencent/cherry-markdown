@@ -289,12 +289,20 @@
   min-width: 0;
   width: 100%;
 }
+.vh-entry .t-button__text > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .vh-entry b {
   font-size: 14px;
   margin-right: 6px;
   font-variant-numeric: tabular-nums;
 }
-.selected .vh-entry b {
+.selected .vh-entry .t-button__text > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.vh-entry b {
   color: var(--client-color-accent-strong);
 }
 .vh-entry small {
@@ -306,10 +314,6 @@
 }
 .vh-info p {
   margin: 8px 0 14px;
-}
-.history-delay {
-  display: grid;
-  gap: 10px;
 }
 @container (max-width:1100px) {
   .vh-workspace header {

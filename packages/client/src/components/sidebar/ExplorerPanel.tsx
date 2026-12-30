@@ -1,11 +1,15 @@
-import { computed, defineComponent, nextTick } from 'vue';
+import SidebarFileName from './SidebarFileName';
+import { computed, defineComponent, nextTick, ref } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { useDirectoryStore, useFileStore } from '@/store';
 import { notifyInfo, notifyError } from '@/utils/notifications';
 import { t } from '@/i18n';
+import type { EntryType } from '@/types/directory';
 import { extractFileName } from '@/utils/normalizePath';
 import { openDirectoryDialog } from '@/services/fileSystem';
 import { useSidebarFileActions } from '@/composables/useSidebarFileActions';
+import { FolderAddIcon } from 'tdesign-icons-vue-next';
+import NewEntryDialog from './NewEntryDialog';
 import FileContextMenu from './FileContextMenu';
 import DirectoryTree from './DirectoryTree';
 import { useDirectoryTree } from '@/composables/useDirectoryTree';
@@ -22,11 +26,33 @@ export default defineComponent({
   setup(_, { expose }) {
     const fileStore = useFileStore();
     const directoryStore = useDirectoryStore();
-    const { nodes, currentDirPath, failedRoot, loading, loadTree, toggleDirectory, revealFileInTree } =
+    const { nodes, currentDirPath, failedRoot, loading, loadTree, refreshParent, toggleDirectory, revealFileInTree } =
       useDirectoryTree();
     const path = computed(() => failedRoot.value?.path ?? currentDirPath.value);
     const folderName = computed(() => (path.value ? extractFileName(path.value) || path.value : ''));
-    const { contextMenu, copyFilePath, openInExplorer, showContextMenu, openFile } = useSidebarFileActions();
+    const { contextMenu, hideContextMenu, saveFromMenu, copyFilePath, openInExplorer, showContextMenu, openFile } =
+      useSidebarFileActions();
+    const pending = ref<{ parent: string; type: EntryType }>();
+    const startCreate = (parent: string, type: EntryType) => {
+      hideContextMenu();
+      pending.value = { parent, type };
+    };
+    const showRootMenu = (event: MouseEvent) => {
+      if (!event.defaultPrevented && currentDirPath.value && !failedRoot.value) {
+        showContextMenu(event, currentDirPath.value, true);
+      }
+    };
+    const created = async (path: string) => {
+      if (!pending.value) return;
+      const { parent, type } = pending.value;
+      pending.value = undefined;
+      await refreshParent(parent);
+      if (type === 'file') await openFile(path);
+      await nextTick();
+      document
+        .querySelector<HTMLElement>(`.explorer-panel [data-path="${cssEscape(path)}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    };
     const openDirectory = async (): Promise<void> => {
       const result = await openDirectoryDialog();
       if (!result.success || !result.data) {
@@ -74,7 +100,6 @@ export default defineComponent({
         <section class="draft-section">
           <div class="recent-group-title">
             <span>{t('sidebar.temporary')}</span>
-            <span>{t('sidebar.unsaved')}</span>
           </div>
           <ul class="draft-list">
             <li
@@ -85,10 +110,10 @@ export default defineComponent({
                 },
               ]}
               title={t('sidebar.newFileHint')}
+              onContextmenu={(event: MouseEvent) => showContextMenu(event, draft.path)}
             >
               <div class="file-row">
-                <span class="file-name">{draft.name}</span>
-                <span class="file-time">{t('sidebar.unsaved')}</span>
+                <SidebarFileName name={draft.name} path={draft.path} />
               </div>
               <div class="file-path">{t('sidebar.temporaryHint')}</div>
             </li>
@@ -97,6 +122,11 @@ export default defineComponent({
       );
     };
     expose({
+      newFile() {
+        if (!currentDirPath.value || failedRoot.value) return false;
+        startCreate(currentDirPath.value, 'file');
+        return true;
+      },
       openDirectory,
       refreshDirectory,
       revealCurrentFile,
@@ -145,7 +175,7 @@ export default defineComponent({
       );
     };
     return () => (
-      <div class="explorer-panel">
+      <div class="explorer-panel" onContextmenu={showRootMenu}>
         <div class="path-bar">
           {path.value ? (
             <span class="path-text" title={path.value}>
@@ -154,14 +184,32 @@ export default defineComponent({
           ) : (
             <span class="path-placeholder">{t('sidebar.noFolder')}</span>
           )}
+          {currentDirPath.value && !failedRoot.value && (
+            <Button
+              size="small"
+              variant="text"
+              shape="square"
+              aria-label={t('sidebar.newFolder')}
+              {...{ title: t('sidebar.newFolder') }}
+              onClick={() => startCreate(currentDirPath.value!, 'directory')}
+            >
+              <FolderAddIcon size="16px" />
+            </Button>
+          )}
         </div>
         {renderBody()}
+        {pending.value && (
+          <NewEntryDialog {...pending.value} onCreated={created} onCancel={() => (pending.value = undefined)} />
+        )}
         {contextMenu.value.visible ? (
           <FileContextMenu
             x={contextMenu.value.x}
             y={contextMenu.value.y}
             filePath={contextMenu.value.path}
             menuType="directory"
+            folder={contextMenu.value.folder}
+            onCreate={startCreate}
+            onSave={saveFromMenu}
             onCopyPath={copyFilePath}
             onOpenInExplorer={openInExplorer}
           />

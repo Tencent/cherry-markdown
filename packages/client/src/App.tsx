@@ -9,14 +9,14 @@ import SettingsDialog from '@/components/settings/SettingsDialog';
 import ToastContainer from '@/components/common/ToastContainer';
 import ReviewWorkspace from '@/components/review/ReviewWorkspace';
 import { useReview } from '@/composables/useReview';
-import { useFileMenuEvents } from '@/composables/useFileMenuEvents';
+import { useFileEvents } from '@/composables/useFileEvents';
 import { useDocumentOperations } from '@/composables/useDocumentOperations';
 import { useWindowLifecycle } from '@/composables/useWindowLifecycle';
 import { useDocumentRecovery } from '@/composables/useDocumentRecovery';
 import { useEditorAdapter } from '@/composables/useEditorAdapter';
 import { useEditorFocus } from '@/composables/useEditorFocus';
 import { provideEditorPanels } from '@/composables/useEditorPanels';
-import { provideOpenFile } from '@/composables/useSidebarFileActions';
+import { provideSidebarFiles } from '@/composables/useSidebarFileActions';
 import { useLocalVersioning } from '@/composables/useLocalVersioning';
 import { setUILocale, t } from './i18n';
 import { useFileStore, usePreferencesStore } from '@/store';
@@ -45,7 +45,6 @@ export default defineComponent({
     const documentOperations = useDocumentOperations({
       editor,
       versions: localVersioning,
-      updateTitle: (path, dirty) => windowLifecycle.updateTitle(path, dirty),
     });
     const windowLifecycle = useWindowLifecycle({
       prepareClose: documentOperations.prepareClose,
@@ -60,7 +59,7 @@ export default defineComponent({
 
     const review = useReview(editor, documentOperations, localVersioning);
     const dialogOpen = () => settingsDialogVisible.value || !!review.session.value;
-    const ai = provideAi(editor, openSettings, dialogOpen);
+    const ai = provideAi(editor, openSettings, dialogOpen, localVersioning.onContentChanged);
     const assistantMounted = ref(false);
     watch(
       ai.visible,
@@ -94,9 +93,14 @@ export default defineComponent({
         await maybePromptRestore(fileStore.currentFilePath);
       }
     };
-    provideOpenFile(openDocument);
-    const fileMenuEvents = useFileMenuEvents({
-      canUseFileMenu: () => ready.value && !documentOperations.closing.value && !dialogOpen(),
+    provideSidebarFiles(openDocument, (path, saveAs) => {
+      if (dialogOpen()) return;
+      if (saveAs) void documentOperations.saveFileAs(path);
+      else if (path === fileStore.currentFilePath || path === fileStore.untitledDraft?.path)
+        void documentOperations.saveMarkdown();
+    });
+    const fileEvents = useFileEvents({
+      canUseFileShortcuts: () => ready.value && !documentOperations.closing.value && !dialogOpen(),
       openDocument,
       commands: {
         new_file: newDocument,
@@ -109,18 +113,22 @@ export default defineComponent({
       if (!(await editor.run(editor.initEditor))) return;
       await windowLifecycle.mountWindowLifecycle();
       const restore = documentOperations.restoreInitialFile();
-      await Promise.all([restore, fileMenuEvents.registerTauriEvents()]);
+      await Promise.all([restore, fileEvents.registerTauriEvents()]);
       ready.value = true;
       if (fileStore.currentFilePath) await maybePromptRestore(fileStore.currentFilePath);
     });
     onUnmounted(async () => {
       windowLifecycle.cleanupWindowLifecycle();
-      await fileMenuEvents.cleanupAll();
+      fileEvents.cleanupAll();
       await editor.run(editor.disposeEditor);
     });
     return () => (
       <div class="app-container" inert={!ready.value || documentOperations.closing.value}>
-        <Sidebar onNewFile={newDocument} onOpenSettings={openSettings} />
+        <Sidebar
+          onSaveAs={() => void documentOperations.saveAsNewMarkdown()}
+          onNewFile={newDocument}
+          onOpenSettings={openSettings}
+        />
         <div
           class={[
             'editor-container',
@@ -172,7 +180,6 @@ export default defineComponent({
             <EditorTools editor={editor} />
           )}
           <StatusBar
-            unsaved={documentOperations.dirty.value}
             editor={editor}
             snapshotState={localVersioning.snapshotState.value}
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
@@ -185,7 +192,11 @@ export default defineComponent({
           <AiPanel
             editor={editor}
             onReview={review.open}
-            onInserted={(original) => review.offerUndo(original, t('ai.inserted'))}
+            onInserted={(original, model) => {
+              const content = editor.getMarkdown();
+              if (content !== original) localVersioning.onContentChanged(content, model);
+              review.offerUndo(original, t('ai.inserted'));
+            }}
             active={ai.visible.value && !review.session.value}
           />
         )}

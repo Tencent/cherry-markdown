@@ -550,9 +550,12 @@ dependencies = [
 name = "cherry-markdown-client"
 version = "0.6.0"
 dependencies = [
+ "block2 0.6.2",
  "futures-util",
  "keyring",
  "lazy_static",
+ "objc2 0.6.3",
+ "objc2-app-kit 0.3.2",
  "reqwest",
  "serde",
  "serde_json",

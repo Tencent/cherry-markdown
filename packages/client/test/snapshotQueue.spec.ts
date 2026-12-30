@@ -12,7 +12,7 @@ it('debounces per file and saves empty documents', async () => {
   queue.schedule('A', 'first');
   queue.schedule('B', '');
   queue.schedule('A', 'latest');
-  await vi.advanceTimersByTimeAsync(999);
+  await vi.advanceTimersByTimeAsync(499);
   expect(write).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(write).toHaveBeenCalledTimes(2);
@@ -47,7 +47,7 @@ it('retains failed content for retry, even after a timer has fired', async () =>
   const write = vi.fn(async (_key: string, _text: string) => undefined).mockRejectedValueOnce(Error('quota'));
   const queue = createSnapshotQueue(write, report);
   queue.schedule('A', 'unsaved');
-  await vi.advanceTimersByTimeAsync(1000);
+  await vi.advanceTimersByTimeAsync(500);
   expect(report).toHaveBeenCalledOnce();
   await queue.flushAll();
   expect(write.mock.calls).toEqual([
@@ -67,14 +67,15 @@ it('only acknowledges a failed snapshot if the exact content is safe on disk', a
   await expect(queue.flushAll()).resolves.toBeUndefined();
 });
 
-it('reschedules a pending snapshot and signals success only after it is written', async () => {
+it('waits 500 ms after the last edit and signals success only after it is written', async () => {
   vi.useFakeTimers();
   const states = vi.fn();
   const write = vi.fn(async () => {});
-  const queue = createSnapshotQueue(write, vi.fn(), 300, states);
+  const queue = createSnapshotQueue(write, vi.fn(), states);
   queue.schedule('A', 'text');
-  queue.setDelay(2000);
-  await vi.advanceTimersByTimeAsync(1999);
+  await vi.advanceTimersByTimeAsync(400);
+  queue.schedule('A', 'updated');
+  await vi.advanceTimersByTimeAsync(499);
   expect(write).not.toHaveBeenCalled();
   expect(states).toHaveBeenLastCalledWith('A', 'pending');
   await vi.advanceTimersByTimeAsync(1);
@@ -88,4 +89,21 @@ it('reschedules a pending snapshot and signals success only after it is written'
   expect(states).toHaveBeenLastCalledWith('B', 'error');
   await queue.flush('B');
   expect(states).toHaveBeenLastCalledWith('B', 'saved');
+});
+
+it('writes each applied model edit even while another write is pending and typing resumes', async () => {
+  const write = vi.fn(async () => undefined);
+  const queue = createSnapshotQueue(write, vi.fn());
+  queue.schedule('a', 'first');
+  queue.schedule('a', 'first', 'model-A');
+  expect(write).toHaveBeenCalledTimes(1);
+  queue.schedule('a', 'second', 'model-B');
+  queue.schedule('a', 'typing');
+  queue.schedule('a', 'latest');
+  await queue.flushAll();
+  expect(write.mock.calls).toEqual([
+    ['a', 'first', 'model-A'],
+    ['a', 'second', 'model-B'],
+    ['a', 'latest'],
+  ]);
 });

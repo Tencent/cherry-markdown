@@ -16,11 +16,6 @@ export interface Generation {
 export function groupKey(item: Generation) {
   return JSON.stringify([item.mode, item.skill, item.instruction.trim(), item.context]);
 }
-export async function contextId(source: string) {
-  if (!source) return '';
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
-}
 const store = 'generations';
 async function transact<T>(mode: IDBTransactionMode, operation: (table: IDBObjectStore) => IDBRequest<T>) {
   const database = await new Promise<IDBDatabase>((resolve, reject) => {

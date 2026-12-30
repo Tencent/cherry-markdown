@@ -11,6 +11,7 @@ export type VersionKind = 'minute' | 'hour' | 'day';
  * 这里只是为了调用方使用方便再包装一层：updatedAt 即那条记录的 createdAt。
  */
 export interface LatestRecord {
+  draftId?: string;
   filePath: string;
   content: string;
   size: number;
@@ -18,12 +19,13 @@ export interface LatestRecord {
 }
 
 export interface VersionRecord {
+  aiModel?: string;
   checkpoint?: 'ai' | 'history' | 'manual';
   id: string;
   filePath: string;
   kind: VersionKind;
   draftId?: string;
-  // 兼容旧版本记录，新快照以创建时间作为初始桶。
+  // 普通自动快照按五分钟区间滚动更新。
   bucket: number;
   content: string;
   size: number;
@@ -31,6 +33,7 @@ export interface VersionRecord {
 }
 
 const MINUTE = 60 * 1000;
+const AUTO_INTERVAL = 5 * MINUTE;
 const HOUR = 60 * MINUTE;
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -84,26 +87,31 @@ export async function saveLatest(
   content: string,
   draftId?: string,
   checkpoint?: VersionRecord['checkpoint'],
+  aiModel?: string,
 ): Promise<number> {
   const db = await openDB();
   const tx = db.transaction(VERSIONS_STORE, 'readwrite');
   const store = tx.objectStore(VERSIONS_STORE);
   let now = Date.now();
   function write() {
+    const bucket = Math.floor(now / AUTO_INTERVAL) * AUTO_INTERVAL;
+    const id =
+      checkpoint || aiModel
+        ? [filePath, 'review', now, crypto.getRandomValues(new Uint32Array(3)).join('-')].join('::')
+        : [filePath, 'minute', bucket, ...(draftId ? [draftId] : [])].join('::');
     const record: VersionRecord = {
-      id: [filePath, checkpoint ? 'review' : 'auto', now, crypto.getRandomValues(new Uint32Array(3)).join('-')].join(
-        '::',
-      ),
+      id,
+      aiModel,
       checkpoint,
       draftId,
       filePath,
       kind: 'minute',
-      bucket: now,
+      bucket,
       content,
       size: content.length,
       createdAt: now,
     };
-    store.add(record);
+    store.put(record);
   }
   if (checkpoint) write();
   else {
@@ -119,18 +127,18 @@ export async function saveLatest(
         cursor.continue();
         return;
       }
-      if (previous.content === content && previous.draftId === draftId) {
+      if (!aiModel && previous.content === content && previous.draftId === draftId) {
         now = previous.createdAt;
         return;
       }
-      if (previous.createdAt === now) now += 1;
+      now = Math.max(now, previous.createdAt + 1);
       write();
     };
   }
   await promisifyTransaction(tx);
   // 避免每次停笔都扫描整个历史。大文件按累计写入量提前整理。
   const state = maintenance.get(filePath) ?? { at: 0, bytes: 0 };
-  state.bytes += checkpoint ? 0 : content.length * 2;
+  state.bytes += checkpoint || aiModel ? 0 : content.length * 2;
   if (now - state.at >= MINUTE || state.bytes >= 2 * 1024 * 1024) {
     maintenance.set(filePath, { at: now, bytes: 0 });
     void scanVersions(filePath, false).catch((error) => {
@@ -151,18 +159,13 @@ export function retention(now: number, limit = 32 * 1024 * 1024) {
   let bytes = 0;
   let hasLatest = false;
   return (v: VersionRecord) => {
-    if (v.checkpoint) return true;
+    // AI 结果可以作为重启恢复的最新正文，但与操作前备份一样独立保留。
+    if (v.checkpoint || v.aiModel) return true;
     const ts = v.createdAt;
-    const age = now - ts;
-    if (age >= 10 * MINUTE) {
-      let interval = 0;
-      if (age < HOUR) interval = MINUTE;
-      else if (ts >= today) interval = 5 * MINUTE;
-      else if (ts >= boundary.getTime()) interval = HOUR;
-      const key = [v.draftId, interval, interval ? Math.floor(ts / interval) : startOfDay(ts)].join(':');
-      if (groups.has(key)) return false;
-      groups.add(key);
-    }
+    const interval = ts >= today ? AUTO_INTERVAL : ts >= boundary.getTime() ? HOUR : 0;
+    const key = [v.draftId, interval, interval ? Math.floor(ts / interval) : startOfDay(ts)].join(':');
+    if (groups.has(key)) return false;
+    groups.add(key);
     bytes += v.size * 2 + 256;
     if (hasLatest && bytes > limit) return false;
     hasLatest = true;
@@ -213,6 +216,7 @@ export async function getLatest(filePath: string): Promise<LatestRecord | null> 
       }
       resolve({
         filePath: v.filePath,
+        draftId: v.draftId,
         content: v.content,
         size: v.size,
         updatedAt: v.createdAt,
@@ -248,10 +252,16 @@ export async function hasAnyVersion(filePath: string): Promise<boolean> {
 }
 
 /** 删除单条版本记录（历史版本对话框内的行内删除按钮使用） */
-export async function deleteVersion(id: string): Promise<void> {
+export async function deleteVersion(id: string, content: string): Promise<void> {
   const db = await openDB();
   const tx = db.transaction(VERSIONS_STORE, 'readwrite');
-  tx.objectStore(VERSIONS_STORE).delete(id);
+  // 审阅期间同一时间段的快照可能已更新，不删除用户没有看到的新正文。
+  const store = tx.objectStore(VERSIONS_STORE);
+  const request = store.get(id);
+  request.onsuccess = () => {
+    if (request.result && request.result.content !== content) tx.abort();
+    else store.delete(id);
+  };
   await promisifyTransaction(tx);
 }
 

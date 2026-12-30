@@ -1,16 +1,9 @@
 import { computed, defineComponent, shallowRef, watchEffect } from 'vue';
+import { SaveIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import ExplorerPanel from './ExplorerPanel';
 import RecentPanel from './RecentPanel';
-import {
-  FileIcon,
-  FolderIcon,
-  LocateIcon,
-  NewFileIcon,
-  OpenFileIcon,
-  OpenFolderIcon,
-  RefreshIcon,
-} from '@/components/icons';
+import { FileIcon, FolderIcon, LocateIcon, NewFileIcon, OpenFolderIcon, RefreshIcon } from '@/components/icons';
 import { useSidePanelState } from '@/composables/useSidePanelState';
 import { useFileStore, usePreferencesStore } from '@/store';
 import ActivityBar from './ActivityBar';
@@ -28,6 +21,7 @@ export default defineComponent({
   name: 'Sidebar',
   emits: {
     newFile: () => true,
+    saveAs: () => true,
     openSettings: () => true,
   },
   setup(_, { emit }) {
@@ -49,10 +43,13 @@ export default defineComponent({
       },
     ]);
     const panelIds = computed(() => panels.value.map((panel) => panel.id));
-    const panelRefs = {
-      explorer: shallowRef<{ openDirectory(): void; refreshDirectory(): void; revealCurrentFile(): void } | null>(null),
-      recent: shallowRef<{ openFileDialog(): void } | null>(null),
-    };
+    const explorer = shallowRef<{
+      newFile(): boolean;
+      openDirectory(): void;
+      refreshDirectory(): void;
+      revealCurrentFile(): void;
+    } | null>(null);
+
     const {
       activePanelId,
       isCollapsed,
@@ -72,40 +69,42 @@ export default defineComponent({
       () => panels.value.find((panel) => panel.id === activePanelId.value) || panels.value[0],
     );
     const activePanelActions = computed<PanelHeaderAction[]>(() => {
-      const newFile = { id: 'new-file', label: t('sidebar.newFile'), icon: NewFileIcon, run: () => emit('newFile') };
-      if (activePanelId.value === 'explorer') {
-        return [
-          newFile,
-          {
-            id: 'open-directory',
-            run: () => void panelRefs.explorer.value?.openDirectory(),
-            label: t('sidebar.openFolder'),
-            icon: OpenFolderIcon,
-          },
-          {
-            id: 'refresh-directory',
-            run: () => void panelRefs.explorer.value?.refreshDirectory(),
-            label: t('sidebar.refresh'),
-            icon: RefreshIcon,
-          },
-          {
-            id: 'reveal-current',
-            run: () => void panelRefs.explorer.value?.revealCurrentFile(),
-            label: t('sidebar.locate'),
-            icon: LocateIcon,
-            disabled: !fileStore.currentFilePath,
-            disabledReason: t('sidebar.noOpenFile'),
-          },
-        ];
-      }
+      if (activePanelId.value !== 'explorer') return [];
       return [
         {
-          id: 'open-file',
-          run: () => void panelRefs.recent.value?.openFileDialog(),
-          label: t('sidebar.openFile'),
-          icon: OpenFileIcon,
+          id: 'new-file',
+          label: t('sidebar.newFile'),
+          icon: NewFileIcon,
+          run: () => {
+            if (!explorer.value?.newFile()) emit('newFile');
+          },
         },
-        newFile,
+        {
+          id: 'save-as',
+          label: t('menu.saveAs'),
+          icon: ({ size }: { size: number }) => <SaveIcon size={`${size}px`} />,
+          run: () => emit('saveAs'),
+        },
+        {
+          id: 'open-directory',
+          run: () => void explorer.value?.openDirectory(),
+          label: t('sidebar.openFolder'),
+          icon: OpenFolderIcon,
+        },
+        {
+          id: 'refresh-directory',
+          run: () => void explorer.value?.refreshDirectory(),
+          label: t('sidebar.refresh'),
+          icon: RefreshIcon,
+        },
+        {
+          id: 'reveal-current',
+          run: () => void explorer.value?.revealCurrentFile(),
+          label: t('sidebar.locate'),
+          icon: LocateIcon,
+          disabled: !fileStore.currentFilePath,
+          disabledReason: t('sidebar.noOpenFile'),
+        },
       ];
     });
     // 首次打开时才挂载，之后保留各面板的滚动容器与目录缓存。
@@ -150,7 +149,7 @@ export default defineComponent({
                 visited.has(id) ? (
                   <Panel
                     key={id}
-                    ref={panelRefs[id]}
+                    ref={id === 'explorer' ? explorer : undefined}
                     class="panel-content"
                     style={{ display: id === panel.id ? undefined : 'none' }}
                   />

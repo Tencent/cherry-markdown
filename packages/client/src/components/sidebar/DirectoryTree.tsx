@@ -26,7 +26,7 @@ export default defineComponent({
             currentFilePath={props.currentFilePath}
             onToggleDirectory={(path) => emit('toggleDirectory', path)}
             onOpenFile={(path: string) => emit('openFile', path)}
-            onContextMenu={(event, path) => emit('contextMenu', event, path)}
+            onContextMenu={(event, path, folder) => emit('contextMenu', event, path, folder)}
           />
         ))}
       </div>

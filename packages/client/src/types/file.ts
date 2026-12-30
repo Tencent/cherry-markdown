@@ -6,6 +6,7 @@ export interface FileInfo {
   lastOpened?: number;
   lastSaved?: number | null;
   isDraft?: boolean;
+  unsavedAt?: number;
 }
 
 // 文件操作结果类型

@@ -18,7 +18,6 @@ export default defineComponent({
   name: 'StatusBar',
   props: {
     editor: { type: Object as PropType<ClientEditor>, required: true },
-    unsaved: Boolean,
     snapshotState: { type: String as PropType<SnapshotState>, default: 'idle' },
     lastAutoSavedAt: { type: Number as PropType<number | null>, default: null },
     historyOpen: Boolean,
@@ -42,7 +41,7 @@ export default defineComponent({
       const label = t(preferences.focusMode ? 'status.focusOn' : 'status.focus');
       return (
         <footer class="status-bar">
-          <FileStatus unsaved={props.unsaved} />
+          <FileStatus />
           <div class="status-center">
             <ViewControls editor={props.editor} />
             {props.editor.showFocusWidth.value && <FocusWidth onCustomize={() => emit('openSettings')} />}

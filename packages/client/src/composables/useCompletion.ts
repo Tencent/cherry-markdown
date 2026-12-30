@@ -19,9 +19,10 @@ export function useCompletion(
   disable: () => void,
   options?: Ref<CompletionOptions>,
   run = generate,
+  onAccepted?: (content: string, model: string) => void,
 ) {
   const request = shallowRef<AbortController>();
-  const ghost = shallowRef<{ text: string; remove: () => void }>();
+  const ghost = shallowRef<{ text: string; model: string; remove: () => void }>();
   watch(
     [enabled, config, revision, () => options?.value],
     (_, __, cleanup) => {
@@ -55,6 +56,7 @@ export function useCompletion(
           }
         }, 15000);
         try {
+          const { model } = config.value;
           const response = await run(
             config.value,
             [
@@ -67,7 +69,7 @@ export function useCompletion(
           if (controller.signal.aborted || !valid()) return;
           const text = Array.from(response.split(/\r?\n/)[0]).slice(0, settings.length).join('').trimEnd();
           if (!text || point.prefix.endsWith(text) || text.startsWith(point.prefix)) return;
-          ghost.value = { text, remove: point.suggest(text) };
+          ghost.value = { text, model, remove: point.suggest(text) };
         } catch (error) {
           if (!controller.signal.aborted) {
             disable();
@@ -112,11 +114,13 @@ export function useCompletion(
         ) {
           e.preventDefault();
           e.stopImmediatePropagation();
-          const { text } = ghost.value;
+          const { text, model } = ghost.value;
           const point = anchor;
           clear();
+          const before = editor.getMarkdown();
           point?.insert(text);
-          editor.getMarkdown();
+          const content = editor.getMarkdown();
+          if (content !== before) onAccepted?.(content, model);
           return;
         }
         if (e.key === 'Escape' && ghost.value) {

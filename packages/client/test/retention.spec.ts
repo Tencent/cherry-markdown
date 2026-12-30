@@ -13,14 +13,14 @@ function row(minutes: number, extra: Partial<VersionRecord> = {}): VersionRecord
     ...extra,
   };
 }
-it('keeps recent edits and progressively groups versions by minute, five minutes, hour and day', () => {
+it('groups automatic versions every five minutes today, hourly for three days and daily thereafter', () => {
   const ages = [0, 0.01, 9, 9.01, 10, 10.01, 11, 59, 60, 60.01, 65, 1440, 1441, 1500, 6000, 6001];
   expect(
     ages
       .map((n) => row(n))
       .filter(retention(now))
       .map((v) => Number(v.id)),
-  ).toEqual([0, 0.01, 9, 9.01, 10, 11, 59, 60, 65, 1440, 1500, 6000]);
+  ).toEqual([0, 9, 11, 59, 65, 1440, 1500, 6000]);
 });
 it('preserves checkpoints and newest content even when over budget', () => {
   const keep = retention(now, 1);
@@ -35,4 +35,12 @@ it('keeps different drafts apart across midnight', () => {
   expect(keep(row(1440, { draftId: 'a' }))).toBe(true);
   expect(keep(row(1441, { draftId: 'b' }))).toBe(true);
   expect(keep(row(1442, { draftId: 'a' }))).toBe(false);
+});
+it('keeps every accepted model edit independently of ordinary versions and the storage budget', () => {
+  const keep = retention(now, 1);
+  expect(keep(row(0))).toBe(true);
+  expect(keep(row(0.01, { aiModel: 'a' }))).toBe(true);
+  expect(keep(row(0.02, { aiModel: 'a' }))).toBe(true);
+  expect(keep(row(6000, { aiModel: 'b' }))).toBe(true);
+  expect(keep(row(6001, { aiModel: 'a' }))).toBe(true);
 });
