@@ -8,7 +8,9 @@ struct Stream {
     event: String,
     text: String,
     sent: usize,
+    // A successful finish reason is enough at EOF, but only [DONE] ends the stream early.
     complete: bool,
+    saw_done: bool,
 }
 
 impl Stream {
@@ -24,11 +26,13 @@ impl Stream {
             if line.is_empty() && !self.event.is_empty() {
                 let event = std::mem::take(&mut self.event);
                 if event.trim() == "[DONE]" {
+                    // Deliver text parsed earlier in this chunk, then stop reading.
                     self.complete = true;
-                } else {
-                    let data: Value = serde_json::from_str(&event).map_err(|_| "incomplete")?;
-                    self.append(protocol, &data)?;
+                    self.saw_done = true;
+                    break;
                 }
+                let data: Value = serde_json::from_str(&event).map_err(|_| "incomplete")?;
+                self.append(protocol, &data)?;
             } else if let Some(data) = line.strip_prefix("data:") {
                 self.event.push_str(data);
                 self.event.push('\n');
@@ -104,8 +108,13 @@ pub async fn read(
         if !delta.is_empty() {
             channel.send(delta.to_owned()).map_err(|_| "cancelled")?;
         }
+        if stream.saw_done {
+            break;
+        }
     }
-    stream.push(b"\n\n", protocol, key)?;
+    if !stream.saw_done {
+        stream.push(b"\n\n", protocol, key)?;
+    }
     if !stream.complete || stream.text.trim().is_empty() {
         return Err("incomplete");
     }
@@ -125,6 +134,20 @@ mod tests {
         assert_eq!(stream.text, "深圳");
         assert!(stream.complete);
     }
+    #[test]
+    fn done_ends_the_stream_even_with_trailing_bytes_in_the_same_chunk() {
+        let mut stream = Stream::default();
+        let start = "data: {\"choices\":[{\"delta\":{\"content\":\"完成\"}}]}\r\n\r\ndata: [DO";
+        assert_eq!(
+            stream.push(start.as_bytes(), "openai", "test-key"),
+            Ok("完成")
+        );
+        let end = b"NE]\r\n\r\ndata: {\"error\":\"after completion\"}\n\n";
+        assert_eq!(stream.push(end, "openai", "test-key"), Ok(""));
+        assert_eq!(stream.text, "完成");
+        assert!(stream.saw_done);
+    }
+
     #[test]
     fn blocks_split_echo_and_truncation() {
         let mut stream = Stream::default();
