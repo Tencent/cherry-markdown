@@ -154,7 +154,16 @@ describe('utils/htmlparser markdown conversion', () => {
       '<link href="/x.css">',
     ].join('');
 
-    expect(htmlParser.run(html)).toBe('>A\nB\n\n>Addr');
+    expect(htmlParser.run(html)).toBe('>A\n>B\n\n>Addr');
+  });
+
+  it('keeps lists, headings, and nested quotes inside a quote', () => {
+    expect(htmlParser.run('<blockquote><p>One</p><ul><li>A</li><li>B</li></ul></blockquote><p>After</p>')).toBe(
+      '>One\n>- A\n>- B\n\nAfter',
+    );
+    expect(htmlParser.run('<blockquote><p>One</p><h2>Two</h2><blockquote><p>A</p><p>B</p></blockquote></blockquote>')).toBe(
+      '>One\n>## Two\n>>A\n>>B',
+    );
   });
 
   it('converts pre and code tags using block code fences when needed', () => {
