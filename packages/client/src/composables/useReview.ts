@@ -12,6 +12,7 @@ export interface Proposal {
   after: string;
   selection: boolean;
   instruction: string;
+  model: string;
 }
 export function useReview(
   editor: ClientEditor,
@@ -92,7 +93,14 @@ export function useReview(
         await editor.run(async () => undefined);
       }
       if (session.value !== current || (source === 'ai' && editor.activeViewMode.value === 'previewOnly')) return;
-      if (await operations.applyVersion(content, current.revision, source)) {
+      if (
+        await operations.applyVersion(
+          content,
+          current.revision,
+          source,
+          source === 'ai' ? current.proposal?.model : undefined,
+        )
+      ) {
         close();
         offerUndo(original, t('review.saved'));
       }

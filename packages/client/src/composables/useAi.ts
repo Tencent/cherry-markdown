@@ -15,6 +15,7 @@ export function provideAi(
   editor: ClientEditor,
   open: (section: 'ai' | 'completion' | 'skills') => void,
   blocked: () => boolean = () => false,
+  onAccepted?: (content: string, model: string) => void,
 ) {
   const requests = createModelStatus();
   const preferences = shallowRef(readAi());
@@ -67,6 +68,7 @@ export function provideAi(
     () => void setEnabled(false),
     completion,
     requests.run,
+    onAccepted,
   );
   function toggle() {
     const c = config.value;

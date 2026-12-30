@@ -25,7 +25,7 @@ import './ai.css';
 
 export default defineComponent({
   props: { active: Boolean, editor: { type: Object as PropType<ClientEditor>, required: true } },
-  emits: { inserted: (_before: string) => true, review: (_proposal: Proposal) => true },
+  emits: { inserted: (_before: string, _model: string) => true, review: (_proposal: Proposal) => true },
   setup(props, { emit }) {
     const { editor } = props;
 
@@ -259,7 +259,7 @@ export default defineComponent({
             editor={editor}
             text={item.text}
             selected={!!selection.value}
-            onInserted={(before) => emit('inserted', before)}
+            onInserted={(before) => emit('inserted', before, item.model)}
           />
         );
       }

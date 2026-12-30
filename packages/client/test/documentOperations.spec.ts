@@ -49,13 +49,13 @@ function setup(startup = false) {
     run: createSerialQueue(),
   };
   const versions = {
-    beginDraft: vi.fn(),
+    beginDocument: vi.fn(),
     refreshHasVersion: vi.fn(),
     onContentChanged: vi.fn(),
     flushNow: vi.fn(async () => true),
     savedToDisk: vi.fn(async () => undefined),
   };
-  const operations = useDocumentOperations({ editor, versions, updateTitle: async () => undefined });
+  const operations = useDocumentOperations({ editor, versions });
   return { operations, editor, versions, text, store };
 }
 
@@ -105,9 +105,10 @@ it('rejects stale recovery actions after changing documents', async () => {
 });
 
 it('checkpoints the live draft before a review edit and never writes the disk file', async () => {
-  const { operations, text } = setup();
+  const { operations, text, versions } = setup();
   text.value = 'unsaved';
-  expect(await operations.applyVersion('reviewed', operations.revision.value, 'ai')).toBe(true);
+  expect(await operations.applyVersion('reviewed', operations.revision.value, 'ai', 'model-A')).toBe(true);
+  expect(versions.onContentChanged).toHaveBeenCalledWith('reviewed', 'model-A');
   expect(saveLatest).toHaveBeenCalledWith('/a.md', 'unsaved', undefined, 'ai');
   expect(text.value).toBe('reviewed');
   expect(operations.dirty.value).toBe(true);
@@ -324,7 +325,8 @@ it.each(['draft', 'file'])('preserves unsaved %s text when leaving during histor
   const deletion = operations.removeHistory(version, operations.revision.value);
   const leaving = kind === 'draft' ? operations.prepareClose() : operations.newFile();
   expect(await deletion).toBe(true);
-  expect(kind === 'draft' ? deleteVersion : clearFile).toHaveBeenCalledWith(version?.id ?? key);
+  if (version) expect(deleteVersion).toHaveBeenCalledWith(version.id, version.content);
+  else expect(clearFile).toHaveBeenCalledWith(key);
   expect(await leaving).toBe(true);
   expect(history.get(key)).toBe('unsaved');
   expect(writeTextFile).not.toHaveBeenCalled();
@@ -362,6 +364,7 @@ it('ignores stale recovery checks and dismisses a valid prompt on file switch', 
     size: 5,
     updatedAt: 2,
     diskMtime: 1,
+    conflict: false,
   });
   vi.mocked(notifyAction).mockReturnValue(42);
   const scope = effectScope();

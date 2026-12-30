@@ -111,7 +111,10 @@ it('debounces, dismisses and accepts virtual completions only at the original cu
   const scope = effectScope();
   const enabled = ref(true);
   const options = ref({ enabled: true, delay: 500, context: 500, length: 30, code: false });
-  const { ghost, completing } = scope.run(() => useCompletion(editor, ref(config), enabled, ref(0), vi.fn(), options))!;
+  const accepted = vi.fn();
+  const { ghost, completing } = scope.run(() =>
+    useCompletion(editor, ref(config), enabled, ref(0), vi.fn(), options, undefined, accepted),
+  )!;
   const input = () => dom.dispatchEvent(new InputEvent('input', { bubbles: true }));
   const key = (key: string) =>
     dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -137,7 +140,10 @@ it('debounces, dismisses and accepts virtual completions only at the original cu
   expect(point.insert).not.toHaveBeenCalled();
   input();
   await vi.advanceTimersByTimeAsync(500);
+  expect(accepted).not.toHaveBeenCalled();
+  vi.mocked(editor.getMarkdown).mockReturnValueOnce('深圳天气').mockReturnValueOnce('深圳天气太冷了');
   expect(key('Tab')).toBe(false);
+  expect(accepted).toHaveBeenCalledWith('深圳天气太冷了', 'mock');
   expect(point.insert).toHaveBeenCalledWith('太冷了');
   enabled.value = false;
   input();

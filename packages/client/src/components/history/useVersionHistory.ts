@@ -62,8 +62,13 @@ export function useVersionHistory(props: HistoryOptions) {
     try {
       const since = oldId ? undefined : versions.value[0]?.createdAt;
       const rows = await load(props.filePath, since);
-      if (request === session)
-        versions.value = since === undefined ? rows : [...rows, ...versions.value.filter((v) => v.createdAt < since)];
+      if (request !== session) return;
+      // 普通快照滚动覆盖后，旧条目可能排在多条 AI 修改之后。
+      const updated = new Set(rows.map((row) => row.id));
+      versions.value =
+        since === undefined
+          ? rows
+          : [...rows, ...versions.value.filter((v) => v.createdAt < since && !updated.has(v.id))];
     } catch (error) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
     }

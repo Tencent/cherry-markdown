@@ -58,3 +58,25 @@ it('only considers snapshots of the open draft when resolving previous versions'
     scope.stop();
   }
 });
+
+it('replaces a rolling snapshot behind a more recent AI edit when refreshing history', async () => {
+  const versions = await import('@/services/localVersions');
+  const load = vi.spyOn(versions, 'listVersions');
+  const scope = effectScope();
+  try {
+    const old = { id: 'bucket', createdAt: 1, content: 'old' };
+    const ai = { id: 'ai', createdAt: 2, aiModel: 'model-A' };
+    const latest = { ...old, createdAt: 3, content: 'typed' };
+    load
+      .mockResolvedValueOnce([ai, old] as Awaited<ReturnType<typeof versions.listVersions>>)
+      .mockResolvedValueOnce([latest, ai] as Awaited<ReturnType<typeof versions.listVersions>>);
+    const props = reactive({ visible: true, filePath: '/a.md', savedAt: 2, removeHistory: vi.fn() });
+    const h = scope.run(() => useVersionHistory(props))!;
+    await vi.waitFor(() => expect(h.versions.value).toEqual([ai, old]), { interval: 1 });
+    props.savedAt = 3;
+    await vi.waitFor(() => expect(h.versions.value).toEqual([latest, ai]), { interval: 1 });
+  } finally {
+    scope.stop();
+    load.mockRestore();
+  }
+});

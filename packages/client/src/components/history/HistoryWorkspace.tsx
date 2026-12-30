@@ -3,7 +3,6 @@ import { Button } from 'tdesign-vue-next/es/button';
 import { Dialog } from 'tdesign-vue-next/es/dialog';
 import { Loading } from 'tdesign-vue-next/es/loading';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
-import { Select } from 'tdesign-vue-next/es/select';
 import { Switch } from 'tdesign-vue-next/es/switch';
 import { Tooltip } from 'tdesign-vue-next/es/tooltip';
 import {
@@ -12,10 +11,8 @@ import {
   ChevronDownIcon,
   CloseIcon,
   InfoCircleIcon,
-  SettingIcon,
   RollbackIcon,
 } from 'tdesign-icons-vue-next';
-import { usePreferencesStore, SNAPSHOT_DELAYS } from '@/store/preferences';
 import { t } from '@/i18n';
 import { formatVersionLabel, type VersionRecord } from '@/services/localVersions';
 import { compareDocument } from '@/services/review';
@@ -29,6 +26,7 @@ function checkpoint(item: VersionRecord) {
   if (item.checkpoint === 'manual') return t('review.manual');
   if (item.checkpoint === 'ai') return t('review.beforeAi');
   if (item.checkpoint === 'history') return t('review.beforeRestore');
+  if (item.aiModel) return t('review.byModel', { model: item.aiModel });
   return t('review.auto');
 }
 
@@ -43,10 +41,9 @@ export default defineComponent({
     const { review, comparison } = props;
     const { history, filePath, compareLive, parts, changes, current, jump, pending, failed, proposal } = comparison;
     const draft = review.live;
-    const preferences = usePreferencesStore();
     const source = ref(false);
     const sync = ref(true);
-    const modal = ref<'settings' | 'rules' | 'restore' | 'stale' | 'failed'>();
+    const modal = ref<'rules' | 'restore' | 'stale' | 'failed'>();
     const target = ref<VersionRecord>();
     const active = history.activeVersion;
     const stats = computed(() => totals(changes.value));
@@ -125,7 +122,6 @@ export default defineComponent({
                   restore: 'history.confirm',
                   failed: 'history.retry',
                   stale: 'history.reload',
-                  settings: 'history.done',
                   rules: 'history.done',
                 } as const
               )[kind],
@@ -136,22 +132,6 @@ export default defineComponent({
           onClose={dismiss}
           onConfirm={() => void confirm()}
         >
-          {kind === 'settings' && (
-            <div class="history-delay">
-              <span>{t('history.delay')}</span>
-              <Select
-                size="small"
-                aria-label={t('history.delay')}
-                value={preferences.snapshotDelayMs}
-                options={SNAPSHOT_DELAYS.map((ms) => ({
-                  value: ms,
-                  label: ms <= 1000 ? `${ms} ms` : `${ms / 1000} s`,
-                }))}
-                onChange={(value) => preferences.setSnapshotDelay(Number(value))}
-              />
-              <small>{t('history.delayHint')}</small>
-            </div>
-          )}
           {kind === 'rules' && (
             <div class="vh-info">
               <p>{t('history.origin')}</p>
@@ -197,7 +177,7 @@ export default defineComponent({
             aria-pressed={selected}
             onClick={() => (history.activeId.value = item.id)}
           >
-            <span>
+            <span title={checkpoint(item)}>
               <b>{time}</b> {checkpoint(item)}
               <small>
                 {chars(item.size)} ·{' '}
@@ -231,21 +211,13 @@ export default defineComponent({
     function rail() {
       const list = records.value;
       const state = review.snapshotState.value;
-      const busy = state === 'pending' || state === 'saving';
-      const local = busy ? t('history.saving') : t('history.local', { ms: preferences.snapshotDelayMs });
+      const busy = state === 'saving';
+      const local = busy ? t('history.saving') : t('history.local');
       return (
         <aside class="vh-rail">
           <div class="vh-row">
             <HistoryIcon />
             <strong>{t('history.timeline')}</strong>
-            <Button
-              variant="text"
-              shape="square"
-              {...label(t('history.delay'))}
-              onClick={() => (modal.value = 'settings')}
-            >
-              <SettingIcon />
-            </Button>
           </div>
           <small class={['vh-row', { 'vh-minus': state === 'error' }]}>
             {busy ? <Loading size="14px" /> : <i />}

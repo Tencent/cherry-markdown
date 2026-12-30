@@ -36,11 +36,12 @@ it('cancels pending menu listeners and releases the current listener on disposal
   try {
     const menu = scope.run(useContextMenu)!;
     const event = { preventDefault: vi.fn(), clientX: 3, clientY: 7 };
-    menu.showContextMenu(event, '/a.md');
+    menu.showContextMenu(event, '/a', true);
+    expect(menu.contextMenu.value.folder).toBe(true);
     menu.hideContextMenu();
     menu.showContextMenu(event, '/b.md');
     vi.runAllTimers();
-    expect(menu.contextMenu.value).toEqual({ visible: true, x: 3, y: 7, path: '/b.md' });
+    expect(menu.contextMenu.value).toEqual({ visible: true, x: 3, y: 7, path: '/b.md', folder: false });
     expect(doc.addEventListener).toHaveBeenCalledTimes(1);
     doc.removeEventListener.mockClear();
     scope.stop();

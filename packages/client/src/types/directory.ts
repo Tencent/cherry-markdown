@@ -1,8 +1,10 @@
+export type EntryType = 'file' | 'directory';
+
 // 目录节点类型定义
 export interface DirectoryNode {
   path: string;
   name: string;
-  type: 'file' | 'directory';
+  type: EntryType;
   hidden?: boolean;
   expanded?: boolean;
   loading?: boolean;
