@@ -278,11 +278,11 @@ export default class ParagraphBase extends SyntaxBase {
    */
   getCacheWithSpace(cache, md, alwaysAlone = false) {
     this.trackPlaceholder(cache, md);
-    const preSpace = md.match(/^\n+/)?.[0] ?? '';
-    const afterSpace = md.match(/\n+$/)?.[0] ?? '';
     if (alwaysAlone) {
       return prependLineFeedForParagraph(md, cache);
     }
+    const preSpace = md.match(/^\n+/)?.[0] ?? '';
+    const afterSpace = md.match(/\n+$/)?.[0] ?? '';
     return `${preSpace}${cache}${afterSpace}`;
   }
 
@@ -347,7 +347,7 @@ export default class ParagraphBase extends SyntaxBase {
 
   // 仅登记本轮替换关系，不将原文或偏移写入跨文档缓存。
   trackPlaceholder(key, source) {
-    this.$engine?.imageSource?.recordPlaceholder(key, source);
+    this.$engine?.sourceTracker?.recordPlaceholder(key, source);
     return key;
   }
 

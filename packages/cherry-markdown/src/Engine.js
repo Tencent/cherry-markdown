@@ -16,7 +16,7 @@
 import HookCenter from './core/HookCenter';
 import hooksConfig from './core/HooksConfig';
 import NestedError, { $expectTarget, $expectInherit, $expectInstance } from './utils/error';
-import { ImageSource, stripImageMarkers } from './utils/imageSource';
+import { ImageSourceTracker, stripImageMarkers } from './utils/imageSource';
 import { hashHex } from './utils/hash';
 import SyntaxBase from './core/SyntaxBase';
 import ParagraphBase from './core/ParagraphBase';
@@ -506,14 +506,14 @@ export default class Engine {
     this.$prepareMakeHtml(md);
     // 一次渲染用到的占位符必须全部保留，不能随跨文档复用的 LRU 缓存一起淘汰。
     const previous = this.paragraphPlaceholders;
-    const previousSource = this.imageSource;
+    const previousSource = this.sourceTracker;
     this.paragraphPlaceholders = new Map();
-    this.imageSource = this.$cherry.editor && md.includes('![') ? new ImageSource(md) : null;
+    this.sourceTracker = this.$cherry.editor && md.includes('![') ? new ImageSourceTracker(md) : null;
     try {
       return this.$renderDocument(md, returnType, forceNoCursor);
     } finally {
       this.paragraphPlaceholders = previous;
-      this.imageSource = previousSource;
+      this.sourceTracker = previousSource;
     }
   }
 
@@ -527,8 +527,9 @@ export default class Engine {
     $md = this.$encodeReservedKeywords($md);
     $md = this.$cacheBigData($md);
     $md = this.$beforeMakeHtml($md);
-    // 禁用脚注时没有重排，在预处理结束后直接记录。
-    this.imageSource?.finish($md);
+    const tracker = this.sourceTracker;
+    this.sourceTracker = null;
+    const source = tracker?.finish($md);
     $md = this.$dealParagraph($md);
     $md = this.$afterMakeHtml($md);
     this.$fireHookAction($md, 'paragraph', '$cleanCache');
@@ -536,8 +537,8 @@ export default class Engine {
     $md = this.$clearFlowSessionCursorCache($md, forceNoCursor);
     // 只有对应预览接收本次结果时才使用内部标记，独立渲染与公共回调始终返回干净的 HTML。
     const marked = $md;
-    if (this.imageSource) $md = stripImageMarkers(marked);
-    this.previewImages = this.imageSource?.valid ? { html: $md, marked, source: this.imageSource } : null;
+    if (tracker) $md = stripImageMarkers(marked);
+    this.previewImages = source ? { html: $md, marked, source } : null;
     this.$completeMakeHtml($md);
     if (returnType === 'object') {
       return htmlparser2.parseDocument($md.replace(/\n/g, ''));

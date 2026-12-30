@@ -80,15 +80,12 @@ export default class CommentReference extends ParagraphBase {
   beforeMakeHtml(str) {
     let $str = str;
     if (this.test($str)) {
-      const images = this.$engine?.imageSource;
-      const definitions = [];
       $str = $str.replace(this.RULE.reg, (match, leading, key, content, index) => {
-        if (images && match.includes('![')) definitions.push({ index, 0: match });
+        this.$engine?.sourceTracker?.recordReference(str, index, match, this.RULE.reg);
         this.pushCommentReferenceCache(key, content);
         const lineFeeds = match.match(/\n/g) ?? [];
         return lineFeeds.join('');
       });
-      if (definitions.length) images.excludeReferences(str, definitions, this.RULE.reg);
       // 替换实际引用
       const refRegex = /(\[[^\]]*?\])?(?:\[([^\]\n]*?)\])/g; // 匹配[xxx][ref]形式的内容，不严格大小写
       $str = $str.replace(refRegex, (match, leadingContent, key, offset, source) => {
