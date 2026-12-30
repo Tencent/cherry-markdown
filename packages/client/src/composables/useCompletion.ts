@@ -77,9 +77,16 @@ export function useCompletion(
           if (request.value === controller) request.value = undefined;
         }
       }
+      let composingTarget: EventTarget | null = null;
+      function resetInput() {
+        composingTarget = null;
+        clear();
+      }
       function input(e: Event) {
         clear();
-        if (!editor.isBodyInput(e)) return;
+        const previousTarget = composingTarget;
+        composingTarget = e instanceof InputEvent && e.isTrusted && e.isComposing ? e.target : null;
+        if (!editor.isBodyInput(e, previousTarget)) return;
         // Both editors reconcile their DOM after input. Bind the debounce to that
         // document and cursor instead of reading an unrelated edit when it expires.
         const start = performance.now();
@@ -121,12 +128,14 @@ export function useCompletion(
         if (anchor && !valid()) clear();
       };
       const events: Record<string, EventListener> = {
+        // Remove the widget before the browser edits its surrounding DOM, even without keydown.
+        beforeinput: clear,
         input,
         compositionend: input,
-        compositionstart: clear,
+        compositionstart: resetInput,
         keydown: (e) => keydown(e as KeyboardEvent),
         pointerdown: clear,
-        focusout: clear,
+        focusout: resetInput,
         selectionchange: selection,
       };
       for (const [name, handler] of Object.entries(events)) window.addEventListener(name, handler, true);

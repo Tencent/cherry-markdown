@@ -155,6 +155,9 @@ it('debounces, dismisses and accepts virtual completions only at the original cu
   expect(JSON.parse(fetch.mock.calls[3][1].body).messages[1].content).toBe('A'.repeat(100));
   expect(ghost.value?.text).toBe('一二三四😀');
   expect(completing.value).toBe(false);
+  // Text services may insert more text without a preceding keydown.
+  dom.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: '真' }));
+  expect(ghost.value).toBeUndefined();
   let finish!: () => void;
   fetch.mockImplementationOnce(
     () =>
@@ -239,4 +242,10 @@ it.each([
   expect(accepts({ isComposing: true })).toBe(false);
   expect(accepts({ type: 'compositionend', data: '' })).toBe(false);
   expect(accepts({ type: 'compositionend', data: '天气' })).toBe(true);
+  const commit = { ...input, isTrusted: false, type: 'compositionend', data: '天气' };
+  expect(isBodyInput(commit)).toBe(false);
+  expect(isBodyInput(commit, document.createElement('div'))).toBe(false);
+  expect(isBodyInput(commit, target)).toBe(true);
+  expect(isBodyInput({ ...commit, data: '' }, target)).toBe(false);
+  expect(isBodyInput({ ...input, isTrusted: false }, target)).toBe(false);
 });
