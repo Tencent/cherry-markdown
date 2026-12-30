@@ -1,5 +1,9 @@
+import { EditorSelection } from '@codemirror/state';
+import diff from 'fast-diff';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Cherry from '../src/index.core';
+
+vi.mock('fast-diff', { spy: true });
 
 describe('Cherry editor document value', () => {
   beforeEach(() => {
@@ -47,6 +51,66 @@ describe('Cherry editor document value', () => {
       expect(cherry.editor.wordCount(1)).toMatchObject({ words: 1, lines: 5 });
       cherry.setValue('');
       expect(cherry.editor.wordCount(1)).toMatchObject({ words: 0, lines: 1 });
+    } finally {
+      cherry.destroy();
+      host.remove();
+    }
+  });
+
+  it('maps multiple selections through bulk list edits without a full diff', () => {
+    const rows = Array.from({ length: 120 }, (_, i) => `记录${i} 📖`);
+    const text = rows.join('\n');
+    const marked = rows.map((line) => `- [ ] ${line}`).join('\n');
+    const host = document.createElement('div');
+    host.id = 'keep-cursor-editor';
+    document.body.appendChild(host);
+    const cherry = new Cherry({ id: host.id, value: text });
+    try {
+      const view = cherry.getCodeMirror();
+      const selection = EditorSelection.create(
+        [EditorSelection.cursor(1), EditorSelection.range(text.length - 3, text.length - 5)],
+        1,
+      );
+      view.dispatch({ selection });
+      vi.mocked(diff).mockClear();
+      cherry.setMarkdown(marked, true);
+      expect(view.state.doc.toString()).toBe(marked);
+      expect(view.state.selection.toJSON()).toEqual({
+        ranges: [
+          { anchor: 7, head: 7 },
+          { anchor: marked.length - 3, head: marked.length - 5 },
+        ],
+        main: 1,
+      });
+      cherry.setMarkdown(text, true);
+      expect(view.state.doc.toString()).toBe(text);
+      expect(view.state.selection.toJSON()).toEqual(selection.toJSON());
+      expect(diff).not.toHaveBeenCalled();
+    } finally {
+      cherry.destroy();
+      host.remove();
+    }
+  });
+
+  it('leaves ambiguous matches, replacements and split emoji to fast-diff', () => {
+    const host = document.createElement('div');
+    host.id = 'keep-cursor-fallback';
+    document.body.appendChild(host);
+    const cherry = new Cherry({ id: host.id, value: '' });
+    const padding = 'x'.repeat(300);
+    try {
+      for (const [before, after] of [
+        ['abc', `ab${padding}bc`],
+        ['abc', `a${padding}z`],
+        // The first and last emoji contain the two UTF-16 halves of 🔥.
+        ['🔥', `🎉${padding}🤥`],
+      ]) {
+        cherry.setMarkdown(before);
+        vi.mocked(diff).mockClear();
+        cherry.setMarkdown(after, true);
+        expect(diff).toHaveBeenCalledWith(before, after);
+        expect(cherry.getMarkdown()).toBe(after);
+      }
     } finally {
       cherry.destroy();
       host.remove();
