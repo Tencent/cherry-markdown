@@ -1,14 +1,16 @@
+const SNAPSHOT_DELAY_MS = 500;
+export type SnapshotState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 interface PendingWrite {
-  content?: string;
+  pending: { content: string; model?: string }[];
   timer?: ReturnType<typeof setTimeout>;
   running?: Promise<void>;
 }
 
 /** 文件之间独立防抖，同一文件按顺序写入。失败时保留最新内容供重试。 */
 export function createSnapshotQueue(
-  write: (key: string, content: string) => Promise<void>,
+  write: (key: string, content: string, model?: string) => Promise<void>,
   onError: (error: unknown) => void,
-  delay = 300,
+  onState?: (key: string, state: SnapshotState) => void,
 ) {
   const entries = new Map<string, PendingWrite>();
 
@@ -18,20 +20,23 @@ export function createSnapshotQueue(
     clearTimeout(entry.timer);
     if (entry.running) return entry.running;
     const drain = async () => {
-      while (entry.content !== undefined) {
-        const { content } = entry;
-        entry.content = undefined;
+      while (entry.pending.length) {
+        const next = entry.pending.shift()!;
         try {
-          await write(key, content);
+          onState?.(key, 'saving');
+          if (next.model) await write(key, next.content, next.model);
+          else await write(key, next.content);
+          if (!entry.pending.length) onState?.(key, 'saved');
         } catch (error) {
-          entry.content ??= content;
+          if (next.model || !entry.pending.length) entry.pending.unshift(next);
+          onState?.(key, 'error');
           throw error;
         }
       }
     };
     entry.running = drain().finally(() => {
       entry.running = undefined;
-      if (entry.content === undefined) {
+      if (!entry.pending.length) {
         clearTimeout(entry.timer);
         entries.delete(key);
       }
@@ -39,12 +44,16 @@ export function createSnapshotQueue(
     return entry.running;
   };
 
-  const schedule = (key: string, content: string) => {
-    const entry: PendingWrite = entries.get(key) ?? {};
+  const schedule = (key: string, content: string, model?: string) => {
+    const entry: PendingWrite = entries.get(key) ?? { pending: [] };
     entries.set(key, entry);
-    entry.content = content;
+    // 合并编辑器对同一次修改的通知，已接受的 AI 结果必须逐条写入。
+    if (entry.pending.length && !entry.pending.at(-1)?.model) entry.pending.pop();
+    entry.pending.push({ content, model });
+    onState?.(key, 'pending');
     clearTimeout(entry.timer);
-    entry.timer = setTimeout(() => void flush(key).catch(onError), delay);
+    if (model) void flush(key).catch(onError);
+    else entry.timer = setTimeout(() => void flush(key).catch(onError), SNAPSHOT_DELAY_MS);
   };
 
   const flushAll = async () => {
@@ -56,7 +65,7 @@ export function createSnapshotQueue(
       await flush(key);
     } catch (error) {
       const entry = entries.get(key);
-      if (entry?.content === content && !entry.running) {
+      if (entry?.pending.at(-1)?.content === content && !entry.running) {
         clearTimeout(entry.timer);
         entries.delete(key);
       }

@@ -1,11 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
-import { readDir } from '@tauri-apps/plugin-fs';
+import { mkdir, readDir, writeTextFile } from '@tauri-apps/plugin-fs';
 import { open } from '@tauri-apps/plugin-dialog';
 import { errorMessage } from '@/utils/errorMessage';
 import { SUPPORTED_FILE_EXTENSIONS } from '@/constants/files';
 import { t } from '@/i18n';
 import { normalizePath } from '@/utils/normalizePath';
-import type { DirectoryNode, DirectoryStructureResult, PathFailure } from '@/types/directory';
+import type { DirectoryNode, DirectoryStructureResult, EntryType, PathFailure } from '@/types/directory';
 import type { FileOperationResult } from '@/types/file';
 
 /**
@@ -127,6 +127,28 @@ export const loadDirectoryStructure = async (dirPath: string): Promise<Directory
     };
   }
 };
+
+export async function createEntry(parent: string, input: string, type: EntryType): Promise<string> {
+  const name = input.trim();
+  if (!parent || !name || name === '.' || name === '..' || /[\\/\0]/.test(name)) {
+    throw new Error(t('sidebar.invalidName'));
+  }
+  const needsExtension = type === 'file' && (!name.includes('.') || !isSupportedFile(name));
+  const path = joinPath(parent, needsExtension ? name + '.md' : name);
+  try {
+    if (type === 'file') {
+      await writeTextFile(path, '', { createNew: true });
+    } else {
+      await mkdir(path, { recursive: false });
+    }
+  } catch (error) {
+    if (/EEXIST|already exists|os error (17|80|183)\)/i.test(String(error))) {
+      throw new Error(t('sidebar.entryExists'));
+    }
+    throw error;
+  }
+  return path;
+}
 
 // 打开目录
 export const openDirectoryDialog = async (): Promise<FileOperationResult<string>> => {

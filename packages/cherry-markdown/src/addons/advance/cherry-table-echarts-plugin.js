@@ -194,7 +194,7 @@ export default class EChartsTableEngine {
    * @returns {number} 数字（无法解析则为 0）
    */
   $num(value) {
-    const n = parseFloat(String(value ?? '').replace(/,/g, ''));
+    const n = parseFloat(String(value ?? '').replace(/[,\p{Sc}]/gu, ''));
     return Number.isFinite(n) ? n : 0;
   }
 

@@ -324,6 +324,9 @@ importers:
       cherry-markdown:
         specifier: '*'
         version: link:../cherry-markdown
+      dompurify:
+        specifier: ^3.4.18
+        version: 3.4.18
       echarts:
         specifier: ^6.0.0
         version: 6.1.0
@@ -336,6 +339,9 @@ importers:
       katex:
         specifier: ^0.16.27
         version: 0.16.47
+      marked:
+        specifier: ^16.3.0
+        version: 16.4.2
       pinia:
         specifier: ^3.0.4
         version: 3.0.4(typescript@6.0.3)(vue@3.5.45(typescript@6.0.3))
@@ -367,6 +373,9 @@ importers:
       browser-or-node:
         specifier: ^1.3.0
         version: 1.3.0
+      jsdom:
+        specifier: 20.0.3
+        version: 20.0.3
       jszip:
         specifier: ^3.10.2
         version: 3.10.2
