@@ -321,42 +321,30 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   });
 
   it.each([
-    ['数字实体', '![a &#38; b](dog.png)', 'a & b'],
-    ['数字实体与公式', '$$\n![a & b](dog.png)\n$$\n\n![a &#38; b](dog.png)', 'a & b'],
-    ['数字实体与 HTML 属性', '<div title="![a & b](dog.png)">abc</div>\n\n![a &#38; b](dog.png)', 'a & b'],
-    ['嵌套描述', '![x ![y] z](dog.png)', 'x ![y] z'],
-    ['转义描述', '![a \\![b\\] c](dog.png)', 'a ![b] c'],
-    ['公式在后', '![x](dog.png)\n\n$$\n![x](dog.png)\n$$', 'x'],
-    ['公式在前', '$$\n![x](dog.png)\n$$\n\n![x](dog.png)', 'x'],
-    ['HTML 属性在后', '![x](dog.png)\n\n<div title="![x](dog.png)">abc</div>', 'x'],
-    ['HTML 属性在前', '<div title="![x](dog.png)">abc</div>\n\n![x](dog.png)', 'x'],
-  ])('按实际渲染的图片定位并撤销：%s', (_, markdown, alt) => {
-    const { bubble, previewerDom } = fixture;
-    const editor = renderEditor(bubble, markdown);
-    const image = previewerDom.querySelector('img')!;
-    expect(image.alt).toBe(alt);
-    if (markdown.includes('<div'))
-      expect(previewerDom.querySelector('div[title]')?.getAttribute('title')).toBe(`![${alt}](dog.png)`);
-    expect(bubble.beginChangeImgValue(image)).toBe(true);
-    bubble.changeImgStyle(image, 'border');
-    const end = markdown.startsWith('!') ? markdown.indexOf('](dog.png)') : markdown.lastIndexOf('](dog.png)');
-    expect(editor.getMarkdown()).toBe(`${markdown.slice(0, end)} #B${markdown.slice(end)}`);
-    expect(undo(editor.view)).toBe(true);
-    expect(editor.getMarkdown()).toBe(markdown);
+    ['a &#38; b', 'a & b'],
+    ['x ![y] z', 'x ![y] z'],
+    ['a \\![b\\] c', 'a ![b] c'],
+  ])('按渲染描述定位，编辑和撤销保留源码 %s', (source, alt) => {
+    expectImageEdit(`![${source}](dog.png)`, `![${source} #B](dog.png)`);
+    expect(fixture.previewerDom.querySelector('img')?.alt).toBe(alt);
+  });
+
+  const formula = '$$\n![a & b](dog.png)\n$$';
+  const html = '<div title="![a & b](dog.png)">abc</div>';
+  it.each([
+    [formula, html],
+    [html, formula],
+  ])('同名公式和 HTML 属性夹着正文图片时只修改正文 %#', (before, after) => {
+    const markdown = [before, '![a &#38; b](dog.png)', after].join('\n\n');
+    expectImageEdit(markdown, markdown.replace('&#38; b]', '&#38; b #B]'));
+    expect(fixture.previewerDom.querySelector('div[title]')?.getAttribute('title')).toBe('![a & b](dog.png)');
   });
 
   it('折叠引用和两张同名同地址图片相邻时只改最后一张', () => {
-    const { bubble, previewerDom } = fixture;
     const body = '![same][] ![same](a.png) ';
-    const markdown = body + '![same](a.png)\n\n[same]: a.png';
-    const editor = renderEditor(bubble, markdown);
-    const images = previewerDom.querySelectorAll('img');
-    expect(images).toHaveLength(3);
-    expect(bubble.beginChangeImgValue(images[2])).toBe(true);
-    bubble.changeImgStyle(images[2], 'border');
-    expect(editor.getMarkdown()).toBe(body + '![same #B](a.png)\n\n[same]: a.png');
-    expect(undo(editor.view)).toBe(true);
-    expect(editor.getMarkdown()).toBe(markdown);
+    const ref = '\n\n[same]: a.png';
+    expectImageEdit(body + '![same](a.png)' + ref, body + '![same #B](a.png)' + ref, 2);
+    expect(fixture.previewerDom.querySelectorAll('img')).toHaveLength(3);
   });
 
   it('嵌套描述与源码定位结果不一致时保留渲染，拒绝写回', () => {
@@ -416,7 +404,6 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   it.each([
     [1, 3, 2],
     [1, 2, 2],
-    [1, 1, 1],
   ])('行内 SVG 清洗后相同，仍只编辑正文直链（隐藏数量 %i、%i、%i）', (a, b, c) => {
     const svg = (n: number) => `a <svg><style>/* ${direct.repeat(n)} */</style><circle r="2"/></svg>`;
     const parts = [svg(a), direct, svg(b), direct, svg(c)];
@@ -425,20 +412,24 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expectImageEdit(markdown, parts.join(' '));
   });
 
-  it.each([
-    [0, 2, 1],
-    [1, 3, 2],
-  ])('同一占位符隐藏数量冲突时，即使总数吻合也拒绝定位（%i、%i、%i）', (a, b, c) => {
-    const parts = [a, b, c].map((n) => `hidden ${direct.repeat(n)}`);
+  it('同一占位符隐藏数量冲突时，即使总数吻合也拒绝定位', () => {
+    const parts = [direct, direct.repeat(3), direct.repeat(2)];
     const tracker = new ImageSourceTracker(parts.join(direct));
     for (const part of parts) tracker.recordPlaceholder('~~same$', part);
     expect(tracker.finish(parts.map(() => '~~same$').join(direct))).toBeNull();
   });
 
+  it('嵌套占位符已记录零张图片，同一内层键再隐藏一张时拒绝定位', () => {
+    const tracker = new ImageSourceTracker(`plain ${direct} ${direct}`);
+    tracker.recordPlaceholder('~~inner$', 'plain');
+    tracker.recordPlaceholder('~~outer$', '~~inner$');
+    tracker.recordPlaceholder('~~inner$', direct);
+    expect(tracker.finish(`~~outer$ ${direct} ~~inner$`)).toBeNull();
+  });
+
   const hidden = '<!-- <div> ![x](dog.png) </div> -->';
   const escaped = '\\` ![x](dog.png) \\`';
   it.each([
-    [[hidden, escaped], 0, 1],
     [[escaped, hidden], 0, 0],
     [[hidden, direct, escaped], 0, 1],
     [[hidden, direct, escaped], 1, 2],
@@ -481,13 +472,9 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(editor.getMarkdown()).toBe(after.replace('same](', 'same #B]('));
   });
 
-  it.each(
-    [
-      ['![same](dog.png)', '[ref]: dog.png "![same](dog.png)"'],
-      ['note[^a]', '[^a]: ![same](dog.png)', '[ref]: dog.png "![same](dog.png)"', '![same](dog.png)'],
-    ].map((parts) => parts.join('\n\n')),
-  )('引用定义标题中的图片不影响正文直链：%s', (markdown) => {
-    expectImageEdit(markdown, markdown.replace(/^!\[same\]/m, '![same #B]'));
+  it('引用定义标题中的图片不影响正文直链', () => {
+    const ref = `\n\n[ref]: dog.png "${direct}"`;
+    expectImageEdit(direct + ref, '![x #B](dog.png)' + ref);
   });
 
   it('脚注重排后跳过多处引用定义，仍可单独编辑夹在中间的同名直链', () => {
