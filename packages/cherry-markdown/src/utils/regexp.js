@@ -48,7 +48,7 @@ const inlineRule = (begin, content, end) => Object.freeze({ begin, content, end 
 const inlineBody = '([\\w\\W]+?)';
 
 /**
- * Cherry Hook 和 Milkdown 同步脚本共用的内部语法定义。
+ * Cherry Hook 和 Milkdown 私有引擎共用的内部语法定义。
  * 调整捕获组顺序或含义时，需同时检查 Cherry 的渲染回调和 Milkdown 的解析逻辑。
  */
 export const inlineRules = Object.freeze({
