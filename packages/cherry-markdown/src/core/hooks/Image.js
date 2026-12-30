@@ -21,7 +21,7 @@ import {
   convertHTMLNumberToName,
 } from '@/utils/sanitize';
 import imgAltHelper, { imageDescription } from '@/utils/image';
-import { replaceInlineCode } from '@/shared/inline-code';
+import { replaceInlineCode } from '@/utils/inlineCode';
 import { getImageRule, isLookbehindSupported, PUNCTUATION } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import UrlCache from '@/UrlCache';
@@ -44,7 +44,7 @@ const escapedPunctuation = new RegExp(`\\\\(${PUNCTUATION})`, 'g');
 export function findImageAltRange(source, target, { description, inlineCode }) {
   const alt = source.slice(target.from, target.to);
   let text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n'));
-  if (inlineCode) text = replaceInlineCode(text, (code, width) => '<code>' + code.slice(width, -width) + '</code>');
+  if (inlineCode) text = replaceInlineCode(text, (code, width) => `<code>${code.slice(width, -width)}</code>`);
   const renderedAlt = unescapeHTMLSpecialChar(convertHTMLNumberToName(text.replace(escapedPunctuation, '$1')));
   if (imageDescription(renderedAlt) === description) return { from: target.from, to: target.to };
 }
@@ -54,7 +54,7 @@ function escapeImageAlt(alt) {
   const text = alt.trimEnd();
   let start = text.length;
   while (start && text[start - 1] === '\\') start -= 1;
-  return $e((text.length - start) % 2 ? text + '\\' : alt);
+  return $e((text.length - start) % 2 ? `${text}\\` : alt);
 }
 
 export default class Image extends SyntaxBase {
