@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getInlineCodeReg, escapedBacktick } from '@/shared/inline-code';
+import { getInlineCodeReg, escapedBacktick } from '@/utils/inlineCode';
 import ParagraphBase from '@/core/ParagraphBase';
 import { highlightCode } from '@/utils/prism';
 import { escapeHTMLAttribute, escapeHTMLSpecialChar } from '@/utils/sanitize';

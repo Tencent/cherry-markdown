@@ -1,4 +1,4 @@
-import { image as cherryImage, imagePatterns as cherryImagePatterns } from '#engine';
+import { image as cherryImage } from '#engine';
 
 export interface NativeLayoutChange {
   type?: string;
@@ -6,10 +6,8 @@ export interface NativeLayoutChange {
   height?: number | string;
 }
 
-const SIZE = cherryImagePatterns.size.source;
-const ALIGNMENT = cherryImagePatterns.alignment.source;
-const IMAGE_DECORATION = cherryImagePatterns.decoration.source;
-const IMAGE_EXTENSION = `${SIZE}|${IMAGE_DECORATION}|${ALIGNMENT}`;
+const SIZE = cherryImage.patterns.size.source;
+const ALIGNMENT = cherryImage.patterns.alignment.source;
 
 export function readMermaidLayout(source: string) {
   const opener = source.split(/\r?\n/, 1)[0] ?? '';
@@ -30,49 +28,35 @@ function sizeToken(value: unknown) {
 }
 
 export function imageLayoutState(source: string) {
-  const alt = cherryImage.editableAlt(source);
-  const { extendClasses } = cherryImage.processExtendStyleInAlt(alt);
-  return {
-    alignment: cherryImage.$getAlignment(alt),
-    border: extendClasses.includes('cherry-img-deco-border'),
-    shadow: extendClasses.includes('cherry-img-deco-shadow'),
-    radius: extendClasses.includes('cherry-img-deco-radius'),
-  };
+  return cherryImage.layoutState(source);
 }
 
 export function updateImageLayout(source: string, change: NativeLayoutChange) {
   let alt = source;
-  function update(kind: 'size' | 'alignment' | 'decoration', value: string, longName?: string) {
-    const edits = cherryImage.imageChanges(cherryImage.editableAlt(alt), kind, value, longName, '');
+  function update(attribute: { size: string } | { type: string }) {
+    const edits = cherryImage.imageChanges(alt, attribute, { separator: '' });
     for (const { from, to, insert } of edits.reverse()) alt = alt.slice(0, from) + insert + alt.slice(to);
   }
   if (change.width !== undefined || change.height !== undefined) {
-    update('size', [sizeToken(change.width), sizeToken(change.height)].join(''));
+    update({ size: sizeToken(change.width) + sizeToken(change.height) });
   }
-  const aliases: Record<string, string> = { border: '#B', shadow: '#S', radius: '#R' };
-  const type = String(change.type ?? '');
-  if (aliases[type]) update('decoration', aliases[type], `#${type}`);
-  else if (type === 'clear-align') update('alignment', '');
-  else if (/^(?:left|right|center|float-left|float-right)$/.test(type)) update('alignment', `#${type}`);
+  if (change.type) update({ type: change.type });
   return alt;
 }
 
 function trimImageText(text: string) {
   const trimmed = text.trimEnd();
-  return trimmed.endsWith('\\') ? trimmed + ' ' : trimmed;
+  return trimmed.endsWith('\\') ? `${trimmed} ` : trimmed;
 }
 
 export function imageAltText(source: string) {
-  const masked = cherryImage.editableAlt(source);
-  return trimImageText(
-    source.replace(new RegExp(IMAGE_EXTENSION, 'gu'), (token, index) => (masked[index] === '#' ? '' : token)),
-  );
+  return trimImageText(cherryImage.parseAlt(source).text);
 }
 
 export function replaceImageAltText(source: string, text: string) {
-  if (text === imageAltText(source)) return source;
-  const extensions = cherryImage.editableAlt(source).match(new RegExp(IMAGE_EXTENSION, 'gu')) ?? [];
-  return `${trimImageText(text)}${extensions.join('')}`;
+  const parsed = cherryImage.parseAlt(source);
+  if (text === trimImageText(parsed.text)) return source;
+  return trimImageText(text) + parsed.directives.join('');
 }
 
 export function updateMermaidLayout(source: string, change: NativeLayoutChange) {

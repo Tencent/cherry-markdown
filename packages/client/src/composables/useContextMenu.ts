@@ -1,7 +1,7 @@
 import { onScopeDispose, ref } from 'vue';
 
 export function useContextMenu() {
-  const contextMenu = ref({ visible: false, x: 0, y: 0, path: '' });
+  const contextMenu = ref({ visible: false, x: 0, y: 0, path: '', folder: false });
   let pending: ReturnType<typeof setTimeout> | undefined;
 
   const handleGlobalClick = (event: MouseEvent): void => {
@@ -18,7 +18,11 @@ export function useContextMenu() {
     document.removeEventListener('click', handleGlobalClick);
   };
 
-  const showContextMenu = (event: Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault'>, path: string): void => {
+  const showContextMenu = (
+    event: Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault'>,
+    path: string,
+    folder = false,
+  ): void => {
     event.preventDefault();
     if (contextMenu.value.visible) hideContextMenu();
 
@@ -27,6 +31,7 @@ export function useContextMenu() {
       x: event.clientX,
       y: event.clientY,
       path,
+      folder,
     };
 
     pending = setTimeout(() => document.addEventListener('click', handleGlobalClick, { once: true }), 0);

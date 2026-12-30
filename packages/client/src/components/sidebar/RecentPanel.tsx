@@ -1,3 +1,4 @@
+import SidebarFileName from './SidebarFileName';
 import { computed, defineComponent } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { useFileStore } from '@/store';
@@ -51,10 +52,18 @@ const formatDirectory = (path: string): string => {
 };
 export default defineComponent({
   name: 'RecentPanel',
-  setup(_, { expose }) {
+  setup() {
     const fileStore = useFileStore();
-    const { openFile, openInExplorer, copyFilePath, removeFromRecent, contextMenu, showContextMenu, hideContextMenu } =
-      useSidebarFileActions();
+    const {
+      openFile,
+      openInExplorer,
+      saveFromMenu,
+      copyFilePath,
+      removeFromRecent,
+      contextMenu,
+      showContextMenu,
+      hideContextMenu,
+    } = useSidebarFileActions();
     const groupedRecentFiles = computed(() => {
       const groups = new Map<string, FileInfo[]>();
       if (fileStore.untitledDraft) {
@@ -72,7 +81,6 @@ export default defineComponent({
         files,
       }));
     });
-    const openFileDialog = () => openFile();
     const isActiveFile = (file: FileInfo): boolean => {
       if (file.isDraft) return !fileStore.currentFilePath;
       return file.path === fileStore.currentFilePath;
@@ -81,15 +89,12 @@ export default defineComponent({
       removeFromRecent(filePath);
       hideContextMenu();
     };
-    expose({
-      openFileDialog,
-    });
     return () => (
       <div class="recent-panel">
         {!fileStore.sortedRecentFiles.length && !fileStore.untitledDraft ? (
           <div class="empty">
             <p>{t('sidebar.emptyRecent')}</p>
-            <Button theme="primary" type="button" onClick={() => void openFileDialog()}>
+            <Button theme="primary" type="button" onClick={() => void openFile()}>
               {t('sidebar.openFile')}
             </Button>
           </div>
@@ -118,15 +123,12 @@ export default defineComponent({
                         if (!file.isDraft) openFile(file.path, false);
                       }}
                       onContextmenu={(event: MouseEvent) => {
-                        if (file.isDraft) return;
                         showContextMenu(event, file.path);
                       }}
                     >
                       <div class="file-row">
-                        <span class="file-name">{file.name}</span>
-                        <span class="file-time">
-                          {file.isDraft ? t('sidebar.unsaved') : formatTime(file.lastAccessed)}
-                        </span>
+                        <SidebarFileName name={file.name} path={file.path} />
+                        <span class="file-time">{formatTime(file.lastAccessed)}</span>
                       </div>
                       <div class="file-path">
                         {file.isDraft ? t('sidebar.temporaryHint') : formatDirectory(file.path)}
@@ -145,6 +147,7 @@ export default defineComponent({
             filePath={contextMenu.value.path}
             menuType="recent"
             onRemove={remove}
+            onSave={saveFromMenu}
             onCopyPath={copyFilePath}
             onOpenInExplorer={openInExplorer}
           />

@@ -1,5 +1,5 @@
-import { diffLines } from '@/utils/diffLines';
+import { compareDocument } from '@/services/review';
 
-self.onmessage = ({ data }: MessageEvent<[string, string]>) => {
-  self.postMessage(diffLines(...data));
+self.onmessage = ({ data }: MessageEvent<[string, string, boolean]>) => {
+  self.postMessage(compareDocument(...data));
 };

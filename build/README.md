@@ -18,7 +18,7 @@ Cherry 专属的 Prism 语言清单与兼容转换仍由 [`packages/cherry-markd
 
 主包每次完整构建先清理 `dist`，再由 Vite+ 恢复命中缓存的任务产物。按目标构建使用独立的 `build:js` 命令，不清理或覆盖未选中的文件。详见[主包构建说明](../packages/cherry-markdown/build/README.md)。
 
-Milkdown 的 `runtime` 任务从主包内部构建接口生成本地输入，安装、类型检查、测试、演示和发布复用这些输入。使用 `--ignore-scripts` 安装后，可以运行 `vp run -F @cherry-markdown/milkdown runtime` 补齐编辑器所需的生成文件。修改语法、语言配置或图表文案后重新运行该命令即可。
+Milkdown 的私有引擎由 Cherry 的 `src/index.milkdown.js` 提供。单独构建时，先运行 `pnpm --filter @cherry-markdown/milkdown build:cherry-runtime` 准备样式和引擎产物，再运行 `pnpm --filter @cherry-markdown/milkdown build`。安装依赖时仅生成 Cherry 图标字体。
 
 客户端、React 示例和 VS Code 扩展的 `build` 先清理对应输出目录，再运行可缓存的 `build:app`。日常和发布都使用 `build`，避免旧的带哈希文件名的资源进入新包。React 的 `tsc -b` 继续使用 TypeScript 增量状态。VSIX 预发布和集成测试复用同一构建命令。
 

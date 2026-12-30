@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { ref, toRef } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
@@ -7,9 +7,17 @@ import { SUPPORTED_FILE_EXTENSIONS } from '@/constants/files';
 import { useFileStore } from '@/store';
 import { notifyError, notifyInfo, notifySuccess } from '@/utils/notifications';
 import { t } from '@/i18n';
+import { readUnsaved, resolveRecovery, type PendingSnapshot, type Recovery } from '@/services/unsavedDocument';
 import { classifyPathError } from '@/services/fileSystem';
 import { normalizePath, extractFileName } from '@/utils/normalizePath';
-import { clearFile, deleteVersion, type VersionRecord } from '@/services/localVersions';
+import {
+  clearFile,
+  deleteVersion,
+  getLatest,
+  saveLatest,
+  DRAFT_KEY,
+  type VersionRecord,
+} from '@/services/localVersions';
 import type { FileOperationResult } from '@/types/file';
 import type { ClientEditor } from './useEditorAdapter';
 import type { useLocalVersioning } from './useLocalVersioning';
@@ -23,30 +31,26 @@ interface Options {
   >;
   versions: Pick<
     ReturnType<typeof useLocalVersioning>,
-    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion'
+    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDocument' | 'refreshHasVersion' | 'draftId'
   >;
-  updateTitle: (path: string | null, unsaved: boolean) => Promise<void>;
 }
 
-export function useDocumentOperations({ editor, versions, updateTitle }: Options) {
+export function useDocumentOperations({ editor, versions }: Options) {
   const files = useFileStore();
-  const dirty = ref(false);
+  const dirty = toRef(files, 'dirty');
   const closing = ref(false);
   const revision = ref(0);
   // 同一文档的编辑不会使排队中的保存失效，切换文档（包括新草稿）才会。
   let documentId = 0;
   let changingPath = false;
 
-  const setDirty = (value: boolean) => {
-    dirty.value = value;
-    void updateTitle(files.currentFilePath, value).catch((error) => console.warn('[title]', error));
-  };
-  const handleDocumentChange = (content: string) => {
+  const handleDocumentChange = (content: string, model?: string) => {
     revision.value += 1;
+    if (!files.currentFilePath && !files.untitledDraft) files.startUntitledDraft();
     files.touchUntitledDraft();
-    if (!dirty.value) setDirty(true);
+    dirty.value = true;
     // 另存为结果确定前，后续编辑暂留在编辑器里，不能写进旧文件的历史。
-    if (!changingPath) versions.onContentChanged(content);
+    if (!changingPath) versions.onContentChanged(content, model);
   };
 
   // 编辑器事件可能仍在防抖中，离开前直接读取正文，等待写入后再次核对。
@@ -109,12 +113,10 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
           revision.value += 1;
         }
         files.commitSavedFile(target, choosePath);
+        versions.beginDocument(content);
 
-        if (live === content) setDirty(false);
-        else {
-          setDirty(true);
-          versions.onContentChanged(live);
-        }
+        dirty.value = live !== content;
+        if (dirty.value) versions.onContentChanged(live);
         notifySuccess(t(choosePath ? 'file.savedAs' : 'file.saved'));
         return { success: true, path: target };
       } catch (error) {
@@ -125,16 +127,47 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
     });
   };
 
-  const activateDocument = (target: string | null, bumpRecent = true) => {
+  // 右键其他文件时只导出该文件，不切换或覆盖正在编辑的文档。
+  const saveFileAs = (path: string) => {
+    if (path === files.currentFilePath || path === files.untitledDraft?.path) return saveDocument(true);
+    return editor.run(async () => {
+      if (closing.value || path === files.currentFilePath) return;
+      try {
+        const marked = files.recentFiles.find((file) => file.path === path)?.unsavedAt;
+        const snapshot = marked === undefined ? null : await getLatest(path);
+        if (marked !== undefined && snapshot?.updatedAt !== marked) {
+          notifyError(t('file.changed'));
+          return;
+        }
+        const content = snapshot?.content ?? (await readTextFile(path));
+        const target = await save({
+          defaultPath: extractFileName(path),
+          filters: [{ name: 'Markdown', extensions: SUPPORTED_FILE_EXTENSIONS }],
+        });
+        if (!target) return;
+        const destination = normalizePath(target);
+        if (destination === files.currentFilePath || destination === path || files.unsavedPaths.has(destination)) {
+          notifyError(t('file.chooseAnotherPath'));
+          return;
+        }
+        await writeTextFile(destination, content);
+        notifySuccess(t('file.savedAs'));
+      } catch (error) {
+        notifyError(`${t('file.saveAsFailed')}: ${errorMessage(error, t('file.unknownError'))}`);
+      }
+    });
+  };
+
+  const activateDocument = (target: string | null, disk: string | null, bumpRecent = true, resume?: Recovery) => {
     documentId += 1;
     revision.value += 1;
     if (target) {
       files.activateFile(target, bumpRecent);
     } else {
-      versions.beginDraft();
       files.startUntitledDraft();
     }
-    setDirty(!target);
+    versions.beginDocument(disk, resume);
+    dirty.value = !target;
   };
 
   const replaceContent = (content: string, previous: string) => {
@@ -147,7 +180,7 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
         editor.setMarkdown(previous, true);
       } catch {
         // 无法确认当前正文归属，切到独立草稿并使排队中的保存失效。
-        activateDocument(null);
+        activateDocument(null, null);
         notifyError(t('file.rollbackFailed'));
         return false;
       }
@@ -155,23 +188,39 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
     }
   };
 
-  const loadDocument = async (path: string | null, { bumpRecent = true, restore = false } = {}): Promise<boolean> => {
+  const loadDocument = async (
+    path: string | null,
+    {
+      bumpRecent = true,
+      restore = false,
+      pending,
+    }: {
+      bumpRecent?: boolean;
+      restore?: boolean;
+      pending?: PendingSnapshot;
+    } = {},
+  ): Promise<boolean> => {
     if (closing.value) return false;
-    const target = path === null ? null : normalizePath(path);
+    let target = path === null ? null : normalizePath(path);
     if (target && target === files.currentFilePath) return false;
     const beforeRead = editor.getMarkdown();
-    let content: string;
+    let disk: string | null = null;
     try {
-      content = target ? await readTextFile(target) : '';
+      if (target) disk = await readTextFile(target);
     } catch (error) {
       const failure = classifyPathError(error);
       if (restore && target && failure === 'missing') files.removeRecentFile(target);
       const message = t(`file.path.${failure}`, { name: extractFileName(target ?? '') });
       if (restore && failure === 'missing') notifyInfo(message);
       else notifyError(message);
-      return false;
+      if (!pending) return false;
+      // The original is unavailable. Recover a detached copy so Save asks for a path.
+      target = null;
     }
     try {
+      const recovery = await resolveRecovery(disk, pending);
+      // 有路径时始终先显示磁盘正文（包括空文件），由恢复提示决定是否应用快照。
+      const content = disk ?? pending?.content ?? '';
       if (editor.activeEngine.value === 'milkdown') {
         const { size } = new Blob([content]);
         if (size > MILKDOWN_MAX_BYTES) {
@@ -181,7 +230,10 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
       }
       if (!(await flushAndVerifyDocument(beforeRead))) return false;
       if (!replaceContent(content, beforeRead)) return false;
-      activateDocument(target, bumpRecent);
+      const detached = !!pending?.path && !target;
+      activateDocument(target, disk, bumpRecent, detached ? undefined : recovery);
+      if (detached) versions.onContentChanged(content);
+      if (!target && pending) notifyInfo(t('recovery.resumed'));
       editor.scrollPreviewToTop();
       return true;
     } catch (error) {
@@ -212,9 +264,22 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
       const previous = files.startupFilePath;
       files.startupFilePath = null;
       const launch = await invoke<string | null>('get_launch_file_path').catch(() => null);
+      const pending = await readUnsaved(previous).catch((error) => {
+        console.warn('[recovery] Failed to read the last autosave', error);
+        notifyError(t('history.operationFailed', { error: String(error) }));
+        return undefined;
+      });
       const sameFile = !!launch && normalizePath(launch) === previous;
-      if (launch && (await loadDocument(launch, { restore: sameFile }))) return;
-      if (previous && !sameFile && (await loadDocument(previous, { bumpRecent: false, restore: true }))) return;
+      if (launch) {
+        const matching = pending?.path === normalizePath(launch) ? pending : undefined;
+        if (await loadDocument(launch, { restore: sameFile, pending: matching })) return;
+      }
+      if (pending?.path === null) {
+        await loadDocument(null, { pending });
+        return;
+      }
+      if (previous && !sameFile && (await loadDocument(previous, { bumpRecent: false, restore: true, pending })))
+        return;
       if (previous) files.activateFile(null);
     });
   // 与关闭和切换文档串行，避免删除完成前就放行离开操作。
@@ -226,10 +291,11 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
         notifyError(t('file.changed'));
         return false;
       }
-      if (version) await deleteVersion(version.id);
+      if (version) await deleteVersion(version.id, version.content);
       else if (files.currentFilePath) await clearFile(files.currentFilePath);
       else return false;
 
+      if (files.currentFilePath && (!version || version.content === content)) files.markSnapshot(files.currentFilePath);
       // 删除可能移除了未保存正文的唯一副本。沿用快照队列，写入失败时仍能阻止离开。
       // 删除期间的新编辑已单独入队，不能被旧正文覆盖。
       if (dirty.value && revision.value === expectedRevision && (!version || version.content === content)) {
@@ -239,7 +305,12 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
       return true;
     });
 
-  const applyVersion = (content: string, expectedRevision: number) =>
+  const applyVersion = (
+    content: string,
+    expectedRevision: number,
+    checkpoint?: VersionRecord['checkpoint'],
+    model?: string,
+  ) =>
     editor.run(async () => {
       if (closing.value) return false;
       editor.getMarkdown();
@@ -247,8 +318,22 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
         if (expectedRevision !== revision.value) notifyError(t('file.changed'));
         return false;
       }
+      if (checkpoint) {
+        const before = editor.getMarkdown();
+        if (expectedRevision !== revision.value) return false;
+        try {
+          await saveLatest(files.currentFilePath ?? DRAFT_KEY, before, versions.draftId, checkpoint);
+        } catch {
+          notifyError(t('history.saveFailed'));
+          return false;
+        }
+        if (editor.getMarkdown() !== before || expectedRevision !== revision.value) {
+          notifyError(t('file.changed'));
+          return false;
+        }
+      }
       editor.setMarkdown(content);
-      handleDocumentChange(content);
+      handleDocumentChange(content, model);
       return true;
     });
 
@@ -263,6 +348,7 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
     restoreInitialFile,
     openFile,
     newFile: () => editor.run(() => loadDocument(null)),
+    saveFileAs,
     saveMarkdown: () => saveDocument(false),
     saveAsNewMarkdown: () => saveDocument(true),
   };

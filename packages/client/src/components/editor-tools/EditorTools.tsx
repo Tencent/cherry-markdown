@@ -1,12 +1,21 @@
 import { defineComponent, ref, shallowRef, watch, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Popup } from 'tdesign-vue-next/es/popup';
-import { CodeIcon, DownloadIcon, CatalogIcon, MobileIcon, PaletteIcon } from 'tdesign-icons-vue-next';
+import {
+  CodeIcon,
+  DownloadIcon,
+  CatalogIcon,
+  MobileIcon,
+  PaletteIcon,
+  AiIcon,
+  BrowseIcon,
+  Edit1Icon,
+} from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import { buildThemeList, currentTheme } from '@/services/theme';
-import { usePreferencesStore } from '@/store';
 import { notifyError } from '@/utils/notifications';
 import { useEditorPanels } from '@/composables/useEditorPanels';
+import { useAi } from '@/composables/useAi';
 import CodeSettingsMenu from './CodeSettingsMenu';
 import ExportMenu from './ExportMenu';
 import type { ExportType } from '@/services/export/shared';
@@ -20,7 +29,8 @@ export default defineComponent({
   props: { editor: { type: Object as PropType<ClientEditor>, required: true } },
   setup(props) {
     const { panel, popup } = useEditorPanels();
-    const prefs = usePreferencesStore();
+    const ai = useAi();
+    const { activeViewMode, applyViewMode } = props.editor;
     const mobile = ref(false);
     const headings = shallowRef<ReturnType<ClientEditor['getOutline']>>([]);
     watch(props.editor.activeEngine, () => {
@@ -89,12 +99,39 @@ export default defineComponent({
       ) : null;
     };
     return () => {
-      const wysiwyg = props.editor.activeEngine.value === 'milkdown';
+      const wysiwyg = activeViewMode.value === 'wysiwyg';
+      const previewOnly = activeViewMode.value === 'previewOnly';
       return (
         <div
           class={['editor-tools', { expanded: panel.value && !['view', 'width', 'stats'].includes(panel.value) }]}
           inert={props.editor.switching.value}
         >
+          {!wysiwyg && (
+            <Button
+              variant="text"
+              shape="square"
+              {...toolLabel(t(previewOnly ? 'tools.showSource' : 'tools.showPreview'))}
+              onClick={() => {
+                panel.value = null;
+                applyViewMode(previewOnly ? 'editOnly' : 'previewOnly');
+              }}
+            >
+              {previewOnly ? <Edit1Icon /> : <BrowseIcon />}
+            </Button>
+          )}
+          <Button
+            variant="text"
+            shape="square"
+            {...toolLabel(t('ai.title'))}
+            aria-pressed={ai.visible.value}
+            {...{ onMousedown: (event: MouseEvent) => event.preventDefault() }}
+            onClick={() => {
+              panel.value = null;
+              ai.visible.value = !ai.visible.value;
+            }}
+          >
+            <AiIcon />
+          </Button>
           <Popup
             {...popup('export')}
             placement="left-top"
@@ -104,7 +141,7 @@ export default defineComponent({
               <DownloadIcon />
             </Button>
           </Popup>
-          {!wysiwyg && prefs.editorMode !== 'editOnly' && (
+          {!wysiwyg && activeViewMode.value !== 'editOnly' && (
             <Button
               variant="text"
               shape="square"

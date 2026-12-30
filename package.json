@@ -9,7 +9,7 @@
   "license": "Apache-2.0",
   "private": true,
   "scripts": {
-    "postinstall": "vp run -F cherry-markdown iconfont && vp run -F @cherry-markdown/milkdown runtime",
+    "postinstall": "vp run -F cherry-markdown iconfont",
     "prepare": "husky",
     "changeset": "pnpm dlx @changesets/cli@2.31.1",
     "changeset-version": "pnpm run changeset version && pnpm --dir packages/client run version:sync",

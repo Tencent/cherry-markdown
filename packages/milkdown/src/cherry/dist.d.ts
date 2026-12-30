@@ -12,19 +12,16 @@ declare module '#engine' {
   export const inlineRules: Readonly<
     Record<'Color' | 'BackgroundColor' | 'Size' | 'Sub' | 'Sup' | 'Ruby' | 'Underline' | 'HighLight', InlineRule>
   >;
-  export const imagePatterns: Readonly<{ size: RegExp; decoration: RegExp; alignment: RegExp }>;
   export const image: {
+    patterns: Readonly<{ size: RegExp; alignment: RegExp }>;
+    parseAlt(raw: string): { text: string; directives: string[]; start: number };
     editableAlt(raw: string, inlineCode?: boolean): string;
+    layoutState(raw: string): { alignment: string; border: boolean; shadow: boolean; radius: boolean };
     imageChanges(
-      alt: string,
-      kind: 'size' | 'alignment' | 'decoration',
-      value: string,
-      longName?: string,
-      separator?: string,
+      raw: string,
+      change: { size: string } | { type: string },
+      options?: { separator?: string; inlineCode?: boolean },
     ): { from: number; to: number; insert: string }[];
-    processExtendAttributesInAlt(alt: string): string;
-    processExtendStyleInAlt(alt: string): { extendStyles: string; extendClasses: string };
-    $getAlignment(alt: string): string;
   };
   export function isValidScheme(url: string): boolean;
   export function copyToClip(text?: string, html?: string): Promise<void>;

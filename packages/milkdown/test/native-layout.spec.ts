@@ -11,13 +11,13 @@ import {
 describe('native Cherry layout directives', () => {
   it('uses the same Unicode boundaries when reading and toggling image directives', () => {
     const text = '狗#left中文#100px宽#B猫';
-    const alt = text + '#100px#B#left';
+    const alt = `${text}#100px#B#left`;
     expect(imageAltText(alt)).toBe(text);
     expect(imageLayoutState(text)).toMatchObject({ border: false, alignment: '' });
     expect(imageLayoutState(alt)).toMatchObject({ border: true, alignment: 'left' });
     const cleared = updateImageLayout(alt, { type: 'border' });
-    expect(cleared).toBe(text + '#100px#left');
-    expect(updateImageLayout(cleared, { type: 'border' })).toBe(text + '#100px#left#B');
+    expect(cleared).toBe(`${text}#100px#left`);
+    expect(updateImageLayout(cleared, { type: 'border' })).toBe(`${text}#100px#left#B`);
   });
 
   it('preserves literal hashtags and the original spacing when the description is unchanged', () => {
@@ -47,9 +47,9 @@ describe('native Cherry layout directives', () => {
   it('preserves escaped and inline code directives when editing image layout', () => {
     const alt = 'dog \\#B \\#left \\#100px `#S`';
     expect(imageLayoutState(alt)).toEqual({ alignment: '', border: false, shadow: false, radius: false });
-    expect(imageAltText(alt + '#R')).toBe(alt);
-    expect(replaceImageAltText(alt + '#R', 'cat')).toBe('cat#R');
-    expect(updateImageLayout(alt + '#B', { type: 'border' })).toBe(alt);
+    expect(imageAltText(`${alt}#R`)).toBe(alt);
+    expect(replaceImageAltText(`${alt}#R`, 'cat')).toBe('cat#R');
+    expect(updateImageLayout(`${alt}#B`, { type: 'border' })).toBe(alt);
     expect(updateImageLayout('x #B#Blue', { type: 'border' })).toBe('x #Blue');
     expect(updateImageLayout('x \\ #B', { type: 'border' })).toBe('x \\ ');
     expect(imageAltText('x \\ #B')).toBe('x \\ ');

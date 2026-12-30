@@ -7,7 +7,7 @@ const config = mainConfig(
   {
     ...mainEntries.find(({ id }) => id === 'engine-core-esm'),
     root: resolve(root, '../milkdown'),
-    entry: resolve(src, 'shared/index.js'),
+    entry: resolve(src, 'index.milkdown.js'),
     file: 'cherry/engine.js',
   },
   { isolatedPrism: true },
