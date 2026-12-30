@@ -1,11 +1,23 @@
 import { sourceMarker } from './source-marker.js';
-import type { MarkdownNode } from './wysiwyg/transform.js';
+import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+import { nodeRange, type MarkdownNode } from './wysiwyg/markdown-tree.js';
+
+// The editor may append one empty paragraph without a Markdown counterpart.
+// Every other root must have a corresponding source node before local edits.
+export function sourceRoots(document: ProseNode, tree: MarkdownNode) {
+  const children = tree.children ?? [];
+  if (document.childCount === children.length) return children;
+  const tail = document.lastChild;
+  if (document.childCount === children.length + 1 && tail?.type.name === 'paragraph' && !tail.content.size) {
+    return children;
+  }
+  return undefined;
+}
 
 function blockRanges(tree: MarkdownNode) {
   return (tree.children ?? []).flatMap((node) => {
-    const from = node.position?.start?.offset;
-    const to = node.position?.end?.offset;
-    return from !== undefined && to !== undefined ? [{ node, from, to }] : [];
+    const range = nodeRange(node);
+    return range ? [{ node, ...range }] : [];
   });
 }
 

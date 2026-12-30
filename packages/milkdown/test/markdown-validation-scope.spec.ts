@@ -228,7 +228,8 @@ it('binds the complete manual table once and validates only the changed table', 
   const candidate = raw.replace('| First | Second |', '| :     | Second |');
   expect(validation!.matches(candidate)).toBe(true);
   expect(validation!.matches(candidate.replace('## 注释/说明', '## Changed outside table'))).toBeUndefined();
-  validation!.commit(candidate);
+  const serialize = instance.editor.action((ctx) => ctx.get(serializerCtx));
+  expect(validation!.reconcile(serialize(before), serialize(next), serialize)).toBe(candidate);
   const second = candidate.replace('| :     | Second |', '| :l    | Second |');
   const table = parse('| :l | Second |\n| --- | --- |\n| Third | Fourth |')!.firstChild!;
   const secondDoc = next.copy(next.content.replaceChild(tableIndex, table));

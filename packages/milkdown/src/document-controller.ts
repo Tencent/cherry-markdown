@@ -59,14 +59,6 @@ export function createDocumentController(
     }, debounce);
   };
 
-  const readMarkdownTree = (value: string) =>
-    editor.action((ctx) => {
-      const cached = sourceCache.get(value);
-      if (cached) return cached;
-      const remark = ctx.get(remarkCtx);
-      return remark.runSync(remark.parse(value), value) as MarkdownNode;
-    });
-
   const flushDocumentChange = () => {
     if (!changeMicrotaskQueued) return;
     changeMicrotaskQueued = false;
@@ -74,21 +66,10 @@ export function createDocumentController(
     try {
       const serialized = editor.action(getMarkdown());
       const document = editor.action((ctx) => ctx.get(editorViewCtx).state.doc);
-      const sourceEdit =
-        previousDocument &&
-        sourceEdits.reconcile(currentMarkdown, previousDocument, document, () => readMarkdownTree(currentMarkdown), {
-          before: serializedBaseline,
-          next: serialized,
-        });
-      if (sourceEdit !== undefined && previousDocument && !previousDocument.eq(document)) {
-        sourceIsParsed = false;
-        validationScope.reset();
-      }
-      currentMarkdown = sourceEdit ?? reconcileMarkdown(serialized);
+      currentMarkdown = reconcileMarkdown(serialized);
       serializedBaseline = serialized;
       previousDocument = document;
-      const markdown = currentMarkdown;
-      scheduleNotification(markdown);
+      scheduleNotification(currentMarkdown);
     } catch (error) {
       options.onError?.(error, 'parse');
     }
@@ -104,6 +85,30 @@ export function createDocumentController(
       const parser = ctx.get(parserCtx);
       const serialize = ctx.get(serializerCtx);
       const document = target ?? ctx.get(editorViewCtx).state.doc;
+      // The source owner, local proof and full fallback share one lazy read per edit.
+      let original: MarkdownNode | undefined;
+      const readMarkdownTree = (value = raw) => {
+        if (value === raw && original) return original;
+        const cached = sourceCache.get(value);
+        if (cached) return cached;
+        const remark = ctx.get(remarkCtx);
+        const tree = remark.runSync(remark.parse(value), value) as MarkdownNode;
+        if (value === raw) original = tree;
+        return tree;
+      };
+      if (!target && previousDocument) {
+        const sourceEdit = sourceEdits.reconcile(raw, previousDocument, document, readMarkdownTree, {
+          before: previous,
+          next: serialized,
+        });
+        if (sourceEdit !== undefined) {
+          if (!previousDocument.eq(document)) {
+            sourceIsParsed = false;
+            validationScope.reset();
+          }
+          return sourceEdit;
+        }
+      }
       if (
         !target &&
         imported &&
@@ -115,10 +120,11 @@ export function createDocumentController(
         validationScope.reset();
         return imported.markdown;
       }
-      const scoped =
-        !target && sourceIsParsed && previousDocument && raw !== previous
-          ? validationScope.prepare(raw, previousDocument, document, () => readMarkdownTree(raw), parser)
-          : undefined;
+      if (!target && sourceIsParsed && previousDocument && raw !== previous) {
+        const scope = validationScope.prepare(raw, previousDocument, document, readMarkdownTree, parser);
+        const localized = scope?.reconcile(previous, serialized, serialize);
+        if (localized !== undefined) return localized;
+      }
       let exactMatch: string | undefined;
       const matchesDocument = (candidate: string) => {
         try {
@@ -136,8 +142,6 @@ export function createDocumentController(
           return false;
         }
       };
-      const localized = scoped?.reconcile(previous, serialized, serialize);
-      if (localized !== undefined) return localized;
       const reconciled = reconcileSerializedMarkdown(
         raw,
         previous,
@@ -157,10 +161,7 @@ export function createDocumentController(
         const sameRoots =
           reconciled === raw &&
           previousDocument?.childCount === document.childCount &&
-          Array.from(
-            { length: document.childCount },
-            (_, index) => previousDocument!.child(index).type === document.child(index).type,
-          ).every(Boolean);
+          previousDocument.content.content.every((node, index) => node.type === document.child(index).type);
         sourceIsParsed = exactMatch === reconciled || (sourceIsParsed && sameRoots);
       }
       return reconciled;

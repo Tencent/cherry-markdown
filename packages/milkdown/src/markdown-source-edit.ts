@@ -1,5 +1,6 @@
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
-import type { MarkdownNode } from './wysiwyg/transform.js';
+import { sourceRoots } from './markdown-reconcile.js';
+import { nodeRange, type MarkdownNode } from './wysiwyg/markdown-tree.js';
 
 const sourceTypes: Readonly<Record<string, string>> = {
   cherry_frontmatter: 'cherryFrontmatter',
@@ -59,29 +60,23 @@ function findSourceEdit(before: ProseNode, next: ProseNode): SourceEdit | undefi
 }
 
 function sourceRange(raw: string, document: ProseNode, tree: MarkdownNode, edit: SourceEdit) {
-  const children = tree.children ?? [];
-  const tail = document.lastChild;
-  const extraTail =
-    document.childCount === children.length + 1 && tail?.type.name === 'paragraph' && tail.content.size === 0;
-  if (document.childCount !== children.length && !extraTail) return;
   const rootIndex = edit.path[0]!;
-  const root = children[rootIndex];
-  if (!root) return;
+  const root = sourceRoots(document, tree)?.[rootIndex];
+  const bounds = root && nodeRange(root);
+  if (!root || !bounds || bounds.from < 0 || bounds.to > raw.length) return;
   const expected = sourceTypes[edit.before.type.name];
-  const pathKey = edit.path.join('/');
   let count = 0;
   let ordinal = -1;
-  const visitDocument = (node: ProseNode, path: number[]) => {
+  // Follow the edited path by index. Identical sibling nodes can share an instance.
+  const visitDocument = (node: ProseNode, depth: number, onPath: boolean) => {
     if (node.type === edit.before.type) {
-      if (path.join('/') === pathKey) ordinal = count;
+      if (onPath && depth === edit.path.length) ordinal = count;
       count += 1;
       return;
     }
-    for (let index = 0; index < node.childCount; index += 1) {
-      visitDocument(node.child(index), [...path, index]);
-    }
+    node.forEach((child, _, index) => visitDocument(child, depth + 1, onPath && edit.path[depth] === index));
   };
-  visitDocument(document.child(rootIndex), [rootIndex]);
+  visitDocument(document.child(rootIndex), 1, true);
   const sources: MarkdownNode[] = [];
   const visitTree = (node: MarkdownNode) => {
     if (node.type === expected) sources.push(node);
@@ -90,22 +85,10 @@ function sourceRange(raw: string, document: ProseNode, tree: MarkdownNode, edit:
   visitTree(root);
   if (ordinal < 0 || sources.length !== count) return;
   const node = sources[ordinal];
-  const from = node?.position?.start?.offset;
-  const to = node?.position?.end?.offset;
-  const rootFrom = root.position?.start?.offset;
-  const rootTo = root.position?.end?.offset;
-  if (
-    from === undefined ||
-    to === undefined ||
-    rootFrom === undefined ||
-    rootTo === undefined ||
-    from < rootFrom ||
-    to > rootTo ||
-    node?.source !== edit.before.attrs.source ||
-    raw.slice(from, to) !== edit.before.attrs.source
-  )
-    return;
-  return { from, to };
+  const range = node && nodeRange(node);
+  if (!range || range.from < bounds.from || range.to > bounds.to || range.to < range.from) return;
+  if (node.source !== edit.before.attrs.source || raw.slice(range.from, range.to) !== node.source) return;
+  return range;
 }
 
 /** One proven source owner, retained while its Markdown draft is incomplete. */

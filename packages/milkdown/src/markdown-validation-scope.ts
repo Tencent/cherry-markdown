@@ -1,7 +1,7 @@
 import { Fragment, type Node as ProseNode } from '@milkdown/kit/prose/model';
-import type { MarkdownNode } from './wysiwyg/transform.js';
+import { nodeRange, type MarkdownNode } from './wysiwyg/markdown-tree.js';
 import { tableChartControlText } from './wysiwyg/table-chart.js';
-import { reconcileSerializedMarkdown } from './markdown-reconcile.js';
+import { reconcileSerializedMarkdown, sourceRoots } from './markdown-reconcile.js';
 
 const rootTypes = new Map<string, string>([
   ['paragraph', 'paragraph'],
@@ -124,34 +124,27 @@ export function createMarkdownValidationScope() {
       };
       if (binding?.raw !== raw || binding.index !== index || !binding.block?.eq(before.child(index))) {
         try {
-          const children = readTree().children ?? [];
-          const tail = before.lastChild;
-          const extraTail =
-            before.childCount === children.length + 1 && tail?.type.name === 'paragraph' && !tail.content.size;
-          if (before.childCount !== children.length && !extraTail) return reject();
+          const children = sourceRoots(before, readTree());
+          if (!children) return reject();
           const owner = children[index];
-          if (inserting || (!owner && extraTail && index === before.childCount - 1 && block.type.name === 'paragraph')) {
+          if (inserting || (index === children.length && block.type.name === 'paragraph')) {
             // The editable tail is a real model node with an empty source range.
             // Parse it with the final source block so unfinished syntax cannot
             // absorb the new text. All other roots remain immutable.
             const last = children.reduce((found, node, position) =>
               (node.position?.end?.offset ?? -1) > (children[found]?.position?.end?.offset ?? -1) ? position : found, -1);
             const context = children[last];
-            const start = context?.position?.start?.offset;
-            const end = context?.position?.end?.offset;
+            const range = context && nodeRange(context);
             const node = last >= 0 ? before.child(last) : undefined;
-            if (start === undefined || end === undefined || raw.slice(end).trim() || !node || !independentBlock(node))
-              return reject();
-            const preceding = { source: raw.slice(start), node };
+            if (!range || raw.slice(range.to).trim() || !node || !independentBlock(node)) return reject();
+            const preceding = { source: raw.slice(range.from), node };
             if (!matchesBlock('', undefined, preceding)) return reject();
             binding = { raw, index, from: raw.length, to: raw.length, block: inserting ? undefined : before.child(index), preceding };
           } else {
-            const from = owner?.position?.start?.offset;
-            const to = owner?.position?.end?.offset;
+            const range = owner && nodeRange(owner);
+            if (!range || owner.type !== rootTypes.get(block.type.name)) return reject();
+            const { from, to } = range;
             if (
-              owner?.type !== rootTypes.get(block.type.name) ||
-              from === undefined ||
-              to === undefined ||
               !separatedBlock(raw, from, to) ||
               !matchesBlock(raw.slice(from, to), before.child(index))
             )
@@ -181,9 +174,6 @@ export function createMarkdownValidationScope() {
       };
       return {
         matches,
-        commit(markdown: string) {
-          binding = accepted?.raw === markdown ? accepted : undefined;
-        },
         reconcile(previous: string, serialized: string, serialize: (doc: ProseNode) => string) {
           // Immutable siblings prove that definition metadata did not change.
           // Reuse the existing splice search without reparsing unrelated roots.
