@@ -1,52 +1,73 @@
-# Cherry Markdown
+# Cherry Markdown Desktop
 
-The desktop app for Cherry Markdown.
+Write Markdown in a local file, check the rendered page as you type, and compare revisions before saving. AI writing and inline completion are optional.
 
-### AI writing assistant
+[Download a desktop release](https://github.com/Tencent/cherry-markdown/releases?q=client&expanded=true) · [Configure a model](#configure-a-model) · [Contribute](./CONTRIBUTING.md)
 
-Open **Settings → Model configuration** or click the model at the bottom of the assistant. Select OpenAI compatible, Anthropic Messages, Gemini or Tencent Cloud TokenHub. Enter the API key, then click **Fetch models** to search the service catalog or type the model ID manually. Enable the model and save your settings. Requests with a key go through the desktop app's native HTTP client. Custom base URLs must use HTTPS or loopback HTTP. A custom OpenAI-compatible endpoint without a key must allow WebView requests via CORS. TokenHub uses its fixed service URL. **Test connection** sends a short prompt without document text and may incur charges.
+## Edit and preview Markdown
 
-The **Deep thinking** menu shows the effort levels recognized for the selected protocol and model ID. Unknown models use provider defaults. Models that always reason show only the available effort levels. Inline completions request a single full reply and disable thinking when possible, otherwise using the lowest known effort.
+Choose **Split** in the status bar to put Markdown source on the left and the rendered document on the right. In the cycling plan below, the table becomes a route guide and the task list becomes a packing checklist.
 
-**Output mode** and reasoning preferences are saved per protocol, endpoint and model. Auto requests a stream first. If the service replies in full, Auto uses full responses for that model for the rest of the session. Choose Stream to request streaming again. A request is never repeated automatically. Click the connection test result for received output type, first text timing when streamed, and total duration.
+![Split view showing Markdown headings, a quote, a route table and a checklist alongside the rendered page](./docs/screenshots/split-view.png)
 
-One model serves all features. After entering your API key, click **Save**. Rust stores the key in Windows Credential Manager, macOS Keychain or Linux Secret Service. On Linux, a running, unlocked Secret Service provider is required. The settings page only receives the saved status. You can replace or delete the key and then save to confirm. Deleting the key turns off inline completion. If the store is unavailable, unlock it and retry.
+- **Editing** — Switch between Cherry’s Source, Split and Preview views or edit directly in Milkdown’s WYSIWYG view. Use Focus mode to hide extra controls.
+- **Files** — Open a folder in the explorer, browse recent files and return to a document’s local versions from the status bar.
+- **Appearance and export** — Change the document and code themes, check the mobile preview, or export to Markdown, HTML, an image or Word.
 
-Credentials are scoped to the protocol and endpoint. Switching endpoints keeps the previous credential in the system store. Return to the previous protocol and URL to manage it. Model changes on the same endpoint reuse its key. Users upgrading from the session-only version need to enter and save their key once.
+## Review AI edits
 
-- **Write** sends your brief and skill instructions. Watch incoming text as it arrives and preview the Markdown. Insertion uses the latest cursor or selection. The menu also supports inserting at the beginning or end, replacing a selection, and replacing the entire document after confirmation.
-- **Polish** sends the selection or the entire article. Review the diff or clean copy before replacing text.
-- **Summary** sends the entire article for an overview, strengths and suggestions. It never changes the document.
-- **Custom skills** combine one of these behaviors with your own instructions.
+After [configuring a model](#configure-a-model), open **Writing assistant → Polish**. Choose a selection or the entire article, add any instructions and click **Suggest edits**. The example below uses a simulated model response with three proposed edits.
 
-**Generation history** is separate from document versions. The assistant stores prompts, generated text, skill and model names, timing and completion status locally in IndexedDB. Versions are grouped by task, skill and request. For polish and summary, the group also includes a digest of the source passage. No API key field is stored in history. Generated text or prompts may include sensitive content. You can search, reopen, reuse and delete individual versions. Stopping a stream preserves received text as an incomplete version. A storage failure leaves the version in memory with a retry action.
+![AI review showing inline deletions and additions, the proposed article and a list of three suggestions](./docs/screenshots/ai-review.png)
 
-Under **Manage skills**, enable or edit built-ins, restore defaults and create custom skills. Import custom skills from JSON. Skill saves, imports, deletions and toggles take effect immediately, independently of other settings.
+1. Use **Alt+↑** and **Alt+↓** to move between changes. Choose **Accept** or **Keep original** for each one.
+2. Open **Preview selection** to read the draft with only the selected edits.
+3. Click **Apply selected** and confirm. The app saves a local checkpoint before applying the changes.
 
-Inline completion runs independently while Write, Polish or Summary is generating. Requests may overlap and each may incur charges. Only direct typing in the document or an IME commit starts completion. Review sessions, programmatic inserts and version restores do not trigger it. Inline completion starts off. Enable it from the status bar or **Settings → Inline completion**. By default, a 350 ms pause at the end of a line sends up to 500 preceding characters to the configured endpoint. Adjust the delay, context size and suggestion length there. Completion in code blocks is opt-in. Press Tab to accept a suggestion or Esc to dismiss it. Continuing to type also dismisses it.
+You can keep typing in Source, Split and WYSIWYG during review. Editing a passage discards overlapping suggestions. Preview mode is read-only.
 
-### Document history
+## Compare document versions
 
-Open **History** from the status bar to see local snapshots for the current document. Adjust the autosave delay in the timeline settings (default 1,000 ms). Select a snapshot to see it on the right, with the preceding snapshot on the left. The oldest available snapshot is compared with a blank document. Switch the left side to the current draft to see what restoring would change. Both panes render Markdown by default. Switch to source comparison to see line numbers and markup.
+Open **History** in the status bar and choose a snapshot from the current document’s timeline. Here, only the first of the three suggestions was accepted. The new opening paragraph includes the total distance, while the original checklist heading and rain plan remain.
 
-Selecting a snapshot leaves the draft untouched. To restore the entire version, click the restore icon on its timeline row and confirm. The app backs up the current draft locally before replacing it. Save the document to write the restored text to disk.
+![Rendered version history highlighting the one accepted edit between the previous and selected snapshots](./docs/screenshots/version-history.png)
 
-### Review AI suggestions
+The left pane shows the previous version by default, or a blank page for the oldest snapshot. Switch the left pane to the current draft to see what a restore would change. Switch to source comparison to inspect line numbers and Markdown. Timeline settings control the local autosave delay, which defaults to one second.
 
-Generate a polish suggestion to review individual changes. Use Alt+Up/Down to move between changes. Source, split and WYSIWYG editors support typing during review. Suggestions overlapping a manual edit are discarded. Pure preview uses a read-only comparison. Review the selected changes before confirming. The app saves a local checkpoint and applies only the selected changes.
+Selecting a snapshot leaves your draft untouched. To restore a whole version, click the restore icon on its timeline row and confirm. The app backs up your draft locally first. Save the restored document to write it to disk.
 
-### base model
+## Writing tools
 
-<img width="2439" height="1446" alt="image" src="https://github.com/user-attachments/assets/85011abe-b35f-42e9-b3b2-a7749195ee6a" />
+| Tool              | What it sends to your model                           | What you can do with the result                                                                                                        |
+| ----------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Write             | Your brief and skill instructions                     | Preview Markdown as it arrives. Insert at the cursor, start or end, replace a selection, or confirm replacement of the whole document. |
+| Polish            | The selection or entire article and your instructions | Review individual edits and apply the ones you select.                                                                                 |
+| Summary           | The entire article and your instructions              | Read an overview, strengths and suggestions without changing the draft.                                                                |
+| Inline completion | Recent text before the cursor                         | Press Tab to accept or Esc to dismiss. Continuing to type also dismisses the suggestion.                                               |
 
-### focus model
+**Skills.** In **Settings → Skills**, edit, enable or reset built-in skills. Create a custom skill from a writing tool and your own instructions, or import skills from JSON. Changes to skills take effect immediately.
 
-<img width="2442" height="1445" alt="image" src="https://github.com/user-attachments/assets/8838851d-addd-43c7-86e0-6fc324d3704a" />
+**Generation history.** Search, reopen, reuse or delete earlier responses in the assistant. The app stores prompts, generated text, skill and model names, timing and completion status locally in IndexedDB, separately from document snapshots. Versions are grouped by task, skill and request. Polish and Summary also use a digest of the source passage. Stopping a stream keeps the partial response. If local storage fails, retry saving while the result is still in memory. Prompts and responses may contain sensitive information.
 
-## download
+**Inline completion** starts off. Enable it in the status bar or **Settings → Inline completion**. By default, pausing for 350 ms at the end of a line sends up to 500 preceding characters. Adjust the delay, context size and suggestion length in settings. Code blocks require a separate opt-in. Direct typing and IME commits can trigger completion. Review sessions, programmatic inserts and restores do not. Completion can run alongside other writing requests, and each request may incur charges.
 
-[click here](https://github.com/Tencent/cherry-markdown/releases?q=client&expanded=true)
+## Configure a model
 
-## ❤️ Contribute
+1. Open **Settings → Model configuration** or click the model at the bottom of the assistant.
+2. Choose an OpenAI-compatible endpoint, Anthropic Messages, Gemini or Tencent Cloud TokenHub. Enter your API key if required.
+3. Click **Fetch models** or enter the model ID manually. **Test connection** sends a short prompt without document text and may incur a charge. Click the result to inspect the response type, time to first text for streams and total duration.
+4. Enable the model and click **Save**. All writing tools share this model.
 
-Please refer to the [contribution guide](./CONTRIBUTING.md).
+### Output and reasoning
+
+The app remembers **Output mode** and **Deep thinking** per protocol, endpoint and model. **Auto** tries streaming first. If the provider returns a full response, Auto uses full responses for that model for the rest of the session. Choose **Stream** to try streaming again. Requests are never repeated automatically.
+
+Available reasoning levels depend on the protocol and model ID. Unknown models use provider defaults. Models that always reason only show supported levels. Inline completion requests a full response and disables reasoning when possible, otherwise using the lowest known effort.
+
+### Endpoints and API keys
+
+Custom endpoints must use HTTPS or loopback HTTP. TokenHub uses a fixed service URL. Requests with a key use the native desktop HTTP client. A keyless OpenAI-compatible endpoint must allow WebView requests via CORS.
+
+The desktop app saves keys in Windows Credential Manager, macOS Keychain or Linux Secret Service. On Linux, start and unlock a Secret Service provider first. Settings only display whether a key is saved. Users upgrading from session-only storage need to enter and save the key once.
+
+Keys are scoped to the protocol and endpoint. Changing models on the same endpoint reuses its key. Switching endpoints keeps the previous key in the system store. Return to that protocol and URL to replace or delete the key, then click **Save**. Deleting a key disables inline completion.
