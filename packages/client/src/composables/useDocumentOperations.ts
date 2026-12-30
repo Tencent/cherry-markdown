@@ -9,7 +9,7 @@ import { notifyError, notifyInfo, notifySuccess } from '@/utils/notifications';
 import { t } from '@/i18n';
 import { classifyPathError } from '@/services/fileSystem';
 import { normalizePath, extractFileName } from '@/utils/normalizePath';
-import { clearFile, deleteVersion, type VersionRecord } from '@/services/localVersions';
+import { clearFile, deleteVersion, saveLatest, DRAFT_KEY, type VersionRecord } from '@/services/localVersions';
 import type { FileOperationResult } from '@/types/file';
 import type { ClientEditor } from './useEditorAdapter';
 import type { useLocalVersioning } from './useLocalVersioning';
@@ -23,7 +23,7 @@ interface Options {
   >;
   versions: Pick<
     ReturnType<typeof useLocalVersioning>,
-    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion'
+    'onContentChanged' | 'flushNow' | 'savedToDisk' | 'beginDraft' | 'refreshHasVersion' | 'draftId'
   >;
   updateTitle: (path: string | null, unsaved: boolean) => Promise<void>;
 }
@@ -239,13 +239,27 @@ export function useDocumentOperations({ editor, versions, updateTitle }: Options
       return true;
     });
 
-  const applyVersion = (content: string, expectedRevision: number) =>
+  const applyVersion = (content: string, expectedRevision: number, checkpoint?: VersionRecord['checkpoint']) =>
     editor.run(async () => {
       if (closing.value) return false;
       editor.getMarkdown();
       if (expectedRevision !== revision.value || !(await flushAndVerifyDocument())) {
         if (expectedRevision !== revision.value) notifyError(t('file.changed'));
         return false;
+      }
+      if (checkpoint) {
+        const before = editor.getMarkdown();
+        if (expectedRevision !== revision.value) return false;
+        try {
+          await saveLatest(files.currentFilePath ?? DRAFT_KEY, before, versions.draftId, checkpoint);
+        } catch {
+          notifyError(t('history.saveFailed'));
+          return false;
+        }
+        if (editor.getMarkdown() !== before || expectedRevision !== revision.value) {
+          notifyError(t('file.changed'));
+          return false;
+        }
       }
       editor.setMarkdown(content);
       handleDocumentChange(content);

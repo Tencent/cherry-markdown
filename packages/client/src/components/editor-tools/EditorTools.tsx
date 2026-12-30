@@ -1,12 +1,13 @@
 import { defineComponent, ref, shallowRef, watch, type PropType } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Popup } from 'tdesign-vue-next/es/popup';
-import { CodeIcon, DownloadIcon, CatalogIcon, MobileIcon, PaletteIcon } from 'tdesign-icons-vue-next';
+import { CodeIcon, DownloadIcon, CatalogIcon, MobileIcon, PaletteIcon, AiIcon } from 'tdesign-icons-vue-next';
 import { t } from '@/i18n';
 import { buildThemeList, currentTheme } from '@/services/theme';
 import { usePreferencesStore } from '@/store';
 import { notifyError } from '@/utils/notifications';
 import { useEditorPanels } from '@/composables/useEditorPanels';
+import { useAi } from '@/composables/useAi';
 import CodeSettingsMenu from './CodeSettingsMenu';
 import ExportMenu from './ExportMenu';
 import type { ExportType } from '@/services/export/shared';
@@ -20,6 +21,7 @@ export default defineComponent({
   props: { editor: { type: Object as PropType<ClientEditor>, required: true } },
   setup(props) {
     const { panel, popup } = useEditorPanels();
+    const ai = useAi();
     const prefs = usePreferencesStore();
     const mobile = ref(false);
     const headings = shallowRef<ReturnType<ClientEditor['getOutline']>>([]);
@@ -95,6 +97,19 @@ export default defineComponent({
           class={['editor-tools', { expanded: panel.value && !['view', 'width', 'stats'].includes(panel.value) }]}
           inert={props.editor.switching.value}
         >
+          <Button
+            variant="text"
+            shape="square"
+            {...toolLabel(t('ai.title'))}
+            aria-pressed={ai.visible.value}
+            {...{ onMousedown: (event: MouseEvent) => event.preventDefault() }}
+            onClick={() => {
+              panel.value = null;
+              ai.visible.value = !ai.visible.value;
+            }}
+          >
+            <AiIcon />
+          </Button>
           <Popup
             {...popup('export')}
             placement="left-top"

@@ -1,3 +1,5 @@
+export const DEFAULT_SNAPSHOT_DELAY = 1000;
+export type SnapshotState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 interface PendingWrite {
   content?: string;
   timer?: ReturnType<typeof setTimeout>;
@@ -8,8 +10,10 @@ interface PendingWrite {
 export function createSnapshotQueue(
   write: (key: string, content: string) => Promise<void>,
   onError: (error: unknown) => void,
-  delay = 300,
+  initialDelay = DEFAULT_SNAPSHOT_DELAY,
+  onState?: (key: string, state: SnapshotState) => void,
 ) {
+  let delay = initialDelay;
   const entries = new Map<string, PendingWrite>();
 
   const flush = async (key: string): Promise<void> => {
@@ -22,9 +26,12 @@ export function createSnapshotQueue(
         const { content } = entry;
         entry.content = undefined;
         try {
+          onState?.(key, 'saving');
           await write(key, content);
+          if (entry.content === undefined) onState?.(key, 'saved');
         } catch (error) {
           entry.content ??= content;
+          onState?.(key, 'error');
           throw error;
         }
       }
@@ -43,10 +50,17 @@ export function createSnapshotQueue(
     const entry: PendingWrite = entries.get(key) ?? {};
     entries.set(key, entry);
     entry.content = content;
+    onState?.(key, 'pending');
     clearTimeout(entry.timer);
     entry.timer = setTimeout(() => void flush(key).catch(onError), delay);
   };
 
+  function setDelay(ms: number) {
+    delay = ms;
+    for (const [key, entry] of entries) {
+      if (entry.content !== undefined && !entry.running) schedule(key, entry.content);
+    }
+  }
   const flushAll = async () => {
     await Promise.all(Array.from(entries.keys(), flush));
   };
@@ -63,5 +77,5 @@ export function createSnapshotQueue(
       onError(error);
     }
   };
-  return { schedule, flush, flushAll, savedToDisk };
+  return { schedule, setDelay, flush, flushAll, savedToDisk };
 }

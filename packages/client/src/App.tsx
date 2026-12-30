@@ -1,11 +1,14 @@
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import EditorTools from '@/components/editor-tools/EditorTools';
+import AiPanel from '@/components/ai/AiPanel';
+import { provideAi } from '@/composables/useAi';
 import Sidebar from '@/components/sidebar/Sidebar';
 import StatusBar from '@/components/status-bar/StatusBar';
 import SettingsDialog from '@/components/settings/SettingsDialog';
 import ToastContainer from '@/components/common/ToastContainer';
-import VersionHistoryDialog from '@/components/history/VersionHistoryDialog';
+import ReviewWorkspace from '@/components/review/ReviewWorkspace';
+import { useReview } from '@/composables/useReview';
 import { useFileMenuEvents } from '@/composables/useFileMenuEvents';
 import { useDocumentOperations } from '@/composables/useDocumentOperations';
 import { useWindowLifecycle } from '@/composables/useWindowLifecycle';
@@ -49,21 +52,30 @@ export default defineComponent({
     });
     const ready = ref(false);
     const settingsDialogVisible = ref(false);
-    const settingsSection = ref<'general' | 'editor'>('general');
-    const openSettings = (section: 'general' | 'editor' = 'general') => {
+    const settingsSection = ref<'general' | 'editor' | 'ai' | 'completion' | 'skills'>('general');
+    const openSettings = (section: 'general' | 'editor' | 'ai' | 'completion' | 'skills' = 'general') => {
       settingsSection.value = section;
       settingsDialogVisible.value = true;
     };
 
-    const { historyDialogVisible, maybePromptRestore, openHistory, handleVersionApply, removeHistory } =
-      useDocumentRecovery(editor, documentOperations, localVersioning);
-    const dialogOpen = () => settingsDialogVisible.value || historyDialogVisible.value;
+    const review = useReview(editor, documentOperations, localVersioning);
+    const dialogOpen = () => settingsDialogVisible.value || !!review.session.value;
+    const ai = provideAi(editor, openSettings, dialogOpen);
+    const assistantMounted = ref(false);
+    watch(
+      ai.visible,
+      (visible) => {
+        if (visible) assistantMounted.value = true;
+      },
+      { once: true },
+    );
+    const { maybePromptRestore } = useDocumentRecovery(editor, documentOperations, localVersioning);
     const { emptyPreview, focusDocument } = useEditorFocus(editor, ready, documentOperations.closing, dialogOpen);
     const panel = provideEditorPanels(editor, dialogOpen);
     watch(
       [
         settingsDialogVisible,
-        historyDialogVisible,
+        review.session,
         editor.activeEngine,
         () => preferences.focusMode,
         () => fileStore.currentFilePath,
@@ -109,16 +121,36 @@ export default defineComponent({
     return () => (
       <div class="app-container" inert={!ready.value || documentOperations.closing.value}>
         <Sidebar onNewFile={newDocument} onOpenSettings={openSettings} />
-        <div class="editor-container">
-          <div id="markdown-editor" inert={editor.switching.value} />
+        <div
+          class={[
+            'editor-container',
+            {
+              'native-review':
+                review.session.value && !review.history.value && editor.activeViewMode.value !== 'previewOnly',
+            },
+          ]}
+        >
+          <div
+            id="markdown-editor"
+            inert={
+              editor.switching.value ||
+              review.saving.value ||
+              (!!review.session.value && (review.history.value || editor.activeViewMode.value === 'previewOnly'))
+            }
+          />
           <div
             id="milkdown-editor"
-            inert={editor.switching.value}
+            inert={
+              editor.switching.value ||
+              review.saving.value ||
+              (!!review.session.value && (review.history.value || editor.activeViewMode.value === 'previewOnly'))
+            }
             style={{ '--client-empty-editor-hint': JSON.stringify(t('editor.placeholder')) }}
           />
           {ready.value &&
             !editor.switching.value &&
             editor.activeViewMode.value === 'previewOnly' &&
+            !review.session.value &&
             !editor.content.value && (
               <div class="empty-preview" ref={emptyPreview}>
                 <span>{t('editor.emptyPreview')}</span>
@@ -127,32 +159,47 @@ export default defineComponent({
                 </Button>
               </div>
             )}
-          <EditorTools editor={editor} />
+          {review.session.value ? (
+            <ReviewWorkspace
+              editor={editor}
+              review={review}
+              onAi={() => {
+                review.close();
+                ai.visible.value = true;
+              }}
+            />
+          ) : (
+            <EditorTools editor={editor} />
+          )}
           <StatusBar
             unsaved={documentOperations.dirty.value}
             editor={editor}
+            snapshotState={localVersioning.snapshotState.value}
             lastAutoSavedAt={localVersioning.lastAutoSavedAt.value}
-            hasVersion={localVersioning.hasVersion.value}
-            onOpenVersionHistory={openHistory}
+            historyOpen={!!review.session.value && review.history.value}
+            onToggleVersionHistory={() => review.open()}
             onOpenSettings={() => openSettings('editor')}
           />
         </div>
+        {assistantMounted.value && (
+          <AiPanel
+            editor={editor}
+            onReview={review.open}
+            onInserted={(original) => review.offerUndo(original, t('ai.inserted'))}
+            active={ai.visible.value && !review.session.value}
+          />
+        )}
         <ToastContainer />
         <SettingsDialog
+          onTryCompletion={() => {
+            if (editor.activeViewMode.value === 'previewOnly') editor.applyViewMode('editOnly');
+            void editor.run(async () => editor.focus());
+          }}
           initialSection={settingsSection.value}
           visible={settingsDialogVisible.value}
           onClose={() => {
             settingsDialogVisible.value = false;
           }}
-        />
-        <VersionHistoryDialog
-          visible={historyDialogVisible.value}
-          filePath={fileStore.currentFilePath}
-          removeHistory={removeHistory}
-          onClose={() => {
-            historyDialogVisible.value = false;
-          }}
-          onApply={handleVersionApply}
         />
       </div>
     );

@@ -1,9 +1,9 @@
 import { onScopeDispose, ref, watch } from 'vue';
-import { createSnapshotQueue } from '@/services/snapshotQueue';
+import { createSnapshotQueue, type SnapshotState } from '@/services/snapshotQueue';
 import { notifyError } from '@/utils/notifications';
 import { t } from '@/i18n';
 import { stat } from '@tauri-apps/plugin-fs';
-import { useFileStore } from '@/store';
+import { useFileStore, usePreferencesStore } from '@/store';
 import { DRAFT_KEY, getLatest, hasAnyVersion, saveLatest, type LatestRecord } from '@/services/localVersions';
 
 // 自定义协议的 WebView 不一定提供 randomUUID。
@@ -11,11 +11,13 @@ const createDraftId = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
 
 export function useLocalVersioning() {
   const fileStore = useFileStore();
+  const preferences = usePreferencesStore();
+  const snapshotState = ref<SnapshotState>('idle');
   const currentKey = () => fileStore.currentFilePath ?? DRAFT_KEY;
   const lastAutoSavedAt = ref<number | null>(null);
   const hasVersion = ref(false);
   let query = 0;
-  // 不同的未命名文档共享历史列表，但不能互相覆盖同一时间段的快照。
+  // 未命名文档共用存储键，按草稿 ID 区分。
   let draftId = createDraftId();
 
   const reportFailure = (error: unknown) => {
@@ -23,13 +25,21 @@ export function useLocalVersioning() {
     notifyError(t('history.saveFailed'));
   };
 
-  const queue = createSnapshotQueue(async (key, content) => {
-    const timestamp = await saveLatest(key, content, key === DRAFT_KEY ? draftId : undefined);
-    if (key !== currentKey()) return;
-    query += 1;
-    lastAutoSavedAt.value = timestamp;
-    hasVersion.value = true;
-  }, reportFailure);
+  const queue = createSnapshotQueue(
+    async (key, content) => {
+      const timestamp = await saveLatest(key, content, key === DRAFT_KEY ? draftId : undefined);
+      if (key !== currentKey()) return;
+      query += 1;
+      lastAutoSavedAt.value = timestamp;
+      hasVersion.value = true;
+    },
+    reportFailure,
+    preferences.snapshotDelayMs,
+    (key, state) => {
+      if (key === currentKey()) snapshotState.value = state;
+    },
+  );
+  watch(() => preferences.snapshotDelayMs, queue.setDelay);
 
   const refreshHasVersion = async () => {
     query += 1;
@@ -42,6 +52,7 @@ export function useLocalVersioning() {
   watch(
     currentKey,
     () => {
+      snapshotState.value = 'idle';
       lastAutoSavedAt.value = null;
       hasVersion.value = false;
       void refreshHasVersion();
@@ -81,10 +92,15 @@ export function useLocalVersioning() {
   };
 
   return {
+    get draftId() {
+      return fileStore.currentFilePath ? undefined : draftId;
+    },
     beginDraft: () => {
       draftId = createDraftId();
+      snapshotState.value = 'idle';
       lastAutoSavedAt.value = null;
     },
+    snapshotState,
     lastAutoSavedAt,
     hasVersion,
     refreshHasVersion,
