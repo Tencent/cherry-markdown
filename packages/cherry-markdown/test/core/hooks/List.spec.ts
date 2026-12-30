@@ -96,6 +96,13 @@ describe('core/hooks/list', () => {
     });
   });
 
+  it('preserves a zero start in the rendered ordered list', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderList('0. First\n1. Second', { indentSpace: 2 });
+
+    expect(container.querySelector('ol')?.start).toBe(0);
+  });
+
   it('nests a same-level list when listNested changes the marker type', () => {
     const html = renderList('- parent\n1. ordered child', { indentSpace: 2, listNested: true });
     const container = document.createElement('div');
