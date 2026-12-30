@@ -8,6 +8,7 @@ interface FileState {
   // 启动时只记录待恢复的路径，编辑器载入成功前不允许直接覆盖该文件。
   startupFilePath: string | null;
   currentFilePath: string | null;
+  dirty: boolean;
   recentFiles: FileInfo[];
   untitledDraft: FileInfo | null;
   sidebarCollapsed: boolean;
@@ -62,7 +63,10 @@ function recordRecent(files: FileInfo[], path: string, opened: boolean, saved: b
   if (existing) {
     existing.lastAccessed = now;
     if (opened) existing.lastOpened = now;
-    if (saved) existing.lastSaved = now;
+    if (saved) {
+      existing.lastSaved = now;
+      delete existing.unsavedAt;
+    }
   } else {
     files.push({
       path,
@@ -107,6 +111,7 @@ export const useFileStore = defineStore('file', {
 
     return {
       currentFilePath: null,
+      dirty: false,
       startupFilePath: normalizePath(lastOpenedFile || savedState.currentFilePath || '') || null,
       recentFiles,
       untitledDraft: null,
@@ -115,6 +120,12 @@ export const useFileStore = defineStore('file', {
   },
 
   getters: {
+    unsavedPaths(state): Set<string> {
+      const paths = new Set(state.recentFiles.filter((file) => file.unsavedAt !== undefined).map((file) => file.path));
+      if (state.dirty && state.currentFilePath) paths.add(state.currentFilePath);
+      if (state.untitledDraft) paths.add(state.untitledDraft.path);
+      return paths;
+    },
     sortedRecentFiles: (state) => {
       return state.recentFiles.slice().sort((a, b) => {
         const timeA = a.lastAccessed ?? 0;
@@ -125,6 +136,13 @@ export const useFileStore = defineStore('file', {
   },
 
   actions: {
+    markSnapshot(path: string, timestamp?: number) {
+      const file = this.recentFiles.find((item) => item.path === path);
+      if (!file || file.unsavedAt === timestamp) return;
+      file.unsavedAt = timestamp;
+      this.saveState();
+    },
+
     activateFile(path: string | null, bumpRecent = true) {
       this.currentFilePath = path;
       if (path) {
@@ -135,6 +153,10 @@ export const useFileStore = defineStore('file', {
     },
 
     commitSavedFile(path: string, opened: boolean) {
+      if (this.dirty && path !== this.currentFilePath) {
+        const source = this.recentFiles.find((file) => file.path === this.currentFilePath);
+        if (source) delete source.unsavedAt;
+      }
       this.currentFilePath = path;
       this.untitledDraft = null;
       recordRecent(this.recentFiles, path, opened, true);

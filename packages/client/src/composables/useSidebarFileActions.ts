@@ -7,15 +7,16 @@ import { notifyError, notifyInfo, notifySuccess } from '@/utils/notifications';
 import { t } from '@/i18n';
 
 type OpenFile = (path?: string, bumpRecent?: boolean) => Promise<void>;
-const openFileKey: InjectionKey<OpenFile> = Symbol('openFile');
+type SaveFile = (path: string, saveAs: boolean) => void;
+const actionsKey: InjectionKey<{ openFile: OpenFile; saveFile: SaveFile }> = Symbol('sidebarFiles');
 
-export function provideOpenFile(open: OpenFile) {
-  provide(openFileKey, open);
+export function provideSidebarFiles(openFile: OpenFile, saveFile: SaveFile) {
+  provide(actionsKey, { openFile, saveFile });
 }
 
 export function useSidebarFileActions() {
   const fileStore = useFileStore();
-  const openFile = inject(openFileKey)!;
+  const { openFile, saveFile } = inject(actionsKey)!;
 
   // 从最近文件中移除
   const removeFromRecent = (filePath: string): void => {
@@ -46,5 +47,19 @@ export function useSidebarFileActions() {
 
   const { contextMenu, showContextMenu, hideContextMenu } = useContextMenu();
 
-  return { contextMenu, openFile, removeFromRecent, copyFilePath, openInExplorer, showContextMenu, hideContextMenu };
+  const saveFromMenu = (path: string, saveAs: boolean) => {
+    hideContextMenu();
+    saveFile(path, saveAs);
+  };
+
+  return {
+    contextMenu,
+    openFile,
+    saveFromMenu,
+    removeFromRecent,
+    copyFilePath,
+    openInExplorer,
+    showContextMenu,
+    hideContextMenu,
+  };
 }

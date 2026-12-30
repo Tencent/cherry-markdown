@@ -1,63 +1,81 @@
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onScopeDispose } from 'vue';
 import { ask } from '@tauri-apps/plugin-dialog';
-import { readTextFile } from '@tauri-apps/plugin-fs';
 import { t } from '@/i18n';
 import { DRAFT_KEY, listVersions, type VersionRecord } from '@/services/localVersions';
-import { errorMessage } from '@/utils/errorMessage';
 import { notifyError } from '@/utils/notifications';
 
 interface HistoryOptions {
   visible: boolean;
+  draftId?: string;
+  savedAt?: number | null;
   filePath: string | null;
   removeHistory: (version: VersionRecord | null) => Promise<boolean>;
 }
 
 export function useVersionHistory(props: HistoryOptions) {
+  // Unnamed documents share an IndexedDB key. Scope the list before picking neighbours.
+  async function load(path: string | null, since?: number) {
+    const rows = await listVersions(path ?? DRAFT_KEY, since);
+    return path !== null ? rows : rows.filter((v) => !!props.draftId && v.draftId === props.draftId);
+  }
   const versions = ref<VersionRecord[]>([]);
   const activeId = ref<string | null>(null);
 
   const loading = ref(false);
 
-  // Diff 始终以本次打开时的磁盘内容为基准。
-  const currentFileContent = ref('');
-  const currentFileError = ref<string | null>(null);
+  const loadError = ref(false);
+  const retry = ref(0);
   let session = 0;
+  onScopeDispose(() => {
+    session += 1;
+  });
   watch(
-    [() => props.visible, () => props.filePath],
+    [() => props.visible, () => props.filePath, retry],
     async ([visible, path]) => {
       session += 1;
       const request = session;
-      if (!visible) return;
+      loadError.value = false;
       versions.value = [];
       activeId.value = null;
-      currentFileContent.value = '';
-      currentFileError.value = null;
-      loading.value = true;
+      loading.value = visible;
+      if (!visible) return;
       try {
-        const [history, disk] = await Promise.all([
-          listVersions(path ?? DRAFT_KEY),
-          path
-            ? readTextFile(path).catch((error) => {
-                if (request === session) currentFileError.value = errorMessage(error);
-                return '';
-              })
-            : '',
-        ]);
+        const history = await load(path);
         if (request !== session) return;
         versions.value = history;
-        activeId.value = history[0]?.id ?? null;
-        currentFileContent.value = disk;
       } catch (error) {
-        if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
+        if (request === session) {
+          loadError.value = true;
+          notifyError(t('history.operationFailed', { error: String(error) }));
+        }
       } finally {
         if (request === session) loading.value = false;
       }
     },
     { immediate: true },
   );
-  const activeVersion = computed<VersionRecord | null>(
-    () => versions.value.find((v) => v.id === activeId.value) ?? null,
-  );
+  // 只在浏览时间线时刷新，审阅中的目标保持不变。
+  watch([() => props.savedAt, activeId], async ([, id], [, oldId]) => {
+    if (!props.visible || id || loading.value) return;
+    session += 1;
+    const request = session;
+    try {
+      const since = oldId ? undefined : versions.value[0]?.createdAt;
+      const rows = await load(props.filePath, since);
+      if (request !== session) return;
+      // 普通快照滚动覆盖后，旧条目可能排在多条 AI 修改之后。
+      const updated = new Set(rows.map((row) => row.id));
+      versions.value =
+        since === undefined
+          ? rows
+          : [...rows, ...versions.value.filter((v) => v.createdAt < since && !updated.has(v.id))];
+    } catch (error) {
+      if (request === session) notifyError(t('history.operationFailed', { error: String(error) }));
+    }
+  });
+  const index = computed(() => versions.value.findIndex((v) => v.id === activeId.value));
+  const activeVersion = computed(() => versions.value[index.value] ?? null);
+  const previousVersion = computed(() => (index.value < 0 ? null : (versions.value[index.value + 1] ?? null)));
 
   const deleteVersion = async (version: VersionRecord): Promise<void> => {
     const request = session;
@@ -66,7 +84,7 @@ export function useVersionHistory(props: HistoryOptions) {
       if (!(await props.removeHistory(version)) || request !== session) return;
       versions.value = versions.value.filter((v) => v.id !== id);
       if (activeId.value === id) {
-        activeId.value = versions.value[0]?.id ?? null;
+        activeId.value = null;
       }
     } catch (err) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
@@ -96,5 +114,15 @@ export function useVersionHistory(props: HistoryOptions) {
       if (request === session) notifyError(t('history.operationFailed', { error: String(err) }));
     }
   };
-  return { versions, loading, activeId, activeVersion, currentFileContent, currentFileError, deleteVersion, clearAll };
+  return {
+    loadError,
+    reload: () => (retry.value += 1),
+    versions,
+    loading,
+    activeId,
+    activeVersion,
+    previousVersion,
+    deleteVersion,
+    clearAll,
+  };
 }

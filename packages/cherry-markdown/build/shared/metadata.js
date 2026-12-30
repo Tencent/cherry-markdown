@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { imagePatterns as patterns } from '../../src/shared/image-patterns.js';
 import locale from '../../src/locales/zh_CN.js';
 
 const source = new URL('../../src/', import.meta.url);
@@ -39,8 +38,4 @@ export async function inlineRules() {
   } finally {
     aliases.deregister();
   }
-}
-
-export function imagePatterns() {
-  return patterns;
 }

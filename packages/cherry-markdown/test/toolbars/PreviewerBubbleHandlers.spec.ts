@@ -177,7 +177,7 @@ describe('toolbars/PreviewerBubble handler integration', () => {
     const state = { doc: {} };
     const view = { state };
     Reflect.set(bubble, 'editor', { editor: { view } });
-    Reflect.set(bubble, 'imgChangeBaseState', state);
+    Reflect.set(bubble, 'imageRange', state);
     vi.spyOn(bubble, 'beginChangeImgValue').mockReturnValue(true);
     const removeImageBubbles = vi.spyOn(bubble, '$removeImgPreviewerBubbles').mockImplementation(() => {});
     Reflect.set(imgSizeHandler, 'img', image);

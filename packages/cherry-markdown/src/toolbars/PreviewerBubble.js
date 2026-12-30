@@ -15,8 +15,7 @@
  */
 
 import { findImageAltRange } from '@/core/hooks/Image';
-import { imageDescription } from '@/utils/image';
-import { imagePatterns, editableAlt, imageChanges } from '@/shared/image-patterns';
+import { imageDescription, parseAlt, imageChanges } from '@/utils/image';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
 import MermaidBubbleSession from '@/toolbars/MermaidBubbleSession';
@@ -1050,9 +1049,7 @@ export default class PreviewerBubble {
     if (!this.imageRange) return false;
     const { doc, from, to } = this.imageRange;
     const raw = doc.sliceString(from, to);
-    const alt = editableAlt(raw, this.imageRange.inlineCode);
-    const indices = Object.values(imagePatterns).map((pattern) => alt.search(pattern));
-    const start = Math.min(alt.length, ...indices.filter((index) => index >= 0));
+    const { start } = parseAlt(raw, this.imageRange.inlineCode);
     this.editor.editor.view.dispatch({
       selection: { anchor: from + start, head: to },
       annotations: Transaction.userEvent.of('api'),
@@ -1061,19 +1058,14 @@ export default class PreviewerBubble {
   }
 
   changeImgSize(image, style) {
-    this.changeImgValue(image, 'size', `#${Math.round(style.width)}px #${Math.round(style.height)}px`);
+    this.changeImgValue(image, { size: `#${Math.round(style.width)}px #${Math.round(style.height)}px` });
   }
 
   changeImgStyle(image, type) {
-    const alias = { border: '#B', shadow: '#S', radius: '#R' }[type];
-    if (alias) {
-      this.changeImgValue(image, 'decoration', alias, `#${type}`);
-    } else {
-      this.changeImgValue(image, 'alignment', type === 'clear-align' ? '' : `#${type}`);
-    }
+    this.changeImgValue(image, { type });
   }
 
-  changeImgValue(image, kind, value, longName) {
+  changeImgValue(image, change) {
     const { view } = this.editor.editor;
     const range = this.imageRange;
     if (!range || range.image !== image) return;
@@ -1081,13 +1073,12 @@ export default class PreviewerBubble {
     if (range.doc !== view.state.doc) return this.$removeImgPreviewerBubbles();
     const { from, to } = range;
     const raw = view.state.sliceDoc(from, to);
-    const alt = editableAlt(raw, range.inlineCode);
-    const edits = imageChanges(alt, kind, value, longName);
+    const edits = imageChanges(raw, change, { inlineCode: range.inlineCode });
     if (!edits.length) return;
     const changes = edits.map(({ from: start, to: end, insert }) => ({ from: from + start, to: from + end, insert }));
     const first = changes[0];
     const head = first.from + first.insert.length;
-    const anchor = first.from === to ? head - value.length : first.from;
+    const anchor = first.from === to ? head - first.insert.trimStart().length : first.from;
     const transaction = view.state.update({
       changes,
       selection: { anchor, head },

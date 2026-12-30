@@ -1891,7 +1891,7 @@ exports[`engine > CommonMark-265 1`] = `"<ol data-lines="1" data-sign="e60f9bbaa
 
 exports[`engine > CommonMark-266 1`] = `"<ol data-lines="1" data-sign="ef6375f0cd2089b9" start="1234567890" class="cherry-list__default"><li class="cherry-list-item"><p>not ok</p></li></ol>"`;
 
-exports[`engine > CommonMark-267 1`] = `"<ol data-lines="1" data-sign="b1811bea92def33b" start="1" class="cherry-list__default"><li class="cherry-list-item"><p>ok</p></li></ol>"`;
+exports[`engine > CommonMark-267 1`] = `"<ol data-lines="1" data-sign="b1811bea92def33b" start="0" class="cherry-list__default"><li class="cherry-list-item"><p>ok</p></li></ol>"`;
 
 exports[`engine > CommonMark-268 1`] = `"<ol data-lines="1" data-sign="3df216e979862261" start="3" class="cherry-list__default"><li class="cherry-list-item"><p>ok</p></li></ol>"`;
 

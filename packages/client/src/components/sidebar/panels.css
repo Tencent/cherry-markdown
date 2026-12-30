@@ -127,19 +127,7 @@
 
 .recent-panel .recent-list li.active,
 .explorer-panel .draft-file.active {
-  background: var(--client-color-accent-soft);
-  color: var(--client-color-accent-strong);
-}
-
-.recent-panel .recent-list li.active::before,
-.explorer-panel .draft-file.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 3px;
-  height: 18px;
-  border-radius: 0 3px 3px 0;
-  background: var(--client-color-accent);
+  background: var(--client-color-surface-hover);
 }
 
 .recent-panel .file-row,
@@ -153,7 +141,6 @@
 .recent-panel .file-name,
 .explorer-panel .file-name {
   display: inline-block;
-  flex: 1;
   min-width: 0;
   font-size: 12px;
   font-weight: 500;
@@ -162,8 +149,7 @@
   white-space: nowrap;
 }
 
-.recent-panel .file-time,
-.explorer-panel .file-time {
+.recent-panel .file-time {
   margin-left: auto;
   font-size: 11px;
   color: var(--client-color-text-muted);
@@ -180,9 +166,16 @@
   white-space: nowrap;
 }
 
-.recent-panel .recent-list li.active .file-time,
-.recent-panel .recent-list li.active .file-path,
-.explorer-panel .draft-file.active .file-time,
-.explorer-panel .draft-file.active .file-path {
-  color: var(--client-color-accent-strong);
+.sidebar-file-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.entry-parent {
+  margin: 0 0 12px;
+  color: var(--client-color-text-muted);
+  overflow-wrap: anywhere;
 }

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { getInlineCodeReg } from '../shared/inline-code.js';
+import { getInlineCodeReg } from './inlineCode.js';
 
 export function compileRegExp(obj, flags, allowExtendedFlags) {
   let source = obj.begin + obj.content + obj.end;

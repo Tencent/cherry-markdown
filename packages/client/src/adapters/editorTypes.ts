@@ -40,6 +40,7 @@ export interface CherryEditorInstance {
     themeSettings?: { themeList?: Array<{ className: string; label: string }> };
   };
   toc?: false | { destroy(): void };
+  getCodeMirror(): import('@codemirror/view').EditorView;
   toggleToc(mode: 'full' | 'pure'): void;
   getCodeWrap(): string;
   setCodeWrap(mode: 'wrap' | 'nowrap'): void;
@@ -64,7 +65,28 @@ export interface CherryEditorInstance {
   off(event: 'afterChange', handler: () => void): void;
 }
 
+export type WriteTarget = 'insert' | 'selection' | 'document' | 'start' | 'end';
 export interface EditorAdapter {
+  markInsertion?(visible: boolean): void;
+  decorate?(marks?: import('./decorations').ReviewMarks): void;
+  completionPoint?(
+    context: number,
+    code: boolean,
+  ):
+    | {
+        prefix: string;
+        position: number;
+        doc: object;
+        suggest: (text: string) => () => void;
+        insert: (text: string) => void;
+      }
+    | undefined;
+  selectExcerpt?(markdown: string, from: number, to: number): boolean;
+  captureRange?(): {
+    selection: string;
+    propose: (text: string) => { before: string; after: string };
+    apply: (target: WriteTarget, text: string) => void;
+  };
   focus(): void;
   rememberCursor?(): (() => void) | undefined;
   mount(content: string): void | Promise<void>;
