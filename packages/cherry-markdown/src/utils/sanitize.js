@@ -427,6 +427,110 @@ export function escapeHTMLAttribute(content) {
   return content.replace(/["'<>]/g, (char) => escapeMap[char] || char);
 }
 
+/**
+ * 收集 html 中位于「标签或注释内部」的区间（左闭右开，按起点升序）。
+ *
+ * 净化后写回点（restoreCache / InlineCode.afterMakeHtml 等）必须知道占位符落在什么上下文：
+ * DOMPurify 序列化属性值时只转义 `&` 和 `"`，不转义 `<` `>`，
+ * 因此占位符可以合法地留在属性值里，此时原样写回缓存 HTML 会闭合属性并生成新标签。
+ *
+ * 这里只做保守的字符级扫描，不依赖完整解析：
+ * - `<!--` 到 `-->` 视为注释
+ * - `<tag` / `</tag` / `<!` / `<?` 到匹配的 `>` 视为标签，引号内的 `>` 不结束标签
+ * - 其余位置（文本节点）不产生区间
+ * @param {string} html
+ * @returns {Array<[number, number]>}
+ */
+function collectUnsafeHtmlRegions(html) {
+  /** @type {Array<[number, number]>} */
+  const regions = [];
+  const len = html.length;
+  let i = 0;
+  while (i < len) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) {
+      break;
+    }
+    if (html.startsWith('<!--', lt)) {
+      const end = html.indexOf('-->', lt + 4);
+      const stop = end === -1 ? len : end + 3;
+      regions.push([lt, stop]);
+      i = stop;
+      continue;
+    }
+    const next = html[lt + 1];
+    // 只有 <tag、</tag、<!、<? 才可能开启标签，文本中的孤立 < 不算
+    if (!next || !/[a-zA-Z!/?]/.test(next)) {
+      i = lt + 1;
+      continue;
+    }
+    let j = lt + 2;
+    let quote = '';
+    while (j < len) {
+      const char = html[j];
+      if (quote) {
+        if (char === quote) {
+          quote = '';
+        }
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === '>') {
+        break;
+      }
+      j += 1;
+    }
+    const stop = j < len ? j + 1 : len;
+    regions.push([lt, stop]);
+    i = stop;
+  }
+  return regions;
+}
+
+/**
+ * 在净化后的 html 上还原缓存内容，并按占位符所处的上下文决定是否转义。
+ *
+ * 缓存内容是完整 HTML 片段（含引号和尖括号），只有在文本节点中才能原样写回；
+ * 落在标签（含属性值）或注释内部时必须按属性上下文转义，
+ * 否则会闭合属性 / 结束标签，把后续文本提升为未经 DOMPurify 检查的活跃节点。
+ * @param {string} html 已完成净化的 html
+ * @param {RegExp} regex 占位符正则，必须带 g 标志
+ * @param {(...match: string[]) => string} getContent 根据匹配项返回缓存内容
+ * @returns {string}
+ */
+export function restoreByHtmlContext(html, regex, getContent) {
+  if (typeof html !== 'string' || !html) {
+    return html;
+  }
+  const source = new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : `${regex.flags}g`);
+  source.lastIndex = 0;
+  let match = source.exec(html);
+  // 没有占位符时直接返回，避免对整篇文档做一次无用的上下文扫描
+  if (match === null) {
+    return html;
+  }
+  const regions = collectUnsafeHtmlRegions(html);
+  let regionIndex = 0;
+  let result = '';
+  let lastIndex = 0;
+  while (match !== null) {
+    const start = match.index;
+    while (regionIndex < regions.length && regions[regionIndex][1] <= start) {
+      regionIndex += 1;
+    }
+    const inUnsafeRegion = regionIndex < regions.length && regions[regionIndex][0] <= start;
+    const content = getContent(...match);
+    result += html.slice(lastIndex, start);
+    result += inUnsafeRegion ? escapeHTMLAttribute(content) : content;
+    lastIndex = start + match[0].length;
+    if (match[0].length === 0) {
+      // 零宽匹配不会推进 lastIndex，手动前进避免死循环
+      source.lastIndex += 1;
+    }
+    match = source.exec(html);
+  }
+  return result + html.slice(lastIndex);
+}
+
 export function unescapeHTMLSpecialChar(content) {
   if (typeof content !== 'string') {
     return '';
