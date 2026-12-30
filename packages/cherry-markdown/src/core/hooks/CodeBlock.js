@@ -26,7 +26,6 @@ import {
   normalizeFenceQuote,
   isIndentedQuoteFence,
 } from '@/utils/regexp';
-import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 const FLOW_CURSOR = 'CHERRYFLOWSESSIONCURSOR';
 
@@ -364,8 +363,7 @@ export default class CodeBlock extends ParagraphBase {
       const html = `<pre data-sign="${sign}" data-lines="${lineCount}"><code class="indent-code">${escapeHTMLSpecialChar(
         code.replace(/\n( {4}|\t)/g, '\n'),
       )}</code></pre>`;
-      // return this.getCacheWithSpace(this.pushCache(html), match, true);
-      return prependLineFeedForParagraph(match, this.pushCache(html, sign, lineCount, match));
+      return this.getCacheWithSpace(this.pushCache(html, sign, lineCount), match, true);
     });
   }
 
@@ -436,7 +434,7 @@ export default class CodeBlock extends ParagraphBase {
     // 恢复引用前缀后，> 所在行已由外层计数，缓存只补充折叠掉的后续行。
     const cacheLines = leadingContentBlockQuote ? lines - 1 : lines;
     const cacheFence = (html) => {
-      const result = this.getCacheWithSpace(this.pushCache(html, sign, cacheLines, match), match);
+      const result = this.getCacheWithSpace(this.pushCache(html, sign, cacheLines), match);
       return leadingContentBlockQuote ? result.replace(/^\n*/, (space) => space + leadingContentBlockQuote) : result;
     };
     let cacheCode = this.cacheData[sign];
@@ -608,9 +606,7 @@ export default class CodeBlock extends ParagraphBase {
 
         const sign = this.$engine.hash(html);
         CodeBlock.inlineCodeCache[sign] = html;
-        const key = `~~CODE${sign}$`;
-        this.$engine.imageSource?.recordPlaceholder(key, match);
-        return key;
+        return this.trackPlaceholder(`~~CODE${sign}$`, match);
       });
       $str = $str.replace(/~~not~inlineCode/g, '\\`');
     }

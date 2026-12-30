@@ -16,7 +16,9 @@
 
 import { hashHex } from './hash';
 import { convertHTMLNumberToName, unescapeHTMLSpecialChar } from './sanitize';
-import { getImageRule } from './regexp';
+import { getImageRule, PUNCTUATION } from './regexp';
+import { replaceInlineCode } from './inlineCode';
+import { imageDescription } from './image';
 
 // Cherry 在预处理前转义了用户输入的 ~ 和 $。只消费本轮实际登记的替换键，
 // 不解析 Hook 编号、签名、嵌套类型或行数。
@@ -28,6 +30,27 @@ export function imageKey(url) {
 }
 
 export const stripImageMarkers = (html) => html.replace(/(<img\b[^>]*?) data-cherryimg="[^"]*"/gi, '$1');
+
+/**
+ * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
+ * 否则换行会留在 alt 属性里，之后被段落处理成 `<br>`
+ * @param {string} alt
+ * @returns {string}
+ */
+export function joinAltLines(alt) {
+  return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
+}
+
+const escapedPunctuation = new RegExp(`\\\\(${PUNCTUATION})`, 'g');
+
+// 来源由当前预览提供，写入前复核图片描述。
+function matchesDescription(source, target, description, inlineCode) {
+  const alt = source.slice(target.from, target.to);
+  let text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n'));
+  if (inlineCode) text = replaceInlineCode(text, (code, width) => `<code>${code.slice(width, -width)}</code>`);
+  const renderedAlt = unescapeHTMLSpecialChar(convertHTMLNumberToName(text.replace(escapedPunctuation, '$1')));
+  return imageDescription(renderedAlt) === description;
+}
 
 export class ImageSource {
   constructor(source) {
@@ -109,11 +132,15 @@ export class ImageSource {
     for (const item of this.notes.get(key) || []) item.note = String(num);
   }
 
-  get(source, number, nodes, index) {
+  get(source, number, nodes, index, inlineCode) {
     if (!this.valid || this.source !== source) return;
     const ranges = this.ranges.filter((item) => item.note === number);
     // 范围与实际渲染的整组图片逐项核对，不能仅凭同地址图片的数量推断。
     if (ranges.length !== nodes.length || ranges.some((range, i) => range.key !== nodes[i].dataset.cherryimg)) return;
-    return ranges[index];
+    const target = ranges[index];
+    if (!target) return;
+    const description = imageDescription(nodes[index].alt);
+    if (!matchesDescription(source, target, description, inlineCode)) return;
+    return { from: target.from, to: target.to, description };
   }
 }

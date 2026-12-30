@@ -277,6 +277,7 @@ export default class ParagraphBase extends SyntaxBase {
    * @return {string} str
    */
   getCacheWithSpace(cache, md, alwaysAlone = false) {
+    this.trackPlaceholder(cache, md);
     const preSpace = md.match(/^\n+/)?.[0] ?? '';
     const afterSpace = md.match(/\n+$/)?.[0] ?? '';
     if (alwaysAlone) {
@@ -327,7 +328,7 @@ export default class ParagraphBase extends SyntaxBase {
    * @param {string} str 渲染后的内容
    * @param {string} sign 签名
    * @param {number} lineCount md原文的行数
-   * @param {string} [source] 被占位符替换的原文，用于追踪图片
+   * @param {string} [source] 不经过 getCacheWithSpace 时被占位符替换的原文
    * @return {string} cacheKey ~~C0I0_L1$
    */
   pushCache(str, sign = '', lineCount = 0, source = '') {
@@ -336,12 +337,18 @@ export default class ParagraphBase extends SyntaxBase {
     }
     const $sign = sign || this.$engine.hash(str);
     const key = `${this.cacheKey}I${$sign}_L${lineCount}$`;
-    if (source) this.$engine?.imageSource?.recordPlaceholder(key, source);
+    if (source) this.trackPlaceholder(key, source);
     this.cache.set($sign, {
       content: str,
       key,
     });
     return this.$keepPlaceholder(key, str);
+  }
+
+  // 仅登记本轮替换关系，不将原文或偏移写入跨文档缓存。
+  trackPlaceholder(key, source) {
+    this.$engine?.imageSource?.recordPlaceholder(key, source);
+    return key;
   }
 
   /** @private */

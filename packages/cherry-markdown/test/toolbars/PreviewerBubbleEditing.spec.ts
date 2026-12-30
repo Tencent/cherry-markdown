@@ -467,6 +467,23 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expectImageEdit(markdown, markdown.replace(/^!\[same\]/m, '![same #B]'));
   });
 
+  it('嵌套渲染后仍能定位外层文档的同地址图片', () => {
+    const { bubble, previewerDom } = fixture;
+    const markdown = `${direct} ${direct}`;
+    const editor = renderEditor(bubble, markdown, {
+      callback: {
+        beforeImageMounted: (srcProp: string, src: string) => {
+          bubble.$cherry.engine.makeHtml('nested text');
+          return { srcProp, src };
+        },
+      },
+    });
+    const second = previewerDom.querySelectorAll('img')[1];
+    expect(bubble.beginChangeImgValue(second)).toBe(true);
+    bubble.changeImgStyle(second, 'border');
+    expect(editor.getMarkdown()).toBe(`${direct} ${direct.replace('](', ' #B](')}`);
+  });
+
   it('额外渲染不覆盖正在显示的图片来源，公开 HTML 不带内部标记', () => {
     const { bubble, previewerDom } = fixture;
     const editor = renderEditor(bubble, direct);

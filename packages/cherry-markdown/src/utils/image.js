@@ -33,68 +33,72 @@ export function editableAlt(raw, inlineCode = true) {
 
 const directive = new RegExp(
   Object.values(imagePatterns)
-    .map((pattern) => pattern.source)
+    .map((pattern) => `(${pattern.source})`)
     .join('|'),
   'gu',
 );
-
-// 按原文顺序收集指令，保留描述里的空白、转义字符和代码。
-export function parseAlt(raw, inlineCode = true) {
-  const masked = editableAlt(raw, inlineCode);
-  const directives = [];
-  let start = raw.length;
-  const text = raw.replace(directive, (token, index) => {
-    if (masked[index] !== '#') return token;
-    if (!directives.length) start = index;
-    directives.push(token);
-    return '';
-  });
-  return { text, directives, start };
-}
-
 const decorationAliases = new Map([
   ['border', '#B'],
   ['shadow', '#S'],
   ['radius', '#R'],
 ]);
 
-// 编辑器读取语义状态，不依赖渲染后的 CSS 类名。
-function layoutState(raw) {
-  const alt = editableAlt(raw);
-  const decorations = alt.match(imagePatterns.decoration) ?? [];
-  const has = (name) => decorations.includes(`#${name}`) || decorations.includes(decorationAliases.get(name));
-  return {
-    alignment: imgAltHelper.$getAlignment(alt),
-    border: has('border'),
-    shadow: has('shadow'),
-    radius: has('radius'),
-  };
+// 同一轮扫描提供渲染值和原文区间。遮蔽保持等长，编辑时始终使用原文偏移。
+export function parseAlt(raw, inlineCode = true) {
+  const ranges = [];
+  const sizes = [];
+  const decorations = [];
+  let alignment = '';
+  const masked = editableAlt(raw, inlineCode);
+  const text = raw.replace(directive, (token, size, decoration, align, from) => {
+    if (masked[from] !== '#') return token;
+    let kind = 'alignment';
+    if (size) {
+      sizes.push(size.slice(1));
+      kind = 'size';
+    } else if (decoration) {
+      decorations.push(decoration);
+      kind = 'decoration';
+    } else if (!alignment) alignment = align.slice(1);
+    ranges.push({ token, kind, from, to: from + token.length });
+    return '';
+  });
+  return { text, ranges, sizes, decorations, alignment, start: ranges[0]?.from ?? raw.length };
 }
 
-// 只替换选中的指令。返回相对描述起点的区间，供 CodeMirror 和 Milkdown 共用。
+function layoutState(raw) {
+  const { alignment, decorations } = parseAlt(raw);
+  const has = (name) => decorations.includes(`#${name}`) || decorations.includes(decorationAliases.get(name));
+  return { alignment, border: has('border'), shadow: has('shadow'), radius: has('radius') };
+}
+
+/**
+ * 只替换选中的指令，返回相对描述起点的区间。
+ * @param {string} raw 原始图片描述
+ * @param {{size?: string, type?: string}} change 修改尺寸或切换样式
+ * @param {{separator?: string, inlineCode?: boolean}} [options] 编辑器的分隔符和行内代码设置
+ */
 export function imageChanges(raw, { size, type }, { separator = ' ', inlineCode = true } = {}) {
-  const alt = editableAlt(raw, inlineCode);
+  const { ranges } = parseAlt(raw, inlineCode);
   const alias = decorationAliases.get(type);
   let kind = 'alignment';
   if (size !== undefined) kind = 'size';
   else if (alias) kind = 'decoration';
   const value = size ?? alias ?? (type === 'clear-align' ? '' : `#${type}`);
   if (kind === 'alignment' && value && value.match(imagePatterns.alignment)?.[0] !== value) return [];
-  const matches = Array.from(alt.matchAll(imagePatterns[kind])).filter(
-    ([token]) => !alias || token === `#${type}` || token === alias,
+  const matches = ranges.filter(
+    ({ kind: name, token }) => name === kind && (!alias || token === `#${type}` || token === alias),
   );
   if (!matches.length) {
     if (!value) return [];
-    const prefix = alt.endsWith('\\') ? ' ' : alt && separator;
-    return [{ from: alt.length, to: alt.length, insert: prefix + value }];
+    const prefix = raw.endsWith('\\') ? ' ' : raw && separator;
+    return [{ from: raw.length, to: raw.length, insert: prefix + value }];
   }
   const changes = [];
-  for (const match of matches) {
-    const from = match.index;
-    const to = from + match[0].length;
+  for (const { from, to } of matches) {
     const insert = !alias && !changes.length ? value : '';
     const previous = changes[changes.length - 1];
-    if (previous && !previous.insert && (previous.to === from || alt.slice(previous.to, from) === ' '))
+    if (previous && !previous.insert && (previous.to === from || raw.slice(previous.to, from) === ' '))
       previous.to = to;
     else changes.push({ from, to, insert });
   }
@@ -102,8 +106,8 @@ export function imageChanges(raw, { size, type }, { separator = ' ', inlineCode 
     const { from, to, insert } = change;
     if (insert) continue;
     // 不吞掉描述和下一条指令之间的空格，也不能让反斜杠紧贴闭合的 ]。
-    if (alt[from - 1] === ' ' && alt[from - 2] !== '\\' && (to === alt.length || alt[to] === ' ')) change.from -= 1;
-    if (alt[from - 1] === '\\' && to === alt.length) change.insert = ' ';
+    if (raw[from - 1] === ' ' && raw[from - 2] !== '\\' && (to === raw.length || raw[to] === ' ')) change.from -= 1;
+    if (raw[from - 1] === '\\' && to === raw.length) change.insert = ' ';
   }
   return changes;
 }
@@ -117,54 +121,26 @@ export function imageDescription(alt) {
 const imgAltHelper = {
   patterns: imagePatterns,
   layoutState,
-  parseAlt,
+  parseAlt(raw) {
+    const { text, ranges, start } = parseAlt(raw);
+    return { text, directives: ranges.map(({ token }) => token), start };
+  },
   editableAlt,
   imageChanges,
-  /**
-   * 提取alt部分的扩展属性
-   * @param {string} alt 图片引用中的alt部分
-   * @returns
-   */
-  processExtendAttributesInAlt(alt) {
-    const info = editableAlt(alt, false).match(imagePatterns.size);
-    if (!info) {
-      return '';
-    }
-    let extendAttrs = '';
-    const [width, height] = info;
-    if (width) {
-      extendAttrs = `width:${width.replace(/[ #]*/g, '')};`;
-    }
-    if (height) {
-      extendAttrs += `height:${height.replace(/[ #]*/g, '')};`;
-    }
-    return extendAttrs;
+  processExtendAttributesInAlt(alt, parsed = parseAlt(alt, false)) {
+    const [width, height] = parsed.sizes;
+    return (width ? `width:${width};` : '') + (height ? `height:${height};` : '');
   },
 
-  /**
-   * 提取alt部分的扩展样式
-   * @param {string} alt 图片引用中的alt部分
-   * @returns {{extendStyles:string, extendClasses:string}}
-   */
-  processExtendStyleInAlt(alt) {
-    const result = {
-      extendStyles: '',
-      extendClasses: '',
-    };
-    this.$addDecorationStyle(result, alt);
-    this.$addAlignmentStyle(result, alt);
-
+  processExtendStyleInAlt(alt, parsed = parseAlt(alt, false)) {
+    const result = { extendStyles: '', extendClasses: '' };
+    this.$addDecorationStyle(result, parsed.decorations);
+    this.$addAlignmentStyle(result, parsed.alignment);
     return result;
   },
 
-  /**
-   * 从alt中提取装饰样式信息添加到 result 中
-   * @param result 返回结果
-   * @param alt
-   */
-  $addDecorationStyle(result, alt) {
-    const info = editableAlt(alt, false).match(imagePatterns.decoration);
-    if (info) {
+  $addDecorationStyle(result, info) {
+    if (info.length) {
       for (let i = 0; i < info.length; i++) {
         switch (info[i]) {
           case '#border':
@@ -187,25 +163,11 @@ const imgAltHelper = {
     }
   },
 
-  /**
-   * 从alt中提取对齐方式名称
-   * @param {string} alt
-   * @returns {string}
-   */
   $getAlignment(alt) {
-    return editableAlt(alt, false).match(imagePatterns.alignment)?.[0].slice(1) ?? '';
+    return parseAlt(alt, false).alignment;
   },
 
-  /**
-   * 从alt中提取对齐方式样式信息添加到 result 中
-   * @param result 返回对象
-   * @param {string} alt
-   */
-  $addAlignmentStyle(result, alt) {
-    const alignment = this.$getAlignment(alt);
-    if (!alignment) {
-      return;
-    }
+  $addAlignmentStyle(result, alignment) {
     switch (alignment) {
       case 'center':
         result.extendStyles += 'transform:translateX(-50%);margin-left:50%;display:block;';
@@ -233,3 +195,15 @@ const imgAltHelper = {
   },
 };
 export default imgAltHelper;
+
+// 图片、音频和视频共用布局；渲染阶段行内代码已由 CodeBlock 处理。
+export function imageStyle(alt) {
+  if (!alt.includes('#')) return { style: '', classes: '' };
+  const parsed = parseAlt(alt, false);
+  const { extendStyles, extendClasses } = imgAltHelper.processExtendStyleInAlt(alt, parsed);
+  const css = imgAltHelper.processExtendAttributesInAlt(alt, parsed) + extendStyles;
+  return {
+    style: css ? `style="${css}"` : '',
+    classes: extendClasses ? ` class="${extendClasses}" ` : '',
+  };
+}

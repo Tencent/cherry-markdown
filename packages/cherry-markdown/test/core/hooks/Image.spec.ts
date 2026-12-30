@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Image from '../../../src/core/hooks/Image';
+import image, { imageChanges, parseAlt } from '../../../src/utils/image';
 import UrlCache from '../../../src/UrlCache';
 
 interface ImageConfig {
@@ -33,6 +34,21 @@ describe('core/hooks/Image', () => {
   beforeEach(() => {
     vi.stubGlobal('BUILD_ENV', 'production');
     UrlCache.clear();
+  });
+
+  it('uses the same directive boundaries for rendering, layout state and source edits', () => {
+    const prefix = '猫🐈 \\#B `#left` #Blue ';
+    const raw = `${prefix}#20px#auto#S#right`;
+    const parsed = parseAlt(raw);
+    expect(parsed.text).toBe(prefix);
+    expect(parsed.start).toBe(prefix.length);
+    expect(parsed.ranges.map(({ from, to }) => raw.slice(from, to))).toEqual(['#20px', '#auto', '#S', '#right']);
+    expect(image.layoutState(raw)).toEqual({ alignment: 'right', border: false, shadow: true, radius: false });
+    expect(imageChanges(raw, { size: '#60%' })[0]).toMatchObject({ from: prefix.length, insert: '#60%' });
+    const { hook } = createImage();
+    const html = render(hook, '![猫 #20px#auto#S#right](cat.png)');
+    expect(html).toContain('width:20px;height:auto;');
+    expect(html).toContain('cherry-img-deco-shadow cherry-img-align-right');
   });
 
   it('renders image source, alt text, and title through the URL processor', () => {
