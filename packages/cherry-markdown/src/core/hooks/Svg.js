@@ -94,7 +94,8 @@ export default class Svg extends ParagraphBase {
     }
     // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
     const lineCount = this.getLineCount(source, '');
-    const sign = this.$engine.hash(`svg${svg}`);
+    // 清洗可能移除不同的内容，按原文区分占位符，缓存仍只保存清洗后的 SVG。
+    const sign = this.$engine.hash(`svg${source}`);
     return {
       start: beginIndex,
       text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, source),
