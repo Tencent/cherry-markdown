@@ -105,7 +105,13 @@ const htmlParser = {
         ret += '\n';
       }
       // 如果是标签
-      ret += this.$dealTag(temObj, mode);
+      const tagText = this.$dealTag(temObj, mode);
+      if (/^(?:pre|code)$/.test(temObj.name) && /^`{3,}\n/.test(tagText)) {
+        // 代码块的围栏必须独占一行，否则后面的内容都会变成代码
+        ret += `${ret && !ret.endsWith('\n') ? '\n' : ''}${tagText}\n`;
+      } else {
+        ret += tagText;
+      }
     }
     return ret;
   },
@@ -161,7 +167,7 @@ const htmlParser = {
         // 递归找到对应的代码文本
         ret += self.$dealCodeTag(temObj);
       } else {
-        ret += temObj.content;
+        ret += temObj.content.replace(/&nbsp;/g, ' ');
       }
     }
     return ret;
@@ -762,7 +768,10 @@ const htmlParser = {
     },
     convertCode(str, isBlock = false) {
       if (/\n/.test(str) || isBlock) {
-        return `\`\`\`\n${str.replace(/\n+$/, '')}\n\`\`\``;
+        // 围栏需要比代码里的反引号更长
+        const longestFence = Math.max(2, ...(str.match(/`{3,}/g) || []).map((item) => item.length));
+        const fence = '`'.repeat(longestFence + 1);
+        return `${fence}\n${str.replace(/\n+$/, '')}\n${fence}`;
       }
       return `\`${str.replace(/`/g, '\\`')}\``;
     },

@@ -153,6 +153,19 @@ describe('utils/htmlparser markdown conversion', () => {
     expect(htmlParser.run('<p><code>line 1\nline 2</code></p>')).toBe('```\nline 1\nline 2\n```');
   });
 
+  it('puts code fences on their own lines', () => {
+    expect(htmlParser.run('<p>before</p><pre>a</pre><p>after</p>')).toBe('before\n```\na\n```\nafter');
+    expect(htmlParser.run('<div>before<pre>a</pre>after</div>')).toBe('before\n```\na\n```\nafter');
+    expect(htmlParser.run('<pre>a</pre><h2>Title</h2>')).toBe('```\na\n```\n## Title');
+    expect(htmlParser.run('<ul><li>One<pre>a</pre></li><li>Two</li></ul>')).toBe('- One\n\t```\n\ta\n\t```\n- Two');
+  });
+
+  it('keeps fences and non-breaking spaces inside code blocks', () => {
+    expect(htmlParser.run('<pre>```js\na\n```</pre>')).toBe('````\n```js\na\n```\n````');
+    expect(htmlParser.run('<pre>if (a)\n&nbsp;&nbsp;b;</pre>')).toBe('```\nif (a)\n  b;\n```');
+    expect(htmlParser.run('<p><code>a&nbsp;b</code></p>')).toBe('`a b`');
+  });
+
   it('normalizes styled span whitespace without emitting disabled style syntax', () => {
     expect(htmlParser.run('<p><span style="color: #f00;">A\n\tB</span></p>')).toBe('A B');
   });
