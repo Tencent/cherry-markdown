@@ -39,10 +39,11 @@ export function createRenderLifecycle(onError?: (error: unknown) => void) {
       return Boolean(active);
     },
     begin() {
-      release(pending);
+      const previousPending = pending;
       const controller = new AbortController();
       const scope: RenderScope = { controller, cleanup: createRendererCleanup(controller.signal, onError) };
       pending = scope;
+      release(previousPending);
       if (destroyed) release(scope);
       const current = () => !destroyed && pending === scope && !controller.signal.aborted;
       const revision = {
@@ -52,9 +53,13 @@ export function createRenderLifecycle(onError?: (error: unknown) => void) {
         /** DOM ownership stays with the caller; retain only resources needing teardown. */
         commit(apply: () => void, retain = true) {
           if (!current()) return false;
-          release(active);
+          // Cleanup and DOM updates may synchronously start a newer render.
+          const previousActive = active;
           active = undefined;
+          release(previousActive);
+          if (!current()) return false;
           apply();
+          if (!current()) return false;
           pending = undefined;
           if (retain) active = scope;
           else release(scope);

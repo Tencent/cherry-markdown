@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { createRenderLifecycle } from '../src/wysiwyg/render-lifecycle';
+import { createRenderLifecycle, type RenderRevision } from '../src/wysiwyg/render-lifecycle';
 import type { CherryVisualRendererResult } from '../src/wysiwyg/types';
 
 function deferred() {
@@ -30,6 +30,21 @@ describe('shared preview revision lifecycle', () => {
     expect(oldCleanup).toHaveBeenCalledOnce();
     expect(lifecycle.hasActive).toBe(true);
     lifecycle.destroy();
+  });
+
+  it('preserves a newer render started while cleaning up the active preview', async () => {
+    const lifecycle = createRenderLifecycle();
+    let latest!: RenderRevision;
+    await lifecycle.begin().settle(() => {
+      latest = lifecycle.begin();
+    }, callbacks());
+
+    const stale = callbacks();
+    await lifecycle.begin().settle(undefined, stale);
+    expect(stale.commit).not.toHaveBeenCalled();
+    expect(latest.commit(vi.fn())).toBe(true);
+    lifecycle.destroy();
+    expect(latest.signal.aborted).toBe(true);
   });
 
   it('never commits an older result and immediately releases its late cleanup', async () => {
