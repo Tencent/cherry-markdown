@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import ts from 'typescript';
 import locale from '../../src/locales/zh_CN.js';
 
@@ -17,29 +16,7 @@ export function chartMessages() {
   );
 }
 
-// Load the real hook classes without constructing an editor. Only resolve
-// Cherry's Vite alias while importing these modules in the build process.
-export async function inlineRules() {
-  const aliases = registerHooks({
-    resolve(id, context, next) {
-      if (context.parentURL?.startsWith(source.href) && id.startsWith('@/')) {
-        return next(new URL(`${id.slice(2)}.js`, source).href, context);
-      }
-      return next(id, context);
-    },
-  });
-  try {
-    const rules = {};
-    for (const name of ['Color', 'BackgroundColor', 'Size', 'Sub', 'Sup', 'Ruby', 'Underline', 'HighLight']) {
-      const { default: Hook } = await import(new URL(`core/hooks/${name}.js`, source));
-      const { begin, content, end } = Hook.prototype.rule();
-      rules[name] = { begin, content, end };
-    }
-    return rules;
-  } finally {
-    aliases.deregister();
-  }
-}
+export { inlineRules } from '../../src/utils/regexp.js';
 
 // These patterns are local to the image methods. Keep the extraction here
 // until Cherry can export them without changing the published bundles.

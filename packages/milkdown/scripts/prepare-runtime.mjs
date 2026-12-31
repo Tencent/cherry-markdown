@@ -11,7 +11,7 @@ import { bundleHelpers, bundlePrism } from '../../cherry-markdown/build/shared/r
 const root = resolve(import.meta.dirname, '..');
 const generated = resolve(root, 'src/generated');
 await mkdir(generated, { recursive: true });
-const [rules, helpers, prism] = await Promise.all([inlineRules(), bundleHelpers(root), bundlePrism(root)]);
+const [helpers, prism] = await Promise.all([bundleHelpers(root), bundlePrism(root)]);
 const imagePatterns = getImagePatterns();
 await writeFile(resolve(generated, 'cherry-prism.js'), prism);
 
@@ -31,7 +31,7 @@ ${messages}
 `,
   'cherry-helpers.js': `${banner}/* eslint-disable no-unused-vars, no-control-regex -- Generated upstream Cherry code. */
 ${helpers}`,
-  'cherry-syntax.ts': `${banner}export const cherryInlineRules = ${JSON.stringify(rules)} as const;
+  'cherry-syntax.ts': `${banner}export const cherryInlineRules = ${JSON.stringify(inlineRules)} as const;
 export const cherryImagePatterns = {${patterns}};
 `,
 };
