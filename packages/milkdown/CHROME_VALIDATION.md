@@ -43,7 +43,7 @@ MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome
 
 ## 日常 PR 与发布接口检查
 
-`test:e2e --grep @smoke` 复用带 `@smoke` 标签的关键交互；涉及共享边界或构建配置的 PR 执行全量。完整用例继续保留，不复制成另一套测试。
+`test:e2e --grep @smoke` 复用带 `@smoke` 标签的关键交互；仅修改 Milkdown 示例时运行这组用例。编辑器源码、共享运行时、样式、测试或构建配置变更执行全量。完整用例继续保留，不复制成另一套测试。
 
 ```sh
 vp run -F @cherry-markdown/milkdown build:test
@@ -51,7 +51,7 @@ vp run -F @cherry-markdown/milkdown test:prepared
 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --grep @smoke
 ```
 
-`test/public-api.spec.ts` 直接通过包名导入编辑器和图表入口，验证创建、配置和销毁。类型检查使用这两个入口的声明。已移除临时 npm 安装与模拟发布脚本；这些接口检查不能替代真实 npm 安装。发布前可执行 `npm pack --dry-run`，发布后在实际消费项目安装正式包复验。
+`test/public-api.spec.ts` 直接通过包名导入编辑器和图表入口，验证创建、配置和销毁。类型检查使用这两个入口的声明。`test/package-contract.spec.ts` 在同一轮单测中通过 `npm pack --dry-run` 检查打包清单。恢复发版时，仍需按[发布说明](./RELEASING.md)在干净项目中验证实际安装。
 
 ## 动态布局回归
 

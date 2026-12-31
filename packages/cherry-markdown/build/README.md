@@ -43,7 +43,7 @@ vp run -F cherry-markdown build:fast --targets=stream-esm
 ## 跨包复用
 
 - `shared/source.js` 为各构建入口提供源码别名和 Prism 插件配置。小程序单独指定 Sanitizer。Milkdown 的私有构建通过 `vite.milkdown.mjs` 复用 `mainConfig`，入口为 `src/index.milkdown.js`，并启用 Prism 隔离。
-- 完整构建把 25 个 JS 文件拆成两个互斥任务。`engine-runtime` 生成 Milkdown 所需的 3 个 ESM 文件，`bundle` 生成其余 22 个文件。单测和完整构建复用同一份任务缓存。手动按目标构建仍使用 `build:js`。
+- 完整构建把 25 个 JS 文件拆成两个互斥任务。`engine-runtime` 只生成 Milkdown 所需的两个 ECharts 插件 ESM 文件，`bundle` 生成包括公开 Engine ESM 在内的其余 23 个文件。单测和完整构建复用同一份任务缓存。手动按目标构建仍使用 `build:js`。
 
 ## 比对发布产物
 

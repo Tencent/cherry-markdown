@@ -1,6 +1,8 @@
 # Milkdown 发布
 
-Milkdown 使用仓库现有的 Changesets 和 `.github/workflows/release.yml` 发布。版本以目标提交的 `packages/milkdown/package.json` 和 Changesets 版本 PR 为准；本文不维护另一份当前版本号，也不预设下一个版本。
+**Milkdown 暂停发版。** 仓库在 [Changesets 配置](../../.changeset/config.json) 的 `ignore` 中保留了 `@cherry-markdown/milkdown`。当前的 changeset 记录待发布变更，不会触发 Milkdown 升版。恢复发布时需先单独确认移除忽略项，并核对 Cherry 精确依赖和锁文件。
+
+恢复发版后，Milkdown 使用仓库现有的 Changesets 和 `.github/workflows/release.yml` 发布。版本以目标提交的 `packages/milkdown/package.json` 和 Changesets 版本 PR 为准；本文不维护另一份当前版本号，也不预设下一个版本。
 
 ## 发布顺序
 
@@ -25,7 +27,7 @@ COVERAGE_THRESHOLDS=1 vp run -F @cherry-markdown/milkdown test:prepared
 MILKDOWN_E2E_DEMO_PREBUILT=1 vp run -F @cherry-markdown/milkdown test:e2e:chrome --workers=1 --retries=0
 ```
 
-现有 PR CI 按变更范围选择浏览器回归，发布前运行完整 Chrome 套件。验收不新增 CI job，也不维护第二套产物测试框架。
+`test:prepared` 对已构建的包运行 `npm pack --dry-run`，核对入口、类型、私有引擎、内嵌样式和依赖声明。现有 PR CI 按变更范围选择浏览器回归，发布前运行完整 Chrome 套件。验收不新增 CI job，也不维护第二套产物测试框架。
 
 ## Cherry 主题升级
 

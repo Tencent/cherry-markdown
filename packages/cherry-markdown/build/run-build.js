@@ -7,11 +7,7 @@ const main = () => mainEntries.map((entry) => ({ ...entry, configure: mainConfig
 const addons = () => addonEntries().map((entry) => ({ ...entry, configure: addonConfig }));
 
 const release = () => [...addons(), ...main()];
-const runtimeIds = new Set([
-  'engine-core-esm',
-  'advance/cherry-table-echarts-plugin',
-  'advance/cherry-codeblock-echarts-plugin',
-]);
+const runtimeIds = new Set(['advance/cherry-table-echarts-plugin', 'advance/cherry-codeblock-echarts-plugin']);
 const isEngineRuntime = ({ id, format }) => format === 'es' && runtimeIds.has(id);
 
 const plans = {
