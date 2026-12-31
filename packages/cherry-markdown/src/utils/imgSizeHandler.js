@@ -109,6 +109,7 @@ const imgSizeHandler = {
       case 'mousedown':
         return this.resizeBegin(event);
       case 'mouseup':
+        if (event.button) return;
         return this.resizeStop();
       case 'keyup':
         if (event.key === 'Escape') this.resizeStop(true);
@@ -262,6 +263,7 @@ const imgSizeHandler = {
   resizeBegin(event) {
     const point = event.target;
     if (
+      event.button ||
       this.$isResizing() ||
       !point.classList.contains('cherry-previewer-img-size-handler__points') ||
       !this.container.contains(point)

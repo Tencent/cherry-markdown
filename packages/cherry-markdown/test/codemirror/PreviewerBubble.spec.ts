@@ -446,6 +446,20 @@ describe('图片拖拽缩放', () => {
     return handler;
   }
 
+  it.each([1, 2])('非主键 %i 不能启动或提前结束缩放', (button) => {
+    const handler = start();
+    handler.emit('mousemove', { clientX: 20, clientY: 0 });
+    handler.emit('mouseup', { button });
+    expect(handler.emitChange).not.toHaveBeenCalled();
+    handler.emit('mouseup', { button: 0 });
+    expect(handler.emitChange).toHaveBeenCalledOnce();
+
+    handler.emit('mousedown', { button, target: handler.container.firstElementChild, clientX: 0, clientY: 0 });
+    handler.emit('mousemove', { clientX: 40, clientY: 0 });
+    handler.emit('mouseup', { button: 0 });
+    expect(handler.emitChange).toHaveBeenCalledOnce();
+  });
+
   it('拖动只更新预览，重复松手也只写回最终尺寸一次', () => {
     const handler = start();
     for (const clientX of [20, 40]) handler.emit('mousemove', { clientX, clientY: 0 });
