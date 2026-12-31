@@ -2,7 +2,7 @@
  * MermaidBubbleSession 单元测试
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vite-plus/test';
 import { Text } from '@codemirror/state';
 import imgSizeHandler from '@/utils/imgSizeHandler';
 import imgToolHandler from '@/utils/imgToolHandler';
@@ -251,6 +251,32 @@ describe('MermaidBubbleSession', () => {
     expect(session.getEditorIndex()).toBe(-1);
     expect(session.resolveFigure()).toBeNull();
     expect(session.isValid()).toBe(false);
+  });
+
+  it('拖动时在 Mermaid 前插入正文，松手恢复预览并放弃旧位置', () => {
+    const figure = createFigure();
+    const handles = document.createElement('div');
+    previewerDom.append(figure, handles);
+    figure.getBoundingClientRect = () => figure.querySelector('svg')!.getBoundingClientRect();
+    const host = createHost(previewerDom, '```mermaid\ngraph TD\nA-->B\n```');
+    const session = createSession(host);
+    expect(session.beginEdit(figure)).toBe(true);
+    imgSizeHandler.showBubble(figure, handles, previewerDom, {
+      isMermaid: true,
+      ...session.createHandlerOptions(host.$removeImgPreviewerBubbles),
+    });
+    onTestFinished(() => imgSizeHandler.remove());
+    imgSizeHandler.bindChange((_, size) => session.changeSize(size));
+    imgSizeHandler.resizeBegin({ target: handles.querySelector('[data-name="rightMiddle"]'), clientX: 0, clientY: 0 });
+    imgSizeHandler.resizeWorking({ clientX: 20, clientY: 0 });
+    expect(figure.style.width).toBe('120px');
+    const { state } = host.editor.editor.view;
+    state.doc = Text.of(['prefix', ...state.doc.toString().split('\n')]);
+    imgSizeHandler.resizeStop();
+    expect(host.editor.editor.replaceSelection).not.toHaveBeenCalled();
+    expect(figure.style.width).toBe('');
+    expect(figure.querySelector('svg')?.getAttribute('width')).toBe('100');
+    expect(host.$removeImgPreviewerBubbles).toHaveBeenCalledOnce();
   });
 
   it('writes Mermaid size and alignment changes back to the language line', () => {

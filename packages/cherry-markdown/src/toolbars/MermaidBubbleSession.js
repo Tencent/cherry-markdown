@@ -23,6 +23,7 @@ export default class MermaidBubbleSession {
 
   /** 重置会话状态（移除操作框时调用） */
   reset() {
+    this.layoutDoc = null;
     this.anchorBody = '';
     this.anchorPreviewIndex = -1;
     this.previewIndex = -1;
@@ -61,12 +62,13 @@ export default class MermaidBubbleSession {
       return false;
     }
 
-    const rawContent = editor.editor.view.state.doc.toString();
-    const context = buildMermaidEditContext(rawContent, previewIndex, editor.editor.view.state.doc);
+    const { doc } = editor.editor.view.state;
+    const context = buildMermaidEditContext(doc.toString(), previewIndex, doc);
     if (!context) {
       return false;
     }
 
+    this.layoutDoc = doc;
     this.previewIndex = context.previewIndex;
     this.anchorBody = context.anchorBody;
     this.anchorPreviewIndex = context.previewIndex;
@@ -171,6 +173,8 @@ export default class MermaidBubbleSession {
       return true;
     }
 
+    // 正文锚点能重新找到图表，但外部改文后语言行的写入位置已不可靠。
+    if (this.layoutDoc !== this.host.editor?.editor?.view.state.doc) return false;
     const editorIndex = this.getEditorIndex();
     const target = this.resolveFigure();
 
@@ -317,6 +321,7 @@ export default class MermaidBubbleSession {
       return;
     }
 
+    if (this.layoutDoc !== editor.editor.view.state.doc) return;
     const value = [this.size, this.align].filter((v) => v).join(' ');
 
     if (this.hasExtend) {
@@ -330,6 +335,7 @@ export default class MermaidBubbleSession {
       this.extendTo = this.extendFrom + value.length;
       this.hasExtend = true;
     }
+    this.layoutDoc = editor.editor.view.state.doc;
   }
 
   /** @param {{ width: number, height: number }} style */
