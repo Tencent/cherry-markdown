@@ -678,8 +678,14 @@ export const imgDrawioReg =
  */
 export const getValueWithoutCode = (value = '') =>
   value
-    .replace(getCodeBlockRule().reg, (whole) => whole.replace(/^.*$/gm, '/n'))
-    .replace(getInlineCodeReg(), (whole) => whole.replace(/[![\]()]/g, '.'));
+    .replace(getCodeBlockRule().reg, (whole) => {
+      // 把代码块里的内容干掉
+      return whole.replace(/^.*$/gm, '/n');
+    })
+    .replace(getInlineCodeReg(), (whole) => {
+      // 把行内代码的符号去掉
+      return whole.replace(/[![\]()]/g, '.');
+    });
 
 /**
  * 超长行熔断工具：防止 getLinkRule() 等正则对单行过长的异常输入触发 ReDoS 回溯放大。
