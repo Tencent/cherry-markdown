@@ -347,6 +347,16 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(fixture.previewerDom.querySelectorAll('img')).toHaveLength(3);
   });
 
+  it.each([
+    ['`[x](link.png)`', 0],
+    ['``[x][ref]``', 1],
+  ] as const)('描述内的代码 %s 不影响同组第 %i 张图片的定位', (code, index) => {
+    const images = [`![示例 ${code}](a.png)`, '![normal](a.png)'];
+    const markdown = images.join('\n\n');
+    images[index] = images[index].replace('](a.png)', ' #B](a.png)');
+    expectImageEdit(markdown, images.join('\n\n'), index);
+  });
+
   it('嵌套描述与源码定位结果不一致时保留渲染，拒绝写回', () => {
     const { bubble, previewerDom } = fixture;
     const markdown = '![a [b] ![c] d](dog.png)';
