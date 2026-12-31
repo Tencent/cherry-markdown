@@ -361,6 +361,12 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expectImageEdit(markdown, images.join('\n\n'), index);
   });
 
+  it('前面代码块里的反引号不与图片描述中的代码配对', () => {
+    const prefix = '~~~\n`test\n~~~\n';
+    const image = '![示例 `code\n[x](link.png)`](a.png)';
+    expectImageEdit(prefix + image, prefix + image.replace('](a.png)', ' #B](a.png)'), 0);
+  });
+
   it('嵌套描述与源码定位结果不一致时保留渲染，拒绝写回', () => {
     const { bubble, previewerDom } = fixture;
     const markdown = '![a [b] ![c] d](dog.png)';
