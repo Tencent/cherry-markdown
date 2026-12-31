@@ -18,6 +18,7 @@ export interface PreferencesState {
   contentFontSize: number;
   /** Explorer: whether hidden files and directories are visible. */
   explorerShowHiddenItems: boolean;
+  autoCheckUpdates: boolean;
   editorMode: EditorMode;
   toolbarVisible: boolean;
   engine: EditorEngine;
@@ -25,7 +26,7 @@ export interface PreferencesState {
 
 export type DisplaySettings = Pick<
   PreferencesState,
-  'locale' | 'widthMode' | 'fixedWidthValue' | 'contentFontSize' | 'explorerShowHiddenItems'
+  'locale' | 'widthMode' | 'fixedWidthValue' | 'contentFontSize' | 'explorerShowHiddenItems' | 'autoCheckUpdates'
 >;
 
 export type PreferencesStoreState = PreferencesState & { preview: DisplaySettings | null };

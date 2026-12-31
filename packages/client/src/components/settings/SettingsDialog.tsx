@@ -1,4 +1,5 @@
-import { defineComponent, ref, watch } from 'vue';
+import { useUpdater } from '@/composables/useUpdater';
+import { defineComponent, ref, watch, watchEffect } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import { Dialog } from 'tdesign-vue-next/es/dialog';
 import { Tabs, TabPanel } from 'tdesign-vue-next/es/tabs';
@@ -29,7 +30,7 @@ export default defineComponent({
   props: { initialSection: { type: String, default: 'general' }, visible: { type: Boolean, required: true } },
   emits: { tryCompletion: () => true, close: () => true },
   setup(props, { emit }) {
-    const { save, draft, close } = useSettingsSession(
+    const { save, draft, close, dirty } = useSettingsSession(
       () => props.visible,
       () => props.initialSection === 'editor',
     );
@@ -41,6 +42,10 @@ export default defineComponent({
       },
     );
     const saving = ref(false);
+    const updater = useUpdater();
+    watchEffect(() => {
+      if (updater) updater.settingsPending = props.visible && (saving.value || draft.credential.checking || dirty());
+    });
     const handleSave = async () => {
       if (saving.value || draft.skillEditor) return;
       saving.value = true;
