@@ -94,7 +94,7 @@ export default class Engine {
   }
 
   urlProcessor(url, srcType) {
-    this.urlDependencyVersion += 1;
+    this.urlDependencyVersion++;
     const key = `${srcType}_${url}`;
     if (this.urlProcessorMap[key]) {
       return this.urlProcessorMap[key];
@@ -298,7 +298,7 @@ export default class Engine {
     const cached = this.hashCache.get(sign);
     if (cached !== undefined) {
       // 缓存只存 HTML，无法区分哪条结果使用了 URL。已有 URL 时，命中也按可能依赖处理。
-      if (this.urlDependencyVersion > 0) this.urlDependencyVersion += 1;
+      if (this.urlDependencyVersion > 0) this.urlDependencyVersion++;
       return { sign, html: cached };
     }
     const html = func(str);
