@@ -790,7 +790,7 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
     return { bubble, image, editor, markdown };
   }
 
-  it.each(['dog#Blue', 'dog#100pxwide', 'dog#left中文', 'dog#right-aligned', '🐶 #Shadow #RIGHT'])(
+  it.each(['dog#Blue', 'dog#100pxwide', 'dog#left中文', 'dog#right-aligned', '🐶 #Shadow #RIGHT', 'dog :dog:'])(
     '保留描述 %s 以及地址和标题中的标签',
     (alt) => {
       const { bubble, image, editor, markdown } = editImage(alt);
@@ -798,6 +798,14 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
       expect(editor.getMarkdown()).toBe(markdown.replace(alt, `${alt} #150px #75px`));
     },
   );
+
+  it('校验图片描述时不重复调用自定义 Emoji 渲染器', () => {
+    const { bubble, previewerDom } = fixture;
+    const customRenderer = vi.fn(() => '🐶');
+    renderEditor(bubble, '![dog :dog:](photo.png)', { engine: { syntax: { emoji: { customRenderer } } } });
+    expect(bubble.beginChangeImgValue(previewerDom.querySelector('img')!)).toBe(false);
+    expect(customRenderer).toHaveBeenCalledOnce();
+  });
 
   it.each([1, 2, 3, 4])('连续 %i 个反斜杠只在奇数时转义指令', (count) => {
     const prefix = 'x ' + '\\'.repeat(count);

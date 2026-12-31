@@ -44,12 +44,15 @@ export function joinAltLines(alt) {
 const escapedPunctuation = new RegExp(`\\\\(${PUNCTUATION})`, 'g');
 
 // 来源由当前预览提供，写入前复核图片描述。
-function matchesDescription(source, target, description, inlineCode) {
+function matchesDescription(source, target, description, inlineCode, emoji) {
   const alt = source.slice(target.from, target.to);
   let text = joinAltLines(alt.replace(/\n(?:[ \t]*>)+/g, '\n'));
   if (inlineCode) text = replaceInlineCode(text, (code, width) => `<code>${code.slice(width, -width)}</code>`);
   const renderedAlt = unescapeHTMLSpecialChar(convertHTMLNumberToName(text.replace(escapedPunctuation, '$1')));
-  return imageDescription(renderedAlt) === description;
+  if (imageDescription(renderedAlt) === description) return true;
+  // 只复用内置 Unicode 转换，校验时不能再次执行用户的渲染回调。
+  if (!emoji?.options.useUnicode || emoji.options.customHandled) return false;
+  return imageDescription(emoji.makeHtml(renderedAlt)) === description;
 }
 
 // 只在预处理期间接收 Hook 的替换和定义信息。
@@ -157,7 +160,7 @@ export class ImageSource {
     this.ranges = ranges;
   }
 
-  get(source, number, nodes, index, inlineCode) {
+  get(source, number, nodes, index, inlineCode, emoji) {
     if (this.source !== source) return;
     const ranges = this.ranges.filter((item) => item.note === number);
     // 范围与实际渲染的整组图片逐项核对，不能仅凭同地址图片的数量推断。
@@ -165,7 +168,7 @@ export class ImageSource {
     const target = ranges[index];
     if (!target) return;
     const description = imageDescription(nodes[index].alt);
-    if (!matchesDescription(source, target, description, inlineCode)) return;
+    if (!matchesDescription(source, target, description, inlineCode, emoji)) return;
     return { from: target.from, to: target.to, description };
   }
 }
