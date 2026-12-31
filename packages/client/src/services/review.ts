@@ -1,4 +1,12 @@
+/// <reference lib="es2022.intl" />
 import { compareLines, type LineChange } from '@/utils/myersDiff';
+
+const segmenter =
+  typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+function characters(text: string) {
+  return segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text);
+}
 
 export type Decision = 'accept' | 'keep';
 export type Decisions = Record<number, Decision>;
@@ -21,7 +29,7 @@ export function compareDocument(before: string, after: string, emptyAsNoLines = 
       const a = oldLines.join('\n');
       const b = newLines.join('\n');
       if (a.length + b.length < 4096 && oldLines.length === 1 && newLines.length === 1) {
-        compareLines(Array.from(a), Array.from(b), (type, chars) => spans.push({ type, text: chars.join('') }));
+        compareLines(characters(a), characters(b), (type, chars) => spans.push({ type, text: chars.join('') }));
       } else {
         if (oldLines.length) spans.push({ type: 'delete', text: a });
         if (newLines.length) spans.push({ type: 'insert', text: b });
@@ -82,16 +90,35 @@ function splice(a: string, b: string) {
   let to = a.length;
   let end = b.length;
   while (from < to && from < end && a[from] === b[from]) from += 1;
+  // Keep UTF-16 offsets without materializing every grapheme in a live document.
+  // Retract the prefix first so it cannot consume part of an unchanged suffix.
+  const before = segmenter?.segment(a);
+  const after = segmenter?.segment(b);
+  from = Math.min(before?.containing(from)?.index ?? from, after?.containing(from)?.index ?? from);
   while (to > from && end > from && a[to - 1] === b[end - 1]) {
     to -= 1;
     end -= 1;
   }
-  // Two edits to the same character can otherwise look disjoint when one
-  // changes only its high surrogate and the other changes only its low one.
-  if (splitsCodePoint(a, from) || splitsCodePoint(b, from)) from -= 1;
-  if (splitsCodePoint(a, to) || splitsCodePoint(b, end)) {
-    to += 1;
-    end += 1;
+  if (before && after) {
+    // The common suffix can start inside different clusters in each version.
+    // Advance both ends together until both cuts are at boundaries.
+    while (to < a.length) {
+      const left = before.containing(to - 1);
+      const right = after.containing(end - 1);
+      const extra = Math.max(
+        left ? left.index + left.segment.length - to : 0,
+        right ? right.index + right.segment.length - end : 0,
+      );
+      if (!extra) break;
+      to += extra;
+      end += extra;
+    }
+  } else {
+    if (splitsCodePoint(a, from) || splitsCodePoint(b, from)) from -= 1;
+    if (splitsCodePoint(a, to) || splitsCodePoint(b, end)) {
+      to += 1;
+      end += 1;
+    }
   }
   return { from, to, insert: b.slice(from, end) };
 }

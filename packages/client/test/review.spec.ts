@@ -132,10 +132,33 @@ it.each([
   ['😀', '🈀', '😁', '😁'],
   ['😀\nkeep\nold', '😁\nkeep\nnew', '🈀\nkeep\nold', '🈀\nkeep\nnew'],
   ['😀😃', '😁😃', '😀😄', '😁😄'],
+  // Changing separate code points within one grapheme is still a conflict.
+  ['👩‍💻', '👩‍🔧', '👨‍💻', '👨‍💻'],
+  ['👩‍💻', '👨‍💻', '👩‍🔧', '👩‍🔧'],
+  ['👍🏻', '👍🏽', '👎🏻', '👎🏻'],
+  ['🇨🇦', '🇨🇳', '🇺🇦', '🇺🇦'],
+  // Removing the first regional indicator also changes the next flag's pairing.
+  ['🇨🇦🇯🇵', '🇦🇯🇵', '🇨🇦🇯🇲', '🇨🇦🇯🇲'],
+  ['e\u0301', 'e\u0300', 'a\u0301', 'a\u0301'],
+  ['cafe', 'cafe\u0301', 'cafa', 'cafa'],
+  ['👩‍💻👍🏻', '👩‍🔧👍🏻', '👩‍💻👍🏽', '👩‍🔧👍🏽'],
+  ['👍🏻👩‍💻', '👍🏻👩‍🔧', '👍👩‍💻', '👍👩‍🔧'],
+  // A skin tone and the first code point of the flag share a high surrogate.
+  ['👨🏾🇯🇵', '👨🇯🇵', '👨🏾🇯🇲', '👨🇯🇲'],
 ])('rebases review without overwriting typing %#', (base, target, live, expected) => {
   const next = rebase(compareDocument(base, target), live, {});
   expect(project(next.parts, next.choices, true)).toBe(expected);
 });
+it('highlights the whole changed grapheme in the review', () => {
+  const [part] = compareDocument('A👩‍💻B', 'A👩‍🔧B');
+  expect(part.spans).toEqual([
+    { type: 'equal', text: 'A' },
+    { type: 'delete', text: '👩‍💻' },
+    { type: 'insert', text: '👩‍🔧' },
+    { type: 'equal', text: 'B' },
+  ]);
+});
+
 it('keeps decisions associated with the remaining suggestions', () => {
   const next = rebase(compareDocument('a\nb\nc', 'A\nB\nC'), 'user\nb\nc', { 1: 'keep' });
   expect(project(next.parts, next.choices)).toBe('user\nb\nc');
