@@ -155,10 +155,8 @@ async function readOpenAiStream(body: ReadableStream<Uint8Array>, onDelta: (text
           .join('\n')
           .trim();
         if (!data) continue;
-        if (data === '[DONE]') {
-          finished = true;
-          continue;
-        }
+        // The server may keep the HTTP response open after the terminal event.
+        if (data === '[DONE]') return text;
         const chunk = JSON.parse(data);
         const choice = chunk.choices?.[0];
         if (chunk.error || (choice?.finish_reason && choice.finish_reason !== 'stop')) throw new Error('incomplete');
