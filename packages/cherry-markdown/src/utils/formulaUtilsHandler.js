@@ -252,16 +252,16 @@ export default class FormulaHandler {
                   }
                 }
               }
+            } else if (name === 'latex') {
+              copyToClip(formulaCode);
+            } else if (name === '$') {
+              copyToClip(`${name}${formulaCode}${name}`);
+            } else if (name === '$$') {
+              copyToClip(`${name}\n${formulaCode}\n${name}`);
+            } else if (name === '\\') {
+              copyToClip(`\\${formulaCode}`);
             }
             // TODO: other engine
-          } else if (name === 'latex') {
-            copyToClip(formulaCode);
-          } else if (name === '$') {
-            copyToClip(`${name}${formulaCode}${name}`);
-          } else if (name === '$$') {
-            copyToClip(`${name}\n${formulaCode}\n${name}`);
-          } else if (name === '\\') {
-            copyToClip(`\\${formulaCode}`);
           }
           break;
       }
