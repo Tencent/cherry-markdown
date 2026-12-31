@@ -112,13 +112,16 @@ export function imageChanges(raw, { size, type }, { separator = ' ', inlineCode 
   return changes;
 }
 
+// 连续操作时预览可能还没刷新，尺寸、装饰和对齐不能作为图片身份的一部分。
+export function imageDescription(alt) {
+  // DOM 中的 alt 已经由渲染器处理过转义和行内代码。
+  return parseAlt(alt, false).text.replace(/\s+/g, ' ').trim();
+}
+
 // Milkdown 只使用语法和原文编辑能力，样式由 Cherry 渲染器统一生成。
 export default {
   patterns: imagePatterns,
   layoutState,
-  $getAlignment(alt) {
-    return parseAlt(alt, false).alignment;
-  },
   parseAlt(raw) {
     const { text, ranges } = parseAlt(raw);
     return { text, directives: ranges.map(({ token }) => token) };

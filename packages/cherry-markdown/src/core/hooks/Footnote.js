@@ -52,6 +52,7 @@ export default class Footnote extends ParagraphBase {
     // 回调仍接收原值；拼进 HTML 时转义尖括号与 &，保留引号以兼容既有标题展示
     const safeKey = escapeHTMLSpecialChar($key, true);
     const num = this.footnote.length + 1;
+    this.$engine.sourceTracker?.numberFootnote(key, num);
     const fn = {};
     const refNumberContent = this.config.refNumber.render(num, $key) || `[${num}]`;
     const refNumberClass = this.config.refNumber?.appendClass || '';
@@ -106,7 +107,8 @@ export default class Footnote extends ParagraphBase {
     // 单行注释，TODO: 替换为引用
     // str = str.replace(/(^|\n)\[([^^][^\]]*?)\]:([^\n]+?)(?=$|\n)/g, '$1');
     let $str = str;
-    $str = $str.replace(this.RULE.reg, (match, leading, key, content) => {
+    $str = $str.replace(this.RULE.reg, (match, leading, key, content, offset) => {
+      this.$engine?.sourceTracker?.recordFootnote(str, key, offset, match.length);
       this.pushFootnoteCache(key, content);
       const LF = match.match(/\n/g) || [];
       return LF.join('');

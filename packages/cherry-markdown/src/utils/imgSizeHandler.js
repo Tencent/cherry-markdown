@@ -16,7 +16,6 @@
 /**
  * 用于在图片四周画出调整图片尺寸的边框
  */
-import imgAltHelper from './image.js';
 
 const imgSizeHandler = {
   mouseResize: {},
@@ -32,8 +31,9 @@ const imgSizeHandler = {
       );
       alignment = alignMatch ? alignMatch[1] : '';
     } else {
-      const alt = this.img.getAttribute('alt') || '';
-      alignment = imgAltHelper.$getAlignment(alt);
+      // DOM 的 alt 已经去掉转义符，拖拽只使用实际渲染的对齐状态。
+      if (this.img.classList.contains('cherry-img-align-center')) alignment = 'center';
+      else if (this.img.classList.contains('cherry-img-align-right')) alignment = 'right';
     }
 
     return {
@@ -168,19 +168,8 @@ const imgSizeHandler = {
     }, 120);
   },
   refreshTarget() {
-    if (!this.isMermaid || !this.previewerDom) {
-      return;
-    }
-    if (typeof this.resolveTarget === 'function') {
-      const resolved = this.resolveTarget();
-      if (resolved) {
-        this.img = resolved;
-        return;
-      }
-    }
-    if (this.img && this.previewerDom.contains(this.img)) {
-      return;
-    }
+    if (!this.previewerDom || (!this.isMermaid && this.previewerDom.contains(this.img))) return;
+    this.img = this.resolveTarget?.() ?? this.img;
   },
   drawBubbleButs() {
     if (this.butsLayout) {

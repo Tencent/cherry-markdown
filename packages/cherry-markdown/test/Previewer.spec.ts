@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { imageKey } from '../src/utils/imageSource';
 import Engine from '../src/Engine';
 import CherryEngine from '../src/index.engine.core';
 import { createPreviewer } from './helpers/previewer';
@@ -90,12 +91,13 @@ describe('Previewer rendering pipeline', () => {
     const { previewer, previewerDom, lazyLoadImg } = createPreviewer();
     previewerDom.classList.add('cherry-previewer--hidden');
 
-    previewer.update('<p data-sign="image"><img src="photo.png" alt="photo"></p>');
+    const marker = imageKey('photo.png');
+    previewer.update(`<p data-sign="image"><img src="photo.png" alt="photo" data-cherryimg="${marker}"></p>`);
 
     expect(previewerDom.children).toHaveLength(0);
     expect(previewer.options.previewerCache.htmlChanged).toBe(true);
     expect(previewer.options.previewerCache.html).toContain('data-src="photo.png"');
-    expect(previewer.getValue(false)).toContain('src="photo.png"');
+    expect(previewer.getValue(false)).toContain('<img src="photo.png" alt="photo">');
     expect(lazyLoadImg.changeSrc2DataSrc).toHaveBeenCalledOnce();
     expect(lazyLoadImg.changeDataSrc2Src).toHaveBeenCalledOnce();
   });

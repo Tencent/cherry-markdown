@@ -26,7 +26,6 @@ import {
   normalizeFenceQuote,
   isIndentedQuoteFence,
 } from '@/utils/regexp';
-import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 
 const FLOW_CURSOR = 'CHERRYFLOWSESSIONCURSOR';
 
@@ -364,8 +363,7 @@ export default class CodeBlock extends ParagraphBase {
       const html = `<pre data-sign="${sign}" data-lines="${lineCount}"><code class="indent-code">${escapeHTMLSpecialChar(
         code.replace(/\n( {4}|\t)/g, '\n'),
       )}</code></pre>`;
-      // return this.getCacheWithSpace(this.pushCache(html), match, true);
-      return prependLineFeedForParagraph(match, this.pushCache(html, sign, lineCount));
+      return this.getCacheWithSpace(this.pushCache(html, sign, lineCount), match, true);
     });
   }
 
@@ -608,7 +606,7 @@ export default class CodeBlock extends ParagraphBase {
 
         const sign = this.$engine.hash(html);
         CodeBlock.inlineCodeCache[sign] = html;
-        return `~~CODE${sign}$`;
+        return this.trackPlaceholder(`~~CODE${sign}$`, match);
       });
       $str = $str.replace(/~~not~inlineCode/g, '\\`');
     }

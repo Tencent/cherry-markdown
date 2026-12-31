@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import ParagraphBase from '@/core/ParagraphBase';
-import { compileRegExp } from '@/utils/regexp';
+import { compileRegExp, imageDestinationAfterAlt } from '@/utils/regexp';
 import { isValidScheme, encodeURIOnce } from '@/utils/sanitize';
 import UrlCache from '@/UrlCache';
 /**
@@ -80,14 +80,15 @@ export default class CommentReference extends ParagraphBase {
   beforeMakeHtml(str) {
     let $str = str;
     if (this.test($str)) {
-      $str = $str.replace(this.RULE.reg, (match, leading, key, content) => {
+      $str = $str.replace(this.RULE.reg, (match, leading, key, content, index) => {
+        this.$engine?.sourceTracker?.recordReference(str, index, match, this.RULE.reg);
         this.pushCommentReferenceCache(key, content);
         const lineFeeds = match.match(/\n/g) ?? [];
         return lineFeeds.join('');
       });
       // 替换实际引用
       const refRegex = /(\[[^\]]*?\])?(?:\[([^\]\n]*?)\])/g; // 匹配[xxx][ref]形式的内容，不严格大小写
-      $str = $str.replace(refRegex, (match, leadingContent, key) => {
+      $str = $str.replace(refRegex, (match, leadingContent, key, offset, source) => {
         let $key = key;
         // 如果没有ref，使用leadingContent作为key，从而支持 [ref][] 形式
         if (!key && leadingContent) {
@@ -95,6 +96,14 @@ export default class CommentReference extends ParagraphBase {
         }
         const cache = this.getCommentReferenceCache($key);
         if (cache) {
+          // ![描述](地址) 的描述恰好与引用名相同时，直接地址优先。
+          if (
+            !leadingContent &&
+            source[offset - 1] === '!' &&
+            imageDestinationAfterAlt.test(source.slice(offset + match.length))
+          ) {
+            return match;
+          }
           if (leadingContent) {
             return `${leadingContent}(${cache})`; // 替换为[xx](cache)形式，交给Link或多媒体标签处理
           }
