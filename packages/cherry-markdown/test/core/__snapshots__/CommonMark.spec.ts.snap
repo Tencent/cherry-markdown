@@ -3663,12 +3663,12 @@ exports[`engine > CommonMark-598 1`] = `
 `;
 
 exports[`engine > CommonMark-599 1`] = `
-"<p data-sign="008af2ee27cb880c1" data-type="p" data-lines="1"></p>
+"<p data-sign="008af2ee27cb880c1" data-type="p" data-lines="1"><a href="made-up-scheme://foo,bar" title="made-up-scheme://foo,bar">made-up-scheme://foo,bar</a></p>
 "
 `;
 
 exports[`engine > CommonMark-600 1`] = `
-"<p data-sign="9ffb776f35c145a61" data-type="p" data-lines="1"></p>
+"<p data-sign="9ffb776f35c145a61" data-type="p" data-lines="1"><a href="https://../" title="https://../">https://../</a></p>
 "
 `;
 

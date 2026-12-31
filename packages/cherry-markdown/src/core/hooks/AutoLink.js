@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce } from '@/utils/sanitize';
+import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce, isValidScheme } from '@/utils/sanitize';
 import { compileRegExp, EMAIL, EMAIL_INLINE, URL_INLINE_NO_SLASH, URL, URL_NO_SLASH, URL_INLINE } from '@/utils/regexp';
 
 /**
@@ -37,6 +37,11 @@ const XML_TAG_REG =
  * 使用 g 标志，使用前需显式重置 lastIndex
  */
 const A_TAG_REG = /<a\s+[^>]*>[^<]*<\/a>/gi;
+
+/**
+ * 匹配被尖括号包裹且带协议头的链接，尖括号已明确URL边界，因此不校验域名
+ */
+const BRACKET_LINK_REG = /<([a-z][a-z0-9+.-]{1,31}:)\/\/([^\s<>"]+)>/gi;
 
 /**
  * 将breakChars配置数组解析为一个用于中断URL识别的字符集合字符串
@@ -171,13 +176,36 @@ export default class AutoLink extends SyntaxBase {
   }
 
   /**
+   * 渲染RULE无法识别的尖括号链接，如<http://localhost:8080>、<http://intranet/path>
+   * 若不处理，它们会被当成HTML标签，在DOMPurify中被整体移除
+   * @param {string} str
+   * @returns {string}
+   */
+  renderBracketLinks(str) {
+    return str.replace(BRACKET_LINK_REG, (match, protocol, address, index) => {
+      const $address = address.replace(/CHERRYFLOWSESSIONCURSOR/g, '');
+      if (
+        $address === '' ||
+        !isValidScheme(protocol) ||
+        URL_NO_SLASH.test($address) ||
+        this.isLinkInHtmlAttribute(str, index, match.length) ||
+        this.isLinkInATag(str, index, match.length)
+      ) {
+        return match;
+      }
+      return this.renderLink(`${protocol.toLowerCase()}//${$address}`);
+    });
+  }
+
+  /**
    * 将字符串中的URL或电子邮件地址转换为HTML链接
-   * @param {string} str - 包含可能URL或电子邮件地址的原始字符串
+   * @param {string} text - 包含可能URL或电子邮件地址的原始字符串
    * @param {Function} [sentenceMakeFunc] - 可选的回调函数，用于处理句子生成
    * @returns {string} 转换后的HTML字符串，其中URL和电子邮件地址被替换为<a>标签
    * @throws {Error} 如果输入不是字符串可能会抛出错误
    */
-  makeHtml(str, sentenceMakeFunc) {
+  makeHtml(text, sentenceMakeFunc) {
+    const str = this.renderBracketLinks(text);
     if (!(this.test(str) && (EMAIL_INLINE.test(str) || URL_INLINE_NO_SLASH.test(str)))) {
       return str;
     }
