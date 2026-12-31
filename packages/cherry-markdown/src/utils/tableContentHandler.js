@@ -29,6 +29,13 @@ const splitTableRow = (row) => {
   return cells;
 };
 
+const tableCells = (row) => {
+  const cells = splitTableRow(row);
+  if (cells[0].trim() === '') cells.shift();
+  if (cells.length && cells[cells.length - 1].trim() === '') cells.pop();
+  return cells;
+};
+
 /**
  * 用于在表格上出现编辑区，并提供拖拽行列的功能
  */
@@ -1681,7 +1688,7 @@ export default class TableHandler {
       tableContent = separatorLine.substring(quotePrefix.length);
     }
 
-    const cells = tableContent.split('|').slice(1, -1);
+    const cells = tableCells(tableContent);
 
     if (columnIndex >= 0 && columnIndex < cells.length) {
       let newSeparator;
@@ -1834,7 +1841,7 @@ export default class TableHandler {
           const quoteMatch = trimmedRow.match(/^(>\s*)+/);
           const quotePrefix = quoteMatch ? quoteMatch[0] : '> ';
           const tableContent = trimmedRow.substring(quotePrefix.length);
-          const cells = tableContent.split('|').slice(1, -1);
+          const cells = tableCells(tableContent);
           return { quotePrefix, cells };
         }
         return { quotePrefix: '', cells: [] };
@@ -1854,7 +1861,7 @@ export default class TableHandler {
       this.codeMirror.replaceSelection(newText);
     } else {
       // 处理普通表格
-      const rows = table.map((row) => row.split('|').slice(1, -1));
+      const rows = table.map((row) => tableCells(row));
       rows.forEach((row) => {
         if (tdIndex >= 0 && tdIndex < row.length) {
           row.splice(tdIndex, 1);
@@ -1910,19 +1917,17 @@ export default class TableHandler {
         // 跳过空行
         if (!line.trim()) return line;
 
-        const cells = line
-          .split('|')
-          .map((item) => (item === '' ? 'CHERRY_MARKDOWN_PENDING_TEXT_FOR_EMPTY_CELL' : item))
-          .slice(1, -1);
+        const quotePrefix = line.match(/^(>\s*)+/)?.[0] || '';
+        const cells = tableCells(line.slice(quotePrefix.length));
 
         // 确保索引有效
         if (oldTdIndex >= 0 && oldTdIndex < cells.length && tdIndex >= 0 && tdIndex < cells.length) {
-          return `|${that.$operateLines(oldTdIndex, tdIndex, cells).join('|')}|`;
+          return `${quotePrefix}|${that.$operateLines(oldTdIndex, tdIndex, cells).join('|')}|`;
         }
         return line;
       });
 
-      const newText = newLines.join('\n').replace(/CHERRY_MARKDOWN_PENDING_TEXT_FOR_EMPTY_CELL/g, '');
+      const newText = newLines.join('\n');
 
       // 替换选中的内容
       that.codeMirror.replaceSelection(newText);

@@ -5,6 +5,9 @@ description = "Cherry Markdown"
 authors = ["Cherry OTeam"]
 edition = "2021"
 
+[features]
+client-updates = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -22,6 +25,9 @@ lazy_static = "1.4.0"
 tauri-plugin-dialog = "2.2.0"
 tauri-plugin-fs = "2.2.0"
 tauri-plugin-window-state = "2"
+tauri-plugin-updater = "2"
+semver = "1"
+tokio = { version = "1", features = ["time"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"

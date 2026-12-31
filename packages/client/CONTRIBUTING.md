@@ -4,6 +4,8 @@ Excited to hear that you are interested in contributing to this project! Thanks!
 
 The repository-wide contribution flow, branch conventions, Changesets, and Vite+ commands are documented in [`../../CONTRIBUTING.md`](../../CONTRIBUTING.md). This file only records requirements specific to the Tauri client.
 
+See [客户端发布与自动更新](./docs/updater.md) for signing key setup and release verification.
+
 ### Setup (locally)
 
 **This client project is developed using Node+rust, so you must first ensure that the development environment is correct.**
