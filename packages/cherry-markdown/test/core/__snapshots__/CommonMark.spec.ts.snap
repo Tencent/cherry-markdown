@@ -3505,7 +3505,7 @@ exports[`engine > CommonMark-572 1`] = `
 `;
 
 exports[`engine > CommonMark-573 1`] = `
-"<p data-sign="32d274aea2c6796c1" data-type="p" data-lines="1"><img src="train.jpg" alt="foo <em>bar</em>" title="train &amp; tracks"></p>
+"<p data-sign="32d274aea2c6796c1" data-type="p" data-lines="1"><img src="train.jpg" alt="foo *bar*" title="train &amp; tracks"></p>
 
 <p data-sign="br2" data-type="br" data-lines="2">&nbsp;</p>
 "
@@ -3522,14 +3522,14 @@ exports[`engine > CommonMark-575 1`] = `
 `;
 
 exports[`engine > CommonMark-576 1`] = `
-"<p data-sign="32d274aea2c6796c1" data-type="p" data-lines="1"><img src="train.jpg" alt="foo <em>bar</em>" title="train &amp; tracks"></p>
+"<p data-sign="32d274aea2c6796c1" data-type="p" data-lines="1"><img src="train.jpg" alt="foo *bar*" title="train &amp; tracks"></p>
 
 <p data-sign="br2" data-type="br" data-lines="2">&nbsp;</p>
 "
 `;
 
 exports[`engine > CommonMark-577 1`] = `
-"<p data-sign="32d274aea2c6796c1" data-type="p" data-lines="1"><img src="train.jpg" alt="foo <em>bar</em>" title="train &amp; tracks"></p>
+"<p data-sign="32d274aea2c6796c1" data-type="p" data-lines="1"><img src="train.jpg" alt="foo *bar*" title="train &amp; tracks"></p>
 
 <p data-sign="br2" data-type="br" data-lines="2">&nbsp;</p>
 "
@@ -3577,7 +3577,7 @@ exports[`engine > CommonMark-584 1`] = `
 `;
 
 exports[`engine > CommonMark-585 1`] = `
-"<p data-sign="839acb45ee76c5e01" data-type="p" data-lines="1"><img src="/url" alt="<em>foo</em> bar" title="title"></p>
+"<p data-sign="839acb45ee76c5e01" data-type="p" data-lines="1"><img src="/url" alt="*foo* bar" title="title"></p>
 
 <p data-sign="br2" data-type="br" data-lines="2">&nbsp;</p>
 "
@@ -3605,7 +3605,7 @@ exports[`engine > CommonMark-588 1`] = `
 `;
 
 exports[`engine > CommonMark-589 1`] = `
-"<p data-sign="839acb45ee76c5e01" data-type="p" data-lines="1"><img src="/url" alt="<em>foo</em> bar" title="title"></p>
+"<p data-sign="839acb45ee76c5e01" data-type="p" data-lines="1"><img src="/url" alt="*foo* bar" title="title"></p>
 
 <p data-sign="br2" data-type="br" data-lines="2">&nbsp;</p>
 "
