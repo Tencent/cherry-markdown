@@ -15,7 +15,7 @@
  */
 import SyntaxBase from '@/core/SyntaxBase';
 import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce } from '@/utils/sanitize';
-import imgAltHelper from '@/utils/image';
+import { imageStyle } from '@/utils/image';
 import { compileRegExp, isLookbehindSupported, NOT_ALL_WHITE_SPACES_INLINE } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import UrlCache from '@/UrlCache';
@@ -28,6 +28,18 @@ import UrlCache from '@/UrlCache';
  */
 function joinAltLines(alt) {
   return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
+}
+
+// 清理 HTML 会去掉属性末尾空白。保留成对的反斜杠，避免后续标点转义吞掉 alt 的结束引号。
+function escapeImageAlt(alt) {
+  const text = alt.trimEnd();
+  let start = text.length;
+  while (start && text[start - 1] === '\\') start -= 1;
+  // alt 是纯文本，防止后续强调和删除线 Hook 将 HTML 标签写入属性。此时 ~ 已编码为 ~T。
+  return $e((text.length - start) % 2 ? `${text}\\` : alt)
+    .replace(/\*/g, '&#42;')
+    .replace(/_/g, '&#95;')
+    .replace(/~T~T/g, '&#126;&#126;');
 }
 
 export default class Image extends SyntaxBase {
@@ -51,14 +63,7 @@ export default class Image extends SyntaxBase {
     }
 
     if (refType === 'url') {
-      const extent = imgAltHelper.processExtendAttributesInAlt(alt);
-      let { extendStyles: style, extendClasses: classes } = imgAltHelper.processExtendStyleInAlt(alt);
-      if (extent || style) {
-        style = `style="${extent}${style}"`;
-      }
-      if (classes) {
-        classes = ` class="${classes}" `;
-      }
+      const { style, classes } = imageStyle(alt);
       attrs = title && title.trim() !== '' ? ` title="${$e(title)}"` : '';
       if (poster) {
         attrs += ` poster="${encodeURIOnce(poster)}"`;
@@ -86,14 +91,7 @@ export default class Image extends SyntaxBase {
       return match;
     }
     if (refType === 'url') {
-      const extent = imgAltHelper.processExtendAttributesInAlt(alt);
-      let { extendStyles: style, extendClasses: classes } = imgAltHelper.processExtendStyleInAlt(alt);
-      if (extent || style) {
-        style = `style="${extent}${style}"`;
-      }
-      if (classes) {
-        classes = ` class="${classes}" `;
-      }
+      const { style, classes } = imageStyle(alt);
       attrs = title && title.trim() !== '' ? ` title="${$e(title.replace(/["']/g, ''))}"` : '';
       let srcProp = 'src';
       let srcValue = link;
@@ -110,7 +108,7 @@ export default class Image extends SyntaxBase {
         : '';
       return `${leadingChar}<img ${srcProp}="${UrlCache.set(
         encodeURIOnce(this.$engine.urlProcessor(srcValue, 'image')),
-      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs} ${extendAttrStr}/>`;
+      )}" ${style} ${classes} alt="${escapeImageAlt(alt || '')}"${attrs} ${extendAttrStr}/>`;
     }
     // should never happen
     return match;

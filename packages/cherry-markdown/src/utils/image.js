@@ -14,121 +14,157 @@
  * limitations under the License.
  */
 
-const imgAltHelper = {
-  /**
-   * 提取alt部分的扩展属性
-   * @param {string} alt 图片引用中的alt部分
-   * @returns
-   */
-  processExtendAttributesInAlt(alt) {
-    const attrRegex = /#([0-9]+(px|em|pt|pc|in|mm|cm|ex|%)|auto)/g;
-    const info = alt.match(attrRegex);
-    if (!info) {
-      return '';
-    }
-    let extendAttrs = '';
-    const [width, height] = info;
-    if (width) {
-      extendAttrs = `width:${width.replace(/[ #]*/g, '')};`;
-    }
-    if (height) {
-      extendAttrs += `height:${height.replace(/[ #]*/g, '')};`;
-    }
-    return extendAttrs;
-  },
+import { replaceInlineCode } from './inlineCode.js';
 
-  /**
-   * 提取alt部分的扩展样式
-   * @param {string} alt 图片引用中的alt部分
-   * @returns {{extendStyles:string, extendClasses:string}}
-   */
-  processExtendStyleInAlt(alt) {
-    const result = {
-      extendStyles: '',
-      extendClasses: '',
-    };
-    this.$addDecorationStyle(result, alt);
-    this.$addAlignmentStyle(result, alt);
-
-    return result;
-  },
-
-  /**
-   * 从alt中提取装饰样式信息添加到 result 中
-   * @param result 返回结果
-   * @param alt
-   */
-  $addDecorationStyle(result, alt) {
-    // console.log('update deco');
-    const info = alt.match(/#(border|shadow|radius|B|S|R)/g);
-    if (info) {
-      for (let i = 0; i < info.length; i++) {
-        switch (info[i]) {
-          case '#border':
-          case '#B':
-            result.extendStyles += 'border:1px solid #888888;padding: 2px;box-sizing: border-box;';
-            result.extendClasses += ' cherry-img-deco-border';
-            break;
-          case '#shadow':
-          case '#S':
-            result.extendStyles += 'box-shadow:0 2px 15px -5px rgb(0 0 0 / 50%);';
-            result.extendClasses += ' cherry-img-deco-shadow';
-            break;
-          case '#radius':
-          case '#R':
-            result.extendStyles += 'border-radius: 15px;';
-            result.extendClasses += ' cherry-img-deco-radius';
-            break;
-        }
-      }
-    }
-  },
-
-  /**
-   * 从alt中提取对齐方式名称
-   * @param {string} alt
-   * @returns {string}
-   */
-  $getAlignment(alt) {
-    const styleRegex = /#(center|right|left|float-right|float-left)/i;
-    const match = alt.match(styleRegex);
-    return match ? match[1] : '';
-  },
-
-  /**
-   * 从alt中提取对齐方式样式信息添加到 result 中
-   * @param result 返回对象
-   * @param {string} alt
-   */
-  $addAlignmentStyle(result, alt) {
-    const alignment = this.$getAlignment(alt);
-    if (!alignment) {
-      return;
-    }
-    switch (alignment) {
-      case 'center':
-        result.extendStyles += 'transform:translateX(-50%);margin-left:50%;display:block;';
-        result.extendClasses += ' cherry-img-align-center';
-        return;
-      case 'right':
-        result.extendStyles += 'transform:translateX(-100%);margin-left:100%;margin-right:-100%;display:block;';
-        result.extendClasses += ' cherry-img-align-right';
-        return;
-      case 'left':
-        result.extendStyles += 'transform:translateX(0);margin-left:0;display:block;';
-        result.extendClasses += ' cherry-img-align-left';
-        return;
-      case 'float-right':
-        result.extendStyles += 'float:right;transform:translateX(0);margin-left:0;display:block;';
-        result.extendClasses += ' cherry-img-align-float-left';
-        return;
-      case 'float-left':
-        result.extendStyles += 'float:left;transform:translateX(0);margin-left:0;display:block;';
-        result.extendClasses += ' cherry-img-align-float-right';
-        return;
-      default:
-        return;
-    }
-  },
+// 渲染和编辑共用指令边界。允许连续的 # 指令，不能截取普通标签的前缀。
+const imagePatterns = {
+  size: /#(?:[0-9]+(?:px|em|pt|pc|in|mm|cm|ex|%)|auto)(?![\p{L}\p{M}\p{N}_-])/gu,
+  decoration: /#(?:border|shadow|radius|B|S|R)(?![\p{L}\p{M}\p{N}_-])/gu,
+  alignment: /#(?:center|right|left|float-right|float-left)(?![\p{L}\p{M}\p{N}_-])/gu,
 };
-export default imgAltHelper;
+
+// 等长遮蔽，奇数个反斜杠转义 #，偶数个保留指令。渲染阶段行内代码已由 Hook 处理。
+export function editableAlt(raw, inlineCode = true) {
+  const alt = inlineCode ? replaceInlineCode(raw, (code) => code.replace(/#/g, '.')) : raw;
+  return alt.replace(/\\+#?/g, (token) =>
+    token.endsWith('#') && token.length % 2 === 0 ? `${token.slice(0, -1)}.` : token,
+  );
+}
+
+const directive = new RegExp(
+  Object.values(imagePatterns)
+    .map((pattern) => `(${pattern.source})`)
+    .join('|'),
+  'gu',
+);
+const decorationAliases = new Map([
+  ['border', '#B'],
+  ['shadow', '#S'],
+  ['radius', '#R'],
+]);
+
+// 同一轮扫描提供渲染值和原文区间。遮蔽保持等长，编辑时始终使用原文偏移。
+export function parseAlt(raw, inlineCode = true) {
+  const ranges = [];
+  const sizes = [];
+  const decorations = [];
+  let alignment = '';
+  const masked = editableAlt(raw, inlineCode);
+  const text = raw.replace(directive, (token, size, decoration, align, from) => {
+    if (masked[from] !== '#') return token;
+    let kind = 'alignment';
+    if (size) {
+      sizes.push(size.slice(1));
+      kind = 'size';
+    } else if (decoration) {
+      decorations.push(decoration);
+      kind = 'decoration';
+    } else if (!alignment) alignment = align.slice(1);
+    ranges.push({ token, kind, from, to: from + token.length });
+    return '';
+  });
+  return { text, ranges, sizes, decorations, alignment, start: ranges[0]?.from ?? raw.length };
+}
+
+function layoutState(raw) {
+  const { alignment, decorations } = parseAlt(raw);
+  const has = (name) => decorations.includes(`#${name}`) || decorations.includes(decorationAliases.get(name));
+  return { alignment, border: has('border'), shadow: has('shadow'), radius: has('radius') };
+}
+
+/**
+ * 只替换选中的指令，返回相对描述起点的区间。
+ * @param {string} raw 原始图片描述
+ * @param {{size?: string, type?: string}} change 修改尺寸或切换样式
+ * @param {{separator?: string, inlineCode?: boolean}} [options] 编辑器的分隔符和行内代码设置
+ */
+export function imageChanges(raw, { size, type }, { separator = ' ', inlineCode = true } = {}) {
+  const { ranges } = parseAlt(raw, inlineCode);
+  const alias = decorationAliases.get(type);
+  let kind = 'alignment';
+  if (size !== undefined) kind = 'size';
+  else if (alias) kind = 'decoration';
+  const value = size ?? alias ?? (type === 'clear-align' ? '' : `#${type}`);
+  if (kind === 'alignment' && value && value.match(imagePatterns.alignment)?.[0] !== value) return [];
+  const matches = ranges.filter(
+    ({ kind: name, token }) => name === kind && (!alias || token === `#${type}` || token === alias),
+  );
+  if (!matches.length) {
+    if (!value) return [];
+    const prefix = raw.endsWith('\\') ? ' ' : raw && separator;
+    return [{ from: raw.length, to: raw.length, insert: prefix + value }];
+  }
+  const changes = [];
+  for (const { from, to } of matches) {
+    const insert = !alias && !changes.length ? value : '';
+    const previous = changes[changes.length - 1];
+    if (previous && !previous.insert && (previous.to === from || raw.slice(previous.to, from) === ' '))
+      previous.to = to;
+    else changes.push({ from, to, insert });
+  }
+  for (const change of changes) {
+    const { from, to, insert } = change;
+    if (insert) continue;
+    // 不吞掉描述和下一条指令之间的空格，也不能让反斜杠紧贴闭合的 ]。
+    if (raw[from - 1] === ' ' && raw[from - 2] !== '\\' && (to === raw.length || raw[to] === ' ')) change.from -= 1;
+    if (raw[from - 1] === '\\' && to === raw.length) change.insert = ' ';
+  }
+  return changes;
+}
+
+// Milkdown 只使用语法和原文编辑能力，样式由 Cherry 渲染器统一生成。
+export default {
+  patterns: imagePatterns,
+  layoutState,
+  $getAlignment(alt) {
+    return parseAlt(alt, false).alignment;
+  },
+  parseAlt(raw) {
+    const { text, ranges } = parseAlt(raw);
+    return { text, directives: ranges.map(({ token }) => token) };
+  },
+  editableAlt,
+  imageChanges,
+};
+
+const decorationStyles = {
+  '#B': ['border:1px solid #888888;padding: 2px;box-sizing: border-box;', 'border'],
+  '#S': ['box-shadow:0 2px 15px -5px rgb(0 0 0 / 50%);', 'shadow'],
+  '#R': ['border-radius: 15px;', 'radius'],
+};
+
+const alignmentStyles = {
+  center: 'transform:translateX(-50%);margin-left:50%;display:block;',
+  right: 'transform:translateX(-100%);margin-left:100%;margin-right:-100%;display:block;',
+  left: 'transform:translateX(0);margin-left:0;display:block;',
+  'float-right': 'float:right;transform:translateX(0);margin-left:0;display:block;',
+  'float-left': 'float:left;transform:translateX(0);margin-left:0;display:block;',
+};
+
+// 兼容现有浮动 class，名称与指令方向相反。
+const floatClass = { 'float-left': 'float-right', 'float-right': 'float-left' };
+export function imageAlignmentClass(alignment) {
+  return `cherry-img-align-${floatClass[alignment] ?? alignment}`;
+}
+
+// 图片、音频和视频共用布局；渲染阶段行内代码已由 CodeBlock 处理。
+export function imageStyle(alt) {
+  if (!alt.includes('#')) return { style: '', classes: '' };
+  const { sizes, decorations, alignment } = parseAlt(alt, false);
+  const [width, height] = sizes;
+  let css = (width ? `width:${width};` : '') + (height ? `height:${height};` : '');
+  let classes = '';
+  for (const token of decorations) {
+    const [style, name] = decorationStyles[decorationAliases.get(token.slice(1)) ?? token];
+    css += style;
+    classes += ` cherry-img-deco-${name}`;
+  }
+  if (alignment) {
+    css += alignmentStyles[alignment];
+    classes += ` ${imageAlignmentClass(alignment)}`;
+  }
+  return {
+    style: css ? `style="${css}"` : '',
+    classes: classes ? ` class="${classes}" ` : '',
+  };
+}

@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getInlineCodeReg } from './inlineCode.js';
+
 export function compileRegExp(obj, flags, allowExtendedFlags) {
   let source = obj.begin + obj.content + obj.end;
   if (allowExtendedFlags) {
@@ -643,7 +645,7 @@ export const getValueWithoutCode = (value = '') =>
       // 把代码块里的内容干掉
       return whole.replace(/^.*$/gm, '/n');
     })
-    .replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
+    .replace(getInlineCodeReg(), (whole) => {
       // 把行内代码的符号去掉
       return whole.replace(/[![\]()]/g, '.');
     });

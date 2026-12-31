@@ -1,3 +1,4 @@
+import { replaceInlineCode } from '../generated/cherry-helpers.js';
 import { cherryInlineMatchers } from './inline-syntax.js';
 import type { CherryInlineMatch } from './types.js';
 import { canonicalPanelKind, panelSyntaxHandling } from './syntax-policy.js';
@@ -520,6 +521,16 @@ function splitText(node: MarkdownNode, source = '', rawOverride?: string): Markd
 }
 
 function transformInline(node: MarkdownNode, source: string, root = false) {
+  // remark 会在进入图片控件前解开反斜杠并移除行内代码定界符。仅在原文可核对时保留这些指令边界。
+  if (node.type === 'image') {
+    const range = nodeRange(node);
+    const raw = range && /^!\[((?:\\.|[^\\\]\n])*)\]/.exec(source.slice(range.from, range.to))?.[1];
+    if (raw && /\\[#`]|\\ +$|`.*#/.test(raw)) {
+      const plain = replaceInlineCode(raw, (code, width) => code.slice(width, -width));
+      if (decodeMarkdownText(plain) === node.alt) node.alt = raw;
+    }
+    return;
+  }
   if (node.type === 'table') {
     const firstCell = node.children?.[0]?.children?.[0];
     const text = (child: MarkdownNode): string => child.value ?? child.children?.map(text).join('') ?? '';
