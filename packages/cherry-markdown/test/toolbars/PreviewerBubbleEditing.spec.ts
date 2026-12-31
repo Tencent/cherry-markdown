@@ -348,6 +348,8 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
   });
 
   it.each([
+    ['`code\n[x](link.png)`', 0],
+    ['`[x][ref]\ncode`', 1],
     ['`[x](link.png)`', 0],
     ['``[x][ref]``', 1],
     ['\n`[x](link.png)`', 0],
