@@ -2,9 +2,9 @@
 
 > **Warning / 警告**
 >
-> This package is in early development. Stability and completeness have not yet reached production level. Use with caution in production environments.
+> This project is still experimental and unstable. **Please do not try it yet.**
 >
-> 该包仍在早期开发中，稳定性和完备性尚未达到生产可用水平，请谨慎在生产环境中使用。
+> 本项目仍处于研究探索阶段，目前尚不稳定，**请勿尝试使用**。
 
 ---
 

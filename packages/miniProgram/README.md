@@ -2,7 +2,7 @@
 
 > [!WARNING]
 >
-> This package is in early development. Stability and completeness have not yet reached production level. Use with caution in production environments.
+> This project is still experimental and unstable. **Please do not try it yet.**
 
 [简体中文](./README.CN.md)
 
