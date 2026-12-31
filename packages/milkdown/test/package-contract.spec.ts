@@ -1,7 +1,12 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, it } from 'vite-plus/test';
+import workspace from '../../../package.json';
 import manifest from '../package.json';
+
+it('prepares Cherry before building Milkdown from the workspace root', () => {
+  expect(workspace.scripts['build:milkdown']).toMatch(/build:cherry-runtime\s*&&.*\sbuild$/);
+});
 
 it('packs the public entries, private engine and Shadow DOM styles with their runtime dependencies', () => {
   const output = execSync('npm pack --dry-run --json --ignore-scripts --workspaces=false', {
