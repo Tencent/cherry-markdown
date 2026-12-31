@@ -269,13 +269,11 @@ const imgSizeHandler = {
     }
   },
   resizeBegin(event) {
+    if (event.button) return false;
+    // 漏收 mouseup 后可能原地再次按下，期间没有 mousemove。
+    if (this.$isResizing()) this.resizeStop(true);
     const point = event.target;
-    if (
-      event.button ||
-      this.$isResizing() ||
-      !point.classList.contains('cherry-previewer-img-size-handler__points') ||
-      !this.container.contains(point)
-    ) {
+    if (!this.container.contains(point) || !point.classList.contains('cherry-previewer-img-size-handler__points')) {
       return false;
     }
     // 百分比图片可能已随容器变化，两轴都以按下时的渲染尺寸为准。
