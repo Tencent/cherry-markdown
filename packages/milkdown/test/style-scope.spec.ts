@@ -1,8 +1,32 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
 import postcss from 'postcss';
 import { styles } from '../src/generated/cherry-styles.js';
+import { createShadowHost } from '../src/shadow-host.js';
+
+it('shares a pending font load and retries after failure in the same document', async () => {
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  onTestFinished(() => frame.remove());
+  const doc = frame.contentDocument!;
+  const error = new Error('font unavailable');
+  const load = vi.fn().mockRejectedValueOnce(error).mockResolvedValue({});
+  const add = vi.fn();
+  Object.defineProperty(frame.contentWindow!, 'FontFace', {
+    value: class {
+      load = load;
+    },
+  });
+  Object.defineProperty(doc, 'fonts', { value: { add } });
+
+  const attempts = await Promise.allSettled([createShadowHost(doc), createShadowHost(doc)]);
+  expect(attempts).toEqual(Array(2).fill({ status: 'rejected', reason: error }));
+  expect(load).toHaveBeenCalledTimes(1);
+  await createShadowHost(doc);
+  await createShadowHost(doc);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(add).toHaveBeenCalledOnce();
+});
 
 describe('stylesheet ownership', () => {
   const stylesheet = postcss.parse(styles);

@@ -61,9 +61,10 @@ jobs:
         run: |
           # A fresh workspace links Cherry source, even after its npm release.
           if [ "$PACKAGE_NAME" = '@cherry-markdown/milkdown' ]; then
-            vp run -F @cherry-markdown/milkdown build:cherry-runtime
+            vp run build:milkdown
+          else
+            vp run -F "$PACKAGE_NAME" build
           fi
-          vp run -F "$PACKAGE_NAME" build
 
       - name: Prepare package for publish
         if: inputs.package_name == 'cherry-markdown'

@@ -22,9 +22,15 @@ function getStyles(document: Document): ShadowStyles {
     // how they load @font-face inside a shadow tree.
     const bytes = Uint8Array.from(window.atob(icons), (value) => value.charCodeAt(0));
     const face = new window.FontFace(iconFamily, bytes);
-    result.font = face.load().then((font) => {
-      document.fonts.add(font);
-    });
+    result.font = face
+      .load()
+      .then((font) => {
+        document.fonts.add(font);
+      })
+      .catch((error) => {
+        documents.delete(document);
+        throw error;
+      });
   }
   documents.set(document, result);
   return result;
