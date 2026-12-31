@@ -38,8 +38,8 @@ function openImage(markdown: string, content: Size = [120, 90], initial: Size = 
   return { view, image, rect, start, markdown: () => view.state.doc.toString() };
 }
 
-function move(clientX: number) {
-  document.dispatchEvent(new MouseEvent('mousemove', { clientX }));
+function move(clientX: number, buttons = 1) {
+  document.dispatchEvent(new MouseEvent('mousemove', { clientX, buttons }));
 }
 
 function release() {
@@ -63,6 +63,23 @@ describe('图片预览缩放', () => {
     move(20);
     release();
     expect(editor.markdown()).toBe(`![dog ${expected}](photo.png)`);
+  });
+
+  it.each([0, 2])('丢失松手事件后移动时主键已释放（buttons=%i），取消缩放且不影响下次拖动', (buttons) => {
+    const markdown = '![dog](photo.png)';
+    const editor = openImage(markdown);
+    editor.start();
+    move(40, 3);
+    expect(editor.image.style.width).toBe('160px');
+    move(80, buttons);
+    expect(editor.image.style.width).toBe('');
+    release();
+    expect(editor.markdown()).toBe(markdown);
+    expect(undo(editor.view)).toBe(false);
+    editor.start();
+    move(20);
+    release();
+    expect(editor.markdown()).toBe('![dog #140px #105px](photo.png)');
   });
 
   it('只在松手时写回，支持一步撤销和重做', () => {

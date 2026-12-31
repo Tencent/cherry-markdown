@@ -345,6 +345,8 @@ const imgSizeHandler = {
   },
   resizeWorking(event) {
     if (!this.$isResizing()) return;
+    // 跨 iframe 等情况可能漏收 mouseup，主键已松开时取消本次拖动。
+    if (typeof event.buttons === 'number' && (event.buttons & 1) === 0) return this.resizeStop(true);
     const { left, top, name } = this.mouseResize;
     const { width: originalWidth, height: originalHeight, left: originalLeft, alignment } = this.buts.position;
     const dx = event.clientX - left;
