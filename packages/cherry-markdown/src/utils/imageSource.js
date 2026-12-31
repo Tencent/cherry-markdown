@@ -98,9 +98,12 @@ export class ImageSourceTracker {
     if (!starts.next().done) return;
     // 只允许实际通过预处理的起点参与图片规则。
     let content = this.source.replace(/!\[/g, (value, from) => (positions.has(from) ? value : '..'));
-    // 行内代码本身可跨行，等长遮蔽其中的方括号，保留原文偏移。
+    // 行内代码可跨行，但不能跨过已确认的图片起点。等长遮蔽代码中的方括号。
     if (this.hasCodeBrackets) {
-      content = replaceInlineCode(content, (code) => code.replace(/[[\]]/g, '.'));
+      content = content
+        .split('![')
+        .map((part) => replaceInlineCode(part, (code) => code.replace(/[[\]]/g, '.')))
+        .join('![');
     }
     for (const match of content.matchAll(getImageRule({ source: true }).reg)) {
       const [, prefix, alt, url] = match;
