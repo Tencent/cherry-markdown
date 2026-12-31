@@ -27,7 +27,11 @@ function escapeImageAlt(alt) {
   const text = alt.trimEnd();
   let start = text.length;
   while (start && text[start - 1] === '\\') start -= 1;
-  return $e((text.length - start) % 2 ? `${text}\\` : alt);
+  // alt 是纯文本，防止后续强调和删除线 Hook 将 HTML 标签写入属性。此时 ~ 已编码为 ~T。
+  return $e((text.length - start) % 2 ? `${text}\\` : alt)
+    .replace(/\*/g, '&#42;')
+    .replace(/_/g, '&#95;')
+    .replace(/~T~T/g, '&#126;&#126;');
 }
 
 export default class Image extends SyntaxBase {

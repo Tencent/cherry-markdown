@@ -627,6 +627,29 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(editor.dispatch).not.toHaveBeenCalled();
   });
 
+  it('转义的强调标记仍按字面量显示和编辑', () => {
+    const { bubble, previewerDom } = fixture;
+    const markdown = '![\\*dog\\* \\_cat\\_](dog.png)';
+    const editor = renderEditor(bubble, markdown);
+    const target = previewerDom.querySelector('img')!;
+    expect(target.alt).toBe('*dog* _cat_');
+    expect(bubble.beginChangeImgValue(target)).toBe(true);
+  });
+
+  it.each(['**bold** text', '*dog*', '~~old~~', '__bold__', '*图片*'])(
+    '格式化描述 %s 只修改选中的同地址图片并保留原文',
+    (alt) => {
+      const { bubble, previewerDom } = fixture;
+      const image = `![${alt}](dog.png)`;
+      const editor = renderEditor(bubble, `${image} ${image}`);
+      const target = previewerDom.querySelectorAll('img')[1];
+      expect(target.alt).toBe(alt);
+      expect(bubble.beginChangeImgValue(target)).toBe(true);
+      bubble.changeImgSize(target, { width: 140, height: 90 });
+      expect(editor.getMarkdown()).toBe(`${image} ![${alt} #140px #90px](dog.png)`);
+    },
+  );
+
   it.each(['`#B`', '``#B #center #90px``'])('行内代码 %s 中的指令不参与选区和属性写回', (code) => {
     const { bubble, previewerDom } = fixture;
     const markdown = `![a ${code} b](dog.png)`;
