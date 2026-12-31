@@ -634,6 +634,8 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     const target = previewerDom.querySelector('img')!;
     expect(target.alt).toBe('*dog* _cat_');
     expect(bubble.beginChangeImgValue(target)).toBe(true);
+    bubble.changeImgStyle(target, 'border');
+    expect(editor.getMarkdown()).toBe(markdown.replace('](dog.png)', ' #B](dog.png)'));
   });
 
   it.each(['**bold** text', '*dog*', '~~old~~', '__bold__', '*图片*'])(
