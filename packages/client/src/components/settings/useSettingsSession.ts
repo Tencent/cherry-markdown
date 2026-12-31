@@ -89,6 +89,7 @@ export function useSettingsSession(visible: () => boolean, customizeWidth: () =>
     });
   }
   let initial = '';
+  const dirty = () => snapshot() !== initial || !!draft.skillEditor?.dirty();
   function close(done: () => void) {
     leaveSkill(draft, () => {
       if (snapshot() === initial) return done();
@@ -138,5 +139,5 @@ export function useSettingsSession(visible: () => boolean, customizeWidth: () =>
     if (persist)
       ai.requests.replaceCredential(next.config, tested, key ? draft.keyTests.observed(next.config) : undefined);
   }
-  return { draft, save, close };
+  return { draft, save, close, dirty };
 }
