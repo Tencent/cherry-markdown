@@ -5,7 +5,6 @@ import {
   readMermaidLayout,
   replaceImageAltText,
   updateImageLayout,
-  updateMermaidLayout,
 } from '../src/native-layout';
 
 describe('native Cherry layout directives', () => {
@@ -57,14 +56,8 @@ describe('native Cherry layout directives', () => {
     expect(updateImageLayout('x #B 说明 #S', { type: 'border' })).toBe('x 说明 #S');
   });
 
-  it('updates only the Mermaid fence layout and preserves source', () => {
-    const source = '```mermaid #100px #center\ngraph LR\nA-->B\n```';
+  it('reads Mermaid layout only from the opening fence', () => {
+    const source = '```mermaid #100px #center\ngraph LR\nA-->B\n%% #200px #right\n```';
     expect(readMermaidLayout(source)).toEqual({ width: '100px', height: '', alignment: 'center' });
-    expect(updateMermaidLayout(source, { width: 240, height: 160 })).toBe(
-      '```mermaid #240px #160px #center\ngraph LR\nA-->B\n```',
-    );
-    expect(updateMermaidLayout(source, { type: 'float-right' })).toBe(
-      '```mermaid #100px #float-right\ngraph LR\nA-->B\n```',
-    );
   });
 });

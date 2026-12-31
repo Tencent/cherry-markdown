@@ -77,6 +77,11 @@ function parsedInlineRule(pattern: RegExp, accept: (paragraph: ProseNode) => boo
   );
 }
 
+export const cherryImageInputRule = parsedInlineRule(
+  /(!\[[^\n]*\]\([^\n]*\))$/,
+  (paragraph) => paragraph.childCount === 1 && paragraph.firstChild?.type.name === 'image',
+);
+
 export const cherryEmojiInputRule = parsedInlineRule(
   /(:[+\w-]+:)$/,
   (paragraph) => paragraph.childCount === 1 && paragraph.firstChild?.type.name === 'cherry_emoji',

@@ -90,11 +90,11 @@ function mathSchemaSpec(inline: boolean): NodeSchema {
 export const cherryMathInlineSchema = $nodeSchema('cherry_math_inline', () => mathSchemaSpec(true));
 export const cherryMathBlockSchema = $nodeSchema('cherry_math_block', () => mathSchemaSpec(false));
 // Keep generated declarations on the public Kit and remark-math entrypoints.
-export const cherryRemarkMath: $Remark<'cherryRemarkMath', Parameters<typeof remarkMath>[0]> = $remark(
+const cherryRemarkMath: $Remark<'cherryRemarkMath', Parameters<typeof remarkMath>[0]> = $remark(
   'cherryRemarkMath',
   () => remarkMath,
 );
-export const cherryLabelledMathSchema = $nodeSchema('cherry_labelled_math', () => ({
+const cherryLabelledMathSchema = $nodeSchema('cherry_labelled_math', () => ({
   group: 'block',
   content: 'paragraph cherry_math_block',
   defining: true,
@@ -342,21 +342,21 @@ function createMathView(
   };
 }
 
-export const cherryMathInlineView = $view(cherryMathInlineSchema.node, (ctx) => (node, view, getPos) => {
+const cherryMathInlineView = $view(cherryMathInlineSchema.node, (ctx) => (node, view, getPos) => {
   const config = ctx.get(cherryWysiwygConfigCtx.key);
   return createMathView(node, view, getPos, config.readonly, config.mathlive, (error) =>
     config.onError?.(error, 'render'),
   );
 });
 
-export const cherryMathBlockView = $view(cherryMathBlockSchema.node, (ctx) => (node, view, getPos) => {
+const cherryMathBlockView = $view(cherryMathBlockSchema.node, (ctx) => (node, view, getPos) => {
   const config = ctx.get(cherryWysiwygConfigCtx.key);
   return createMathView(node, view, getPos, config.readonly, config.mathlive, (error) =>
     config.onError?.(error, 'render'),
   );
 });
 
-export const cherryMathInlineInputRule = $inputRule(
+const cherryMathInlineInputRule = $inputRule(
   (ctx) =>
     new InputRule(/\$([^$\n]+)\$$/, (state, match, start, end) => {
       if (isLiteralInput(state, start, end)) return null;
@@ -365,7 +365,7 @@ export const cherryMathInlineInputRule = $inputRule(
     }),
 );
 
-export const cherryMathBlockInputRule = $inputRule(
+const cherryMathBlockInputRule = $inputRule(
   (ctx) =>
     new InputRule(/^\$\$\s$/, (state, _match, start, end) => {
       if (isLiteralInput(state, start, end)) return null;

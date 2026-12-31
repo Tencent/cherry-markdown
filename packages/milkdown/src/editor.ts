@@ -81,13 +81,6 @@ function createCursorPlugins() {
   return cursor.map((plugin) => (plugin === dropIndicatorPlugin ? drop : plugin));
 }
 
-function requireCherryEngine(engine: object): CherryEngineLike {
-  if (!engine || typeof (engine as Partial<CherryEngineLike>).makeHtml !== 'function') {
-    throw new TypeError('cherryMilkdown requires an engine with makeHtml(markdown).');
-  }
-  return engine as CherryEngineLike;
-}
-
 function resolveRoot(root: string | HTMLElement): HTMLElement {
   const resolved = typeof root === 'string' ? document.querySelector(root) : root;
   if (!(resolved instanceof HTMLElement)) throw new TypeError('cherryMilkdown requires a valid root HTMLElement.');
@@ -128,21 +121,19 @@ export async function cherryMilkdown(options: CherryMilkdownOptions): Promise<Ch
     // CherryEngine is the only Cherry runtime used by this standalone editor.
     // It contributes Markdown semantics and HTML presentation, not an editor,
     // Previewer, Bubble or mode lifecycle.
-    engine = requireCherryEngine(options.engine ?? new CherryEngine(options.engineOptions ?? {}));
+    engine = options.engine ?? new CherryEngine(options.engineOptions ?? {});
     if (!options.engine && options.renderers?.tableChart) {
-      nativeEngine = requireCherryEngine(
-        new CherryEngine({
-          ...options.engineOptions,
-          engine: {
-            syntax: {
-              table: {
-                enableChart: true,
-                chartRenderEngine: TableChartDescriptorEngine,
-              },
+      nativeEngine = new CherryEngine({
+        ...options.engineOptions,
+        engine: {
+          syntax: {
+            table: {
+              enableChart: true,
+              chartRenderEngine: TableChartDescriptorEngine,
             },
           },
-        }),
-      );
+        },
+      });
     }
   } catch (error) {
     options.onError?.(error, 'create');

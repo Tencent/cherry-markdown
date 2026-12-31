@@ -8,9 +8,14 @@ import { editorElementFromPoint } from './editor-dom.js';
 import { cherryWysiwygConfigCtx } from './config.js';
 import { cherryAlertInputRule, cherryBlockquoteInputRule } from './blockquote.js';
 import { cherryCodeBlock } from './code-block.js';
-import { cherryImageInputRule, cherryImageView } from './image.js';
+import { cherryImageView } from './image.js';
 import { cherryImageControls } from './image-controls.js';
-import { cherryAutolinkInputRule, cherryEmojiInputRule, cherryTableChartLiteralInput } from './inline-input.js';
+import {
+  cherryAutolinkInputRule,
+  cherryEmojiInputRule,
+  cherryImageInputRule,
+  cherryTableChartLiteralInput,
+} from './inline-input.js';
 import { cherryLinkEditor } from './link-editor.js';
 import { cherryMath } from './math.js';
 import { labelledMathFromMarkdown, labelledMathMicromark } from './labelled-math-syntax.js';

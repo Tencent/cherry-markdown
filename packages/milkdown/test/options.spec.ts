@@ -44,6 +44,7 @@ describe('public configuration boundary', () => {
     [{ renderers: { echarts: {} } }, 'renderers.echarts'],
     [{ engineOptions: { engine: {} } }, 'engineOptions.engine'],
     [{ engineOptions: { callback: { afterChange() {} } } }, 'engineOptions.callback.afterChange'],
+    [{ engine: {} }, 'engine.makeHtml'],
     [{ engine: { makeHtml() {} }, engineOptions: {} }, 'engineOptions'],
     [{ mathlive: { macros: { foo: 12 } } }, 'mathlive.macros.foo'],
     [{ mathlive: { virtualKeyboardMode: 'never' } }, 'mathlive.virtualKeyboardMode'],

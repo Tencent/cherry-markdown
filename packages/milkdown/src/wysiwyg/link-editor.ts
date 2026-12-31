@@ -317,7 +317,7 @@ export const cherryLinkEditor = $prose((ctx) => {
         if (restoreFocus) {
           if (selection) view.dispatch(view.state.tr.setSelection(selection.resolve(view.state.doc)));
           view.focus();
-          requestAnimationFrame(showForSelection);
+          selectionFrame.schedule();
         }
       };
       const open = (range: LinkRange) => {
