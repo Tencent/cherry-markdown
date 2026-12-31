@@ -17,6 +17,17 @@
  * 用于在图片四周画出调整图片尺寸的边框
  */
 
+function getBubbleStyle(position) {
+  return {
+    width: position.width,
+    height: position.height,
+    left: position.left - 1,
+    top: position.top - 1,
+    marginTop: 0,
+    marginLeft: 0,
+  };
+}
+
 const imgSizeHandler = {
   mouseResize: {},
   getImgPosition() {
@@ -50,9 +61,6 @@ const imgSizeHandler = {
   },
   initBubbleButtons() {
     const position = this.getImgPosition();
-    // mermaid figure 没有 .width 属性，使用 getBoundingClientRect 获取实际渲染尺寸
-    const width = this.isMermaid ? position.width || this.img.offsetWidth : this.img.width;
-    const height = this.isMermaid ? position.height || this.img.offsetHeight : this.img.height;
     return {
       points: {
         arr: [
@@ -76,14 +84,7 @@ const imgSizeHandler = {
           rightMiddle: { name: '12', left: 0, top: 0 },
         },
       },
-      style: {
-        width,
-        height,
-        left: position.left - 1,
-        top: position.top - 1,
-        marginTop: 0,
-        marginLeft: 0,
-      },
+      style: getBubbleStyle(position),
       scrollTop: this.previewerDom.scrollTop,
       position,
     };
@@ -267,9 +268,13 @@ const imgSizeHandler = {
     ) {
       return false;
     }
-    const { width, height } = this.buts.position;
+    // 百分比图片可能已随容器变化，两轴都以按下时的渲染尺寸为准。
+    const position = this.getImgPosition();
+    const { width, height } = position;
     if (![width, height].every((size) => Number.isFinite(size) && size > 0)) return false;
 
+    this.buts.position = position;
+    this.buts.style = getBubbleStyle(position);
     const { img } = this;
     const svg = this.isMermaid ? img.querySelector('svg') : null;
     const cancel = () => this.resizeStop(true);
@@ -385,10 +390,7 @@ const imgSizeHandler = {
     // 重新计算图片位置
     const newPosition = this.getImgPosition();
     this.buts.position = newPosition;
-    this.buts.style.left = newPosition.left - 1;
-    this.buts.style.top = newPosition.top - 1;
-    this.buts.style.marginTop = 0;
-    this.buts.style.marginLeft = 0;
+    this.buts.style = getBubbleStyle(newPosition);
     this.updateBubbleButs();
   },
 };
