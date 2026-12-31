@@ -259,6 +259,29 @@ it.each([true, false])('streams public writing text and rejects unfinished repli
   expect(onDelta.mock.calls).toEqual([['深圳']]);
 });
 
+it('stops the OpenAI stream at [DONE] without waiting for the connection to close', async () => {
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const frame = 'data: {"choices":[{"delta":{"content":"完成"}}]}\r\n\r\n';
+      controller.enqueue(new TextEncoder().encode(frame + 'data: [DO'));
+      controller.enqueue(new TextEncoder().encode('NE]\r\n\r\ndata: {"error":"after completion"}\n\n'));
+    },
+    cancel,
+  });
+  vi.stubGlobal('fetch', async () => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }));
+  const onDelta = vi.fn();
+  const result = await generate(
+    { ...newConfig('openai'), model: 'test', endpoint: 'https://example.test' },
+    [],
+    new AbortController().signal,
+    { onDelta },
+  );
+  expect(result).toBe('完成');
+  expect(onDelta.mock.calls).toEqual([['完成']]);
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
 it('delivers Tauri 2.9 index and legacy id frames in order before native completion', async () => {
   vi.stubGlobal('isTauri', true);
   let frame: (event: object) => void = () => {};
