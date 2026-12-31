@@ -5,10 +5,9 @@ import { InputRule } from '@milkdown/kit/prose/inputrules';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView, NodeView } from '@milkdown/kit/prose/view';
 import type { NodeSchema } from '@milkdown/kit/transformer';
-import { type $Remark, $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
+import { type $Node, type $Remark, $inputRule, $nodeSchema, $remark, $view } from '@milkdown/kit/utils';
 import remarkMath from 'remark-math';
-import type { CherryMilkdownMathliveOptions } from '../types.js';
-import { cherryWysiwygConfigCtx } from './config.js';
+import { cherryWysiwygConfigCtx, type CherryWysiwygConfig } from './config.js';
 import {
   commitNativeInput,
   createNodeAction,
@@ -115,9 +114,7 @@ function createMathView(
   node: ProseNode,
   view: EditorView,
   getPos: () => number | undefined,
-  readOnly: boolean,
-  options?: CherryMilkdownMathliveOptions,
-  reportError?: (error: unknown) => void,
+  { readonly: readOnly, mathlive: options, onError }: CherryWysiwygConfig,
 ): NodeView {
   let visibilityObserver: IntersectionObserver | undefined;
   let activated = false;
@@ -285,7 +282,7 @@ function createMathView(
         if (activeElementFor(field) === field) onFocus();
       })
       .catch((error: unknown) => {
-        if (!lifetime.signal.aborted) reportError?.(error);
+        if (!lifetime.signal.aborted) onError?.(error, 'render');
       });
   }
 
@@ -342,19 +339,15 @@ function createMathView(
   };
 }
 
-const cherryMathInlineView = $view(cherryMathInlineSchema.node, (ctx) => (node, view, getPos) => {
-  const config = ctx.get(cherryWysiwygConfigCtx.key);
-  return createMathView(node, view, getPos, config.readonly, config.mathlive, (error) =>
-    config.onError?.(error, 'render'),
+function mathView(nodeType: $Node) {
+  return $view(
+    nodeType,
+    (ctx) => (node, view, getPos) => createMathView(node, view, getPos, ctx.get(cherryWysiwygConfigCtx.key)),
   );
-});
+}
 
-const cherryMathBlockView = $view(cherryMathBlockSchema.node, (ctx) => (node, view, getPos) => {
-  const config = ctx.get(cherryWysiwygConfigCtx.key);
-  return createMathView(node, view, getPos, config.readonly, config.mathlive, (error) =>
-    config.onError?.(error, 'render'),
-  );
-});
+const cherryMathInlineView = mathView(cherryMathInlineSchema.node);
+const cherryMathBlockView = mathView(cherryMathBlockSchema.node);
 
 const cherryMathInlineInputRule = $inputRule(
   (ctx) =>

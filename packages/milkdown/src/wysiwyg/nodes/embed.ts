@@ -52,7 +52,8 @@ function createEmbedView(
 
   let currentNode = node;
 
-  const rendering = createRenderLifecycle((error) => config.onError?.(error, 'render'));
+  const onRenderError = (error: unknown) => config.onError?.(error, 'render');
+  const rendering = createRenderLifecycle(onRenderError);
   const dom = document.createElement(node.isInline ? 'span' : 'figure');
   const lifetime = new dom.ownerDocument.defaultView!.AbortController();
   dom.className = `cherry-embed cherry-embed--${node.type.name}`;
@@ -63,16 +64,15 @@ function createEmbedView(
   controls.className = 'cherry-embed__controls';
   controls.hidden = config.readonly || node.type.name === 'cherry_emoji';
   const nativeBlock = node.type.name === 'cherry_native_block';
-  const edit = createNodeAction(
+  const sourceToggle = createNodeAction(
     nativeBlock ? '编辑区块' : '源码',
     nativeBlock ? '编辑整个区块源码' : '在节点内编辑源码',
     toggleSource,
     config.readonly,
     lifetime.signal,
   );
-  const sourceToggle = edit;
-  edit.setAttribute('aria-expanded', 'false');
-  controls.append(edit);
+  sourceToggle.setAttribute('aria-expanded', 'false');
+  controls.append(sourceToggle);
   const sourcePanel = document.createElement(node.isInline ? 'span' : 'pre');
   sourcePanel.className = 'cherry-embed__source';
   sourcePanel.setAttribute('part', 'source');
@@ -152,8 +152,8 @@ function createEmbedView(
     sourceEditing = open;
     sourcePanel.hidden = !open;
     dom.classList.toggle('is-source-open', open);
-    sourceToggle?.classList.toggle('is-active', open);
-    sourceToggle?.setAttribute('aria-expanded', String(open));
+    sourceToggle.classList.toggle('is-active', open);
+    sourceToggle.setAttribute('aria-expanded', String(open));
     if (open) {
       document.addEventListener('pointerdown', closeSourceOnOutsidePointer, {
         capture: true,
@@ -342,7 +342,7 @@ function createEmbedView(
           syntax: diagramType,
           source,
           signal: revision.signal,
-          onError: createRenderErrorReporter(revision.signal, (error) => config.onError?.(error, 'render')),
+          onError: createRenderErrorReporter(revision.signal, onRenderError),
         });
       }),
       {
@@ -361,7 +361,7 @@ function createEmbedView(
           status.setAttribute('role', 'alert');
           status.textContent = '图表暂时无法渲染，请检查源码。';
           previewElement.append(status);
-          reportRendererError(error, (cause) => config.onError?.(cause, 'render'));
+          reportRendererError(error, onRenderError);
         },
       },
     );
@@ -427,10 +427,10 @@ function createEmbedView(
             if (!descriptor) throw new TypeError('Invalid Cherry table-chart descriptor.');
             const result = await renderer({
               container: mount,
-                  source: tableChartDescriptorSource(descriptor),
+              source: tableChartDescriptorSource(descriptor),
               syntax: descriptor.type,
               signal: revision.signal,
-              onError: createRenderErrorReporter(revision.signal, (error) => config.onError?.(error, 'render')),
+              onError: createRenderErrorReporter(revision.signal, onRenderError),
             });
             if (typeof result === 'string' && !revision.signal.aborted) {
               mount.replaceChildren(sanitizedEngineFragment(result));
@@ -448,7 +448,7 @@ function createEmbedView(
         },
         failure: (error) => {
           previewElement.dataset.renderError = 'true';
-          reportRendererError(error, (cause) => config.onError?.(cause, 'render'));
+          reportRendererError(error, onRenderError);
         },
       },
     );
