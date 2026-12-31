@@ -4,6 +4,11 @@ name: 'Reusable: Client Build'
 
 on:
   workflow_call:
+    secrets:
+      CLIENT_SIGNING_PRIVATE_KEY:
+        required: false
+      CLIENT_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
     inputs:
       mode:
         description: 'preview: upload artifacts | release: upload to GitHub Release | cache: warm dependencies'
@@ -75,7 +80,10 @@ jobs:
 
   client-build:
     needs: build-core
+    permissions:
+      contents: read
     env:
+      CLIENT_VERSION: ${{ inputs.client_version }}
       BUNDLE_DIR: packages/client/src-tauri/target/${{ matrix.target }}/release/bundle
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 60
@@ -85,6 +93,7 @@ jobs:
         include:
           - platform: macos-latest
             target: aarch64-apple-darwin
+            updater: darwin-aarch64
             platform_name: macos
             arch: arm64
             artifacts: &macos_artifacts
@@ -92,14 +101,15 @@ jobs:
                 path: dmg/*.dmg
               - type: app
                 path: macos/*.app
-                preview_only: true
           - platform: macos-latest
             target: x86_64-apple-darwin
+            updater: darwin-x86_64
             platform_name: macos
             arch: x64
             artifacts: *macos_artifacts
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
+            updater: windows-x86_64
             platform_name: windows
             arch: x64
             artifacts: &windows_artifacts
@@ -109,11 +119,13 @@ jobs:
                 path: nsis/*.exe
           - platform: windows-latest
             target: aarch64-pc-windows-msvc
+            updater: windows-aarch64
             platform_name: windows
             arch: arm64
             artifacts: *windows_artifacts
           - platform: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            updater: linux-x86_64
             platform_name: linux
             arch: x64
             artifacts:
@@ -159,14 +171,14 @@ jobs:
           echo "- Rust cache (${{ matrix.target }}) exact hit: ${{ steps.rust-cache.outputs.cache-hit || 'false' }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Download Cherry Markdown
-        if: &needs-build inputs.mode != 'cache' || steps.rust-cache.outputs.cache-hit != 'true'
+        if: inputs.mode != 'cache' || steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cherry-core-dist
           path: packages/cherry-markdown
 
       - name: Build Tauri Client
-        if: *needs-build
+        if: inputs.mode != 'release' && (inputs.mode != 'cache' || steps.rust-cache.outputs.cache-hit != 'true')
         shell: bash
         run: |
           echo "- Download core: $(($(date +%s) - INSTALL_END))s" >> "$GITHUB_STEP_SUMMARY"
@@ -195,22 +207,79 @@ jobs:
           retention-days: 5
           if-no-files-found: warn
 
-      # =========================================================================
-      # Release 模式: 上传到 GitHub Release
-      # =========================================================================
+      - name: Build release client
+        if: inputs.mode == 'release'
+        shell: bash
+        run: |
+          vp run -F @cherry-markdown/client tauri:build --target ${{ matrix.target }} --features client-updates
+          node packages/client/scripts/client-release.js stage ${{ matrix.updater }}
 
-      - name: Upload Release ${{ matrix.artifacts[0].type }}
-        if: inputs.mode == 'release' && !matrix.artifacts[0].preview_only
-        uses: AButler/upload-release-assets@34491005a5d7ec239a784e460807ce844fde7962 # v4.0.0
+      - name: Share unsigned bundles
+        if: inputs.mode == 'release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          files: ${{ env.BUNDLE_DIR }}/${{ matrix.artifacts[0].path }}
-          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          name: ${{ matrix.updater }}
+          path: release-assets/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5
 
-      - name: Upload Release ${{ matrix.artifacts[1].type }}
-        if: inputs.mode == 'release' && !matrix.artifacts[1].preview_only
-        uses: AButler/upload-release-assets@34491005a5d7ec239a784e460807ce844fde7962 # v4.0.0
+  sign-client:
+    if: inputs.mode == 'release'
+    needs: client-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - name: Download unsigned bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          files: ${{ env.BUNDLE_DIR }}/${{ matrix.artifacts[1].path }}
-          release-tag: '@cherry-markdown/client@${{ inputs.client_version }}'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: '{windows,darwin,linux}-*'
+          path: client-release
+      - name: Install standalone Tauri CLI
+        run: |
+          version=$(node -p "require('./packages/client/package.json').devDependencies['@tauri-apps/cli']")
+          npm install --prefix "$RUNNER_TEMP/signer" --ignore-scripts --no-audit --no-fund "@tauri-apps/cli@$version"
+      # signer sign 使用 TAURI_PRIVATE_KEY，与 tauri build 的环境变量不同。
+      - name: Sign updater bundles
+        env:
+          TAURI_PRIVATE_KEY: ${{ secrets.CLIENT_SIGNING_PRIVATE_KEY }}
+          TAURI_PRIVATE_KEY_PASSWORD: ${{ secrets.CLIENT_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          : "${TAURI_PRIVATE_KEY:?Missing CLIENT_SIGNING_PRIVATE_KEY}"
+          for file in client-release/windows-*/*.exe client-release/darwin-*/*.app.tar.gz client-release/linux-*/*.AppImage; do
+            "$RUNNER_TEMP/signer/node_modules/.bin/tauri" signer sign "$file"
+          done
+      - name: Share signed bundles
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-client
+          path: client-release/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5
+
+  publish-client:
+    if: inputs.mode == 'release'
+    needs: sign-client
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: publish-client-${{ inputs.client_version }}
+      cancel-in-progress: false
+    steps:
+      - *checkout
+      - name: Download signed bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-client
+          path: client-release
+      - name: Install signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Verify bundles and publish latest.json last
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLIENT_VERSION: ${{ inputs.client_version }}
+        run: node packages/client/scripts/client-release.js publish

@@ -1,3 +1,5 @@
+import { Button } from 'tdesign-vue-next/es/button';
+import { useUpdater } from '@/composables/useUpdater';
 import { defineComponent } from 'vue';
 import { Switch } from 'tdesign-vue-next/es/switch';
 import { RadioGroup } from 'tdesign-vue-next/es/radio';
@@ -9,6 +11,7 @@ export default defineComponent({
   name: 'GeneralSettings',
   setup() {
     const draft = useSettingsDraft();
+    const updater = useUpdater();
     const directory = useDirectoryStore();
     return () => (
       <>
@@ -47,6 +50,37 @@ export default defineComponent({
             </p>
           )}
         </section>
+        {updater && updater.mode !== 'disabled' && (
+          <section class="settings-section">
+            <h4>{t('update.title')}</h4>
+            <div class="settings-toggle">
+              {t('update.current')} {updater.current}
+              <Button
+                variant="outline"
+                disabled={!updater.checking && updater.settingsPending}
+                onClick={() => (updater.checking ? updater.cancel() : void updater.check(true))}
+              >
+                {updater.checking ? t('common.cancel') : t('update.check')}
+              </Button>
+            </div>
+            <div class="settings-toggle">
+              {t('update.auto')}
+              <Switch
+                aria-label={t('update.auto')}
+                value={draft.display.autoCheckUpdates}
+                onChange={(value) => {
+                  draft.display.autoCheckUpdates = value === true;
+                }}
+              />
+            </div>
+            {updater.settingsPending && <p>{t('update.settings')}</p>}
+            {updater.lastCheck > 0 && (
+              <p>
+                {t('update.last')} {new Date(updater.lastCheck).toLocaleString()}
+              </p>
+            )}
+          </section>
+        )}
       </>
     );
   },
