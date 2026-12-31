@@ -66,6 +66,7 @@ export class ImageSourceTracker {
 
   recordPlaceholder(key, text) {
     if (this.ranges || this.conflict) return;
+    if (text.startsWith('`') && text.includes(']')) this.hasCodeBrackets = true;
     let count = 0;
     if (text.includes('![') || text.includes('~~')) {
       for (const [token] of text.matchAll(tokens)) count += token === '![' ? 1 : this.hidden.get(token) || 0;
@@ -96,7 +97,11 @@ export class ImageSourceTracker {
     }
     if (!starts.next().done) return;
     // 只允许实际通过预处理的起点参与图片规则，不用行内代码正则再扫全文。
-    const content = this.source.replace(/!\[/g, (value, from) => (positions.has(from) ? value : '..'));
+    let content = this.source.replace(/!\[/g, (value, from) => (positions.has(from) ? value : '..'));
+    // 只在图片所在行等长遮蔽行内代码里的 ]，避免把代码中的链接当成图片地址。
+    if (this.hasCodeBrackets) {
+      content = content.replace(/!\[.*/g, (line) => replaceInlineCode(line, (code) => code.replace(/\]/g, '.')));
+    }
     for (const match of content.matchAll(getImageRule({ source: true }).reg)) {
       const [, prefix, alt, url] = match;
       if (url === undefined) continue;
