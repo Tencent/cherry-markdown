@@ -1083,6 +1083,35 @@ describe('utils/tableContentHandler', () => {
       expect(columnHandler.codeMirror.doc.toString()).toBe('| A | C |\n|---|---|\n| 1 | 3 |\n| 4 | 6 |');
     });
 
+    it('keeps the outer cells when editing columns without outer pipes', () => {
+      const tableCode = 'A | B\n--- | ---\n1 | 2';
+      const handler = createHandler(tableCode);
+      seedMarkdownTable(handler, tableCode);
+      handler.$deleteCurrentColumn();
+      expect(handler.codeMirror.doc.toString()).toBe('|A |\n|--- |\n|1 |');
+
+      const alignHandler = createHandler(tableCode);
+      seedMarkdownTable(alignHandler, tableCode);
+      alignHandler.$alignColumn('right');
+      expect(alignHandler.codeMirror.doc.toString()).toBe('A | B\n|--- |---:|\n1 | 2');
+    });
+
+    it('moves the first column without splitting escaped pipes', () => {
+      const tableCode = 'A | B\n--- | ---\nx\\|y | 2';
+      const handler = createHandler(tableCode);
+      seedMarkdownTable(handler, tableCode);
+      const row = document.createElement('tr');
+      const first = row.insertCell();
+      const second = row.insertCell();
+      handler.target = first;
+      handler.tableEditor.info.tdNode = first;
+      handler.tableEditor.info.tdIndex = 0;
+      vi.spyOn(handler, '$findTableInEditor').mockReturnValue(true);
+      handler.$dragCol();
+      second.dispatchEvent(new Event('drop', { bubbles: true }));
+      expect(handler.codeMirror.doc.toString()).toBe('| B|A |\n| ---|--- |\n| 2|x\\|y |');
+    });
+
     it('deletes columns in blockquote markdown table source', () => {
       const tableCode = '> | A | B | C |\n> |---|---|---|\n> | 1 | 2 | 3 |';
       const handler = createHandler(tableCode);
