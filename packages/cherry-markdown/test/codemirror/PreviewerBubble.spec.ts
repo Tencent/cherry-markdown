@@ -476,7 +476,7 @@ describe('图片拖拽缩放', () => {
     const handler = start('rightBottom', kind !== 'stale');
     if (kind !== 'click') handler.emit('mousemove', { clientX: 40, clientY: 0 });
     if (kind === 'back') handler.emit('mousemove', { clientX: 0, clientY: 0 });
-    if (kind === 'Escape') handler.emit('keyup', { key: 'Escape' });
+    if (kind === 'Escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     if (kind === 'blur') window.dispatchEvent(new Event('blur'));
     if (kind === 'remove') handler.emit('remove');
     handler.emit('mouseup');
@@ -492,7 +492,7 @@ describe('图片拖拽缩放', () => {
   it('取消 Mermaid 缩放时恢复 SVG 尺寸和样式', () => {
     const handler = start('rightBottom', true, true);
     handler.emit('mousemove', { clientX: 40, clientY: 0 });
-    handler.emit('keyup', { key: 'Escape' });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     const svg = handler.img.querySelector('svg')!;
     expect(svg.getAttribute('width')).toBe('120');
     expect(svg.getAttribute('height')).toBe('90');

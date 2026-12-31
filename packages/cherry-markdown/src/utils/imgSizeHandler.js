@@ -111,9 +111,6 @@ const imgSizeHandler = {
       case 'mouseup':
         if (event.button) return;
         return this.resizeStop();
-      case 'keyup':
-        if (event.key === 'Escape') this.resizeStop(true);
-        return;
       case 'mousemove':
         return this.resizeWorking(event);
       case 'scroll':
@@ -279,7 +276,9 @@ const imgSizeHandler = {
     this.buts.style = getBubbleStyle(position);
     const { img } = this;
     const svg = this.isMermaid ? img.querySelector('svg') : null;
-    const cancel = () => this.resizeStop(true);
+    const cancel = (event) => {
+      if (event.type === 'blur' || event.key === 'Escape') this.resizeStop(true);
+    };
     this.mouseResize = {
       left: event.clientX,
       top: event.clientY,
@@ -295,6 +294,7 @@ const imgSizeHandler = {
       svgAttrs: svg && ['width', 'height', 'style'].map((key) => [key, svg.getAttribute(key)]),
     };
     window.addEventListener('blur', cancel);
+    window.addEventListener('keydown', cancel, true);
     this.previewerDom.classList.add('doing-resize-img');
     img.draggable = false;
     if (svg) {
@@ -309,6 +309,7 @@ const imgSizeHandler = {
     const drag = this.mouseResize;
     this.mouseResize = {};
     window.removeEventListener('blur', drag.cancel);
+    window.removeEventListener('keydown', drag.cancel, true);
     this.previewerDom.classList.remove('doing-resize-img');
     if (drag.draggable === null) drag.img.removeAttribute('draggable');
     else drag.img.setAttribute('draggable', drag.draggable);
