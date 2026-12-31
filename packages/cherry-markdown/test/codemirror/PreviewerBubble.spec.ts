@@ -889,7 +889,7 @@ describe('图片拖拽缩放', () => {
       previewerDom: document.createElement('div'),
       mouseResize: {},
       getImgPosition: () => ({ width, height: 90, left: 0, top: 0 }),
-      buts: {},
+      buts: { style: { width, height: 90 } },
       validateTarget: () => valid,
       onInvalidTarget: vi.fn(),
       updateBubbleButs: vi.fn(),
