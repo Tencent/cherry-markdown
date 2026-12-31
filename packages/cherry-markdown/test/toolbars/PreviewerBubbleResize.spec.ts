@@ -65,13 +65,14 @@ describe('图片预览缩放', () => {
     expect(editor.markdown()).toBe(`![dog ${expected}](photo.png)`);
   });
 
-  it.each([0, 2])('丢失松手事件后移动时主键已释放（buttons=%i），取消缩放且不影响下次拖动', (buttons) => {
+  it.each([0, 2, 'mousedown'] as const)('丢失松手事件后收到 %s，取消缩放且不影响下次拖动', (next) => {
     const markdown = '![dog](photo.png)';
     const editor = openImage(markdown);
     editor.start();
     move(40, 3);
     expect(editor.image.style.width).toBe('160px');
-    move(80, buttons);
+    if (next === 'mousedown') document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }));
+    else move(80, next);
     expect(editor.image.style.width).toBe('');
     release();
     expect(editor.markdown()).toBe(markdown);
