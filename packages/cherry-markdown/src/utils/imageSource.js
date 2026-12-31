@@ -66,7 +66,7 @@ export class ImageSourceTracker {
 
   recordPlaceholder(key, text) {
     if (this.ranges || this.conflict) return;
-    if (text.startsWith('`') && /[[\]]/.test(text)) this.hasCodeBrackets = true;
+    if (text.startsWith('`') && /[[\]\n]/.test(text)) this.needsCodeMask = true;
     let count = 0;
     if (text.includes('![') || text.includes('~~')) {
       for (const [token] of text.matchAll(tokens)) count += token === '![' ? 1 : this.hidden.get(token) || 0;
@@ -98,11 +98,11 @@ export class ImageSourceTracker {
     if (!starts.next().done) return;
     // 只允许实际通过预处理的起点参与图片规则。
     let content = this.source.replace(/!\[/g, (value, from) => (positions.has(from) ? value : '..'));
-    // 行内代码可跨行，但不能跨过已确认的图片起点。等长遮蔽代码中的方括号。
-    if (this.hasCodeBrackets) {
+    // 行内代码可跨行，但不能跨过已确认的图片起点。等长遮蔽代码内的方括号和换行。
+    if (this.needsCodeMask) {
       content = content
         .split('![')
-        .map((part) => replaceInlineCode(part, (code) => code.replace(/[[\]]/g, '.')))
+        .map((part) => replaceInlineCode(part, (code) => code.replace(/[[\]\n]/g, '.')))
         .join('![');
     }
     for (const match of content.matchAll(getImageRule({ source: true }).reg)) {
