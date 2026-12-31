@@ -2,6 +2,8 @@ import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Button } from 'tdesign-vue-next/es/button';
 import EditorTools from '@/components/editor-tools/EditorTools';
 import AiPanel from '@/components/ai/AiPanel';
+import UpdateDialog from '@/components/UpdateDialog';
+import { provideUpdater } from '@/composables/useUpdater';
 import { provideAi } from '@/composables/useAi';
 import Sidebar from '@/components/sidebar/Sidebar';
 import StatusBar from '@/components/status-bar/StatusBar';
@@ -58,8 +60,19 @@ export default defineComponent({
     };
 
     const review = useReview(editor, documentOperations, localVersioning);
-    const dialogOpen = () => settingsDialogVisible.value || !!review.session.value;
+    const updateVisible = ref(false);
+    const dialogOpen = () => settingsDialogVisible.value || !!review.session.value || updateVisible.value;
     const ai = provideAi(editor, openSettings, dialogOpen, localVersioning.onContentChanged);
+    const updater = provideUpdater(updateVisible, {
+      enabled: () => preferences.autoCheckUpdates,
+      canPrompt: () => !dialogOpen() && !documentOperations.closing.value,
+      blocked: () =>
+        !!review.session.value ||
+        ai.requests.busy() ||
+        editor.switching.value ||
+        Object.values(ai.generations.status.value).includes('saving'),
+      documents: documentOperations,
+    });
     const assistantMounted = ref(false);
     watch(
       ai.visible,
@@ -116,6 +129,7 @@ export default defineComponent({
       await Promise.all([restore, fileEvents.registerTauriEvents()]);
       ready.value = true;
       if (fileStore.currentFilePath) await maybePromptRestore(fileStore.currentFilePath);
+      void updater.start();
     });
     onUnmounted(async () => {
       windowLifecycle.cleanupWindowLifecycle();
@@ -201,6 +215,7 @@ export default defineComponent({
           />
         )}
         <ToastContainer />
+        <UpdateDialog />
         <SettingsDialog
           onTryCompletion={() => {
             if (editor.activeViewMode.value === 'previewOnly') editor.applyViewMode('editOnly');

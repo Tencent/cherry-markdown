@@ -16,6 +16,7 @@ export function createModelStatus() {
   function shouldStream(config: ModelConfig) {
     return config.output === 'stream' || (config.output !== 'full' && observed(config) !== false);
   }
+  let active = 0;
   let sequence = 0;
   function status(config: ModelConfig) {
     return results.get(modelId(config))?.outcome;
@@ -31,6 +32,7 @@ export function createModelStatus() {
       if (signal.reason?.name === 'TimeoutError') record(id, order, 'error');
     };
     signal.addEventListener('abort', onAbort, { once: true });
+    active += 1;
     try {
       const delta = options?.onDelta;
       const probe = delta && !options.inline && shouldStream(config);
@@ -52,6 +54,7 @@ export function createModelStatus() {
       if (!signal.aborted) record(id, order, 'error');
       throw error;
     } finally {
+      active -= 1;
       signal.removeEventListener('abort', onAbort);
     }
   };
@@ -69,5 +72,5 @@ export function createModelStatus() {
     results.set(modelId(config), { order, outcome });
     if (streamed !== undefined) output.set(modelId(config), { order, streamed });
   }
-  return { run, status, observed, shouldStream, replaceCredential };
+  return { busy: () => active > 0, run, status, observed, shouldStream, replaceCredential };
 }

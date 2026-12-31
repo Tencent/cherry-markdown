@@ -127,12 +127,14 @@ jobs:
       publish_npm: ${{ needs.release.outputs.publishedMilkdownVersion != '0.0.1' }}
 
   build-client-release:
-    cache-mode: none
     permissions:
       contents: write
     needs: release
     if: ${{ contains(needs.release.outputs.publishedPackages, '"name":"@cherry-markdown/client"') }}
     uses: ./.github/workflows/reusable-client-build.yml
+    secrets:
+      CLIENT_SIGNING_PRIVATE_KEY: ${{ secrets.CLIENT_SIGNING_PRIVATE_KEY }}
+      CLIENT_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.CLIENT_SIGNING_PRIVATE_KEY_PASSWORD }}
     with:
       mode: release
       client_version: ${{ needs.release.outputs.publishedClientVersion }}

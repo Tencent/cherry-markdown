@@ -32,6 +32,7 @@ const DEFAULT_STATE: PreferencesState = {
   fixedWidthValue: FIXED_WIDTH_DEFAULT,
   contentFontSize: CONTENT_FONT_SIZE_DEFAULT,
   explorerShowHiddenItems: true,
+  autoCheckUpdates: true,
   editorMode: 'edit&preview',
   toolbarVisible: true,
   engine: 'cherry',
@@ -67,6 +68,7 @@ const loadFromStorage = (): PreferencesState => {
       widthMode: isWidthMode(parsed.widthMode) ? parsed.widthMode : DEFAULT_STATE.widthMode,
       fixedWidthValue: clampFixedWidth(parsed.fixedWidthValue),
       contentFontSize: clampContentFontSize(parsed.contentFontSize),
+      autoCheckUpdates: parsed.autoCheckUpdates !== false,
       explorerShowHiddenItems:
         typeof parsed.explorerShowHiddenItems === 'boolean'
           ? parsed.explorerShowHiddenItems
@@ -99,6 +101,7 @@ export const usePreferencesStore = defineStore('preferences', {
         widthMode: source.widthMode,
         fixedWidthValue: clampFixedWidth(source.fixedWidthValue),
         contentFontSize: clampContentFontSize(source.contentFontSize),
+        autoCheckUpdates: source.autoCheckUpdates,
         explorerShowHiddenItems: source.explorerShowHiddenItems,
       };
     },
