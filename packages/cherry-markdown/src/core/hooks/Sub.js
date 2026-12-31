@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import SyntaxBase from '@/core/SyntaxBase';
-import { isLookbehindSupported } from '@/utils/regexp';
+import { createInlineRule, isLookbehindSupported } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 
 export default class Sub extends SyntaxBase {
@@ -36,12 +36,6 @@ export default class Sub extends SyntaxBase {
   }
 
   rule() {
-    const ret = {
-      begin: isLookbehindSupported() ? '((?<!\\\\))\\^\\^' : '(^|[^\\\\])\\^\\^',
-      end: '\\^\\^',
-      content: '([\\w\\W]+?)',
-    };
-    ret.reg = new RegExp(ret.begin + ret.content + ret.end, 'g');
-    return ret;
+    return createInlineRule('Sub');
   }
 }
