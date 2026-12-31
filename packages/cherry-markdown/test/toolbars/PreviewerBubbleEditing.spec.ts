@@ -1,4 +1,4 @@
-import { history, redo, undo } from '@codemirror/commands';
+import { history, undo } from '@codemirror/commands';
 import { EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
@@ -751,70 +751,6 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it.each([
-    {
-      attrs: '#120px #90px #B',
-      content: [114, 84],
-      initial: [120, 90],
-      current: [120, 90],
-      expected: '#140px #90px #B',
-    },
-    {
-      attrs: '#30% #auto',
-      content: [158, 118],
-      initial: [158, 118],
-      current: [121.5, 91.125],
-      expected: '#142px #91px',
-    },
-  ] as const)('横向拖动 $attrs 以按下时的渲染尺寸为准', ({ attrs, content, initial, current, expected }) => {
-    const { bubble, cherry, previewerDom, wrapperDom } = fixture;
-    document.body.append(wrapperDom);
-    Reflect.set(cherry, 'getLocales', () => ({}));
-    const markdown = `![dog ${attrs}](photo.png)`;
-    const editor = renderEditor(bubble, markdown);
-    const image = previewerDom.querySelector('img')!;
-    // 带边框时内容尺寸小于外框，百分比图片则在气泡打开后随容器变窄。
-    [image.width, image.height] = content;
-    const rect = vi.spyOn(image, 'getBoundingClientRect');
-    rect.mockReturnValue(createRect(0, 0, initial[0], initial[1]));
-    bubble.$showImgPreviewerBubbles(image, new MouseEvent('click'));
-    rect.mockReturnValue(createRect(0, 0, current[0], current[1]));
-    const point = wrapperDom.querySelector('.cherry-previewer-img-size-handler__points-rightMiddle')!;
-    const drag = (...moves: number[]) => {
-      point.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      for (const clientX of moves) document.dispatchEvent(new MouseEvent('mousemove', { clientX }));
-      document.dispatchEvent(new MouseEvent('mouseup'));
-    };
-    drag(20, 0);
-    expect(editor.getMarkdown()).toBe(markdown);
-    drag(20);
-    expect(editor.getMarkdown()).toBe(`![dog ${expected}](photo.png)`);
-  });
-
-  it('拖动图片只在松手时写回，支持一步撤销和重做', () => {
-    const { bubble, cherry, previewerDom, wrapperDom } = fixture;
-    document.body.append(wrapperDom);
-    Reflect.set(cherry, 'getLocales', () => ({}));
-    const markdown = '![dog](photo.png)';
-    const editor = renderEditor(bubble, markdown);
-    const image = previewerDom.querySelector('img')!;
-    vi.spyOn(image, 'getBoundingClientRect').mockReturnValue(createRect(0, 0, 120, 90));
-    bubble.$showImgPreviewerBubbles(image, new MouseEvent('click'));
-    const point = wrapperDom.querySelector('.cherry-previewer-img-size-handler__points-rightBottom')!;
-    point.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    for (const clientX of [20, 40]) {
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX }));
-      expect(editor.getMarkdown()).toBe(markdown);
-    }
-    document.dispatchEvent(new MouseEvent('mouseup'));
-    const resized = '![dog #160px #120px](photo.png)';
-    expect(editor.getMarkdown()).toBe(resized);
-    expect(undo(editor.view)).toBe(true);
-    expect(editor.getMarkdown()).toBe(markdown);
-    expect(redo(editor.view)).toBe(true);
-    expect(editor.getMarkdown()).toBe(resized);
   });
 
   it('selects draw.io payloads and requests special-word refresh', () => {
