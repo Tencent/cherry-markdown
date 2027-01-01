@@ -15,19 +15,23 @@
  */
 import SyntaxBase from '@/core/SyntaxBase';
 import { escapeHTMLSpecialCharOnce as $e, encodeURIOnce } from '@/utils/sanitize';
-import imgAltHelper from '@/utils/image';
-import { compileRegExp, isLookbehindSupported, NOT_ALL_WHITE_SPACES_INLINE } from '@/utils/regexp';
+import { imageStyle } from '@/utils/image';
+import { getImageRule, isLookbehindSupported } from '@/utils/regexp';
 import { replaceLookbehind } from '@/utils/lookbehind-replace';
 import UrlCache from '@/UrlCache';
+import { imageKey, joinAltLines } from '@/utils/imageSource';
+import { restoreLinkEscapes } from './LinkFormatter';
 
-/**
- * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
- * 否则换行会留在 alt 属性里，之后被段落处理成 `<br>`
- * @param {string} alt
- * @returns {string}
- */
-function joinAltLines(alt) {
-  return typeof alt === 'string' && alt.indexOf('\n') !== -1 ? alt.replace(/[ \t]*\n[ \t]*/g, ' ') : alt;
+// 清理 HTML 会去掉属性末尾空白。保留成对的反斜杠，避免后续标点转义吞掉 alt 的结束引号。
+function escapeImageAlt(alt) {
+  const text = alt.trimEnd();
+  let start = text.length;
+  while (start && text[start - 1] === '\\') start -= 1;
+  // alt 是纯文本，防止后续强调和删除线 Hook 将 HTML 标签写入属性。此时 ~ 已编码为 ~T。
+  return $e((text.length - start) % 2 ? `${text}\\` : alt)
+    .replace(/\*/g, '&#42;')
+    .replace(/_/g, '&#95;')
+    .replace(/~T~T/g, '&#126;&#126;');
 }
 
 export default class Image extends SyntaxBase {
@@ -51,14 +55,7 @@ export default class Image extends SyntaxBase {
     }
 
     if (refType === 'url') {
-      const extent = imgAltHelper.processExtendAttributesInAlt(alt);
-      let { extendStyles: style, extendClasses: classes } = imgAltHelper.processExtendStyleInAlt(alt);
-      if (extent || style) {
-        style = `style="${extent}${style}"`;
-      }
-      if (classes) {
-        classes = ` class="${classes}" `;
-      }
+      const { style, classes } = imageStyle(alt);
       attrs = title && title.trim() !== '' ? ` title="${$e(title)}"` : '';
       if (poster) {
         attrs += ` poster="${encodeURIOnce(poster)}"`;
@@ -86,14 +83,7 @@ export default class Image extends SyntaxBase {
       return match;
     }
     if (refType === 'url') {
-      const extent = imgAltHelper.processExtendAttributesInAlt(alt);
-      let { extendStyles: style, extendClasses: classes } = imgAltHelper.processExtendStyleInAlt(alt);
-      if (extent || style) {
-        style = `style="${extent}${style}"`;
-      }
-      if (classes) {
-        classes = ` class="${classes}" `;
-      }
+      const { style, classes } = imageStyle(alt);
       attrs = title && title.trim() !== '' ? ` title="${$e(title.replace(/["']/g, ''))}"` : '';
       let srcProp = 'src';
       let srcValue = link;
@@ -108,9 +98,16 @@ export default class Image extends SyntaxBase {
             .replace(/[{}]/g, '')
             .replace(/([^=\s]+)=([^\s]+)/g, (match, key, value) => `${key}="${$e(value)}"`)
         : '';
-      return `${leadingChar}<img ${srcProp}="${UrlCache.set(
+      // CommentReference 用内部链接展开引用。只为源码直接写入地址的图片开启编辑。
+      let marker = '';
+      if (this.$engine.$cherry.editor && !UrlCache.isInnerLink(link)) {
+        const original = restoreLinkEscapes(this.$engine.$deCacheBigData(link));
+        const key = imageKey(this.$engine.$decodeReservedKeywords(original));
+        marker = ` data-cherryimg="${key}"`;
+      }
+      return `${leadingChar}<img${marker} ${srcProp}="${UrlCache.set(
         encodeURIOnce(this.$engine.urlProcessor(srcValue, 'image')),
-      )}" ${style} ${classes} alt="${$e(alt || '')}"${attrs} ${extendAttrStr}/>`;
+      )}" ${style} ${classes} alt="${escapeImageAlt(alt || '')}"${attrs} ${extendAttrStr}/>`;
     }
     // should never happen
     return match;
@@ -151,36 +148,6 @@ export default class Image extends SyntaxBase {
   }
 
   rule(extendMedia) {
-    const ret = {
-      // lookbehind启用分组是为了和不兼容lookbehind的场景共用一个回调
-      begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
-      content: [
-        // ?<alt> 单行时保持原规则；跨行（软换行）时与链接文字相同：最多 3 行、不跨空行、alt 内不能再有 [ ]
-        '\\[([^\\n]*?|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]',
-        '[ \\t]*', // any spaces
-        `${
-          '(?:' +
-          '\\(' +
-          '((?:[^\\s()]*\\([^\\s()]*\\)[^\\s()]*)+|(?:[^"][^\\s]+?))' + // ?<link> url
-          '(?:[ \\t]((?:".*?")|(?:\'.*?\')))?' + // ?<title> optional
-          '\\)' +
-          '|' + // or
-          '\\[('
-        }${NOT_ALL_WHITE_SPACES_INLINE})\\]` + // ?<ref> global ref
-          ')',
-      ].join(''),
-      end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
-    };
-    if (extendMedia) {
-      const extend = { ...ret };
-      // TODO: 支持Lookbehind
-      extend.begin = isLookbehindSupported()
-        ? `((?<!\\\\))!(${extendMedia.tag.join('|')})`
-        : `(^|[^\\\\])!(${extendMedia.tag.join('|')})`;
-      extend.end = '({poster=(.*)})?';
-      ret.regExtend = compileRegExp(extend, 'g');
-    }
-    ret.reg = compileRegExp(ret, 'g');
-    return ret;
+    return getImageRule({ extendMedia });
   }
 }

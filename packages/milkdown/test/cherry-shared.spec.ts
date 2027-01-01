@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { copyToClip, image, isValidScheme } from '../src/generated/cherry-helpers.js';
-import { imageLayoutState, imageAltText, replaceImageAltText } from '../src/native-layout';
+import CherryEngine from '../src/cherry-engine';
+import { copyToClip, isValidScheme } from '../src/generated/cherry-helpers.js';
+import { imageLayoutState, imageAltText, replaceImageAltText, updateImageLayout } from '../src/native-layout';
 import { findCherryInlineMatches } from '../src/wysiwyg/transform';
 
 describe('shared Cherry behavior', () => {
@@ -23,8 +24,12 @@ describe('shared Cherry behavior', () => {
 
   it('reads image state from Cherry helpers and preserves unrelated alt text', () => {
     const alt = 'dog#60%#auto#border#R#float-left';
-    const classes = image.processExtendStyleInAlt(alt).extendClasses;
-    expect(classes).toContain('cherry-img-deco-border');
+    const engine = new CherryEngine({});
+    const render = (text: string) => engine.makeHtml(`![${text}](dog.png)`);
+    expect(render(alt)).toContain('cherry-img-deco-border');
+    const edited = render(updateImageLayout(alt, { type: 'border' }));
+    expect(edited).not.toContain('cherry-img-deco-border');
+    expect(edited).toContain('cherry-img-deco-radius');
     expect(imageLayoutState(alt)).toEqual({ alignment: 'float-left', border: true, shadow: false, radius: true });
     expect(imageAltText(alt)).toBe('dog');
     expect(replaceImageAltText(alt, 'cat')).toBe('cat#60%#auto#border#R#float-left');

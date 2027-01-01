@@ -15,7 +15,6 @@
  */
 import { sanitizer } from '@/Sanitizer';
 import ParagraphBase from '@/core/ParagraphBase';
-import { prependLineFeedForParagraph } from '@/utils/lineFeed';
 import { scanSvgTags } from '@/utils/svgTag';
 
 // 在清洗器解码实体后检查引用，避免影响 Markdown 图片和普通 HTML 链接。
@@ -91,14 +90,15 @@ export default class Svg extends ParagraphBase {
         sign,
         lineCount,
       );
-      return { start, text: prependLineFeedForParagraph(match, placeHolder) };
+      return { start, text: this.getCacheWithSpace(placeHolder, match, true) };
     }
     // 行内 svg（前面没有换行）：走段落内缓存，占位符会留在段落里由 Paragraph 包进 <p>，svg 可与文字同行
     const lineCount = this.getLineCount(source, '');
-    const sign = this.$engine.hash(`svg${svg}`);
+    // 清洗可能移除不同的内容，按原文区分占位符，缓存仍只保存清洗后的 SVG。
+    const sign = this.$engine.hash(`svg${source}`);
     return {
       start: beginIndex,
-      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount),
+      text: this.pushCache(svg, ParagraphBase.IN_PARAGRAPH_CACHE_KEY_PREFIX + sign, lineCount, source),
     };
   }
 

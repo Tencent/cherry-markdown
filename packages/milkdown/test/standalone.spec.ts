@@ -613,6 +613,25 @@ describe('standalone contracts', () => {
     expect(surface?.classList.contains('theme__default')).toBe(true);
   });
 
+  it.each([
+    ['x \\#B', false, 'x \\#B#B'],
+    ['x \\\\#B', true, 'x \\\\ '],
+    ['x \\#left #B', true, 'x \\#left'],
+    ['x `#B`', false, 'x `#B`#B'],
+    ['x \\`#B`', true, 'x \\``'],
+    ['x #B#Blue', true, 'x #Blue'],
+  ] as const)('keeps escaped alt text and button state in sync for %s', async (alt, active, expected) => {
+    const instance = await create(`![${alt}](dog.png)`);
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
+    const button = document.querySelector<HTMLButtonElement>('[data-image-action="border"]')!;
+    const image = document.querySelector('img.ProseMirror-selectednode')!;
+    expect(image.classList.contains('cherry-img-deco-border')).toBe(active);
+    expect(button.getAttribute('aria-pressed')).toBe(String(active));
+    button.click();
+    expect(instance.getMarkdown().trimEnd()).toBe(`![${expected}](dog.png)`);
+  });
+
   it('aborts an in-flight image upload when its editor closes', async () => {
     let uploadSignal: AbortSignal | undefined;
     const instance = await create('![dog](dog.png)', {
