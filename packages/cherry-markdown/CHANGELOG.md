@@ -1,5 +1,59 @@
 # Change Log
 
+## 0.11.18
+
+### Patch Changes
+
+#### 🐛 Bug 修复
+
+- fix: 修复公式工具栏无法复制 LaTeX 源码和转义文本的问题 [@HaseebUllahButt](https://github.com/HaseebUllahButt)([#2118](https://github.com/Tencent/cherry-markdown/pull/2118))([`03a0ad1`](https://github.com/Tencent/cherry-markdown/commit/03a0ad182e0f77c79824087e37a07b93df9787ad))
+
+- fix(htmlparser): 修复粘贴代码块后，后续内容被当成代码的问题 [@KrishnDhola](https://github.com/KrishnDhola)([#2106](https://github.com/Tencent/cherry-markdown/pull/2106))([`58af4a4`](https://github.com/Tencent/cherry-markdown/commit/58af4a41381139f04c15ab3dccdc205c20f941f8))
+
+  - 代码块的围栏独占一行，不再与前后的文字、标题或列表项连在一起。
+  - 代码中包含 ``` 时使用更长的围栏。
+  - 代码中的不换行空格转换为普通空格，不再显示为 `&nbsp;`。
+
+- fix(engine): 修复长文档预览时开头的标题、列表等内容可能丢失的问题 [@erfou11](https://github.com/erfou11)([#2094](https://github.com/Tencent/cherry-markdown/pull/2094))([`0fb96d5`](https://github.com/Tencent/cherry-markdown/commit/0fb96d54c354181d228c60ff7fcc1e57a1afb2aa))
+
+- fix(htmlparser): 修复粘贴 Word 等内容时，带书签的标题和没有链接地址的锚点文字丢失的问题 [@KrishnDhola](https://github.com/KrishnDhola)([#2105](https://github.com/Tencent/cherry-markdown/pull/2105))([`873eb99`](https://github.com/Tencent/cherry-markdown/commit/873eb99b7a50187c77797d00f270fd39fee12a12))
+
+- fix: 修复无外框竖线的表格删除、对齐或拖动列时丢失单元格或操作无效的问题 [@HaseebUllahButt](https://github.com/HaseebUllahButt)([#2117](https://github.com/Tencent/cherry-markdown/pull/2117))([`4afbc4d`](https://github.com/Tencent/cherry-markdown/commit/4afbc4df519d03544d7793c1438d15cbcfef1576))
+
+- fix(table): 修复表格图表的标题或单元格包含 `$`、`~`、公式、行内代码或转义的 `|` 时，图表文字错误、数据丢失或页面出现多余 HTML 的问题。 [@KrishnDhola](https://github.com/KrishnDhola)([#2109](https://github.com/Tencent/cherry-markdown/pull/2109))([`ec23f20`](https://github.com/Tencent/cherry-markdown/commit/ec23f202b6d09e56220f5f783936650a9a28ae2e))
+
+- fix(previewer): 修复文档中包含 `[X]`、`*`、`+` 或引用中的任务项时，点击预览区复选框会修改到其他任务项的问题；文本在文档中重复出现的任务项仍按原有方式定位。 [@ZainnQureshii](https://github.com/ZainnQureshii)([#2076](https://github.com/Tencent/cherry-markdown/pull/2076))([`37fe417`](https://github.com/Tencent/cherry-markdown/commit/37fe41708e37e9d6df8dd2adba2bb9c4bae98ffd))
+
+- fix(editor): 修复保留光标更新 Windows 换行的文档时多出空行的问题 [@erfou11](https://github.com/erfou11)([#2102](https://github.com/Tencent/cherry-markdown/pull/2102))([`68b6a9e`](https://github.com/Tencent/cherry-markdown/commit/68b6a9ed2f7960935bfa4c0f097fe191252e1aac))
+
+- fix: 修复编辑区滚到底后，预览区向上翻页或点击目录仍会弹回底部的问题 [@erfou11](https://github.com/erfou11)([#2101](https://github.com/Tencent/cherry-markdown/pull/2101))([`a0e8391`](https://github.com/Tencent/cherry-markdown/commit/a0e8391f6b3a6d13a38d53dde4337a2bf4db6129))
+
+- fix(htmlparser): 修复粘贴嵌套列表时子列表与父级文字连在同一行的问题。 [@Kelpy2004](https://github.com/Kelpy2004)([#2100](https://github.com/Tencent/cherry-markdown/pull/2100))([`c83133b`](https://github.com/Tencent/cherry-markdown/commit/c83133b31a485bd7dcf8c81b8985aa426412e503))
+
+- fix(htmlparser): 修复粘贴加粗、斜体内容时格式错误的问题 [@KrishnDhola](https://github.com/KrishnDhola)([#2107](https://github.com/Tencent/cherry-markdown/pull/2107))([`ec229f7`](https://github.com/Tencent/cherry-markdown/commit/ec229f7d45a6b51ebeec8d645bdd952bb7860e7f))
+
+  - 文字首尾带空格时，加粗和斜体可以正常渲染，不再显示 `**`。
+  - 粘贴 Google Docs 内容时，不再把全部内容加粗。
+
+- fix(htmlparser): 修复粘贴表格时空表头单元格或单元格内的 `|` 导致列错位的问题。 [@Kelpy2004](https://github.com/Kelpy2004)([#2099](https://github.com/Tencent/cherry-markdown/pull/2099))([`19f9c6f`](https://github.com/Tencent/cherry-markdown/commit/19f9c6f5296056a504cb7bd0117a288d26ee3a6f))
+
+- fix(htmlparser): 修复粘贴引用时，其中的列表、标题等内容跳出引用的问题 [@KrishnDhola](https://github.com/KrishnDhola)([#2108](https://github.com/Tencent/cherry-markdown/pull/2108))([`91c810c`](https://github.com/Tencent/cherry-markdown/commit/91c810c416429d996fdde70e2b2cc5355d10ea1b))
+
+- fix(list): 修复预览和粘贴 HTML 时从 0 开始的有序列表被改为从 1 开始的问题。 [@u7-u7](https://github.com/u7-u7)([#2104](https://github.com/Tencent/cherry-markdown/pull/2104))([`823c5c2`](https://github.com/Tencent/cherry-markdown/commit/823c5c2974416959d50c8f894cf188f781f82ed0))
+
+#### ⚡ 性能优化
+
+- perf(build): 使用 Vite 8 内置的 Oxc 压缩主包，保留现有 ESM 和 UMD 入口、独立文件及完整 UMD 的 source map。 [@RSS1102](https://github.com/RSS1102)([#2085](https://github.com/Tencent/cherry-markdown/pull/2085))([`b83bd63`](https://github.com/Tencent/cherry-markdown/commit/b83bd639f39301578d3a658977cb37ccb1ebd968))
+
+- perf(editor): 减少保留光标时批量添加或移除列表标记的卡顿 [@erfou11](https://github.com/erfou11)([#2103](https://github.com/Tencent/cherry-markdown/pull/2103))([`6d9578e`](https://github.com/Tencent/cherry-markdown/commit/6d9578e01fdcf423c7287d348dd7dda6ebae637c))
+
+#### 🛠️ 其他变更
+
+- refactor(core): 集中维护行内语法规则 [@RSS1102](https://github.com/RSS1102)([#2052](https://github.com/Tencent/cherry-markdown/pull/2052))([`099529c`](https://github.com/Tencent/cherry-markdown/commit/099529c67428e225f5ee66cb854c4e55d6d8d168))
+
+  - 让颜色、背景色、字号、上下标、注音、下划线和高亮共用规则定义，各自创建匹配正则。
+  - Milkdown 同步行内规则时直接读取定义，移除对 Cherry Hook 方法的动态执行。
+
 ## 0.11.17
 
 ### Patch Changes
