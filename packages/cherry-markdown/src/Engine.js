@@ -508,7 +508,8 @@ export default class Engine {
     const previous = this.paragraphPlaceholders;
     const previousSource = this.sourceTracker;
     this.paragraphPlaceholders = new Map();
-    this.sourceTracker = this.$cherry.editor && md.includes('![') ? new ImageSourceTracker(md) : null;
+    this.sourceTracker =
+      this.$cherry.editor && md.includes('![') ? new ImageSourceTracker(md, this.$encodeReservedKeywords) : null;
     try {
       return this.$renderDocument(md, returnType, forceNoCursor);
     } finally {

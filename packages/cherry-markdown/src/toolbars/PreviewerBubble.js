@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { markdownImages } from '@/utils/imageSource';
 import Emoji from '@/core/hooks/Emoji';
 import { imageDescription, parseAlt, imageChanges } from '@/utils/image';
 import imgSizeHandler from '@/utils/imgSizeHandler';
@@ -28,11 +29,6 @@ import { imgDrawioReg, getValueWithoutCode } from '@/utils/regexp';
 import debounce from '@/utils/toolkit/debounce';
 import FormulaHandler from '@/utils/formulaUtilsHandler';
 import ListHandler from '@/utils/listContentHandler';
-
-const markdownImages = (dom) =>
-  Array.from(dom.querySelectorAll('img[data-cherryimg]')).filter((image) =>
-    /^[0-9a-f]{16}$/.test(image.dataset.cherryimg),
-  );
 
 // 去掉 HTML 标签（保留 `<https://...>` 这类自动链接）、链接地址、空白和 ASCII 标点（含加粗等语法符号），并忽略大小写，便于比较源码与预览的文本
 const getPlainText = (text) =>

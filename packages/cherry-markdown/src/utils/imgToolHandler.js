@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { imageAlignmentClass } from './image.js';
+
 /**
  * 用于在图片被点击时弹出调整图片边框|阴影|圆角的工具栏
  */
@@ -91,14 +93,12 @@ const imgToolHandler = {
     const alignDiv = document.createElement('div');
     alignDiv.className = 'img-tool-group';
     this.container.appendChild(alignDiv);
-    // Cherry 图片的浮动 class 与指令方向相反，按钮按实际渲染结果初始化。
-    const floatClass = { 'float-left': 'float-right', 'float-right': 'float-left' };
     alignList.forEach((align) => {
       if (this.isMermaid) {
         // mermaid figure 的对齐通过 class 标记
         align.active = this.img.classList.contains(`cherry-mermaid-align-${align.type}`);
       } else {
-        align.active = this.img.classList.contains(`cherry-img-align-${floatClass[align.type] || align.type}`);
+        align.active = this.img.classList.contains(imageAlignmentClass(align.type));
       }
       const div = document.createElement('div');
       const icon = document.createElement('i');

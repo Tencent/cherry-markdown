@@ -2,8 +2,7 @@ import { history, undo } from '@codemirror/commands';
 import { EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import CherryEngine from '../../src/index.engine.core';
-import { hashHex } from '../../src/utils/hash';
-import { ImageSource, ImageSourceTracker } from '../../src/utils/imageSource';
+import { imageKey, ImageSource, ImageSourceTracker } from '../../src/utils/imageSource';
 import { createRect } from '../helpers/previewer';
 import { createPreviewerBubble } from '../helpers/previewerBubble';
 
@@ -228,6 +227,21 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(editor.getMarkdown()).toBe(images.join(' '));
   });
 
+  it('同地址图片添加边框时保留地址片段和另一张图片', () => {
+    const { bubble, previewerDom } = fixture;
+    const editor = renderEditor(bubble, '![a] (dog.png#B) ![b](dog.png#B)');
+    const image = previewerDom.querySelector('img')!;
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe('![a #B] (dog.png#B) ![b](dog.png#B)');
+  });
+
+  it('点击引用图片不会选中紧随其后的同地址直链', () => {
+    const { bubble, previewerDom } = fixture;
+    renderEditor(bubble, '![a][id] ![b](dog.png)\n\n[id]: dog.png');
+    expect(bubble.beginChangeImgValue(previewerDom.querySelector('img')!)).toBe(false);
+  });
+
   it('混排时跳过代码、转义、引用和 HTML，保留外层链接、图片标题及扩展属性', () => {
     const { bubble, previewerDom } = fixture;
     const markdown = [
@@ -394,6 +408,8 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     'img.png?a=2&b=3',
     'img.png?a=$test',
     'img.png?a=~test',
+    'a`b`.png',
+    'a`[b$~]`.png',
     'img.png?a=1&amp;b=2',
     'data:image/png;base64,YWJj',
   ])('使用转换前的地址定位并保留原文 %s', (url) => {
@@ -530,6 +546,21 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     expect(bubble.beginChangeImgValue(image)).toBe(true);
     expect(html).not.toContain('data-cherryimg');
     expect(editor.engine.makeHtml('![x](dog.png "![x](dog.png)") ![x](dog.png)')).not.toContain('data-cherryimg');
+  });
+
+  it('保留用户的同名属性，只有 Markdown 图片能编辑且内部标记不会导出', () => {
+    const { bubble, previewerDom } = fixture;
+    const custom = '<img src="test.png" data-cherryimg="abcdef0123456789">';
+    const markdown = `${custom} ${direct}`;
+    const editor = renderEditor(bubble, markdown);
+    for (const html of [editor.engine.makeHtml(markdown), bubble.previewer.getValue(false)]) {
+      expect(html.match(/data-cherryimg="[^"]*"/g)).toEqual(['data-cherryimg="abcdef0123456789"']);
+    }
+    const [htmlImage, image] = previewerDom.querySelectorAll('img');
+    expect(bubble.beginChangeImgValue(htmlImage)).toBe(false);
+    expect(bubble.beginChangeImgValue(image)).toBe(true);
+    bubble.changeImgStyle(image, 'border');
+    expect(editor.getMarkdown()).toBe(`${custom} ![x #B](dog.png)`);
   });
 
   it('隐藏预览期间更新后保留来源，不移除正文中的同名文本', () => {
@@ -696,7 +727,7 @@ describe('toolbars/PreviewerBubble image Markdown selection', () => {
     const editor = renderEditor(bubble, markdown);
     const second = previewerDom.querySelectorAll('img')[1];
     const key = second.dataset.cherryimg!;
-    second.dataset.cherryimg = hashHex('other.png');
+    second.dataset.cherryimg = imageKey('other.png');
     expect(bubble.beginChangeImgValue(second)).toBe(false);
     expect(editor.dispatch).not.toHaveBeenCalled();
     second.dataset.cherryimg = key;
@@ -849,6 +880,8 @@ describe('toolbars/PreviewerBubble image Markdown updates', () => {
     ['x #B#border', 'x'],
     ['x \\\\#B #border', 'x \\\\ '],
     ['x #B 说明', 'x 说明'],
+    ['a \\] b #B', 'a \\] b'],
+    ['a [b] c #B', 'a [b] c'],
     ['x \\`#B`', 'x \\``'],
   ])('关闭边框时保留分隔和转义文本 %s', (alt, expected) => {
     const { bubble, image, editor, markdown } = editImage(alt);

@@ -118,92 +118,56 @@ export function imageDescription(alt) {
   return parseAlt(alt, false).text.replace(/\s+/g, ' ').trim();
 }
 
-const imgAltHelper = {
+// Milkdown 只使用语法和原文编辑能力，样式由 Cherry 渲染器统一生成。
+export default {
   patterns: imagePatterns,
   layoutState,
   parseAlt(raw) {
-    const { text, ranges, start } = parseAlt(raw);
-    return { text, directives: ranges.map(({ token }) => token), start };
+    const { text, ranges } = parseAlt(raw);
+    return { text, directives: ranges.map(({ token }) => token) };
   },
   editableAlt,
   imageChanges,
-  processExtendAttributesInAlt(alt, parsed = parseAlt(alt, false)) {
-    const [width, height] = parsed.sizes;
-    return (width ? `width:${width};` : '') + (height ? `height:${height};` : '');
-  },
-
-  processExtendStyleInAlt(alt, parsed = parseAlt(alt, false)) {
-    const result = { extendStyles: '', extendClasses: '' };
-    this.$addDecorationStyle(result, parsed.decorations);
-    this.$addAlignmentStyle(result, parsed.alignment);
-    return result;
-  },
-
-  $addDecorationStyle(result, info) {
-    if (info.length) {
-      for (let i = 0; i < info.length; i++) {
-        switch (info[i]) {
-          case '#border':
-          case '#B':
-            result.extendStyles += 'border:1px solid #888888;padding: 2px;box-sizing: border-box;';
-            result.extendClasses += ' cherry-img-deco-border';
-            break;
-          case '#shadow':
-          case '#S':
-            result.extendStyles += 'box-shadow:0 2px 15px -5px rgb(0 0 0 / 50%);';
-            result.extendClasses += ' cherry-img-deco-shadow';
-            break;
-          case '#radius':
-          case '#R':
-            result.extendStyles += 'border-radius: 15px;';
-            result.extendClasses += ' cherry-img-deco-radius';
-            break;
-        }
-      }
-    }
-  },
-
-  $getAlignment(alt) {
-    return parseAlt(alt, false).alignment;
-  },
-
-  $addAlignmentStyle(result, alignment) {
-    switch (alignment) {
-      case 'center':
-        result.extendStyles += 'transform:translateX(-50%);margin-left:50%;display:block;';
-        result.extendClasses += ' cherry-img-align-center';
-        return;
-      case 'right':
-        result.extendStyles += 'transform:translateX(-100%);margin-left:100%;margin-right:-100%;display:block;';
-        result.extendClasses += ' cherry-img-align-right';
-        return;
-      case 'left':
-        result.extendStyles += 'transform:translateX(0);margin-left:0;display:block;';
-        result.extendClasses += ' cherry-img-align-left';
-        return;
-      case 'float-right':
-        result.extendStyles += 'float:right;transform:translateX(0);margin-left:0;display:block;';
-        result.extendClasses += ' cherry-img-align-float-left';
-        return;
-      case 'float-left':
-        result.extendStyles += 'float:left;transform:translateX(0);margin-left:0;display:block;';
-        result.extendClasses += ' cherry-img-align-float-right';
-        return;
-      default:
-        return;
-    }
-  },
 };
-export default imgAltHelper;
+
+const decorationStyles = {
+  '#B': ['border:1px solid #888888;padding: 2px;box-sizing: border-box;', 'border'],
+  '#S': ['box-shadow:0 2px 15px -5px rgb(0 0 0 / 50%);', 'shadow'],
+  '#R': ['border-radius: 15px;', 'radius'],
+};
+
+const alignmentStyles = {
+  center: 'transform:translateX(-50%);margin-left:50%;display:block;',
+  right: 'transform:translateX(-100%);margin-left:100%;margin-right:-100%;display:block;',
+  left: 'transform:translateX(0);margin-left:0;display:block;',
+  'float-right': 'float:right;transform:translateX(0);margin-left:0;display:block;',
+  'float-left': 'float:left;transform:translateX(0);margin-left:0;display:block;',
+};
+
+// 兼容现有浮动 class，名称与指令方向相反。
+const floatClass = { 'float-left': 'float-right', 'float-right': 'float-left' };
+export function imageAlignmentClass(alignment) {
+  return `cherry-img-align-${floatClass[alignment] ?? alignment}`;
+}
 
 // 图片、音频和视频共用布局；渲染阶段行内代码已由 CodeBlock 处理。
 export function imageStyle(alt) {
   if (!alt.includes('#')) return { style: '', classes: '' };
-  const parsed = parseAlt(alt, false);
-  const { extendStyles, extendClasses } = imgAltHelper.processExtendStyleInAlt(alt, parsed);
-  const css = imgAltHelper.processExtendAttributesInAlt(alt, parsed) + extendStyles;
+  const { sizes, decorations, alignment } = parseAlt(alt, false);
+  const [width, height] = sizes;
+  let css = (width ? `width:${width};` : '') + (height ? `height:${height};` : '');
+  let classes = '';
+  for (const token of decorations) {
+    const [style, name] = decorationStyles[decorationAliases.get(token.slice(1)) ?? token];
+    css += style;
+    classes += ` cherry-img-deco-${name}`;
+  }
+  if (alignment) {
+    css += alignmentStyles[alignment];
+    classes += ` ${imageAlignmentClass(alignment)}`;
+  }
   return {
     style: css ? `style="${css}"` : '',
-    classes: extendClasses ? ` class="${extendClasses}" ` : '',
+    classes: classes ? ` class="${classes}" ` : '',
   };
 }

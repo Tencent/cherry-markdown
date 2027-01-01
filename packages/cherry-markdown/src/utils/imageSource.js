@@ -24,12 +24,17 @@ import { imageDescription } from './image';
 // 不解析 Hook 编号、签名、嵌套类型或行数。
 const tokens = /~~[^~$\s]+\$|!\[/g;
 
+// 本次加载的预览共用前缀，跨渲染缓存仍然有效，用户自定义的同名属性不参与定位和清理。
+const markerPrefix = `md-${Math.random().toString(36).slice(2)}-`;
+const markerAttribute = new RegExp(`(<img\\b[^>]*?) data-cherryimg="${markerPrefix}[0-9a-f]{16}"`, 'g');
+
+export const stripImageMarkers = (html) => html.replace(markerAttribute, '$1');
+export const markdownImages = (dom) => Array.from(dom.querySelectorAll(`img[data-cherryimg^="${markerPrefix}"]`));
+
 // 原始地址只留摘要，回调改写 URL 后仍能校验渲染顺序。
 export function imageKey(url) {
-  return hashHex(unescapeHTMLSpecialChar(convertHTMLNumberToName(url)));
+  return markerPrefix + hashHex(unescapeHTMLSpecialChar(convertHTMLNumberToName(url)));
 }
-
-export const stripImageMarkers = (html) => html.replace(/(<img\b[^>]*?) data-cherryimg="[^"]*"/gi, '$1');
 
 /**
  * alt 跨行（软换行）时把换行连同两侧空白合成一个空格，
@@ -57,16 +62,21 @@ function matchesDescription(source, target, description, inlineCode, emoji) {
 
 // 只在预处理期间接收 Hook 的替换和定义信息。
 export class ImageSourceTracker {
-  constructor(source) {
+  constructor(source, encode = (value) => value) {
+    this.encode = encode;
     this.source = source;
     this.hidden = new Map();
+    this.inlineCodes = new Map();
     this.cursor = 0;
     this.notes = new Map();
   }
 
   recordPlaceholder(key, text) {
     if (this.ranges || this.conflict) return;
-    if (text.startsWith('`') && /[[\]\n]/.test(text)) this.needsCodeMask = true;
+    if (text.startsWith('`')) {
+      if (/[[\]\n]/.test(text)) this.needsCodeMask = true;
+      if (!text.includes('\n')) this.inlineCodes.set(text, key);
+    }
     let count = 0;
     if (text.includes('![') || text.includes('~~')) {
       for (const [token] of text.matchAll(tokens)) count += token === '![' ? 1 : this.hidden.get(token) || 0;
@@ -110,7 +120,15 @@ export class ImageSourceTracker {
       if (url === undefined) continue;
       const start = match.index + prefix.length;
       const from = start + 2;
-      this.ranges.push({ offset: positions.get(start), from, to: from + alt.length, key: imageKey(url) });
+      const to = from + alt.length;
+      let address = url;
+      if (url.includes('`')) {
+        // 取未遮蔽的地址，按引擎的转义规则查找本轮行内代码占位符。
+        const offset = content.indexOf('(', to) + 1;
+        const raw = this.source.slice(offset, offset + url.length);
+        address = replaceInlineCode(raw, (code) => this.inlineCodes.get(this.encode(code)) ?? code);
+      }
+      this.ranges.push({ offset: positions.get(start), from, to, key: imageKey(address) });
     }
     this.valid = true;
   }
