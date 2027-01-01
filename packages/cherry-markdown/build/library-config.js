@@ -23,11 +23,11 @@ export function addonConfig(target) {
   );
 }
 
-export function mainConfig(target, { fast = false } = {}) {
+export function mainConfig(target, { fast = false, isolatedPrism = false } = {}) {
   const { external, format, sourcemap } = target;
   const umd = format === 'umd';
   const fullUmd = target.id === 'full-umd';
-  const { plugins, resolve: resolution } = cherrySource(target.aliases);
+  const { plugins, resolve: resolution } = cherrySource(target.aliases, { isolated: isolatedPrism });
   if (umd) plugins.push(legacyUmdPlugin({ sourceMaps: sourcemap }));
   return createLibraryBuild(
     { root, ...target },

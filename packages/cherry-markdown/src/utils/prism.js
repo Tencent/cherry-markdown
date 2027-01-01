@@ -29,6 +29,8 @@ export const codeLanguages = Object.keys(Prism.languages)
   .concat(Array.from(languageAliases.keys()).filter((name) => !hasGrammar(name)))
   .filter((name) => name !== 'markup-templating' && resolveCodeLanguage(name));
 
+export const highlightLanguage = (requested) => resolveCodeLanguage(requested) || 'javascript';
+
 /**
  * 仅生成行内高亮片段，代码块外层标签、行号和交互由 CodeBlock 处理。
  * @param {string} source
@@ -36,6 +38,16 @@ export const codeLanguages = Object.keys(Prism.languages)
  * @returns {{ language: string, html: string }}
  */
 export function highlightCode(source, requested) {
-  const language = resolveCodeLanguage(requested) || 'javascript';
+  const language = highlightLanguage(requested);
   return { language, html: Prism.highlight(source, Prism.languages[language], language) };
+}
+
+// 与 Prism.highlight 使用相同的钩子，保留可编辑文本的原始位置。
+export function tokenizeCode(source, language) {
+  const name = highlightLanguage(language);
+  const environment = { code: source, grammar: Prism.languages[name], language: name, tokens: [] };
+  Prism.hooks.run('before-tokenize', environment);
+  environment.tokens = Prism.tokenize(environment.code, environment.grammar);
+  Prism.hooks.run('after-tokenize', environment);
+  return environment.tokens;
 }

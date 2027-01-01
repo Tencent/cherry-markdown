@@ -16,4 +16,15 @@ describe('source reconciliation', () => {
     expect(reconcileSerializedMarkdown('Canonical', 'Canonical', 'Changed', matchesDocument)).toBe('Changed');
     expect(matchesDocument).not.toHaveBeenCalled();
   });
+
+  it('preserves source and undo when serialization moves a footnote past the edited paragraph', () => {
+    const definition = '[^note]: Definition\n\n';
+    const original = `* Unchanged\n\n${definition}Last paragraph`;
+    const previous = `- Unchanged\n\nLast paragraph\n\n${definition}`;
+    const edited = original + ' updated';
+    const next = previous.replace('Last paragraph', 'Last paragraph updated');
+
+    expect(reconcileSerializedMarkdown(original, previous, next, (candidate) => candidate === edited)).toBe(edited);
+    expect(reconcileSerializedMarkdown(edited, next, previous, (candidate) => candidate === original)).toBe(original);
+  });
 });

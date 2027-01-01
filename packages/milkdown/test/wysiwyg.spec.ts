@@ -242,7 +242,7 @@ describe('Cherry WYSIWYG markdown transform', () => {
     expect(findCherryInlineMatches('Formula $E=mc^2$')).toEqual([]);
   });
 
-  it('keeps plain block math structured while preserving Cherry label-prefixed math as native', () => {
+  it('uses the same structured math for plain and label-prefixed formulas', () => {
     const plain = '$$\ny=1\n$$';
     const plainTree = {
       type: 'root',
@@ -255,11 +255,23 @@ describe('Cherry WYSIWYG markdown transform', () => {
     const labeledTree = {
       type: 'root',
       children: [
-        { type: 'paragraph', position: { start: { offset: 0 }, end: { offset: labeled.length } }, children: [] },
+        {
+          type: 'cherryLabelledMathSource',
+          value: labeled,
+          position: { start: { offset: 0 }, end: { offset: labeled.length } },
+        },
       ],
     };
     transformCherryWysiwygTree(labeledTree, labeled);
-    expect(labeledTree.children[0]).toEqual(expect.objectContaining({ type: 'cherryNativeBlock', source: labeled }));
+    expect(labeledTree.children[0]).toEqual(
+      expect.objectContaining({
+        type: 'cherryLabelledMath',
+        children: [
+          { type: 'paragraph', children: [{ type: 'text', value: 'Formula:' }] },
+          { type: 'math', value: 'y=1' },
+        ],
+      }),
+    );
   });
 
   it('does not transform Cherry-looking syntax inside inline code nodes', () => {

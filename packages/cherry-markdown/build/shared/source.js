@@ -6,9 +6,9 @@ export function cherryAliases(overrides = {}) {
   return { ...overrides, '@': src, '@cherry': src };
 }
 
-export function cherrySource(overrides = {}) {
+export function cherrySource(overrides = {}, prismOptions = {}) {
   return {
-    plugins: [prismLanguagePlugin()],
+    plugins: [prismLanguagePlugin(prismOptions)],
     resolve: { alias: cherryAliases(overrides) },
   };
 }

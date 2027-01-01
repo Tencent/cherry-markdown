@@ -31,7 +31,11 @@ it.each([false, true])('loads package test configurations with coverage gate %s'
     ['cherry-markdown', ['src/**/*.js'], { statements: 77, branches: 91.8, functions: 85.1, lines: 77 }],
     ['milkdown', ['src/**/*.ts'], { statements: 77, branches: 59, functions: 82, lines: 81 }],
   ]) {
-    expect(configs[pkg].test.coverage).toMatchObject({ enabled: true, include, reporter: ['text', 'json', 'html'] });
+    expect(configs[pkg].test.coverage).toMatchObject({
+      enabled: pkg === 'milkdown' ? gate : true,
+      include,
+      reporter: ['text', 'json', 'html'],
+    });
     expect(configs[pkg].test.coverage.thresholds).toEqual(gate ? thresholds : undefined);
   }
   expect(configs['cherry-markdown'].test.unstubGlobals).toBe(true);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Image from '../../../src/core/hooks/Image';
+import image, { imageChanges, parseAlt } from '../../../src/utils/image';
 import UrlCache from '../../../src/UrlCache';
 
 interface ImageConfig {
@@ -35,6 +36,21 @@ describe('core/hooks/Image', () => {
     UrlCache.clear();
   });
 
+  it('uses the same directive boundaries for rendering, layout state and source edits', () => {
+    const prefix = '猫🐈 \\#B `#left` #Blue ';
+    const raw = `${prefix}#20px#auto#S#right`;
+    const parsed = parseAlt(raw);
+    expect(parsed.text).toBe(prefix);
+    expect(parsed.start).toBe(prefix.length);
+    expect(parsed.ranges.map(({ from, to }) => raw.slice(from, to))).toEqual(['#20px', '#auto', '#S', '#right']);
+    expect(image.layoutState(raw)).toEqual({ alignment: 'right', border: false, shadow: true, radius: false });
+    expect(imageChanges(raw, { size: '#60%' })[0]).toMatchObject({ from: prefix.length, insert: '#60%' });
+    const { hook } = createImage();
+    const html = render(hook, '![猫 #20px#auto#S#right](cat.png)');
+    expect(html).toContain('width:20px;height:auto;');
+    expect(html).toContain('cherry-img-deco-shadow cherry-img-align-right');
+  });
+
   it('renders image source, alt text, and title through the URL processor', () => {
     const { hook, urlProcessor } = createImage();
     const html = render(hook, 'before ![A < B](https://example.com/a%20b.png "A title") after');
@@ -44,6 +60,20 @@ describe('core/hooks/Image', () => {
     expect(html).toContain('title="A title"');
     expect(html).toContain('/> after');
     expect(urlProcessor).toHaveBeenCalledWith('https://example.com/a%20b.png', 'image');
+  });
+
+  it('keeps descriptive hashtags separate from layout directives', () => {
+    const { hook } = createImage();
+    const alt = 'dog#Blue#RIGHT#Shadow#leftover#100pxwide#right-aligned#left中文#B猫#100px宽';
+    expect(render(hook, `![${alt}](image.png)`)).not.toMatch(/cherry-img-(deco|align)|width:100px/);
+  });
+
+  it('recognizes adjacent layout directives after a descriptive hashtag', () => {
+    const { hook } = createImage();
+    const html = render(hook, '![dog#centered#left#B#100px#200px](image.png)');
+    expect(html).toContain('cherry-img-align-left');
+    expect(html).toContain('cherry-img-deco-border');
+    expect(html).toContain('width:100px;height:200px;');
   });
 
   it('renders size, decoration, alignment, and explicit attributes', () => {
@@ -90,6 +120,13 @@ describe('core/hooks/Image', () => {
     expect(render(hook, '![missing][reference]')).toBe('![missing][reference]');
     expect(render(hook, '\\![escaped](image.png)')).toBe('\\![escaped](image.png)');
     expect(render(hook, 'plain text')).toBe('plain text');
+  });
+
+  it('保留单行描述中右括号之后的嵌套图片文字和标题', () => {
+    const { hook } = createImage();
+    const html = render(hook, '![a [b] ![c] d](photo(1).png "caption")');
+    expect(html).toContain('alt="a [b] ![c] d"');
+    expect(html).toContain('title="caption"');
   });
 
   it('renders empty image alt text without adding optional attributes', () => {

@@ -59,6 +59,11 @@ const UNESCAPE_MAP = {
   RP: '\\)',
 };
 
+// 图片 Hook 在 afterMakeHtml 之前读取地址，也需要还原链接中的公式占位符。
+export function restoreLinkEscapes(str) {
+  return str.replace(UNESCAPE_REG, (_, key) => UNESCAPE_MAP[key]);
+}
+
 export default class LinkFormatter extends ParagraphBase {
   static HOOK_NAME = 'linkFormatter';
 
@@ -89,7 +94,7 @@ export default class LinkFormatter extends ParagraphBase {
     if (!str) {
       return str;
     }
-    return str.replace(UNESCAPE_REG, (_, key) => UNESCAPE_MAP[key]);
+    return restoreLinkEscapes(str);
   }
 
   rule() {

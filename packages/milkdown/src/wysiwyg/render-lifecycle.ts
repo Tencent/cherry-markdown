@@ -2,7 +2,6 @@ import { createRendererCleanup } from './renderer-cleanup.js';
 import type { CherryVisualRendererResult } from './types.js';
 
 interface RenderResultOptions {
-  retain?: boolean | ((result: CherryVisualRendererResult) => boolean);
   prepare?(result: CherryVisualRendererResult): void;
   commit(): void;
   failure(error: unknown): void;
@@ -40,10 +39,11 @@ export function createRenderLifecycle(onError?: (error: unknown) => void) {
       return Boolean(active);
     },
     begin() {
-      release(pending);
+      const previousPending = pending;
       const controller = new AbortController();
       const scope: RenderScope = { controller, cleanup: createRendererCleanup(controller.signal, onError) };
       pending = scope;
+      release(previousPending);
       if (destroyed) release(scope);
       const current = () => !destroyed && pending === scope && !controller.signal.aborted;
       const revision = {
@@ -53,9 +53,13 @@ export function createRenderLifecycle(onError?: (error: unknown) => void) {
         /** DOM ownership stays with the caller; retain only resources needing teardown. */
         commit(apply: () => void, retain = true) {
           if (!current()) return false;
-          release(active);
+          // Cleanup and DOM updates may synchronously start a newer render.
+          const previousActive = active;
           active = undefined;
+          release(previousActive);
+          if (!current()) return false;
           apply();
+          if (!current()) return false;
           pending = undefined;
           if (retain) active = scope;
           else release(scope);
@@ -74,8 +78,7 @@ export function createRenderLifecycle(onError?: (error: unknown) => void) {
               if (typeof value === 'function') scope.cleanup.add(value);
               if (!current()) return;
               options.prepare?.(value);
-              const retain = typeof options.retain === 'function' ? options.retain(value) : options.retain;
-              revision.commit(options.commit, retain ?? true);
+              revision.commit(options.commit);
             })
             .catch((error: unknown) => {
               if (revision.fail()) options.failure(error);

@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getInlineCodeReg } from './inlineCode.js';
+
 export function compileRegExp(obj, flags, allowExtendedFlags) {
   let source = obj.begin + obj.content + obj.end;
   if (allowExtendedFlags) {
@@ -46,7 +48,7 @@ const inlineRule = (begin, content, end) => Object.freeze({ begin, content, end 
 const inlineBody = '([\\w\\W]+?)';
 
 /**
- * Cherry Hook 和 Milkdown 同步脚本共用的内部语法定义。
+ * Cherry Hook 和 Milkdown 私有引擎共用的内部语法定义。
  * 调整捕获组顺序或含义时，需同时检查 Cherry 的渲染回调和 Milkdown 的解析逻辑。
  */
 export const inlineRules = Object.freeze({
@@ -622,6 +624,43 @@ export const createUrlReg = (minLength) => {
   return [new RegExp(protocolUrlPattern, 'g'), new RegExp(wwwUrlPattern, 'g')];
 };
 
+// 引用展开和图片渲染共用完整的地址及可选标题。
+const imageDestination = /\(((?:[^\s()]*\([^\s()]*\)[^\s()]*)+|(?:[^"][^\s]+?))(?:[ \t]((?:".*?")|(?:'.*?')))?\)/
+  .source;
+export const imageDestinationAfterAlt = new RegExp(`^[ \\t]*${imageDestination}`);
+
+/**
+ * 图片渲染和源码定位共用捕获组：前导字符、原始描述、地址、标题、引用名、扩展属性。
+ * @param {{ extendMedia?: { tag: string[] }, source?: boolean }} [options]
+ */
+export function getImageRule({ extendMedia, source = false } = {}) {
+  // 渲染时引用已经展开。原始 Markdown 中的 ![ref] 和 ![ref][] 不能吞掉下一张图片。
+  const singleLineAlt = source ? /[^\]\n]*(?:\](?:[^!\n]|!(?!\[))*?)??/.source : /[^\n]*?/.source;
+  const reference = source ? /[^\]\n]*/.source : NOT_ALL_WHITE_SPACES_INLINE;
+  const ret = {
+    // lookbehind启用分组是为了和不兼容lookbehind的场景共用一个回调
+    begin: isLookbehindSupported() ? '((?<!\\\\))!' : '(^|[^\\\\])!',
+    // 软换行最多三行，不跨空行。
+    content: [
+      `\\[(${singleLineAlt}|[^\\[\\]\\n]*(?:\\n(?![ \\t]*\\n)[^\\[\\]\\n]*){1,2})\\]`,
+      '[ \\t]*',
+      `(?:${imageDestination}|\\[(${reference})\\])`,
+    ].join(''),
+    end: '({[^{}]+?})?', // extend attrs e.g. {width=50 height=60}
+  };
+  if (extendMedia) {
+    const extend = { ...ret };
+    // TODO: 支持Lookbehind
+    extend.begin = isLookbehindSupported()
+      ? `((?<!\\\\))!(${extendMedia.tag.join('|')})`
+      : `(^|[^\\\\])!(${extendMedia.tag.join('|')})`;
+    extend.end = '({poster=(.*)})?';
+    ret.regExtend = compileRegExp(extend, 'g');
+  }
+  ret.reg = compileRegExp(ret, 'g');
+  return ret;
+}
+
 // 匹配图片{}里的data-xml属性
 export const imgDrawioXmlReg = /(!\[[^\n]*?\]\([^)]+\)\{[^}]* data-xml=)([^}]+)\}/g;
 
@@ -643,7 +682,7 @@ export const getValueWithoutCode = (value = '') =>
       // 把代码块里的内容干掉
       return whole.replace(/^.*$/gm, '/n');
     })
-    .replace(/(`+)(.+?(?:\n.+?)*?)\1/g, (whole) => {
+    .replace(getInlineCodeReg(), (whole) => {
       // 把行内代码的符号去掉
       return whole.replace(/[![\]()]/g, '.');
     });

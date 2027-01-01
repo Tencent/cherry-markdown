@@ -37,14 +37,17 @@ jobs:
           echo "PACKAGE_VERSION=$VERSION" >> $GITHUB_ENV
           echo "PACKAGE_NAME=@cherry-markdown/cherry-markdown-dev" >> $GITHUB_ENV
 
-      # 先改 version（保持原始 name），确保构建产物内嵌新版本
+      # 先按原始版本链接 workspace，避免精确依赖被解析到尚未发布的 npm 包。
+      - name: Install dependencies
+        run: vp install
+
+      # 在构建前写入预览版本，保留原始包名供 workspace 定位。
       - name: Update version
         working-directory: ./packages/cherry-markdown
         run: npm pkg set version="$PACKAGE_VERSION" --workspaces=false
 
-      # 在原始 name 下 install & build，workspace 依赖原始包名
-      - name: Install and build
-        run: vp install && vp run -F cherry-markdown build
+      - name: Build preview
+        run: vp run -F cherry-markdown build
 
       # build 完成后改包名、写 README
       - name: Prepare package for publish

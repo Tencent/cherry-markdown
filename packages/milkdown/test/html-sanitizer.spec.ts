@@ -44,4 +44,18 @@ describe('Cherry renderer HTML boundary', () => {
     expect(root.querySelector(':scope > p')).toBeNull();
     expect(root.querySelector(':scope > strong')?.textContent).toBe('Inline');
   });
+
+  it('keeps native media controls and filters executable attributes and poster URLs', () => {
+    const root = mount(
+      sanitizedEngineFragment(
+        '<p><video src="/clip.mp4" controls poster="javascript:run()" autoplay onplay="run()"></video></p>',
+        true,
+        true,
+      ),
+    );
+    const video = root.querySelector('video');
+    expect(video?.getAttribute('src')).toBe('/clip.mp4');
+    expect(video?.controls).toBe(true);
+    expect(video?.getAttributeNames()).toEqual(['src', 'controls']);
+  });
 });

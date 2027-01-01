@@ -1,16 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test';
-import defaultExport, {
+import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test';
+import {
   cherryMilkdown,
-  type CherryDiagramRenderContext,
-  type CherryEngineInput,
   type CherryEngineLike,
   type CherryMilkdownChange,
   type CherryMilkdownErrorPhase,
   type CherryMilkdownFileUpload,
   type CherryMilkdownFileUploadContext,
-  type CherryMilkdownFileUploadParams,
   type CherryMilkdownInstance,
   type CherryMilkdownMathliveOptions,
   type CherryMilkdownOptions,
@@ -18,48 +13,37 @@ import defaultExport, {
   type CherryVisualRenderContext,
   type CherryVisualRenderer,
   type CherryVisualRendererResult,
-} from '../src';
-import { echarts, tableChart } from '../src/renderers/echarts';
+} from '@cherry-markdown/milkdown';
+import { createEChartsRenderers } from '@cherry-markdown/milkdown/echarts';
+const { echarts, tableChart } = createEChartsRenderers();
 
 type StablePublicTypes = {
   engine: CherryEngineLike;
-  engineInput: CherryEngineInput;
-  diagramContext: CherryDiagramRenderContext;
   errorPhase: CherryMilkdownErrorPhase;
   uploadContext: CherryMilkdownFileUploadContext;
-  uploadParams: CherryMilkdownFileUploadParams;
   mathlive: CherryMilkdownMathliveOptions;
   visualContext: CherryVisualRenderContext;
   renderer: CherryVisualRenderer;
   rendererResult: CherryVisualRendererResult;
 };
 
-describe('public API compatibility contract', () => {
+describe('public API contract', () => {
   it('keeps the documented runtime entry points available', () => {
-    expect(defaultExport).toBe(cherryMilkdown);
     expect(cherryMilkdown).toBeTypeOf('function');
     expect(echarts).toBeTypeOf('function');
     expect(tableChart).toBeTypeOf('function');
   });
 
-  it('keeps the published subpath exports stable', () => {
-    const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as {
-      exports: Record<string, unknown>;
-    };
-    expect(Object.keys(manifest.exports)).toEqual(
-      expect.arrayContaining(['.', './style.css', './echarts', './package.json']),
-    );
-  });
-
-  it('accepts the stable option, callback and instance shapes', () => {
-    const uploadWithLegacyArity: CherryMilkdownFileUpload = (_file, done) => done('image.png');
+  it('creates and destroys the documented editor through the published entry', async () => {
+    const root = document.body.appendChild(document.createElement('div'));
+    const upload: CherryMilkdownFileUpload = async (_file, { signal }) => (signal.aborted ? '' : 'image.png');
     const options = {
-      root: '#editor',
+      root,
       value: '# Stable',
       readonly: false,
       bubble: true,
       theme: 'dark',
-      fileUpload: uploadWithLegacyArity,
+      fileUpload: upload,
       onChange: (_change: CherryMilkdownChange) => undefined,
     } satisfies CherryMilkdownOptions;
     const { theme }: { theme: CherryMilkdownTheme } = options;
@@ -68,21 +52,67 @@ describe('public API compatibility contract', () => {
     expectTypeOf(cherryMilkdown).returns.resolves.toMatchTypeOf<CherryMilkdownInstance>();
     expectTypeOf<StablePublicTypes>().toBeObject();
     expectTypeOf(theme).toMatchTypeOf<CherryMilkdownTheme>();
-    expect(options.fileUpload).toBe(uploadWithLegacyArity);
+    const instance = await cherryMilkdown(options);
+    try {
+      expect(instance.getMarkdown()).toBe(options.value);
+      expect(Object.keys(instance).sort()).toEqual(['destroy', 'focus', 'getMarkdown', 'setMarkdown', 'setTheme']);
+    } finally {
+      await Promise.all([instance.destroy(), instance.destroy()]);
+      expect(root.querySelector('[data-cherry-milkdown]')).toBeNull();
+      root.remove();
+    }
   });
 
-  it('keeps the exploratory instance surface compact', async () => {
-    const root = document.createElement('div');
-    document.body.append(root);
-    const instance = await cherryMilkdown({ root, value: '# Compact' });
+  it('limits default Engine options to the supported rendering hooks', async () => {
+    const options: CherryMilkdownOptions = {
+      root: '#editor',
+      engineOptions: {
+        // @ts-expect-error Cherry syntax settings require a custom engine.
+        engine: { syntax: {} },
+      },
+    };
+    await expect(cherryMilkdown(options)).rejects.toThrow('engineOptions.engine');
+  });
+});
 
-    expect(Object.keys(instance).sort()).toEqual(
-      ['destroy', 'engine', 'focus', 'getMarkdown', 'setMarkdown', 'setTheme'].sort(),
-    );
-    expect(instance).not.toHaveProperty('editor');
-    expect(instance).not.toHaveProperty('trackSelection');
-
+it('snapshots creation callbacks instead of exposing live configuration mutation', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  const original = vi.fn();
+  const replaced = vi.fn();
+  const options: CherryMilkdownOptions = { root, value: 'Before', onChange: original, debounce: 0 };
+  const instance = await cherryMilkdown(options);
+  try {
+    options.onChange = replaced;
+    instance.setMarkdown('After');
+    await vi.waitFor(() => expect(original).toHaveBeenCalledWith({ markdown: 'After' }));
+    expect(replaced).not.toHaveBeenCalled();
+  } finally {
     await instance.destroy();
     root.remove();
+  }
+});
+
+it('provides only revision-owned rendering data and cancels it on destruction', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  let context: CherryVisualRenderContext | undefined;
+  const instance = await cherryMilkdown({
+    root,
+    value: '```contract\npayload\n```',
+    renderers: {
+      contract: (current) => {
+        context = current;
+        current.container.textContent = current.source;
+      },
+    },
   });
+  try {
+    await vi.waitFor(() => expect(context).toBeDefined());
+    expect(Object.keys(context!).sort()).toEqual(['container', 'onError', 'signal', 'source', 'syntax']);
+    expect(context!.signal.aborted).toBe(false);
+    expect(context!.onError).toBeTypeOf('function');
+  } finally {
+    await instance.destroy();
+    root.remove();
+  }
+  expect(context!.signal.aborted).toBe(true);
 });

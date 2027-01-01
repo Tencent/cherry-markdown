@@ -39,10 +39,10 @@ export async function renderMermaid(source: string, signal?: AbortSignal, contai
       style &&
       Object.fromEntries(
         [
-          ['primaryBorderColor', '--primary-color'],
-          ['primaryTextColor', '--base-font-color'],
-          ['lineColor', '--base-font-color'],
-          ['background', '--base-previewer-bg'],
+          ['primaryBorderColor', '--cherry-milkdown-theme-primary'],
+          ['primaryTextColor', '--cherry-milkdown-text'],
+          ['lineColor', '--cherry-milkdown-text'],
+          ['background', '--cherry-milkdown-surface'],
         ]
           .map(([name, token]) => [name, style.getPropertyValue(token!).trim()])
           .filter(([, value]) => value),

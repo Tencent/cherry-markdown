@@ -66,16 +66,12 @@ it('runs the complete release plan once, with the same configs as the separate c
   expect(combined).toEqual(configs());
 });
 
-it('partitions the release into the reusable engine runtime and disjoint remaining files', async () => {
+it('partitions the release into the two chart addons and disjoint remaining files', async () => {
   await run('release');
   const all = filenames();
   build.mockClear();
   await run('runtime');
-  expect(filenames()).toEqual([
-    'cherry-codeblock-echarts-plugin.esm.js',
-    'cherry-markdown.engine.core.esm.js',
-    'cherry-table-echarts-plugin.esm.js',
-  ]);
+  expect(filenames()).toEqual(['cherry-codeblock-echarts-plugin.esm.js', 'cherry-table-echarts-plugin.esm.js']);
   await run('remaining');
   expect(filenames()).toEqual(all);
 });
@@ -96,7 +92,7 @@ it('isolates fast Oxc output from the published files', async () => {
   }
 });
 
-it('builds only the public Engine ESM needed by Milkdown', async () => {
+it('builds the public Engine ESM independently', async () => {
   await run('main', ['--targets=engine-core-esm']);
   expect(filenames()).toEqual(['cherry-markdown.engine.core.esm.js']);
   expect(build.mock.calls[0][0].build.lib.entry).toBe(resolve(root, 'src/index.engine.core.js'));

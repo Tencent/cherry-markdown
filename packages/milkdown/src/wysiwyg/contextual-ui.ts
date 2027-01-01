@@ -19,6 +19,7 @@ export function placeContextBubble(
   rect: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'>,
   { gap = 8, bounds = 'none', arrow }: ContextPlacementOptions = {},
 ) {
+  revealContextLayer(bubble);
   const viewport = bubble.ownerDocument.documentElement;
   const width = bubble.offsetWidth;
   const height = bubble.offsetHeight;
@@ -40,22 +41,129 @@ export function preserveContextSelection(event: Event) {
   event.preventDefault();
 }
 
-/** One viewport subscription contract, disposed by its owning editor plugin. */
-export function watchContextViewport(document: Document, scroll: () => void, resize: () => void = scroll) {
-  const window = document.defaultView;
+type ContextAnchor = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
+
+interface ContextLayout {
+  controls: readonly HTMLElement[];
+  /** Read the active viewport anchor only while an owned control is visible. */
+  anchor(): ContextAnchor | undefined;
+  /** A viewport resize or lost anchor can invalidate layout without a measurement. */
+  layout(rect?: ContextAnchor): void;
+  scroll(): void;
+}
+
+interface ContextScope {
+  layer: HTMLDivElement;
+  subscribe(layout: ContextLayout): () => void;
+}
+
+const contextScopes = new WeakMap<Element, ContextScope>();
+
+/** One top-layer container and one layout subscription per editor, owned by its controls. */
+function contextScope(host: Element): ContextScope {
+  const existing = contextScopes.get(host);
+  if (existing) return existing;
+  const document = host.ownerDocument;
+  const window = document.defaultView!;
+  const layer = document.createElement('div');
+  layer.className = 'cherry-milkdown-context-layer';
+  layer.setAttribute('popover', 'manual');
+  host.append(layer);
+  const subscribers = new Set<ContextLayout & { geometry?: string }>();
+  let frame: number | undefined;
+  const visible = () => [...subscribers].some((listener) => listener.controls.some((control) => !control.hidden));
+  const notify = (kind: 'scroll' | 'layout') => [...subscribers].forEach((listener) => listener[kind]());
+  const tick = () => {
+    frame = undefined;
+    if (!host.isConnected || !visible()) {
+      subscribers.forEach((listener) => {
+        listener.geometry = undefined;
+      });
+      if (layer.isConnected) layer.togglePopover(false);
+      return;
+    }
+    // Read active anchors before placing controls, so one control's writes
+    // cannot invalidate the next control's geometry read in the same frame.
+    const changed: { listener: ContextLayout; rect?: ContextAnchor }[] = [];
+    for (const listener of subscribers) {
+      const controls = listener.controls.filter((control) => !control.hidden);
+      const rect = controls.length ? listener.anchor() : undefined;
+      const next =
+        rect &&
+        [
+          rect.left,
+          rect.top,
+          rect.right,
+          rect.bottom,
+          ...controls.flatMap((control) => [control.offsetWidth, control.offsetHeight]),
+        ].join(',');
+      if (next !== listener.geometry) {
+        listener.geometry = next;
+        if (controls.length) changed.push({ listener, rect });
+      }
+    }
+    changed.forEach(({ listener, rect }) => listener.layout(rect));
+    if (subscribers.size) frame = window.requestAnimationFrame(tick);
+  };
+  const schedule = () => {
+    if (frame === undefined && subscribers.size) frame = window.requestAnimationFrame(tick);
+  };
+  const observer = new window.MutationObserver(schedule);
+  observer.observe(layer, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
   const onScroll = (event: Event) => {
     const target = event.target as Element | null;
-    // Long URLs scroll their own input while typing. That does not move the
-    // document anchor and must not dismiss the editor-owned form.
     if (target?.nodeType === 1 && target.closest('.cherry-milkdown-context-form')) return;
-    scroll();
+    notify('scroll');
   };
-  window?.addEventListener('scroll', onScroll, true);
-  window?.addEventListener('resize', resize);
-  return () => {
-    window?.removeEventListener('scroll', onScroll, true);
-    window?.removeEventListener('resize', resize);
+  const onWindowScroll = (event: Event) => {
+    if (!event.composedPath().includes(host)) onScroll(event);
   };
+  const onResize = () => {
+    notify('layout');
+    schedule();
+  };
+  host.addEventListener('scroll', onScroll, true);
+  window.addEventListener('scroll', onWindowScroll, true);
+  window.addEventListener('resize', onResize);
+  const scope: ContextScope = {
+    layer,
+    subscribe(layout) {
+      const listener: ContextLayout & { geometry?: string } = { ...layout };
+      subscribers.add(listener);
+      schedule();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        subscribers.delete(listener);
+        if (subscribers.size) return;
+        observer.disconnect();
+        if (frame !== undefined) window.cancelAnimationFrame(frame);
+        host.removeEventListener('scroll', onScroll, true);
+        window.removeEventListener('scroll', onWindowScroll, true);
+        window.removeEventListener('resize', onResize);
+        layer.remove();
+        contextScopes.delete(host);
+      };
+    },
+  };
+  contextScopes.set(host, scope);
+  return scope;
+}
+
+/** Controls remain descendants of the editor's Shadow Root, preserving CSS, parts and events. */
+export function contextOverlayHost(host: Element): HTMLElement {
+  return contextScope(host).layer;
+}
+
+export function revealContextLayer(control: HTMLElement) {
+  const layer = control.closest<HTMLElement>('.cherry-milkdown-context-layer');
+  if (layer?.isConnected) layer.togglePopover(true);
+}
+
+/** One per-editor loop tracks active anchors, including movement inside a fixed-size editor. */
+export function watchContextLayout(host: Element, layout: ContextLayout) {
+  return contextScope(host).subscribe(layout);
 }
 
 /** Coalesce positioning work without sharing state between controls or editors. */
@@ -82,6 +190,7 @@ export function setupContextBubble(element: HTMLElement, label: string) {
   element.classList.add('cherry-milkdown-context-bubble');
   element.hidden = true;
   element.setAttribute('role', 'toolbar');
+  element.setAttribute('part', 'toolbar');
   element.setAttribute('aria-label', label);
   return element;
 }

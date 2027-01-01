@@ -12,11 +12,12 @@ import {
   cherryNativeBlockSchema,
   cherryHtmlBlockSchema,
   cherryHtmlInlineSchema,
+  cherryMediaSchema,
   cherryEmojiSchema,
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
 } from './nodes/node-schemas.js';
-import { cherryFootnoteDefinitionView, cherryFootnoteNavigationPlugin } from './nodes/footnotes.js';
+import { cherryFootnoteDefinitionView, cherryFootnotes } from './nodes/footnotes.js';
 import { cherryCompoundItemView, cherryPanelView, cherryDetailView } from './nodes/compound.js';
 import {
   cherryTocView,
@@ -31,6 +32,7 @@ import {
   cherryHtmlBlockView,
   cherryNativeBlockView,
   cherryHtmlInlineView,
+  cherryMediaView,
   cherryEmojiView,
 } from './nodes/embed.js';
 
@@ -49,7 +51,7 @@ export {
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
   cherryFootnoteDefinitionView,
-  cherryFootnoteNavigationPlugin,
+  cherryFootnotes,
   cherryCompoundItemView,
   cherryPanelView,
   cherryDetailView,
@@ -77,6 +79,7 @@ export const cherryStructureSchemas = [
   cherryNativeBlockSchema,
   cherryHtmlBlockSchema,
   cherryHtmlInlineSchema,
+  cherryMediaSchema,
   cherryEmojiSchema,
   cherryLinkTargetSchema,
   cherryFootnoteReferenceSchema,
@@ -93,10 +96,11 @@ export const cherryStructureViews: MilkdownPlugin[] = [
   cherryNativeBlockView,
   cherryHtmlBlockView,
   cherryHtmlInlineView,
+  cherryMediaView,
   cherryEmojiView,
   cherryLinkTargetView,
   cherryFootnoteDefinitionView,
-  cherryFootnoteNavigationPlugin,
+  cherryFootnotes,
   cherryLinkTargetClickPlugin,
   cherryTocRefreshPlugin,
 ];

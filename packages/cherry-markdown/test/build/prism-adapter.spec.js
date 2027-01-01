@@ -13,7 +13,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer, normalizePath } from 'vite';
+import { runInNewContext } from 'node:vm';
+import { build, createServer, normalizePath } from 'vite';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { createRequire } from 'node:module';
 import { parse } from 'espree';
@@ -56,6 +57,32 @@ function addLanguage(fixture, language) {
 }
 
 describe('shared Prism adapter', () => {
+  it.each([false, true])(
+    'builds registered grammars with isolated=%s and respects the host boundary',
+    async (isolated) => {
+      const [bundle] = await build({
+        configFile: false,
+        logLevel: 'silent',
+        plugins: [prismLanguagePlugin({ isolated })],
+        build: {
+          write: false,
+          lib: { entry: join(projectRoot, 'src/utils/prism.js'), formats: ['iife'], name: 'runtime' },
+        },
+      });
+      const host = { languages: { custom: {} } };
+      const context = { Prism: host };
+      runInNewContext('globalThis.window = globalThis;\n' + bundle.output[0].code, context);
+      expect(context.runtime.highlightCode('package demo', 'golang').html).toContain('token keyword');
+      expect(context.runtime.tokenizeCode('namespace Demo', 'c#')[0].type).toBe('keyword');
+      if (isolated) {
+        expect(context.Prism).toBe(host);
+        expect(Object.keys(host.languages)).toEqual(['custom']);
+      } else {
+        expect(context.Prism.languages.go).toBeDefined();
+      }
+    },
+  );
+
   afterEach(() => {
     fixtures.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
   });

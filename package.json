@@ -9,7 +9,7 @@
   "license": "Apache-2.0",
   "private": true,
   "scripts": {
-    "postinstall": "vp run -F cherry-markdown iconfont && vp run -F @cherry-markdown/milkdown runtime",
+    "postinstall": "vp run -F cherry-markdown iconfont",
     "prepare": "husky",
     "changeset": "pnpm dlx @changesets/cli@2.31.1",
     "changeset-version": "pnpm run changeset version && pnpm --dir packages/client run version:sync",
@@ -19,7 +19,7 @@
     "build:fast": "vp run -F cherry-markdown build:fast",
     "build:core": "vp run -F cherry-markdown build",
     "build:miniProgram": "vp run -F @cherry-markdown/miniprogram build",
-    "build:milkdown": "vp run -F @cherry-markdown/milkdown build",
+    "build:milkdown": "vp run -F @cherry-markdown/milkdown build:cherry-runtime && vp run -F @cherry-markdown/milkdown build",
     "dev:client": "vp run -F @cherry-markdown/client tauri:dev",
     "build:client": "vp run -F @cherry-markdown/client build",
     "build:vscodePlugin": "pnpm --filter cherry-markdown-vscode-plugin... run build",

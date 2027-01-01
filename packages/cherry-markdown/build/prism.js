@@ -7,6 +7,7 @@ import languages from './prism-languages.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
 const prismCore = require.resolve('prismjs/components/prism-core.js').replace(/\\/g, '/');
+const prismComponents = prismCore.slice(0, prismCore.lastIndexOf('/') + 1);
 const getLoader = require('prismjs/dependencies.js');
 const components = require('prismjs/components.json');
 const imports = getLoader(components, languages)
@@ -32,8 +33,17 @@ export function transformPrismLanguages(code, filename) {
 }
 
 // Only rewrite free references in Prism core, including during Vite prebundling.
-export function transformPrismCore(code, id) {
+export function transformPrismCore(code, id, isolated = false) {
   const filename = id.split('?')[0].replace(/\\/g, '/');
+  // Only the private bundle registers grammars against a module-local core.
+  if (isolated) {
+    if (filename === prismCore)
+      return result(new MagicString(code).prepend('const window = {}, global = window;\n'), filename);
+    if (filename.startsWith(prismComponents + 'prism-') && filename.endsWith('.js')) {
+      return result(new MagicString(code).prepend("import Prism from './prism-core.js';\n"), filename);
+    }
+    return null;
+  }
   if (filename !== prismCore) return null;
   const ast = parse(code, { ecmaVersion: 'latest', range: true });
   const { globalScope } = analyze(ast, { ecmaVersion: 2024, sourceType: 'script' });

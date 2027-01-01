@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   createContextFrame,
+  contextOverlayHost,
   placeContextBubble,
   preserveContextSelection,
-  watchContextViewport,
+  watchContextLayout,
 } from '../src/wysiwyg/contextual-ui';
 
 afterEach(() => {
@@ -64,7 +65,12 @@ describe('contextual control behavior contract', () => {
     const resize = vi.fn();
     const target = document.createElement('div');
     document.body.append(target);
-    const release = watchContextViewport(document, scroll, resize);
+    const release = watchContextLayout(document.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll,
+      layout: resize,
+    });
     target.dispatchEvent(new Event('scroll'));
     window.dispatchEvent(new Event('resize'));
     expect(scroll).toHaveBeenCalledOnce();
@@ -82,7 +88,12 @@ describe('contextual control behavior contract', () => {
     const form = document.body.appendChild(document.createElement('form'));
     form.className = 'cherry-milkdown-context-form';
     const input = form.appendChild(document.createElement('input'));
-    const release = watchContextViewport(document, scroll);
+    const release = watchContextLayout(document.body, {
+      controls: [form],
+      anchor: () => undefined,
+      scroll,
+      layout: scroll,
+    });
     try {
       input.dispatchEvent(new Event('scroll'));
       expect(scroll).not.toHaveBeenCalled();
@@ -97,8 +108,18 @@ describe('contextual control behavior contract', () => {
   it('destroying one subscription does not remove a sibling control subscription', () => {
     const first = vi.fn();
     const second = vi.fn();
-    const releaseFirst = watchContextViewport(document, first);
-    const releaseSecond = watchContextViewport(document, second);
+    const releaseFirst = watchContextLayout(document.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: first,
+      layout: first,
+    });
+    const releaseSecond = watchContextLayout(document.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: second,
+      layout: second,
+    });
     releaseFirst();
     window.dispatchEvent(new Event('resize'));
     expect(first).not.toHaveBeenCalled();
@@ -110,12 +131,138 @@ describe('contextual control behavior contract', () => {
     const iframe = document.createElement('iframe');
     document.body.append(iframe);
     const callback = vi.fn();
-    const release = watchContextViewport(iframe.contentDocument!, callback);
+    const release = watchContextLayout(iframe.contentDocument!.body, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: callback,
+      layout: callback,
+    });
     window.dispatchEvent(new Event('resize'));
     expect(callback).not.toHaveBeenCalled();
     iframe.contentWindow!.dispatchEvent(new Event('resize'));
     expect(callback).toHaveBeenCalledOnce();
     release();
+  });
+
+  it('shares a visible-only geometry loop and releases it with the last control', async () => {
+    vi.useFakeTimers();
+    const host = document.body.appendChild(document.createElement('div'));
+    let width = 800;
+    let top = 30;
+    const hostRect = vi.spyOn(host, 'getBoundingClientRect');
+    const rect = vi.fn(() => ({
+      x: 20,
+      y: top,
+      width,
+      height: 400,
+      left: 20,
+      top,
+      right: 20 + width,
+      bottom: top + 400,
+      toJSON: () => ({}),
+    }));
+    const layer = contextOverlayHost(host);
+    expect(contextOverlayHost(host)).toBe(layer);
+    const bubble = layer.appendChild(document.createElement('div'));
+    bubble.hidden = true;
+    const first = vi.fn();
+    const second = vi.fn();
+    const releaseFirst = watchContextLayout(host, { controls: [bubble], anchor: rect, scroll: vi.fn(), layout: first });
+    const releaseSecond = watchContextLayout(host, {
+      controls: [bubble],
+      anchor: rect,
+      scroll: vi.fn(),
+      layout: second,
+    });
+    vi.advanceTimersByTime(32);
+    expect(rect).not.toHaveBeenCalled();
+    bubble.hidden = false;
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(32);
+    expect(first).toHaveBeenCalledOnce();
+    top = 150;
+    vi.advanceTimersByTime(16);
+    expect(hostRect).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(first).toHaveBeenLastCalledWith(expect.objectContaining({ top: 150, bottom: 550 }));
+    releaseFirst();
+    width = 500;
+    vi.advanceTimersByTime(16);
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(second).toHaveBeenCalledTimes(3);
+    bubble.hidden = true;
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    const reads = rect.mock.calls.length;
+    vi.advanceTimersByTime(64);
+    expect(rect).toHaveBeenCalledTimes(reads);
+    bubble.hidden = false;
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    expect(second).toHaveBeenCalledTimes(4);
+    releaseSecond();
+    releaseSecond();
+    expect(layer.isConnected).toBe(false);
+    vi.advanceTimersByTime(64);
+    expect(contextOverlayHost(host)).not.toBe(layer);
+    watchContextLayout(host, { controls: [], anchor: () => undefined, scroll: vi.fn(), layout: vi.fn() })();
+  });
+
+  it('repositions only the changed control and detects CSS size overrides at an unchanged anchor', async () => {
+    vi.useFakeTimers();
+    const host = document.body.appendChild(document.createElement('div'));
+    const layer = contextOverlayHost(host);
+    const first = layer.appendChild(document.createElement('div'));
+    const second = layer.appendChild(document.createElement('div'));
+    let width = 160;
+    vi.spyOn(first, 'offsetWidth', 'get').mockImplementation(() => width);
+    const placeFirst = vi.fn();
+    const placeSecond = vi.fn();
+    const anchor = () => ({ left: 20, top: 30, right: 100, bottom: 50 });
+    const releaseFirst = watchContextLayout(host, { controls: [first], anchor, scroll: vi.fn(), layout: placeFirst });
+    const releaseSecond = watchContextLayout(host, {
+      controls: [second],
+      anchor,
+      scroll: vi.fn(),
+      layout: placeSecond,
+    });
+    await Promise.resolve();
+    vi.advanceTimersByTime(16);
+    expect(placeFirst).toHaveBeenCalledOnce();
+    expect(placeSecond).toHaveBeenCalledOnce();
+    width = 240;
+    vi.advanceTimersByTime(16);
+    expect(placeFirst).toHaveBeenCalledTimes(2);
+    expect(placeSecond).toHaveBeenCalledOnce();
+    releaseFirst();
+    releaseSecond();
+  });
+
+  it('keeps overlay ownership independent between editor hosts', () => {
+    const first = document.body.appendChild(document.createElement('div'));
+    const second = document.body.appendChild(document.createElement('div'));
+    const firstLayer = contextOverlayHost(first);
+    const secondLayer = contextOverlayHost(second);
+    const releaseFirst = watchContextLayout(first, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: vi.fn(),
+      layout: vi.fn(),
+    });
+    const releaseSecond = watchContextLayout(second, {
+      controls: [],
+      anchor: () => undefined,
+      scroll: vi.fn(),
+      layout: vi.fn(),
+    });
+    releaseFirst();
+    expect(firstLayer.isConnected).toBe(false);
+    expect(secondLayer.isConnected).toBe(true);
+    releaseSecond();
+    expect(secondLayer.isConnected).toBe(false);
   });
 
   it('coalesces updates and cancels positioning before teardown', () => {

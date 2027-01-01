@@ -1,9 +1,33 @@
+import { editorShadow } from './helpers/create-editor';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { copyToClip, image, isValidScheme } from '../src/generated/cherry-helpers.js';
+import CherryEngine, { copyToClip, isValidScheme, highlightLanguage, tokenizeCode } from '#engine';
 import { imageLayoutState, imageAltText, replaceImageAltText } from '../src/native-layout';
 import { findCherryInlineMatches } from '../src/wysiwyg/transform';
 
 describe('shared Cherry behavior', () => {
+  it.each([
+    ['', 'javascript', 'const'],
+    ['unknown-language', 'javascript', 'const'],
+    ['c++', 'cpp', 'namespace'],
+    ['c#', 'csharp', 'namespace'],
+    ['golang', 'go', 'package'],
+  ])('uses the same grammar for %s in Engine HTML and editable tokens', (alias, language, keyword) => {
+    const source = keyword + ' demo';
+    expect(highlightLanguage(alias)).toBe(language);
+    expect(tokenizeCode(source, alias)[0]).toMatchObject({ type: 'keyword', content: keyword });
+    const html = new CherryEngine({}).makeHtml(['~~~' + alias, source, '~~~'].join('\n'));
+    expect(html).toContain(`<code class="language-${language}">`);
+    expect(html).toContain(`<span class="token keyword">${keyword}</span>`);
+  });
+
+  it.each([
+    ['!!red !!!yellow nested!!!!!', '!!!yellow nested!!!', { color: 'red' }],
+    ['!!!yellow !!red nested!!!!!', '!!red nested!!', { color: 'yellow' }],
+    [' {中文|zhongwen} ', '中文', { annotation: 'zhongwen' }],
+  ] as const)('maps Cherry captures to editable text and attributes in %s', (source, text, attrs) => {
+    expect(findCherryInlineMatches(source)).toMatchObject([{ text, attrs }]);
+  });
+
   it.each([
     'javascript:alert(1)',
     'j&#97;vascript:alert(1)',
@@ -23,8 +47,6 @@ describe('shared Cherry behavior', () => {
 
   it('reads image state from Cherry helpers and preserves unrelated alt text', () => {
     const alt = 'dog#60%#auto#border#R#float-left';
-    const classes = image.processExtendStyleInAlt(alt).extendClasses;
-    expect(classes).toContain('cherry-img-deco-border');
     expect(imageLayoutState(alt)).toEqual({ alignment: 'float-left', border: true, shadow: false, radius: true });
     expect(imageAltText(alt)).toBe('dog');
     expect(replaceImageAltText(alt, 'cat')).toBe('cat#60%#auto#border#R#float-left');
@@ -83,9 +105,9 @@ describe('Cherry grammar after Markdown decoding', () => {
     const el = document.body.appendChild(document.createElement('div'));
     const instance = await createTestEditor({ el, value: '&amp; \\!!red escaped!! and !!blue active!!' });
     try {
-      expect(el.querySelectorAll('[data-cherry-mark="cherry_color"]')).toHaveLength(1);
-      expect(el.querySelector('[data-cherry-mark="cherry_color"]')?.textContent).toBe('active');
-      expect(el.textContent).toContain('& !!red escaped!! and active');
+      expect(editorShadow(el).querySelectorAll('[data-cherry-mark="cherry_color"]')).toHaveLength(1);
+      expect(editorShadow(el).querySelector('[data-cherry-mark="cherry_color"]')?.textContent).toBe('active');
+      expect(editorShadow(el).querySelector('.ProseMirror')?.textContent).toContain('& !!red escaped!! and active');
     } finally {
       await instance.destroy();
       el.remove();

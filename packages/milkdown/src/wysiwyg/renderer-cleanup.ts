@@ -7,6 +7,13 @@ export function reportRendererError(error: unknown, onError?: (error: unknown) =
   }
 }
 
+/** Committed renderers can report later redraw errors until their revision is released. */
+export function createRenderErrorReporter(signal: AbortSignal, onError?: (error: unknown) => void) {
+  return (error: unknown) => {
+    if (!signal.aborted) reportRendererError(error, onError);
+  };
+}
+
 /** Owns all renderer results, including results arriving after abort/failure. */
 export function createRendererCleanup(signal: AbortSignal, onError?: (error: unknown) => void) {
   const pending: Array<() => void> = [];

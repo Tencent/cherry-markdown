@@ -1,21 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { editorViewCtx } from '@milkdown/kit/core';
-import CherryEngine from '../src/cherry-engine';
-import { createTestEditor, type TestCherryMilkdownInstance } from './helpers/create-editor';
+import CherryEngine from '#engine';
+import { useTestEditors, type TestCherryMilkdownInstance } from './helpers/create-editor';
 
 vi.mock('mathlive', () => ({}));
-const instances: TestCherryMilkdownInstance[] = [];
-afterEach(async () => {
-  await Promise.all(instances.splice(0).map((editor) => editor.destroy()));
-  document.body.replaceChildren();
-});
+const createEditor = useTestEditors();
 
-async function create(value: string) {
+function create(value: string) {
   const el = document.createElement('div');
   document.body.append(el);
-  const instance = await createTestEditor({ el, value });
-  instances.push(instance);
-  return instance;
+  return createEditor({ el, value });
 }
 
 function markedText(instance: TestCherryMilkdownInstance, mark: string) {
