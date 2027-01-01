@@ -1,5 +1,55 @@
 # @cherry-markdown/client
 
+## 0.7.0
+
+### Minor Changes
+
+#### ✨ 新功能
+
+- feat(client): 在资源管理器中管理文件，支持快速切换源码和预览 [@RSS1102](https://github.com/RSS1102)([#2112](https://github.com/Tencent/cherry-markdown/pull/2112))([`57cbd03`](https://github.com/Tencent/cherry-markdown/commit/57cbd03142f28e21f272590d8e3b7491753782c4))
+
+  - 在资源管理器顶部新建文件时，文件会放在当前根目录。右键子目录可在其中新建文件或文件夹。
+  - 移除原生应用菜单和托盘菜单，保留文件快捷键。可在资源管理器中另存为，或右键文件选择保存、另存为。
+  - 左下角文件名后用黄色圆点标记未保存的修改，文件列表同步显示。点击左下角文件名可打开所在文件夹。
+  - 在右侧工具栏点击预览按钮可从源码或分屏进入预览，再点击编辑按钮可切回源码。
+
+- feat(client): 新增 AI 写作助手、可选的行内补全和文档版本审阅 [@RSS1102](https://github.com/RSS1102)([#2095](https://github.com/Tencent/cherry-markdown/pull/2095))([`1ed90a3`](https://github.com/Tencent/cherry-markdown/commit/1ed90a37db794122c97a261e1b674b131199cded))
+
+  - 在 Cherry 和 Milkdown 中预览 AI 生成的内容、总结文章并获取写作建议。助手支持流式输出，界面跟随客户端主题。
+  - 润色选区或全文时，可对比原文并逐处选择要采纳的修改。
+  - 生成记录保存在本地，可搜索并重新打开。
+  - 可调整行内补全参数，并单独设置是否在代码块中启用补全。
+  - 可编辑、启停或重置内置技能，也可通过 JSON 导入自定义技能。
+  - 在设置中统一管理 OpenAI 兼容接口、Anthropic、Gemini 和腾讯云 TokenHub，可获取模型列表、测试连接并为不同模型设置深度思考档位。
+  - API Key 按协议和接口地址保存在系统凭据管理器中，重启后仍可使用。可在设置中更换或删除密钥，已保存的密钥不会回传前端。
+  - 历史时间线只显示当前文档的版本，默认双栏对比所选版本与上一版本的渲染结果，也可切换到源码对比或与当前稿比较。
+  - 恢复整个版本前，客户端会先备份当前稿。
+
+- feat(client): 恢复未命名草稿，打开文件时可选择应用本地快照 [@RSS1102](https://github.com/RSS1102)([#2112](https://github.com/Tencent/cherry-markdown/pull/2112))([`57cbd03`](https://github.com/Tencent/cherry-markdown/commit/57cbd03142f28e21f272590d8e3b7491753782c4))
+
+  - 重启后自动恢复未命名草稿及其历史版本。原文件无法读取时，将未保存的修改恢复为草稿。
+  - 打开文件时先显示磁盘内容。如有更新的本地快照，可选择「应用本地版本」，保存后才会写入原文件。
+  - 停止输入 500 毫秒后自动保存本地快照，无需设置间隔。
+  - 普通快照当天每 5 分钟保留一份，前 3 天每小时一份，更早的每天一份。
+  - 每次采纳 AI 修改后单独保留一个版本，并在历史记录中显示模型名称。
+
+#### 🛠️ 其他变更
+
+- 客户端支持在启动时或「设置 → 通用」中检查 GitHub 正式版更新。用户确认后下载并验证完整安装包，保存文档和本地快照后安装重启。MSI 和 DEB 用户可从提示中打开对应版本的下载页。 [@RSS1102](https://github.com/RSS1102)([#2116](https://github.com/Tencent/cherry-markdown/pull/2116))([`501e205`](https://github.com/Tencent/cherry-markdown/commit/501e205c984e6d2ae378bb216d510ba4a88577f5))
+
+### Patch Changes
+
+#### 🐛 Bug 修复
+
+- fix(client): AI 写作收到流式响应的 `[DONE]` 后立即结束读取，避免服务保持连接或后续消息导致已完成的内容一直等待或被判为失败。 [@cdzdd](https://github.com/cdzdd)([#2114](https://github.com/Tencent/cherry-markdown/pull/2114))([`9af0271`](https://github.com/Tencent/cherry-markdown/commit/9af0271156eba599f432024c4d5b4eaa7e1bc33d))
+
+- fix(client): 审阅 AI 建议或历史版本时，保留用户对同一表情或扩展汉字的修改，避免把两个字符各取一半拼成新字符。 [@cdzdd](https://github.com/cdzdd)([#2113](https://github.com/Tencent/cherry-markdown/pull/2113))([`463b286`](https://github.com/Tencent/cherry-markdown/commit/463b28659040c76ef7b4c28eaedf8ce8c30b0622))
+
+#### 📦 依赖更新
+
+- Updated dependencies [[`099529c`](https://github.com/Tencent/cherry-markdown/commit/099529c67428e225f5ee66cb854c4e55d6d8d168), [`03a0ad1`](https://github.com/Tencent/cherry-markdown/commit/03a0ad182e0f77c79824087e37a07b93df9787ad), [`58af4a4`](https://github.com/Tencent/cherry-markdown/commit/58af4a41381139f04c15ab3dccdc205c20f941f8), [`b83bd63`](https://github.com/Tencent/cherry-markdown/commit/b83bd639f39301578d3a658977cb37ccb1ebd968), [`0fb96d5`](https://github.com/Tencent/cherry-markdown/commit/0fb96d54c354181d228c60ff7fcc1e57a1afb2aa), [`873eb99`](https://github.com/Tencent/cherry-markdown/commit/873eb99b7a50187c77797d00f270fd39fee12a12), [`4afbc4d`](https://github.com/Tencent/cherry-markdown/commit/4afbc4df519d03544d7793c1438d15cbcfef1576), [`ec23f20`](https://github.com/Tencent/cherry-markdown/commit/ec23f202b6d09e56220f5f783936650a9a28ae2e), [`37fe417`](https://github.com/Tencent/cherry-markdown/commit/37fe41708e37e9d6df8dd2adba2bb9c4bae98ffd), [`68b6a9e`](https://github.com/Tencent/cherry-markdown/commit/68b6a9ed2f7960935bfa4c0f097fe191252e1aac), [`a0e8391`](https://github.com/Tencent/cherry-markdown/commit/a0e8391f6b3a6d13a38d53dde4337a2bf4db6129), [`6d9578e`](https://github.com/Tencent/cherry-markdown/commit/6d9578e01fdcf423c7287d348dd7dda6ebae637c), [`c83133b`](https://github.com/Tencent/cherry-markdown/commit/c83133b31a485bd7dcf8c81b8985aa426412e503), [`ec229f7`](https://github.com/Tencent/cherry-markdown/commit/ec229f7d45a6b51ebeec8d645bdd952bb7860e7f), [`19f9c6f`](https://github.com/Tencent/cherry-markdown/commit/19f9c6f5296056a504cb7bd0117a288d26ee3a6f), [`91c810c`](https://github.com/Tencent/cherry-markdown/commit/91c810c416429d996fdde70e2b2cc5355d10ea1b), [`823c5c2`](https://github.com/Tencent/cherry-markdown/commit/823c5c2974416959d50c8f894cf188f781f82ed0)]:
+  - cherry-markdown@0.11.18
+
 ## 0.6.0
 
 ### Minor Changes
