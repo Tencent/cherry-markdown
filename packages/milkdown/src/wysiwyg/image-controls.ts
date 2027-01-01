@@ -170,10 +170,9 @@ export const cherryImageControls = $prose((ctx) => {
       let activePosition = -1;
       let activeTarget: HTMLImageElement | undefined;
       let targetLifetime: AbortController | undefined;
-      let sourceOpen = false;
+      let sourceNode: ProseNode | undefined;
       let resize: ResizeSession | undefined;
       let layoutTransitionPending = false;
-      let uploadSession = 0;
       let uploadController: AbortController | undefined;
       let targetObserver: ResizeObserver | undefined;
 
@@ -183,11 +182,11 @@ export const cherryImageControls = $prose((ctx) => {
         const state = imageLayoutState(String(node?.attrs.alt ?? ''));
         actions.forEach(({ button, value }) => {
           let active = state.alignment === value;
-          if (value === 'source') active = sourceOpen;
+          if (value === 'source') active = Boolean(sourceNode);
           else if (value === 'border' || value === 'shadow' || value === 'radius') active = state[value];
           button.classList.toggle('active', active);
           button.classList.toggle('is-active', active);
-          if (value === 'source') button.setAttribute('aria-expanded', String(sourceOpen));
+          if (value === 'source') button.setAttribute('aria-expanded', String(active));
           else button.setAttribute('aria-pressed', String(active));
         });
       };
@@ -224,15 +223,17 @@ export const cherryImageControls = $prose((ctx) => {
         target.style.width = originalWidth;
         target.style.height = originalHeight;
       };
-      const hide = () => {
-        uploadSession += 1;
+      const cancelUpload = () => {
         uploadController?.abort();
         uploadController = undefined;
+      };
+      const hide = () => {
+        cancelUpload();
         placementFrame.cancel();
         releaseTarget();
         activePosition = -1;
         activeTarget = undefined;
-        sourceOpen = false;
+        sourceNode = undefined;
         cancelResize();
         frame.hidden = true;
         toolbar.hidden = true;
@@ -241,7 +242,7 @@ export const cherryImageControls = $prose((ctx) => {
       };
       const place = () => {
         if (!activeTarget?.isConnected || layoutTransitionPending) return;
-        if (sourceOpen) return placeForm();
+        if (sourceNode) return placeForm();
         // Resolve the transaction's styles before inspecting native transitions.
         const rect = activeTarget.getBoundingClientRect();
         if (!resize && activeTarget.getAnimations().some((animation) => animation.playState === 'running')) {
@@ -289,6 +290,10 @@ export const cherryImageControls = $prose((ctx) => {
           hide();
           return;
         }
+        // A new image can reuse both the old position and the NodeView DOM.
+        if (sourceNode && (sourceNode !== view.state.selection.node || activePosition !== view.state.selection.from)) {
+          hide();
+        }
         activePosition = view.state.selection.from;
         const dom = view.nodeDOM(activePosition);
         if (dom instanceof HTMLImageElement) setActiveTarget(dom);
@@ -302,7 +307,7 @@ export const cherryImageControls = $prose((ctx) => {
           cancelResize();
         }
         syncActions();
-        if (!sourceOpen) schedulePlace();
+        if (!sourceNode) schedulePlace();
       };
       const commitLayout = (change: { type?: string; width?: number; height?: number }) => {
         const node = activeNode();
@@ -327,7 +332,7 @@ export const cherryImageControls = $prose((ctx) => {
       const openSource = () => {
         const node = activeNode();
         if (!node || !activeTarget) return;
-        sourceOpen = true;
+        sourceNode = node;
         frame.hidden = true;
         toolbar.hidden = true;
         alt.value = imageAltText(String(node.attrs.alt ?? ''));
@@ -342,10 +347,8 @@ export const cherryImageControls = $prose((ctx) => {
         source.focus({ preventScroll: true });
       };
       const closeSource = (restore = true) => {
-        uploadSession += 1;
-        uploadController?.abort();
-        uploadController = undefined;
-        sourceOpen = false;
+        cancelUpload();
+        sourceNode = undefined;
         form.hidden = true;
         file.value = '';
         uploadStatus.hidden = true;
@@ -374,7 +377,7 @@ export const cherryImageControls = $prose((ctx) => {
       const onSubmit = (event: SubmitEvent) => {
         event.preventDefault();
         const node = activeNode();
-        if (node?.type.name !== 'image') return;
+        if (!sourceNode || sourceNode !== node) return;
         if (!validImageSource(source.value.trim())) {
           uploadStatus.hidden = false;
           uploadStatus.textContent = '请输入有效的图片地址。';
@@ -390,42 +393,33 @@ export const cherryImageControls = $prose((ctx) => {
           src,
           reference: src === node.attrs.src ? node.attrs.reference : '',
         });
+        closeSource(false);
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, activePosition)));
-        closeSource();
+        view.focus();
       };
       const onCancel = () => closeSource();
       const chooseImage = () => file.click();
       const onFileChange = async () => {
         const selected = file.files?.[0];
         file.value = '';
-        if (!selected || !config.fileUpload || !sourceOpen) return;
-        uploadSession += 1;
+        if (!selected || !config.fileUpload || !sourceNode) return;
         uploadController?.abort();
         const controller = new document.defaultView!.AbortController();
         uploadController = controller;
-        const session = uploadSession;
-        const position = activePosition;
-        const current = () =>
-          !controller.signal.aborted &&
-          !lifetime.signal.aborted &&
-          sourceOpen &&
-          session === uploadSession &&
-          position === activePosition;
         choose.disabled = true;
         save.disabled = true;
         uploadStatus.hidden = false;
         uploadStatus.textContent = `正在上传 ${selected.name}`;
         try {
           const url = await config.fileUpload(selected, { signal: controller.signal });
-          if (!current()) return;
+          if (controller.signal.aborted) return;
           if (typeof url !== 'string' || !validImageSource(url.trim()))
             throw new TypeError('Expected a valid image URL.');
-          if (activeNode()?.type.name !== 'image') return;
           source.value = url.trim();
           if (!alt.value.trim()) alt.value = selected.name.replace(/\.[^.]+$/, '');
           uploadStatus.textContent = '图片上传完成，保存后生效。';
         } catch {
-          if (current()) uploadStatus.textContent = '图片上传失败，请重试。';
+          if (!controller.signal.aborted) uploadStatus.textContent = '图片上传失败，请重试。';
         } finally {
           if (uploadController === controller) {
             uploadController = undefined;
@@ -496,19 +490,20 @@ export const cherryImageControls = $prose((ctx) => {
         const path = event.composedPath();
         if (path.includes(frame) || path.includes(toolbar) || path.includes(form)) return;
         if (activeTarget && path.includes(activeTarget)) return;
-        if (sourceOpen) closeSource(false);
+        if (sourceNode) closeSource(false);
       };
       const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || !activeTarget) return;
+        if (!resize && !event.composedPath().includes(host)) return;
         event.preventDefault();
         if (resize) {
           cancelResize();
           schedulePlace();
-        } else if (sourceOpen) closeSource();
+        } else if (sourceNode) closeSource();
         else hide();
       };
       const onViewportChange = () => {
-        if (sourceOpen) closeSource(false);
+        if (sourceNode) closeSource(false);
         schedulePlace();
       };
 
@@ -538,9 +533,7 @@ export const cherryImageControls = $prose((ctx) => {
         destroy: () => {
           cancelResize();
           lifetime.abort();
-          uploadSession += 1;
-          uploadController?.abort();
-          uploadController = undefined;
+          cancelUpload();
           placementFrame.cancel();
           releaseTarget();
           targetObserver?.disconnect();

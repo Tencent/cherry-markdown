@@ -684,7 +684,16 @@ describe('standalone contracts', () => {
     expect(instance.getMarkdown().trimEnd()).toBe(`![${expected}](dog.png)`);
   });
 
-  it('aborts an in-flight image upload when its editor closes', async () => {
+  it('leaves Escape outside the image editor to the host page', async () => {
+    const instance = await create('![dog](dog.png)');
+    const view = instance.editor.action((ctx) => ctx.get(editorViewCtx));
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it.each(['cancel', 'replace'])('aborts an in-flight image upload on %s', async (action) => {
     let uploadSignal: AbortSignal | undefined;
     let completeUpload: ((url: string) => void) | undefined;
     const instance = await create('![dog](dog.png)', {
@@ -707,13 +716,22 @@ describe('standalone contracts', () => {
     input?.dispatchEvent(new Event('change', { bubbles: true }));
 
     expect(uploadSignal?.aborted).toBe(false);
-    [...editorShadow().querySelectorAll<HTMLButtonElement>('.cherry-milkdown-image-source button')]
-      .find((button) => button.textContent === '取消')
-      ?.click();
+    if (action === 'replace') {
+      const tr = view.state.tr.setNodeMarkup(imagePosition, undefined, {
+        src: 'cat.png',
+        alt: 'cat',
+      });
+      view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, imagePosition)));
+    } else {
+      editorShadow()
+        .querySelector<HTMLButtonElement>('.cherry-milkdown-image-source__actions button[type="button"]')
+        ?.click();
+    }
+    expect(editorShadow().querySelector<HTMLFormElement>('.cherry-milkdown-image-source')!.hidden).toBe(true);
     expect(uploadSignal?.aborted).toBe(true);
     completeUpload?.('late.png');
     await Promise.resolve();
-    expect(instance.getMarkdown()).toBe('![dog](dog.png)');
+    expect(instance.getMarkdown()).toBe(action === 'replace' ? '![cat](cat.png)' : '![dog](dog.png)');
   });
 
   it('repeated creation and destruction removes owned DOM', async () => {

@@ -14,7 +14,7 @@ declare module '#engine' {
   >;
   export const image: {
     patterns: Readonly<{ size: RegExp; alignment: RegExp }>;
-    parseAlt(raw: string): { text: string; directives: string[]; start: number };
+    parseAlt(raw: string): { text: string; directives: string[] };
     editableAlt(raw: string, inlineCode?: boolean): string;
     layoutState(raw: string): { alignment: string; border: boolean; shadow: boolean; radius: boolean };
     imageChanges(
