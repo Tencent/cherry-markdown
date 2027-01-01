@@ -540,7 +540,7 @@ var b = [
 		}), n.map((e) => d(d({}, e), t));
 	}
 	$num(e) {
-		let t = parseFloat(String(e == null ? "" : e).replace(/,/g, ""));
+		let t = parseFloat(String(e == null ? "" : e).replace(RegExp("[,\\p{Sc}]", "gu"), ""));
 		return Number.isFinite(t) ? t : 0;
 	}
 	$baseSeries(e, t = {}) {

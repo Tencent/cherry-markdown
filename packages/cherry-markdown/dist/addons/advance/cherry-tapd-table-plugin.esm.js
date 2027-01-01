@@ -138,7 +138,13 @@ function d(e) {
 	return e;
 }
 // src/utils/sanitize.js
-var f = d(d(d(d(d(d({}, {
+var f = {
+	"<": "&lt;",
+	">": "&gt;",
+	"&": "&amp;",
+	"\"": "&quot;",
+	"'": "&#x27;"
+}, p = d(d(d(d(d(d({}, {
 	34: "&quot;",
 	38: "&amp;",
 	39: "&apos;",
@@ -385,11 +391,57 @@ var f = d(d(d(d(d(d({}, {
 	9829: "&hearts;",
 	9830: "&diams;"
 });
-Object.keys(f).map((e) => f[e].replace(/^&(\w+);$/g, (e, t) => t.toLowerCase()));
-var p = "h1|h2|h3|h4|h5|h6|ul|ol|li|dd|dl|dt|table|thead|tbody|tfoot|col|colgroup|th|td|tr|div|article|section|footer|aside|details|summary|code|audio|video|canvas|figure|address|center|cite|p|pre|blockquote|marquee|caption|figcaption|track|source|output|svg";
-RegExp(`^(${p}|span|a|link|b|s|i|del|u|em|strong|sup|sub|kbd|nav|font|bdi|samp|map|area|small|time|bdo|var|wbr|meter|dfn|ruby|rt|rp|mark|q|progress|input|textarea|select|ins|br|img|hr)( |$|/)`, "i"), RegExp(`<(${p})[^>]*>`, "i");
+Object.keys(p).map((e) => p[e].replace(/^&(\w+);$/g, (e, t) => t.toLowerCase()));
+var m = "h1|h2|h3|h4|h5|h6|ul|ol|li|dd|dl|dt|table|thead|tbody|tfoot|col|colgroup|th|td|tr|div|article|section|footer|aside|details|summary|code|audio|video|canvas|figure|address|center|cite|p|pre|blockquote|marquee|caption|figcaption|track|source|output|svg";
+RegExp(`^(${m}|span|a|link|b|s|i|del|u|em|strong|sup|sub|kbd|nav|font|bdi|samp|map|area|small|time|bdo|var|wbr|meter|dfn|ruby|rt|rp|mark|q|progress|input|textarea|select|ins|br|img|hr)( |$|/)`, "i"), RegExp(`<(${m})[^>]*>`, "i");
+function h(e) {
+	return typeof e == "string" ? e.replace(/["'<>]/g, (e) => f[e] || e) : "";
+}
+function g(e) {
+	let t = [], n = e.length, r = 0;
+	for (; r < n;) {
+		let i = e.indexOf("<", r);
+		if (i === -1) break;
+		if (e.startsWith("<!--", i)) {
+			let a = e.indexOf("-->", i + 4), o = a === -1 ? n : a + 3;
+			t.push([i, o]), r = o;
+			continue;
+		}
+		let a = e[i + 1];
+		if (!a || !/[a-zA-Z!/?]/.test(a)) {
+			r = i + 1;
+			continue;
+		}
+		let o = i + 2, s = "";
+		for (; o < n;) {
+			let t = e[o];
+			if (s) t === s && (s = "");
+			else if (t === "\"" || t === "'") s = t;
+			else if (t === ">") break;
+			o += 1;
+		}
+		let c = o < n ? o + 1 : n;
+		t.push([i, c]), r = c;
+	}
+	return t;
+}
+function _(e, t, n) {
+	if (typeof e != "string" || !e) return e;
+	let r = new RegExp(t.source, t.flags.includes("g") ? t.flags : `${t.flags}g`);
+	r.lastIndex = 0;
+	let i = r.exec(e);
+	if (i === null) return e;
+	let a = g(e), o = 0, s = "", c = 0;
+	for (; i !== null;) {
+		let t = i.index;
+		for (; o < a.length && a[o][1] <= t;) o += 1;
+		let l = o < a.length && a[o][0] <= t, u = n(...i);
+		s += e.slice(c, t), s += l ? h(u) : u, c = t + i[0].length, i[0].length === 0 && (r.lastIndex += 1), i = r.exec(e);
+	}
+	return s + e.slice(c);
+}
 // src/utils/LRUCache.js
-var m = class {
+var v = class {
 	constructor(e) {
 		this.capacity = e, this.cache = /* @__PURE__ */ new Map();
 	}
@@ -431,16 +483,16 @@ var m = class {
 	get size() {
 		return this.cache.size;
 	}
-}, h = "Cherry$$PARAGRAPH_HOOK", g = 0, _ = class e extends o {
+}, y = "Cherry$$PARAGRAPH_HOOK", b = 0, x = class e extends o {
 	static resetCacheCounter() {
-		g = 0;
+		b = 0;
 	}
 	static allocateCacheKey() {
-		let e = `~~C${g}`;
-		return g += 1, e;
+		let e = `~~C${b}`;
+		return b += 1, e;
 	}
 	constructor({ needCache: t, defaultCache: n = {} } = { needCache: !1 }) {
-		super({}), this.needCache = !!t, this.sign = "", t && (this.cache = new m(2e3), this.cacheKey = e.allocateCacheKey()), this.cacheData = {}, this.cacheDataMap = [];
+		super({}), this.needCache = !!t, this.sign = "", t && (this.cache = new v(2e3), this.cacheKey = e.allocateCacheKey()), this.cacheData = {}, this.cacheDataMap = [];
 	}
 	cacheAndGetData(e, t, n, r, i = !1) {
 		return this.cacheData[e] ? i && (this.cacheData[e] = t(e)) : (this.cacheDataMap.length > n && this.cacheDataMap.splice(r).forEach((e) => {
@@ -463,7 +515,7 @@ var m = class {
 			var t, n;
 			let e = (t = (n = this.$engine.htmlWhiteListAppend) == null ? void 0 : n.split("|")) == null ? [] : t;
 			e = e.map((e) => /[a-z-]+/gi.test(e) ? e : null).filter((e) => e !== null);
-			let r = e.concat(p).join("|");
+			let r = e.concat(m).join("|");
 			this.removeBrAfterBlock = RegExp(`<(${r})(>| [^>]*?>)[^\\S\\n]*?\\n`, "ig"), this.removeBrBeforeBlock = RegExp(`\\n[^\\S\\n]*?<\\/(${r})>[^\\S\\n]*?\\n`, "ig"), this.removeNewlinesBetweenTags = RegExp(`<\\/(${r})>[^\\S\\n]*?\\n([^\\S\\n]*?)<(${r})(>| [^>]*?>)`, "ig");
 		}
 		return e.replace(this.removeBrAfterBlock, "<$1$2").replace(this.removeBrBeforeBlock, "</$1>").replace(this.removeNewlinesBetweenTags, "</$1>\r$2<$3$4");
@@ -526,33 +578,54 @@ var m = class {
 		return this.cache.set(r, {
 			content: e,
 			key: i
-		}), i;
+		}), this.$keepPlaceholder(i, e);
+	}
+	$keepPlaceholder(e, t) {
+		var n;
+		return (n = this.$engine) == null || (n = n.paragraphPlaceholders) == null || n.set(e, t), e;
 	}
 	popCache(e) {
 		var t;
 		if (this.needCache) return ((t = this.cache.get(e)) == null ? void 0 : t.content) || "";
 	}
 	testHasCache(e) {
-		var t;
-		return !this.needCache || !this.cache.get(e) ? !1 : (t = this.cache.get(e)) == null ? void 0 : t.key;
+		let t = this.needCache && this.cache.get(e);
+		return t ? this.$keepPlaceholder(t.key, t.content) : !1;
 	}
 	resetCache() {}
+	$restoresAfterSanitize() {
+		var e;
+		let t = (e = this.$engine) == null || (e = e.hooks) == null ? void 0 : e.paragraph;
+		if (!Array.isArray(t)) return !0;
+		let n = t.findIndex((e) => {
+			var t;
+			return ((t = e.getName) == null ? void 0 : t.call(e)) === "htmlBlock";
+		});
+		if (n === -1) return !0;
+		let r = t.indexOf(this);
+		return r === -1 || r < n;
+	}
 	restoreCache(t) {
 		if (!this.needCache) return t;
-		let n = RegExp(`${this.cacheKey}I((?:${e.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+)\\$`, "g");
-		return t.replace(n, (e, t) => this.popCache(t.replace(/_L\d+$/, "")));
+		let n = RegExp(`${this.cacheKey}I((?:${e.IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX})?\\w+)\\$`, "g"), r = (e, t) => {
+			var n;
+			return this.popCache(t.replace(/_L\d+$/, "")) || ((n = this.$engine) == null || (n = n.paragraphPlaceholders) == null ? void 0 : n.get(e)) || "";
+		};
+		return this.$restoresAfterSanitize() ? _(t, n, r) : t.replace(n, r);
 	}
 	checkCache(e, t, n = 0) {
-		return this.sign = this.$engine.hash(e), this.cache.get(this.sign) ? `${this.cacheKey}I${this.sign}_L${n}$` : this.toHtml(e, t);
+		this.sign = this.$engine.hash(e);
+		let r = this.cache.get(this.sign);
+		return r ? this.$keepPlaceholder(`${this.cacheKey}I${this.sign}_L${n}$`, r.content) : this.toHtml(e, t);
 	}
 	mounted() {}
 	signWithCache(e) {
 		return !1;
 	}
 };
-r(_, "HOOK_TYPE", a.PAR), r(_, h, !0), r(_, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!"), r(_, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
+r(x, "HOOK_TYPE", a.PAR), r(x, y, !0), r(x, "IN_PARAGRAPH_CACHE_KEY_PREFIX", "!"), r(x, "IN_PARAGRAPH_CACHE_KEY_PREFIX_REGEX", "\\!");
 // src/addons/advance/cherry-tapd-table-plugin.js
-var v = class extends _ {
+var S = class extends x {
 	constructor() {
 		super({ needCache: !0 }), this.cacheMap = {}, this.sentenceMakeFunc = null;
 	}
@@ -669,5 +742,5 @@ var v = class extends _ {
 		};
 	}
 };
-r(v, "HOOK_NAME", "tapdTable");
-export { v as default };
+r(S, "HOOK_NAME", "tapdTable");
+export { S as default };

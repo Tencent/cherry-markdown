@@ -11,6 +11,8 @@ export default class Engine {
     asyncRenderHandler: AsyncRenderHandler;
     hashCache: LRUCache;
     hashStrMap: LRUCache;
+    /** @type {Map<string, string> | undefined} */
+    paragraphPlaceholders: Map<string, string> | undefined;
     cachedBigData: {};
     urlProcessorMap: {};
     urlDependencyVersion: number;
@@ -113,6 +115,8 @@ export default class Engine {
      * @returns {string|object} 获取html
      */
     makeHtml(md: string, returnType?: "string" | "object", forceNoCursor?: boolean): string | object;
+    /** @private */
+    private $renderDocument;
     makeHtmlForMe(md: any, name: any): any;
     makeHtmlForBlockquote(md: any): any;
     makeHtmlForFootnote(md: any): any;

@@ -11,6 +11,12 @@ export default class Table extends ParagraphBase {
         type: any;
         options: any;
     };
+    /**
+     * 图表需要纯文本：还原行内公式和行内代码的源码、竖线，以及引擎转义过的 `$` 和 `~`
+     * @param {string} text
+     * @returns {string}
+     */
+    $getChartText(text: string): string;
     $parseProps(str: any): any;
     $parseColumnAlignRules(row: any): {
         textAlignRules: any;

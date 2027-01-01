@@ -218,8 +218,9 @@ export default class Editor {
     /**
      *
      * @param {EditorView} editorView
+     * @param {Event} [event]
      */
-    onScroll: (editorView: EditorView) => void;
+    onScroll: (editorView: EditorView, event?: Event) => void;
     /**
      *
      * @param {EditorView} editorView - 当前的CodeMirror实例
@@ -297,13 +298,13 @@ export default class Editor {
      * @param {boolean} [keepCursor=false] 是否保持光标位置
      *
      * 协作场景说明：
-     *  - keepCursor 为 true 时，会基于 fast-diff 计算新旧内容之间的最小变更集，
+     *  - keepCursor 为 true 时，会计算新旧内容之间的最小变更集，
      *    并通过 EditorView.dispatch({ changes }) 让 CodeMirror 6 自身的 ChangeSet
      *    机制自动映射当前 selection（包括多光标/选区端点）。
      */
     setValue(value?: string, keepCursor?: boolean): void;
     /**
-     * 基于 fast-diff 计算两段文本的最小变更集合，供 EditorView.dispatch 使用
+     * 计算两段文本的最小变更集合，供 EditorView.dispatch 使用
      * @private
      * @param {string} oldStr 旧内容
      * @param {string} newStr 新内容

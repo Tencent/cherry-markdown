@@ -319,8 +319,9 @@ declare namespace htmlParser {
         function convertBgColor(str: any, attr: any): any;
         function convertBr(str: any, attr: any): any;
         function convertCode(str: any, isBlock?: boolean): string;
-        function convertB(str: any): string;
-        function convertI(str: any): string;
+        function wrapText(str: any, symbol: any): any;
+        function convertB(str: any): any;
+        function convertI(str: any): any;
         function convertU(str: any): string;
         function convertImg(alt: any, src: any): string;
         function convertGraph(str: any, attr: any, data: any, obj: any): string;
@@ -336,7 +337,7 @@ declare namespace htmlParser {
         function convertLi(str: any): string;
         function convertUl(str: any): string;
         function convertOl(str: any, start: any): string;
-        function convertStrong(str: any): string;
+        function convertStrong(str: any): any;
         function convertStrike(str: any): string;
         function convertDel(str: any): string;
         function convertHr(str: any): string;

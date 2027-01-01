@@ -8,6 +8,18 @@ export function escapeHTMLSpecialChar(content: any, enableQuote: any): string;
  * @returns {string}
  */
 export function escapeHTMLAttribute(content: string): string;
+/**
+ * 在净化后的 html 上还原缓存内容，并按占位符所处的上下文决定是否转义。
+ *
+ * 缓存内容是完整 HTML 片段（含引号和尖括号），只有在文本节点中才能原样写回；
+ * 落在标签（含属性值）或注释内部时必须按属性上下文转义，
+ * 否则会闭合属性 / 结束标签，把后续文本提升为未经 DOMPurify 检查的活跃节点。
+ * @param {string} html 已完成净化的 html
+ * @param {RegExp} regex 占位符正则，必须带 g 标志
+ * @param {(...match: string[]) => string} getContent 根据匹配项返回缓存内容
+ * @returns {string}
+ */
+export function restoreByHtmlContext(html: string, regex: RegExp, getContent: (...match: string[]) => string): string;
 export function unescapeHTMLSpecialChar(content: any): string;
 export function escapeHTMLSpecialCharOnce(content: any, enableQuote: any): string;
 export function convertHTMLNumberToName(html: any): any;

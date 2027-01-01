@@ -15,6 +15,16 @@
  */
 export function compileRegExp(obj: any, flags: any, allowExtendedFlags: any): RegExp;
 export function isLookbehindSupported(): boolean;
+/**
+ * 每个 Hook 单独创建正则，避免共享全局匹配的 lastIndex。
+ * @param {keyof typeof inlineRules} name 行内语法名称
+ */
+export function createInlineRule(name: keyof typeof inlineRules): {
+    reg: RegExp;
+    begin: string;
+    content: string;
+    end: string;
+};
 export function getTableRule(merge?: boolean): RegExp | {
     strict: {
         begin: string;
@@ -147,6 +157,52 @@ export function protectLongLines(str: string, maxLineLength?: number): {
     restore: (processed: string) => string;
 };
 export const mathBlockReg: RegExp;
+/**
+ * Cherry Hook 和 Milkdown 同步脚本共用的内部语法定义。
+ * 调整捕获组顺序或含义时，需同时检查 Cherry 的渲染回调和 Milkdown 的解析逻辑。
+ */
+export const inlineRules: Readonly<{
+    Color: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    BackgroundColor: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    Size: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    Sub: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    Sup: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    Ruby: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    Underline: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+    HighLight: Readonly<{
+        begin: string;
+        content: string;
+        end: string;
+    }>;
+}>;
 export const HORIZONTAL_WHITESPACE: "[ \\t\\u00a0]";
 export const ALLOW_WHITESPACE_MULTILINE: "(?:.*?)(?:(?:\\n.*?)*?)";
 export const DO_NOT_STARTS_AND_END_WITH_SPACES: "(?:\\S|(?:\\S.*?\\S))";

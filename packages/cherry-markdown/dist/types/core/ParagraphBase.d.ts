@@ -101,9 +101,23 @@ export default class ParagraphBase extends SyntaxBase {
      * @return {string} cacheKey ~~C0I0_L1$
      */
     pushCache(str: string, sign?: string, lineCount?: number): string;
+    /** @private */
+    private $keepPlaceholder;
     popCache(sign: any): any;
     testHasCache(sign: any): any;
     resetCache(): void;
+    /**
+     * 本 hook 的缓存还原点是否位于 DOMPurify 之后。
+     *
+     * `$fireHookAction` 对 `afterMakeHtml` 使用 `reduceRight`（见 Engine.js），
+     * 因此排在 `htmlBlock` 之前的 hook 会在 DOMPurify 之后还原缓存，
+     * 排在之后的 hook 则在 DOMPurify 之前还原，其结果仍会被净化。
+     *
+     * 顺序按运行时 `this.$engine.hooks.paragraph` 判定而非写死，
+     * 以覆盖自定义 hook 通过 before / after 插入到 htmlBlock 两侧的情况。
+     * @returns {boolean}
+     */
+    $restoresAfterSanitize(): boolean;
     restoreCache(html: any): any;
     /**
      *
