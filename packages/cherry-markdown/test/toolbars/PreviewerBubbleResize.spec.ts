@@ -35,7 +35,8 @@ function openImage(markdown: string, content: Size = [120, 90], initial: Size = 
     const point = wrapperDom.querySelector(`.cherry-previewer-img-size-handler__points-${handle}`)!;
     point.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   }
-  return { view, image, rect, start, markdown: () => view.state.doc.toString() };
+  const frame = wrapperDom.querySelector<HTMLElement>('.cherry-previewer-img-size-handler')!;
+  return { view, image, rect, start, frame, previewerDom, markdown: () => view.state.doc.toString() };
 }
 
 function move(clientX: number, buttons = 1) {
@@ -63,6 +64,24 @@ describe('图片预览缩放', () => {
     move(20);
     release();
     expect(editor.markdown()).toBe(`![dog ${expected}](photo.png)`);
+  });
+
+  it('带边框图片滚动后取消拖动，选框仍贴合图片外沿', () => {
+    const editor = openImage('![dog #120px #90px #B](photo.png)');
+    const { frame, previewerDom } = editor;
+    expect(frame.style.left).toBe('-1px');
+    editor.start();
+    move(40);
+    previewerDom.scrollTop = 20;
+    editor.rect.mockReturnValue(createRect(0, -20, 160, 120));
+    previewerDom.dispatchEvent(new Event('scroll'));
+    move(60);
+    expect(frame.style.marginTop).toBe('-20px');
+    editor.rect.mockReturnValue(createRect(0, -20, 120, 90));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(frame.style.top).toBe('-21px');
+    expect(frame.style.marginTop).toBe('0px');
+    expect(frame.style.width).toBe('120px');
   });
 
   it.each([0, 2, 'mousedown'] as const)('丢失松手事件后收到 %s，取消缩放且不影响下次拖动', (next) => {
