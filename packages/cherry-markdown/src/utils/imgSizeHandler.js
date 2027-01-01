@@ -18,12 +18,22 @@
  */
 import imgAltHelper from './image.js';
 
+function getBubbleStyle(position) {
+  return {
+    width: position.width,
+    height: position.height,
+    left: position.left - 1,
+    top: position.top - 1,
+    marginTop: 0,
+    marginLeft: 0,
+  };
+}
+
 const imgSizeHandler = {
   mouseResize: {},
   getImgPosition() {
     const position = this.img.getBoundingClientRect();
     const editorPosition = this.previewerDom.parentNode.getBoundingClientRect();
-    const padding = parseFloat(this.img.style.padding) || 0;
     let alignment = '';
     if (this.isMermaid) {
       // mermaid figure 的对齐信息从 class 中获取
@@ -38,11 +48,11 @@ const imgSizeHandler = {
 
     return {
       bottom: position.bottom - editorPosition.bottom,
-      top: position.top - editorPosition.top + padding * 1.5,
+      top: position.top - editorPosition.top,
       height: position.height,
       width: position.width,
       right: position.right - editorPosition.right,
-      left: position.left - editorPosition.left + padding * 1.5,
+      left: position.left - editorPosition.left,
       x: position.x - editorPosition.x,
       y: position.y - editorPosition.y,
       alignment,
@@ -50,41 +60,8 @@ const imgSizeHandler = {
   },
   initBubbleButtons() {
     const position = this.getImgPosition();
-    // mermaid figure 没有 .width 属性，使用 getBoundingClientRect 获取实际渲染尺寸
-    const width = this.isMermaid ? position.width || this.img.offsetWidth : this.img.width;
-    const height = this.isMermaid ? position.height || this.img.offsetHeight : this.img.height;
     return {
-      points: {
-        arr: [
-          'leftTop',
-          'leftBottom',
-          'rightTop',
-          'rightBottom',
-          'leftMiddle',
-          'middleBottom',
-          'middleTop',
-          'rightMiddle',
-        ],
-        arrInfo: {
-          leftTop: { name: '20', left: 0, top: 0 },
-          leftBottom: { name: '00', left: 0, top: 0 },
-          rightTop: { name: '22', left: 0, top: 0 },
-          rightBottom: { name: '02', left: 0, top: 0 },
-          leftMiddle: { name: '10', left: 0, top: 0 },
-          middleBottom: { name: '01', left: 0, top: 0 },
-          middleTop: { name: '21', left: 0, top: 0 },
-          rightMiddle: { name: '12', left: 0, top: 0 },
-        },
-      },
-      style: {
-        width,
-        height,
-        left: position.left - 1,
-        top: position.top - 1,
-        marginTop: 0,
-        marginLeft: 0,
-      },
-      scrollTop: this.previewerDom.scrollTop,
+      style: getBubbleStyle(position),
       position,
     };
   },
@@ -108,11 +85,12 @@ const imgSizeHandler = {
       case 'mousedown':
         return this.resizeBegin(event);
       case 'mouseup':
-        return this.resizeStop(event);
+        if (event.button) return;
+        return this.resizeStop();
       case 'mousemove':
         return this.resizeWorking(event);
       case 'scroll':
-        return this.dealScroll(event);
+        return this.dealScroll();
       case 'remove':
         return this.remove();
       case 'previewUpdate':
@@ -189,8 +167,7 @@ const imgSizeHandler = {
     this.butsLayout = this.container;
 
     this.butsPoints = {};
-    Object.keys(this.buts.points.arr).forEach((index) => {
-      const name = this.buts.points.arr[index];
+    Object.keys(this.$getPointsInfo()).forEach((name) => {
       const tmp = document.createElement('div');
       tmp.className = [
         'cherry-previewer-img-size-handler__points',
@@ -198,11 +175,12 @@ const imgSizeHandler = {
       ].join(' ');
       tmp.dataset.name = name;
       this.butsLayout.appendChild(tmp);
-      this.butsPoints[`pints-${name}`] = tmp;
+      this.butsPoints[name] = tmp;
     });
     return this.updateBubbleButs();
   },
   remove() {
+    this.resizeStop(true);
     this.$clearPreviewUpdateTimer();
     this.butsLayout = false;
     this.butsPoints = null;
@@ -212,34 +190,19 @@ const imgSizeHandler = {
     this.onPositionUpdated = null;
   },
   updateBubbleButs() {
-    this.$updatePointsInfo();
     Object.keys(this.buts.style).forEach((name) => {
       this.butsLayout.style[name] = `${this.buts.style[name]}px`;
     });
-    Object.keys(this.buts.points.arr).forEach((index) => {
-      const name = this.buts.points.arr[index];
-      this.butsPoints[`pints-${name}`].style.top = `${this.buts.points.arrInfo[name].top}px`;
-      this.butsPoints[`pints-${name}`].style.left = `${this.buts.points.arrInfo[name].left}px`;
+    Object.entries(this.$getPointsInfo()).forEach(([name, point]) => {
+      this.butsPoints[name].style.top = `${point.top}px`;
+      this.butsPoints[name].style.left = `${point.left}px`;
     });
     if (this.isMermaid) {
       this.onPositionUpdated?.();
     }
   },
-  $updatePointsInfo() {
-    const pointLeft = this.buts.style.width;
-    const pointTop = this.buts.style.height;
-    const newPointsInfo = this.$getPointsInfo(pointLeft, pointTop);
-    Object.keys(this.buts.points.arr).forEach((index) => {
-      const name = this.buts.points.arr[index];
-      if (this.buts.points.arrInfo[name].left !== newPointsInfo[name].left) {
-        this.buts.points.arrInfo[name].left = newPointsInfo[name].left;
-      }
-      if (this.buts.points.arrInfo[name].top !== newPointsInfo[name].top) {
-        this.buts.points.arrInfo[name].top = newPointsInfo[name].top;
-      }
-    });
-  },
-  $getPointsInfo(left, top) {
+  $getPointsInfo() {
+    const { width: left, height: top } = this.buts.style;
     return {
       leftTop: { left: 0, top: 0 },
       leftBottom: { left: 0, top },
@@ -254,148 +217,138 @@ const imgSizeHandler = {
   $isResizing() {
     return this.mouseResize.resize;
   },
-  dealScroll(event) {
-    const position = this.getImgPosition();
-    if (this.butsLayout.style.marginTop !== position.top - this.buts.position.top) {
-      this.butsLayout.style.marginTop = `${position.top - this.buts.position.top}px`;
-      this.buts.style.marginTop = `${position.top - this.buts.position.top}px`;
-    }
-    if (this.butsLayout.style.marginLeft !== position.left - this.buts.position.left) {
-      this.butsLayout.style.marginLeft = `${position.left - this.buts.position.left}px`;
-      this.buts.style.marginLeft = `${position.left - this.buts.position.left}px`;
-    }
-  },
-  initMouse() {
-    return { left: 0, top: 0, resize: false, name: '' };
+  dealScroll() {
+    if (!this.$isResizing()) return this.updatePosition();
+    // 拖动时只补偿滚动量，避免把居中、右对齐产生的位移再计算一次。
+    const { style } = this.buts;
+    style.marginTop = this.mouseResize.scrollTop - this.previewerDom.scrollTop;
+    style.marginLeft = this.mouseResize.scrollLeft - this.previewerDom.scrollLeft;
+    this.butsLayout.style.marginTop = `${style.marginTop}px`;
+    this.butsLayout.style.marginLeft = `${style.marginLeft}px`;
   },
   resizeBegin(event) {
+    if (event.button) return false;
+    // 漏收 mouseup 后可能原地再次按下，期间没有 mousemove。
+    if (this.$isResizing()) this.resizeStop(true);
     const point = event.target;
-    if (!point.classList.contains('cherry-previewer-img-size-handler__points')) {
+    if (!this.container.contains(point) || !point.classList.contains('cherry-previewer-img-size-handler__points')) {
       return false;
     }
-    this.mouseResize.left = event.clientX;
-    this.mouseResize.top = event.clientY;
-    this.mouseResize.resize = true;
-    this.mouseResize.name = point.getAttribute('data-name');
+    // 百分比图片可能已随容器变化，两轴都以按下时的渲染尺寸为准。
+    const position = this.getImgPosition();
+    const { width, height } = position;
+    if (![width, height].every((size) => Number.isFinite(size) && size > 0)) return false;
+
+    this.buts.position = position;
+    this.buts.style = getBubbleStyle(position);
+    const { img } = this;
+    const svg = this.isMermaid ? img.querySelector('svg') : null;
+    const cancel = (event) => {
+      if (event.type === 'blur' || event.key === 'Escape') this.resizeStop(true);
+    };
+    this.mouseResize = {
+      left: event.clientX,
+      top: event.clientY,
+      resize: true,
+      name: point.dataset.name,
+      cancel,
+      img,
+      draggable: img.getAttribute('draggable'),
+      scrollTop: this.previewerDom.scrollTop,
+      scrollLeft: this.previewerDom.scrollLeft,
+      bubbleLeft: this.buts.style.left,
+      width: img.style.width,
+      height: img.style.height,
+      svg,
+      svgAttrs: svg && ['width', 'height', 'style'].map((key) => [key, svg.getAttribute(key)]),
+    };
+    window.addEventListener('blur', cancel);
+    window.addEventListener('keydown', cancel, true);
     this.previewerDom.classList.add('doing-resize-img');
-
-    // 禁用图片拖拽功能，避免误触
-    this.originalDraggable = this.img.draggable;
-    this.img.draggable = false;
-
-    // mermaid figure 开始拖拽时，移除内部 SVG 的固定宽高，让 viewBox 接管缩放
-    if (this.isMermaid) {
-      const svg = this.img.querySelector('svg');
-      if (svg) {
-        svg.removeAttribute('width');
-        svg.removeAttribute('height');
-        svg.style.width = '100%';
-        svg.style.height = '100%';
-      }
+    img.draggable = false;
+    if (svg) {
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.style.width = '100%';
+      svg.style.height = '100%';
     }
   },
-  resizeStop(event, buts, editor, menu) {
-    if (!this.$isResizing()) {
-      return false;
-    }
-    this.img.style.width = `${this.buts.style.width}px`;
-    this.img.style.height = `${this.buts.style.height}px`;
-    this.buts.style.marginTop = 0;
-    this.buts.style.marginLeft = 0;
-    this.updateBubbleButs();
-    this.mouseResize.resize = false;
-    this.previewerDom.classList.remove('doing-resize-img');
+  resizeStop(cancelled = false) {
+    if (!this.$isResizing()) return;
+    const drag = this.mouseResize;
+    this.mouseResize = {};
+    window.removeEventListener('blur', drag.cancel);
+    window.removeEventListener('keydown', drag.cancel, true);
+    if (drag.draggable === null) drag.img.removeAttribute('draggable');
+    else drag.img.setAttribute('draggable', drag.draggable);
 
-    // 恢复图片拖拽功能
-    this.img.draggable = this.originalDraggable !== undefined ? this.originalDraggable : true;
+    if (!cancelled) this.refreshTarget();
+    const valid = !cancelled && this.$isTargetValid();
+    if (!valid || !drag.changed) {
+      // 保留百分比、auto 及未显式指定的尺寸。
+      drag.img.style.width = drag.width;
+      drag.img.style.height = drag.height;
+      drag.svgAttrs?.forEach(([key, value]) => {
+        if (value === null) drag.svg.removeAttribute(key);
+        else drag.svg.setAttribute(key, value);
+      });
+      this.buts.style = getBubbleStyle(this.getImgPosition());
+      this.previewerDom.classList.remove('doing-resize-img');
+      this.updateBubbleButs();
+      if (!cancelled && !valid) this.onInvalidTarget?.();
+      return;
+    }
+    this.previewerDom.classList.remove('doing-resize-img');
     this.change();
     this.updatePosition();
   },
-  resizeWorking(event, buts) {
-    if (!this.$isResizing()) {
-      return;
-    }
-    const changeX = event.clientX - this.mouseResize.left;
-    const changeY = event.clientY - this.mouseResize.top;
-    const { position: originalPosition } = this.buts;
-    const { width: originalWidth, left: originalLeft, alignment } = originalPosition;
+  resizeWorking(event) {
+    if (!this.$isResizing()) return;
+    // 跨 iframe 等情况可能漏收 mouseup，主键已松开时取消本次拖动。
+    if (typeof event.buttons === 'number' && (event.buttons & 1) === 0) return this.resizeStop(true);
+    const { left, top, name, bubbleLeft } = this.mouseResize;
+    const { width: originalWidth, height: originalHeight, alignment } = this.buts.position;
+    const dx = event.clientX - left;
+    const dy = event.clientY - top;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
 
-    let change = {};
-    switch (this.mouseResize.name) {
-      case 'leftTop':
-      case 'leftBottom':
-      case 'leftMiddle':
-        change = this.$getChange(changeX, changeY, 'x');
-        this.buts.style.width = originalWidth - change.changeX;
-        if (this.mouseResize.name !== 'leftMiddle') {
-          this.buts.style.height = this.buts.position.height - change.changeY;
-        }
-        break;
-      case 'rightTop':
-      case 'rightBottom':
-      case 'rightMiddle':
-        change = this.$getChange(changeX, changeY, 'x');
-        this.buts.style.width = originalWidth + change.changeX;
-        if (this.mouseResize.name !== 'rightMiddle') {
-          this.buts.style.height = this.buts.position.height + change.changeY;
-        }
-        break;
-      case 'middleTop':
-        change = this.$getChange(changeX, changeY, 'y');
-        this.buts.style.height = this.buts.position.height - change.changeY;
-        break;
-      case 'middleBottom':
-        change = this.$getChange(changeX, changeY, 'y');
-        this.buts.style.height = this.buts.position.height + change.changeY;
-        break;
+    const { style } = this.buts;
+    if (name === 'middleTop' || name === 'middleBottom') {
+      style.height = Math.max(1, originalHeight + (name === 'middleTop' ? -dy : dy));
+    } else {
+      const width = originalWidth + (name.startsWith('left') ? -dx : dx);
+      if (name.endsWith('Middle')) {
+        style.width = Math.max(1, width);
+      } else {
+        // 四角等比缩放，短边至少保留一个像素。
+        const scale = Math.max(width / originalWidth, 1 / Math.min(originalWidth, originalHeight));
+        style.width = originalWidth * scale;
+        style.height = originalHeight * scale;
+      }
     }
+    this.mouseResize.changed =
+      Math.round(style.width) !== Math.round(originalWidth) || Math.round(style.height) !== Math.round(originalHeight);
     const deltaWidth = this.buts.style.width - originalWidth;
 
     if (alignment === 'center') {
       // 居中对齐：left 偏移量是宽度变化量的一半
-      this.buts.style.left = originalLeft - deltaWidth / 2;
+      this.buts.style.left = bubbleLeft - deltaWidth / 2;
     } else if (alignment === 'right') {
       // 右对齐：left 偏移量等于宽度的变化量，以保持右侧边缘不动
-      this.buts.style.left = originalLeft - deltaWidth;
+      this.buts.style.left = bubbleLeft - deltaWidth;
     }
     // 左对齐 (left): 均不需要移动 left
 
     this.updateBubbleButs();
-    // mermaid figure 拖拽过程中实时更新元素尺寸，使缩放可见
-    if (this.isMermaid) {
-      this.img.style.width = `${this.buts.style.width}px`;
-      this.img.style.height = `${this.buts.style.height}px`;
-    }
-    if (!this.isMermaid) {
-      this.change();
-    }
+    // 拖动时只更新预览，松手后由 resizeStop 一次写回，保证一次撤销恢复原尺寸。
+    this.mouseResize.img.style.width = `${this.buts.style.width}px`;
+    this.mouseResize.img.style.height = `${this.buts.style.height}px`;
   },
   change() {
     this.emitChange(this.img, { width: this.buts.style.width, height: this.buts.style.height });
   },
   bindChange(func) {
     this.emitChange = func;
-  },
-  /**
-   * 根据宽（x）或高（y）来进行等比例缩放
-   * @param {number} x 宽度
-   * @param {number} y 高度
-   * @param {string} type 类型，以宽/高为基准做等比例缩放
-   * @returns
-   */
-  $getChange(x, y, type) {
-    const ret = { changeX: 0, changeY: 0 };
-    switch (type) {
-      case 'y':
-        ret.changeY = y;
-        ret.changeX = (y * this.buts.position.width) / this.buts.position.height;
-        break;
-      default:
-        ret.changeX = x;
-        ret.changeY = (x * this.buts.position.height) / this.buts.position.width;
-        break;
-    }
-    return ret;
   },
   /**
    * 更新图片大小处理器的位置
@@ -412,10 +365,7 @@ const imgSizeHandler = {
     // 重新计算图片位置
     const newPosition = this.getImgPosition();
     this.buts.position = newPosition;
-    this.buts.style.left = newPosition.left - 1;
-    this.buts.style.top = newPosition.top - 1;
-    this.buts.style.marginTop = 0;
-    this.buts.style.marginLeft = 0;
+    this.buts.style = getBubbleStyle(newPosition);
     this.updateBubbleButs();
   },
 };

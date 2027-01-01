@@ -869,3 +869,105 @@ describe('imgToolHandler 目标元素移除', () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('图片拖拽缩放', () => {
+  function start(name = 'rightBottom', valid = true, mermaid = false, width = 120) {
+    const img = document.createElement(mermaid ? 'figure' : 'img');
+    img.style.width = '30%';
+    img.style.height = 'auto';
+    if (mermaid) img.innerHTML = '<svg width="120" height="90" style="color:red"></svg>';
+    const container = document.createElement('div');
+    const point = document.createElement('div');
+    point.className = 'cherry-previewer-img-size-handler__points';
+    point.dataset.name = name;
+    container.append(point);
+    const handler = {
+      ...imgSizeHandler,
+      img,
+      container,
+      isMermaid: mermaid,
+      previewerDom: document.createElement('div'),
+      mouseResize: {},
+      getImgPosition: () => ({ width, height: 90, left: 0, top: 0 }),
+      buts: { style: { width, height: 90 } },
+      validateTarget: () => valid,
+      onInvalidTarget: vi.fn(),
+      updateBubbleButs: vi.fn(),
+      updatePosition: vi.fn(),
+      emitChange: vi.fn(),
+    };
+    handler.emit('mousedown', { target: point, clientX: 0, clientY: 0 });
+    return handler;
+  }
+
+  it.each([1, 2])('非主键 %i 不能启动或提前结束缩放', (button) => {
+    const handler = start();
+    handler.emit('mousemove', { clientX: 20, clientY: 0 });
+    handler.emit('mouseup', { button });
+    expect(handler.emitChange).not.toHaveBeenCalled();
+    handler.emit('mouseup', { button: 0 });
+    expect(handler.emitChange).toHaveBeenCalledOnce();
+
+    handler.emit('mousedown', { button, target: handler.container.firstElementChild, clientX: 0, clientY: 0 });
+    handler.emit('mousemove', { clientX: 40, clientY: 0 });
+    handler.emit('mouseup', { button: 0 });
+    expect(handler.emitChange).toHaveBeenCalledOnce();
+  });
+
+  it('拖动只更新预览，重复松手也只写回最终尺寸一次', () => {
+    const handler = start();
+    for (const clientX of [20, 40]) handler.emit('mousemove', { clientX, clientY: 0 });
+    expect(handler.img.style.width).toBe('160px');
+    expect(handler.img.style.height).toBe('120px');
+    expect(handler.emitChange).not.toHaveBeenCalled();
+    handler.emit('mouseup');
+    handler.emit('mouseup');
+    expect(handler.emitChange).toHaveBeenCalledTimes(1);
+    expect(handler.emitChange).toHaveBeenCalledWith(handler.img, { width: 160, height: 120 });
+  });
+
+  it.each(['click', 'back', 'Escape', 'blur', 'remove', 'stale'])('%s 时恢复原始尺寸且不写回', (kind) => {
+    const handler = start('rightBottom', kind !== 'stale');
+    if (kind !== 'click') handler.emit('mousemove', { clientX: 40, clientY: 0 });
+    if (kind === 'back') handler.emit('mousemove', { clientX: 0, clientY: 0 });
+    if (kind === 'Escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    if (kind === 'blur') window.dispatchEvent(new Event('blur'));
+    if (kind === 'remove') handler.emit('remove');
+    handler.emit('mouseup');
+    expect(handler.emitChange).not.toHaveBeenCalled();
+    expect(handler.img.style.width).toBe('30%');
+    expect(handler.img.style.height).toBe('auto');
+    expect(handler.img.hasAttribute('draggable')).toBe(false);
+    expect(handler.previewerDom.classList.contains('doing-resize-img')).toBe(false);
+    expect(handler.buts.style.width).toBe(120);
+    if (kind === 'stale') expect(handler.onInvalidTarget).toHaveBeenCalledOnce();
+  });
+
+  it('取消 Mermaid 缩放时恢复 SVG 尺寸和样式', () => {
+    const handler = start('rightBottom', true, true);
+    handler.emit('mousemove', { clientX: 40, clientY: 0 });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    const svg = handler.img.querySelector('svg')!;
+    expect(svg.getAttribute('width')).toBe('120');
+    expect(svg.getAttribute('height')).toBe('90');
+    expect(svg.style.color).toBe('red');
+  });
+
+  it.each([
+    ['rightBottom', -200, 0, 120 / 90, 1],
+    ['leftMiddle', 200, 0, 1, 90],
+    ['middleTop', 0, 200, 120, 1],
+  ] as const)('%s 越过对边时保持有效尺寸', (name, clientX, clientY, width, height) => {
+    const handler = start(name);
+    handler.emit('mousemove', { clientX, clientY });
+    handler.emit('mouseup');
+    expect(handler.emitChange).toHaveBeenCalledWith(handler.img, { width: expect.closeTo(width), height });
+  });
+
+  it('未加载出尺寸的图片不开始缩放', () => {
+    const handler = start('rightBottom', true, false, 0);
+    handler.emit('mousemove', { clientX: 40, clientY: 0 });
+    handler.emit('mouseup');
+    expect(handler.emitChange).not.toHaveBeenCalled();
+  });
+});

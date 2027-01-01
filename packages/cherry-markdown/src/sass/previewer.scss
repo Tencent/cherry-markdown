@@ -10,6 +10,9 @@
     img {
       transition: all 0.1s;
     }
+    &.doing-resize-img img {
+      transition: none;
+    }
   }
   .cherry-previewer-footnote-ref-hover-handler {
     position: absolute;
