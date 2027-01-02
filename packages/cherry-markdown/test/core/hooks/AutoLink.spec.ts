@@ -116,10 +116,32 @@ describe('core/hooks/AutoLink', () => {
     expect(hook.makeHtml('HTTPS://example.com')).toContain('href="https://example.com"');
   });
 
+  it.each([
+    ['<http://localhost:8080/path>', 'http://localhost:8080/path'],
+    ['<HTTP://intranet>', 'http://intranet'],
+    ['<file:///home/user>', 'file:///home/user'],
+    ['<http://localhost:8080/CHERRYFLOWSESSIONCURSOR>', 'http://localhost:8080/'],
+  ])('renders %s although the host is not a domain name', (source, url) => {
+    const html = createAutoLink().makeHtml(`see ${source} now`);
+
+    expect(html).toMatch(/^see <a [^>]*>[^<]*<\/a> now$/);
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toContain(`>${url}</a>`);
+  });
+
+  it('keeps such a link in an HTML attribute and without angle brackets unchanged', () => {
+    const hook = createAutoLink();
+
+    ['<a title="<http://localhost>" href="x">', 'http://localhost:8080/path'].forEach((source) => {
+      expect(hook.makeHtml(source)).toBe(source);
+    });
+  });
+
   it('keeps unsafe and protocol-plus-email candidates unchanged', () => {
     const hook = createAutoLink();
 
     expect(hook.makeHtml('<javascript://example.com>')).toBe('<javascript://example.com>');
+    expect(hook.makeHtml('<javascript://x> <vbscript://x>')).toBe('<javascript://x> <vbscript://x>');
     expect(hook.makeHtml('ftp:test@example.com')).toBe('ftp:test@example.com');
     expect(hook.makeHtml('<www.CHERRYFLOWSESSIONCURSOR>')).toBe('<www.CHERRYFLOWSESSIONCURSOR>');
   });
