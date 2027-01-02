@@ -389,6 +389,12 @@ export const inlineNames = [
 export const inlineBlock = 'br|img|hr';
 export const whiteList = new RegExp(`^(${blockNames}|${inlineNames}|${inlineBlock})( |$|/)`, 'i');
 
+/** 与 HTML 标签转义共用黑名单，避免已禁用的标签参与段落分组。 */
+export function getHtmlBlackList(blackList = '') {
+  if (!blackList) return /^[ ]+/i;
+  return /\*/.test(blackList) ? /^[^ ]+( |$|\/)/i : new RegExp(`^(${blackList})( |$|/)`, 'i');
+}
+
 // ref: http://www.vfmd.org/vfmd-spec/specification/#procedure-for-detecting-automatic-links
 const AUTO_LINK_TAGS = [
   /^<([a-z][a-z0-9+.-]{1,31}:\/\/[^<> `]+)>$/i,
