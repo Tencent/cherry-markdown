@@ -30,10 +30,14 @@ export default class Quote extends MenuBase {
    */
   onClick(selection) {
     const $selection = this.getSelection(selection, 'line', true) || this.locale.quote;
-    const isWrapped = $selection.split('\n').every((text) => /^\s*>[^\n]+$/.exec(text));
-    if (isWrapped) {
-      // 去掉>号
-      return $selection.replace(/(^\s*)>\s*([^\n]+)($)/gm, '$1$2$3').replace(/\n+$/, '\n\n');
+    const quoteMarker = /^(\s*)>[ \t]?/;
+    const lines = $selection.split('\n');
+    const contentLines = lines.filter((line) => line.trim());
+    if (contentLines.length > 0 && contentLines.every((line) => quoteMarker.test(line))) {
+      // 去掉>号，保留其后的缩进
+      const unwrapped = lines.map((line) => line.replace(quoteMarker, '$1')).join('\n');
+      // fire 会把空字符串当作没有返回值，所以只有>号时返回一个空格
+      return unwrapped.replace(/\n+$/, '\n\n') || ' ';
     }
     this.registerAfterClickCb(() => {
       this.setLessSelection('> ', '');
